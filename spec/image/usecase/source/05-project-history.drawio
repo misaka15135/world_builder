@@ -1,0 +1,158 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device" compressed="false">
+  <diagram id="wb-05-project-history" name="项目与历史版本管理子系统用例图">
+    <mxGraphModel dx="1230" dy="900" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1230" pageHeight="900" math="0" shadow="0" background="#ffffff">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="boundary" value="" style="shape=rectangle;fillColor=#FFFFFF;strokeColor=#18334A;strokeWidth=2;connectable=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="206" y="18" width="808" height="864" />
+        </mxCell>
+        <mxCell id="strip" value="" style="shape=rectangle;fillColor=#F0F6F8;strokeColor=none;strokeWidth=1;connectable=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="208" y="20" width="804" height="66" />
+        </mxCell>
+        <mxCell id="rule" value="" style="shape=rectangle;fillColor=#18334A;strokeColor=none;strokeWidth=1;connectable=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="207" y="86" width="806" height="1" />
+        </mxCell>
+        <mxCell id="section" value="5.5" style="html=0;fontFamily=Noto Sans SC;fontSize=24;fontColor=#12655E;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;shape=label;strokeColor=none;fillColor=none;align=left;connectable=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="231" y="30" width="69" height="43" />
+        </mxCell>
+        <mxCell id="title" value="项目与历史版本管理子系统" style="html=0;fontFamily=Noto Sans SC;fontSize=25;fontColor=#18334A;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;shape=label;strokeColor=none;fillColor=none;align=left;connectable=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="294" y="30" width="542" height="43" />
+        </mxCell>
+        <mxCell id="range" value="UC22 – UC27" style="html=0;fontFamily=Noto Sans SC;fontSize=17;fontColor=#3C5568;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;shape=label;strokeColor=none;fillColor=none;align=right;connectable=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="829" y="34" width="158" height="36" />
+        </mxCell>
+        <mxCell id="user" value="" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=0;fillColor=#FFFFFF;strokeColor=#18334A;strokeWidth=2.25;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="56" y="443.5" width="42" height="78" />
+        </mxCell>
+        <mxCell id="name-user" value="地图创作者" style="html=0;fontFamily=Noto Sans SC;fontSize=18;fontColor=#18334A;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;shape=label;strokeColor=none;fillColor=none;align=center;connectable=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="10" y="528.5" width="134" height="32" />
+        </mxCell>
+        <mxCell id="uc22" value="UC22  创建与管理地图项目" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#FFFFFF;strokeColor=#18334A;html=0;fontFamily=Noto Sans SC;fontSize=20;fontColor=#18334A;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="240.0" y="124.5" width="342" height="81" />
+        </mxCell>
+        <mxCell id="ln-user-uc22" value="" style="noEdgeStyle=1;rounded=0;html=0;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;startArrow=none;endArrow=none;strokeWidth=1.45;strokeColor=#3C5568;" edge="1" source="user" target="uc22" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="132" y="482.5" />
+              <mxPoint x="220" y="165.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sub0" value="定位丢失的项目" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#F3F9F7;strokeColor=#12655E;html=0;fontFamily=Noto Sans SC;fontSize=19;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="715.0" y="127.0" width="268" height="76" />
+        </mxCell>
+        <mxCell id="ln-sub0-uc22" value="«extend»" style="noEdgeStyle=1;rounded=0;html=0;exitX=0;exitY=0.5;exitPerimeter=0;entryX=1;entryY=0.5;entryPerimeter=0;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;endSize=10;strokeColor=#12655E;strokeWidth=1.6;html=0;fontFamily=Noto Sans SC;fontSize=17;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;labelBackgroundColor=#FFFFFF;" edge="1" source="sub0" target="uc22" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="uc23" value="UC23  保存地图项目" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#FFFFFF;strokeColor=#18334A;html=0;fontFamily=Noto Sans SC;fontSize=20;fontColor=#18334A;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="240.0" y="251.5" width="342" height="81" />
+        </mxCell>
+        <mxCell id="ln-user-uc23" value="" style="noEdgeStyle=1;rounded=0;html=0;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;startArrow=none;endArrow=none;strokeWidth=1.45;strokeColor=#3C5568;" edge="1" source="user" target="uc23" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="132" y="482.5" />
+              <mxPoint x="220" y="292.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sub1" value="检查资源完整性" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#F3F9F7;strokeColor=#12655E;html=0;fontFamily=Noto Sans SC;fontSize=19;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="715.0" y="254.0" width="268" height="76" />
+        </mxCell>
+        <mxCell id="ln-uc23-sub1" value="«include»" style="noEdgeStyle=1;rounded=0;html=0;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;endSize=10;strokeColor=#12655E;strokeWidth=1.6;html=0;fontFamily=Noto Sans SC;fontSize=17;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;labelBackgroundColor=#FFFFFF;" edge="1" source="uc23" target="sub1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="uc24" value="UC24  查看与恢复历史版本" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#FFFFFF;strokeColor=#18334A;html=0;fontFamily=Noto Sans SC;fontSize=20;fontColor=#18334A;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="240.0" y="378.5" width="342" height="81" />
+        </mxCell>
+        <mxCell id="ln-user-uc24" value="" style="noEdgeStyle=1;rounded=0;html=0;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;startArrow=none;endArrow=none;strokeWidth=1.45;strokeColor=#3C5568;" edge="1" source="user" target="uc24" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="132" y="482.5" />
+              <mxPoint x="220" y="419.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sub2" value="从历史状态恢复" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#F3F9F7;strokeColor=#12655E;html=0;fontFamily=Noto Sans SC;fontSize=19;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="715.0" y="381.0" width="268" height="76" />
+        </mxCell>
+        <mxCell id="ln-sub2-uc24" value="«extend»" style="noEdgeStyle=1;rounded=0;html=0;exitX=0;exitY=0.5;exitPerimeter=0;entryX=1;entryY=0.5;entryPerimeter=0;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;endSize=10;strokeColor=#12655E;strokeWidth=1.6;html=0;fontFamily=Noto Sans SC;fontSize=17;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;labelBackgroundColor=#FFFFFF;" edge="1" source="sub2" target="uc24" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="uc25" value="UC25  管理设计分支" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#FFFFFF;strokeColor=#18334A;html=0;fontFamily=Noto Sans SC;fontSize=20;fontColor=#18334A;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="240.0" y="505.5" width="342" height="81" />
+        </mxCell>
+        <mxCell id="ln-user-uc25" value="" style="noEdgeStyle=1;rounded=0;html=0;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;startArrow=none;endArrow=none;strokeWidth=1.45;strokeColor=#3C5568;" edge="1" source="user" target="uc25" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="132" y="482.5" />
+              <mxPoint x="220" y="546.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sub3" value="检查分支依赖" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#F3F9F7;strokeColor=#12655E;html=0;fontFamily=Noto Sans SC;fontSize=19;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="715.0" y="508.0" width="268" height="76" />
+        </mxCell>
+        <mxCell id="ln-uc25-sub3" value="«include»" style="noEdgeStyle=1;rounded=0;html=0;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;endSize=10;strokeColor=#12655E;strokeWidth=1.6;html=0;fontFamily=Noto Sans SC;fontSize=17;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;labelBackgroundColor=#FFFFFF;" edge="1" source="uc25" target="sub3" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="uc26" value="UC26  导入与导出项目" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#FFFFFF;strokeColor=#18334A;html=0;fontFamily=Noto Sans SC;fontSize=20;fontColor=#18334A;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="240.0" y="632.5" width="342" height="81" />
+        </mxCell>
+        <mxCell id="ln-user-uc26" value="" style="noEdgeStyle=1;rounded=0;html=0;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;startArrow=none;endArrow=none;strokeWidth=1.45;strokeColor=#3C5568;" edge="1" source="user" target="uc26" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="132" y="482.5" />
+              <mxPoint x="220" y="673.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sub4" value="核对包清单与版本" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#F3F9F7;strokeColor=#12655E;html=0;fontFamily=Noto Sans SC;fontSize=19;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="715.0" y="635.0" width="268" height="76" />
+        </mxCell>
+        <mxCell id="ln-uc26-sub4" value="«include»" style="noEdgeStyle=1;rounded=0;html=0;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;endSize=10;strokeColor=#12655E;strokeWidth=1.6;html=0;fontFamily=Noto Sans SC;fontSize=17;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;labelBackgroundColor=#FFFFFF;" edge="1" source="uc26" target="sub4" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="uc27" value="UC27  恢复异常中断项目" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#FFFFFF;strokeColor=#18334A;html=0;fontFamily=Noto Sans SC;fontSize=20;fontColor=#18334A;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="240.0" y="759.5" width="342" height="81" />
+        </mxCell>
+        <mxCell id="ln-user-uc27" value="" style="noEdgeStyle=1;rounded=0;html=0;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;startArrow=none;endArrow=none;strokeWidth=1.45;strokeColor=#3C5568;" edge="1" source="user" target="uc27" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="132" y="482.5" />
+              <mxPoint x="220" y="800.0" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="sub5" value="查询未决调用回执" style="shape=ellipse;perimeter=ellipsePerimeter;strokeWidth=1.75;fillColor=#F3F9F7;strokeColor=#12655E;html=0;fontFamily=Noto Sans SC;fontSize=19;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="715.0" y="762.0" width="268" height="76" />
+        </mxCell>
+        <mxCell id="ln-sub5-uc27" value="«extend»" style="noEdgeStyle=1;rounded=0;html=0;exitX=0;exitY=0.5;exitPerimeter=0;entryX=1;entryY=0.5;entryPerimeter=0;dashed=1;dashPattern=6 4;endArrow=open;endFill=0;endSize=10;strokeColor=#12655E;strokeWidth=1.6;html=0;fontFamily=Noto Sans SC;fontSize=17;fontColor=#12655E;fontStyle=0;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;labelBackgroundColor=#FFFFFF;" edge="1" source="sub5" target="uc27" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ext5" value="" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=0;fillColor=#FFFFFF;strokeColor=#18334A;strokeWidth=2.25;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1099" y="761" width="42" height="78" />
+        </mxCell>
+        <mxCell id="name-ext5" value="大语言模型服务" style="html=0;fontFamily=Noto Sans SC;fontSize=18;fontColor=#18334A;fontStyle=1;align=center;verticalAlign=middle;whiteSpace=nowrap;spacing=0;shape=label;strokeColor=none;fillColor=none;align=center;connectable=0;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="1020" y="846" width="200" height="32" />
+        </mxCell>
+        <mxCell id="ln-sub5-ext5" value="" style="noEdgeStyle=1;rounded=0;html=0;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;startArrow=none;endArrow=none;strokeWidth=1.45;strokeColor=#3C5568;" edge="1" source="sub5" target="ext5" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

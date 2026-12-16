@@ -1,1 +1,0 @@
-"""Minecraft Java sample exporter."""
