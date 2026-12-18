@@ -1,0 +1,46 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+skinparam ActivityBackgroundColor #FAFAFA
+skinparam ActivityBorderColor #222222
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityDiamondFontSize 14
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowFontSize 15
+|主控 A|
+start
+:确认要求;
+|本地调度|
+fork
+ :B 定边界;
+fork again
+ :C 定清单;
+end fork
+|总体规划 D|
+:划分空间;
+|设计与构建 E|
+:委派与汇合;
+|本地调度|
+:量净高、核数量;
+|整场审查 F|
+:列出缺口;
+|本地调度|
+:返回结果;
+stop
+@enduml

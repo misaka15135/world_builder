@@ -1,0 +1,44 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+skinparam ActivityBackgroundColor #FAFAFA
+skinparam ActivityBorderColor #222222
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityDiamondFontSize 14
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowFontSize 15
+start
+:取得父任务的布局及子回执;
+if (基准和依赖均有效？) then (否)
+ :拒收过期结果;
+ stop
+endif
+:按任务编号合并至临时副本;
+if (写集交叠或跨越边界？) then (是)
+ :定位冲突及共同父任务;
+ stop
+endif
+:复核连接、数量、占用及净高;
+if (仍有硬性失败？) then (是)
+ :按剩余配额退回或停止;
+else (否)
+ :交回摘要、变更和证据;
+endif
+stop
+@enduml

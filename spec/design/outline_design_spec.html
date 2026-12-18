@@ -1,0 +1,1627 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World Builder 概要设计规约</title><style>
+:root{--ink:#17344a;--a:#006b64;--muted:#526b7c;--h:#123449;--r:#d6e1e6;--p:#f1f6f7;--side:304px;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:white;color:var(--ink);font:16px/1.84 "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;overflow-wrap:anywhere}
+body:has(dialog[open]){overflow:hidden}
+a{color:var(--a);text-decoration:none}
+a:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
+aside{position:fixed;inset:0 auto 0 0;width:var(--side);background:var(--p);border-right:1px solid var(--r);display:flex;flex-direction:column;z-index:3}
+header{padding:25px 21px 14px}
+header a{font:700 19px/1.4 system-ui;color:var(--h)}
+header small{margin-left:12px;color:var(--a)}
+input{display:block;width:100%;padding:10px 12px;margin:16px 0 0;border:1px solid #cbdce3;border-radius:6px;background:white;color:#13364a;font:14px system-ui}
+nav{overflow:auto;padding:0 14px 44px}
+nav a{display:block;font-size:14px;padding:6px 9px;color:#355369;line-height:1.5;border-radius:4px}
+nav a[hidden]{display:none}
+.l2{font-weight:700;margin-top:10px;color:#113754;font-size:16px}.l3{padding-left:19px}.l4{padding-left:26px;color:#0c665e}.l5,.l6{padding-left:35px;color:var(--muted);font-size:13px}
+nav a:is(:hover,.current){background:#d8ecea;text-decoration:none;color:#064d48}
+main{margin-left:var(--side)}
+article{max-width:1130px;margin:auto;padding:53px 6% 100px}
+.flag{font:700 13px/1.4 system-ui;letter-spacing:2px;color:var(--a)}
+h1,h2,h3,h4,h5,h6{line-height:1.4;color:var(--h);margin:1.8em 0 .68em}
+h1{font-size:clamp(24px,3vw,38px);margin:.4em 0 .4em;letter-spacing:-.03em}
+h2{border-top:2.5px solid #15344e;padding-top:17px;font-size:28px}
+h3{font-size:23px}
+h4{font-size:20px;color:var(--a)}
+h5,h6{font-size:17px;border-left:3px solid var(--a);padding-left:.65em}
+h1+p,.byline{color:var(--muted);font-size:14px;line-height:1.6}
+h1+p strong{color:var(--a)}
+p{margin:.75em 0}
+p:has(>a:only-child[id]){margin:0}
+td:target,tr:has(:target){background:#fff2d4}
+ul,ol{padding-left:1.54em;margin:1em 0}
+li{margin:.24em 0}
+blockquote{border-left:3px solid #18867e;margin:1em 0;padding:7px 16px;background:#f1f8f8}
+blockquote>p{margin:.3em 0}
+pre{margin:1em 0;padding:15px;background:var(--p);white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--r)}
+code{font:13px/1.55 ui-monospace,monospace;color:#124c68}
+.table{overflow:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.7}
+th,td{border:1px solid var(--r);padding:9px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{color:#163e55;background:#eaf2f6}td:first-child{min-width:6em}
+tr:nth-child(even){background:#f8fafb}
+table:has(img){table-layout:fixed}
+img{display:block;margin:0 auto;max-width:100%;height:auto;object-fit:contain}
+article img{cursor:zoom-in}
+figure{margin:1.3rem 0;text-align:center}
+figure .plate{display:block}
+figure img{width:100%;max-width:970px;max-height:79vh}
+figcaption{font-size:14px;color:var(--muted);line-height:1.6;margin:.5em 0 0}
+button{border:1px solid #bdd1d2;border-radius:5px;background:white;color:#0a5554;cursor:pointer;padding:7px 13px;font-size:14px}
+dialog{border:0;padding:0;max-width:96vw;max-height:96vh;overflow:auto;position:fixed}
+dialog::backdrop{background:#132d40d4}
+dialog button{position:sticky;top:8px;left:8px;float:left;z-index:2}
+dialog img{clear:left;width:min(1350px,91vw);max-width:none;height:auto;cursor:zoom-in;display:block;padding:14px 22px 28px}
+dialog img.large{width:max(1650px,130vw);cursor:zoom-out}
+#menu{display:none}
+@media screen{
+figure.uml .plate,dialog:has(img[src*=".svg"]){background-color:white;background-image:linear-gradient(to right,#ecedef 1px,transparent 1px),linear-gradient(to bottom,#ecedef 1px,transparent 1px);background-size:18px 18px}
+figure.uml .plate{border:1px solid var(--r);padding:14px}
+img[src*=".svg"]{mix-blend-mode:multiply}
+}
+@media screen and (max-width:850px){
+aside{transform:translateX(-105%);max-width:83vw;box-shadow:5px 0 14px #15344e24}
+body.open aside{transform:none}
+main{margin:0}
+article{padding:64px 5% 90px}
+#menu{display:block;position:fixed;right:10px;top:12px;z-index:4}
+body{font-size:15px}
+h2{font-size:25px}h3{font-size:22px}
+table{min-width:480px}th,td{padding:7px}
+}
+:root{
+ --paper:#101010;
+ --song:"SimSun","宋体","Songti SC","STSong","Noto Serif SC",serif;
+ --hei:"SimHei","黑体","Heiti SC","STHeiti","Noto Sans SC",sans-serif;
+ --kai:"KaiTi","楷体","Kaiti SC","STKaiti",var(--song);
+ --latin:"Times New Roman",var(--song);
+ --chapter:"Cambria","Times New Roman",var(--song);
+ --sub:"Calibri","Arial",var(--song);
+ --history:"Arial","DengXian","等线","PingFang SC",var(--hei);
+}
+article{font:18px/1.72 var(--latin);color:var(--paper);max-width:1010px}
+article :is(h1,h2,h3,h4,h5,h6){color:var(--paper);font-weight:700;line-height:1.42}
+h1{font:700 clamp(23px,2.65vw,34px)/1.4 var(--chapter);text-align:center;letter-spacing:0;margin:0 0 1.2em}
+h2{font-family:var(--chapter);font-size:26px;border:0;padding:0;margin:1.2em 0 .85em}
+h3{font-family:var(--sub);font-size:22px;margin:1.1em 0 .7em}
+h4,h5,h6{font-family:var(--sub);font-size:18px;border:0;padding:0;margin:1em 0 .6em}
+h5,h6{font-family:var(--latin)}
+h1+p,.byline{font-size:inherit;color:inherit}
+.byline{text-align:center;font-size:16px;text-indent:0}
+p{margin:.35em 0;text-align:justify;text-indent:2em}
+p.noindent,p.screen,figure p{ text-indent:0}
+p.history{font:700 23px/1.7 var(--kai);margin:.8em 0 .65em;text-indent:0}
+p.history strong{color:var(--paper)}
+[data-doc="req"] p.history{font:400 18px/1.72 var(--song)}
+[data-doc="req"] p.history strong{font-weight:400}
+[data-doc="detailed"] h1{font-family:var(--kai)}
+[data-doc="detailed"] h3{font-family:"Times New Roman",var(--kai)}
+:is([data-doc="detailed"],[data-doc="outline"]) :is(h4,h5,h6){font-family:var(--latin)}
+.sheet>p:has(>a[id]:only-child){line-height:0}
+p.lead{break-after:avoid}
+hr{border:0;border-top:1px solid #555}
+ol,ul{padding-left:3em}
+li p,li li p{margin:0;text-indent:0}
+pre,code{font:inherit;color:inherit}
+pre{font-size:.96em;line-height:1.43;padding:0 0 0 2em;margin:.5em 0;border:0;background:none;word-break:normal;overflow-wrap:anywhere}
+figure{break-inside:avoid}
+figcaption{font-family:var(--latin);font-size:16px;color:#202020}
+article table{font:16px/1.5 var(--latin);width:100%;min-width:0}
+article :is(th,td){padding:5px 8px;border:1px solid #555;color:#101010;text-align:left;vertical-align:top}
+article td:first-child{min-width:0}
+article th,article tr:nth-child(even){background:white}
+article .revision table{table-layout:fixed;font:15px/1.41 var(--history)}
+[data-doc="req"] .revision table{font:16px/1.36 var(--song)}
+article .revision :is(th,td){padding:2px 6px;word-break:normal;text-align:left}
+article .revision th{font:400 17px/1.7 var(--kai)}
+[data-doc="req"] .revision th{font:400 16px/1.36 var(--song)}
+.revision td.date{overflow-wrap:normal;white-space:normal}
+@media screen and (max-width:850px){
+ article{font-size:17px}article table{min-width:510px}article .revision table{min-width:680px}h2{font-size:22px}h3{font-size:20px}
+}
+@media print{
+ html,body{margin:0;padding:0;scroll-padding-top:0;background:white}
+ body{font:12pt/19.45pt var(--latin);color:#000}
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ aside,dialog,#menu,.flag,.screen,.source{display:none!important}
+ main,article{max-width:none;width:auto;padding:0;margin:0}
+ article{font:inherit;color:inherit;padding:0 6pt}
+ .sheet{display:flow-root;--figure-height:158mm}
+ .sheet+.sheet{break-before:page}
+ .sheet>:first-child,.sheet>:is(a[id],.screen):first-child+*{margin-top:0}
+ .sheet>:last-child{margin-bottom:0}
+ h1,h2,h3,h4,h5,h6,.history,figcaption,.flag{break-after:avoid}
+ article h1{font-size:18pt;line-height:30pt;text-align:center;margin:0 0 14pt}
+ [data-doc="outline"] article h1{display:none}
+ [data-doc="detailed"] article h1{font-size:16pt;line-height:29pt;margin-bottom:8pt}
+ article :is(h2,h3,h4,h5,h6){text-indent:0;border:0;color:#000}
+ article h2{font-size:16pt;line-height:29pt;margin:14pt 0 10pt}
+ article h3{font-size:14pt;line-height:28pt;margin:13pt 0 10pt}
+ article h4{font-size:12pt;line-height:24pt;margin:12pt 0 10pt}
+ article :is(h5,h6){font-size:12pt;line-height:19.45pt;margin:7pt 0 2pt}
+ article h6{text-indent:2em}
+ :is([data-doc="detailed"],[data-doc="outline"]) article h3{font-size:14pt;line-height:21pt;margin:2pt 0 0}
+ :is([data-doc="detailed"],[data-doc="outline"]) article h4{line-height:19.45pt;margin:4pt 0 0}
+ :is([data-doc="detailed"],[data-doc="outline"]) article :is(h5,h6){margin:3pt 0 0}
+ [data-doc="outline"] article h1+p.history{margin-top:0}
+ article p{font-size:12pt;line-height:19.45pt;margin:0;text-align:justify;widows:2;orphans:2}
+ article p.byline{font-size:11pt;line-height:18pt;text-align:center;margin-bottom:4pt}
+ article p.history{font-size:16pt;line-height:28pt;margin:0 0 18pt}
+ [data-doc="req"] article p.history{font-size:12pt;line-height:20pt;margin-bottom:11pt}
+ [data-doc="detailed"] article p.history{line-height:25pt;margin-bottom:11pt}
+ article ol,article ul{margin:0;padding:0 0 0 36pt}
+ article li{margin:0;line-height:19.45pt;orphans:2;widows:2}
+ article li::marker{font-family:var(--latin)}
+ article li :is(ol,ul){padding-left:23pt}
+ article :is(ol,ul) li :is(ol,ul){margin-top:0}
+ blockquote{margin:2pt 0 2pt 24pt;padding:0;background:none;border:0}
+ article pre{font-size:12pt;line-height:17.25pt;margin:0 0 0 24pt;padding:0;widows:2;orphans:2;white-space:pre-wrap;overflow-wrap:anywhere;break-inside:auto}
+ article pre,article code{font-family:var(--latin);color:#000}
+ article .table{overflow:visible;margin:6pt -5.4pt;width:calc(100% + 10.8pt)}
+ article .table.revision{margin-top:0;margin-bottom:19pt;break-inside:avoid}
+ [data-doc="req"] article .table.revision{margin-bottom:40pt}
+ [data-doc="detailed"] article .table.revision{margin-bottom:29pt}
+ article table{font:11pt/15.6pt var(--latin);min-width:0}
+ article :is(th,td){padding:1.45pt 4pt;border:.5pt solid #000;color:#000;white-space:normal}
+ article .revision table{font:11pt/15.6pt var(--history)}
+ article .revision :is(td,th){padding:0 4.8pt;vertical-align:top}
+ article .revision th{font:400 12pt/31.2pt var(--kai)}
+ article .revision td{font:inherit}
+ [data-doc="req"] article .revision :is(th,td){font:400 12pt/15.6pt var(--song)}
+ [data-doc="detailed"] article .revision th{font:400 12pt/17.6pt var(--kai);padding:4pt 4.8pt}
+ [data-doc="detailed"] article .revision td{padding:4pt 4.8pt;line-height:15pt}
+ [data-doc="detailed"] article .revision .date{line-height:12.6pt}
+ tr,img,figure{break-inside:avoid}
+ thead{display:table-header-group}
+ figure{margin:4pt 0;text-align:center}
+ figure img{display:block;width:100%;max-width:none;max-height:min(var(--custom-height,210mm),var(--figure-height,158mm));height:auto;object-fit:contain}
+ figure[style]{--figure-height:210mm}
+ figure.sidebyside{display:flex;align-items:center;justify-content:center;gap:2mm}
+ figure.sidebyside .plate{flex:1 1 0;min-width:0}
+ figcaption{font-size:10.5pt;line-height:15.6pt;margin-top:2pt;color:#000;break-after:auto}
+ a{color:#000!important}
+ .sheet.compact :is(h2,h3,h4,h5){margin-top:6pt;margin-bottom:2pt}
+ .sheet.compact :is(h2,h3,h4,h5):first-child{margin-top:0}
+ .sheet.compact .table:not(.revision){margin-top:3pt;margin-bottom:3pt}
+}
+</style></head>
+<body data-doc="outline"><button id="menu" aria-controls="sidebar" aria-expanded="false">目录</button>
+<aside id="sidebar"><header><a href="#">World Builder</a><small>概要设计规约</small>
+<input type="search" placeholder="筛选目录或用例号" aria-label="筛选目录"></header><nav><a class="l2" href="#wbh1">1 引言</a><a class="l3" href="#wbh2">1.1 概要设计依据</a><a class="l3" href="#wbh3">1.2 参考资料</a><a class="l3" href="#wbh4">1.3 假定和约束</a><a class="l2" href="#wbh5">2 概要设计</a><a class="l3" href="#wbh6">2.1 系统体系架构设计</a><a class="l3" href="#wbh7">2.2 软件体系结构设计</a><a class="l4" href="#wbh8">2.2.1 工作台与项目子系统（S1）</a><a class="l4" href="#wbh9">2.2.2 知识与技能子系统（S2）</a><a class="l4" href="#wbh10">2.2.3 智能创作子系统（S3）</a><a class="l4" href="#wbh11">2.2.4 建模与交付子系统（S4）</a><a class="l4" href="#wbh12">2.2.5 共享领域模型</a><a class="l3" href="#wbh13">2.3 接口设计</a><a class="l4" href="#wbh14">2.3.1 前后端接口</a><a class="l5" href="#wbh15">2.3.1.1 配置与项目（UC01、UC02）</a><a class="l5" href="#wbh16">2.3.1.2 选择与决定（UC03、UC04）</a><a class="l5" href="#wbh17">2.3.1.3 资料与技能（UC05、UC06）</a><a class="l5" href="#wbh18">2.3.1.4 场景生成和修改（UC07、UC08）</a><a class="l5" href="#wbh19">2.3.1.5 资产与交付（UC09、UC10）</a><a class="l4" href="#wbh20">2.3.2 子系统间调用</a><a class="l5" href="#wbh21">2.3.2.1 工作台向智能创作提交任务</a><a class="l5" href="#wbh22">2.3.2.2 智能创作向知识与技能查询</a><a class="l5" href="#wbh23">2.3.2.3 工作台向知识与技能维护资料</a><a class="l5" href="#wbh24">2.3.2.4 智能创作向建模与交付请求资产</a><a class="l5" href="#wbh25">2.3.2.5 工作台向建模与交付请求发布</a><a class="l4" href="#wbh26">2.3.3 子系统内部调用</a><a class="l5" href="#wbh27">2.3.3.1 项目控制与显示</a><a class="l5" href="#wbh28">2.3.3.2 资料检索与规则判断</a><a class="l5" href="#wbh29">2.3.3.3 角色调度与技能验证</a><a class="l5" href="#wbh30">2.3.3.4 资产制作与测量</a><a class="l5" href="#wbh31">2.3.3.5 共享领域内部计算</a><a class="l3" href="#wbh32">2.4 界面设计</a><a class="l4" href="#wbh33">2.4.1 导航和总体结构</a><a class="l4" href="#wbh34">2.4.2 功能模块页面设计</a><a class="l5" href="#wbh35">2.4.2.1 配置与检测</a><a class="l5" href="#wbh36">2.4.2.2 生成与任务进度</a><a class="l5" href="#wbh37">2.4.2.3 预览与单对象编辑</a><a class="l5" href="#wbh38">2.4.2.4 知识库与技能</a><a class="l5" href="#wbh39">2.4.2.5 资产与静态交付</a><a class="l4" href="#wbh40">2.4.3 操作细节和弹窗设计</a><a class="l3" href="#wbh41">2.5 外部接口设计</a><a class="l4" href="#wbh42">2.5.1 模型服务接口（IF01）</a><a class="l4" href="#wbh43">2.5.2 本地资料与公开检索接口（IF02）</a><a class="l4" href="#wbh44">2.5.3 本地建模接口（IF03）</a><a class="l4" href="#wbh45">2.5.4 Unity 静态交付接口（IF04）</a><a class="l4" href="#wbh46">2.5.5 独立预览接口（IF05）</a><a class="l3" href="#wbh47">2.6 数据库设计</a><a class="l4" href="#wbh48">2.6.1 数据库逻辑设计</a><a class="l4" href="#wbh49">2.6.2 数据库实体设计</a><a class="l5" href="#wbh50">2.6.2.1 项目与场景实体</a><a class="l5" href="#wbh51">2.6.2.2 对象与关系实体</a><a class="l5" href="#wbh52">2.6.2.3 资源、材质与配方实体</a><a class="l5" href="#wbh53">2.6.2.4 来源和技能实体</a><a class="l5" href="#wbh54">2.6.2.5 项目库登记实体</a><a class="l4" href="#wbh55">2.6.3 数据库关系设计</a><a class="l5" href="#wbh56">2.6.3.1 项目、场景与对象</a><a class="l5" href="#wbh57">2.6.3.2 对象、关系与材质</a><a class="l5" href="#wbh58">2.6.3.3 技能、配方与资产</a><a class="l4" href="#wbh59">2.6.4 数据库表设计</a><a class="l5" href="#wbh60">2.6.4.1 项目入口表（scene.wir.json）</a><a class="l5" href="#wbh61">2.6.4.2 场景表（Scene）</a><a class="l5" href="#wbh62">2.6.4.3 对象表（SceneObject）</a><a class="l5" href="#wbh63">2.6.4.4 关系表（Relation）</a><a class="l5" href="#wbh64">2.6.4.5 约束表（Constraint）</a><a class="l5" href="#wbh65">2.6.4.6 风格与材质表（Style、Material）</a><a class="l5" href="#wbh66">2.6.4.7 配方表（Recipe）</a><a class="l5" href="#wbh67">2.6.4.8 资源表（Asset）</a><a class="l5" href="#wbh68">2.6.4.9 来源片段表（Fragment）</a><a class="l5" href="#wbh69">2.6.4.10 技能版本表（StyleSkill）</a><a class="l5" href="#wbh70">2.6.4.11 试做证明表（Proof）</a><a class="l5" href="#wbh71">2.6.4.12 命名资产登记表（AssetLibrary）</a><a class="l5" href="#wbh72">2.6.4.13 规则引用表（Citation）</a><a class="l5" href="#wbh73">2.6.4.14 片段检索索引表（Index）</a><a class="l3" href="#wbh74">2.7 系统出错处理设计</a><a class="l4" href="#wbh75">2.7.1 出错信息</a><a class="l4" href="#wbh76">2.7.2 补救措施</a><a class="l4" href="#wbh77">2.7.3 系统维护设计</a></nav></aside>
+<main><article><section class="sheet"><h1>World Builder 概要设计规约</h1>
+<p class="history"><strong>修订历史:</strong></p>
+<div class="table revision" data-cols="9"><table>
+<thead>
+<tr>
+<th>修改或初始编写日期</th>
+<th>SEPG</th>
+<th>版本</th>
+<th>说明</th>
+<th>作者</th>
+<th>评审时间</th>
+<th>评审参与人员</th>
+<th>评审后修改批准日期</th>
+<th>确认签字人员</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="date">2026-<wbr>12-18</td>
+<td>—</td>
+<td>C1</td>
+<td>划分四个子系统</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-19</td>
+<td>—</td>
+<td>C2</td>
+<td>补充递归与预览接口</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="wbh1">1 引言</h2>
+<h3 id="wbh2">1.1 概要设计依据</h3>
+<p>依据需求分析中的参与者、用例、分析类与状态转换，划分软件职责，确定调用方向、数据所有者和可观察的失败结果。以研究室的生成、单灯修改与静态交付为贯穿实例。算法、内部数据结构及测试步骤见详细设计。</p>
+<h3 id="wbh3">1.2 参考资料</h3>
+<ol>
+<li><a href="../requirement_spec.html">需求规约</a>第 4 至 7 章规定外部接口、十项用例和质量要求。</li>
+<li><a href="../requirement_analysis_spec.html">需求分析规约</a>规定对象关系、交互顺序和验收条件。</li>
+<li><a href="README.md">工程专题</a>规定协作、世界表示、交付、模型配置与预览协议。<a href="../tool_list.md">工具清单</a>给出构建和测试环境。</li>
+</ol>
+<h3 id="wbh4">1.3 假定和约束</h3>
+<p>单人使用 Windows 11 桌面工作台，项目位于可原子替换文件的本地目录。每个项目只维护一个正式值，同一时间最多执行一项创作或等待一份候选的决定。用户决定后才可替换正式场景。</p>
+<p>课程版处理单室或单栋小场景。模型连接和网页检索分别授权。可在断网时打开资源完整的正式项目并导出。Unity 仅用于独立验收。</p>
+</section><section class="sheet"><h2 id="wbh5">2 概要设计</h2>
+<h3 id="wbh6">2.1 系统体系架构设计</h3>
+<p>桌面前端负责收集意图和呈现状态。本地后端负责规则判断、任务执行和持久化。两者在同一应用中通过受限的方法调用交换值，无需部署应用服务器或云端数据库。</p>
+<figure class="uml" style="--custom-height:125mm"><a class="plate" href="../image/analysis/SYS.svg"><img src="../image/analysis/SYS.svg" alt="图 SYS　系统体系架构与外部依赖" width="727" height="468" loading="lazy"></a><figcaption>图 SYS　系统体系架构与外部依赖<span class="source">　<a href="../image/analysis/plantuml/SYS.puml">图源</a></span></figcaption></figure>
+<p>工作台将耗时的检索、推理、构建和文件校验交给后台任务，界面线程按请求编号接收进度与终态。模型只提出动作，建模进程只接收核准的构件参数。图形模块使用只读投影，无法访问项目目录。</p>
+<p>发出外部请求前统一核对能力、数据外发范围与额度。回执记录调用身份、版本、耗时、诊断和可得用量。模型凭据由操作系统管理，日志与项目目录均不包含密钥。</p>
+</section><section class="sheet"><h3 id="wbh7">2.2 软件体系结构设计</h3>
+<p>划分依据是哪些状态必须一起改变。项目接受与文件提交集中在 S1，技能版本与来源集中在 S2，任务调度与责任归属集中在 S3，几何制作与静态转换集中在 S4。WIR 是各方共同使用的领域模型。</p>
+<figure class="uml" style="--custom-height:120mm"><a class="plate" href="../image/analysis/PK.svg"><img src="../image/analysis/PK.svg" alt="图 PK　四个子系统的依赖方向" width="677" height="520" loading="lazy"></a><figcaption>图 PK　四个子系统的依赖方向<span class="source">　<a href="../image/analysis/plantuml/PK.puml">图源</a></span></figcaption></figure>
+<p><strong>依赖原则。</strong> 图中箭头指向被调用方。结果沿原调用返回，提供方无需持有上层控制对象。S2 不启动建模，S4 不查找技能，二者经 S3 交换已绑定的构件规格和测量证据。</p>
+<p><strong>替换原则。</strong> 模型响应、网页正文、Blender 产物和绘制事件先在各自适配器内转换为约定的数据。更换渲染器时仅复测显示合同。场景格式变动时则须同时检查装配、读取、预览和导出。</p>
+</section><section class="sheet"><h4 id="wbh8">2.2.1 工作台与项目子系统（S1）</h4>
+<p>Workbench 处理选择、任务发起和用户决定。Project 保持正式值与候选的排他关系，Candidate 记录基准与拟议结果，ProjectFile 封装文件校验和提交。PreviewAdapter 负责编号映射，PreviewPort 将图形模块的实现隔离在显示接口之后。</p>
+<h4 id="wbh9">2.2.2 知识与技能子系统（S2）</h4>
+<p>KnowledgeBase 管理原文、分段和检索索引，WebSearch 负责获准的公开查询。SkillLibrary 维护可用版本及其试做凭证，StyleSkill 将声明式规则绑定为可执行的构件规格。撤除资料改变其可检索性，不改写已接受的几何。</p>
+<h4 id="wbh10">2.2.3 智能创作子系统（S3）</h4>
+<p>CreationFlow 实行确定性调度。Agent 表示一个有局部上下文的角色实例，所有实例共用单一 ModelClient。SkillStudy 组织查库、学习和试做，通过后将证据交回 S2。UC06 的登记结果属于 S2，跨系统控制属于 S3。</p>
+<h4 id="wbh11">2.2.4 建模与交付子系统（S4）</h4>
+<p>AssetLibrary 管理已有资产、暂存与登记。BlenderBuilder 处理需要精细几何的受信工具。GlbExporter 读取给定正式场景，验证导出文件，不依赖建模进程、模型服务或显示状态。</p>
+<h4 id="wbh12">2.2.5 共享领域模型</h4>
+<p>Scene 管理层级、关系和约束，SceneObject 表示可独立操作的实例，Asset 表示可共享的内容。SceneCheck 对同一组数据执行一致的判定。领域对象不持有界面、网络连接或文件句柄。</p>
+</section><section class="sheet"><h3 id="wbh13">2.3 接口设计</h3>
+<h4 id="wbh14">2.3.1 前后端接口</h4>
+<p>前端只发送界面操作所需的值。下文给出本地入口和实际处理方法。后台从当前会话补入项目、版本和摘要，按请求编号发送阶段通知。完成时仅接收与活动操作相符的结果。下列数据均为设计示例。</p>
+<div class="table" data-cols="2"><table>
+<thead>
+<tr>
+<th>值类型</th>
+<th>关键字段与用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Request</td>
+<td>requestId、intent、base、targetId。整场请求无目标编号。</td>
+</tr>
+<tr>
+<td>base</td>
+<td>projectId、revision、contentHash。绑定发起时的正式内容。</td>
+</tr>
+<tr>
+<td>Status</td>
+<td>是否成功、阶段、提示及可用的恢复操作。</td>
+</tr>
+<tr>
+<td>失败诊断</td>
+<td>code、message、对象或字段、可否重试。保留原方法的失败位置。</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh15">2.3.1.1 配置与项目（UC01、UC02）</h5>
+<p>模型、凭据引用和 Blender 路径存于本机，网页检索许可随项目保存。连接检测与构件试做分别显示结果。</p>
+<p class="lead"><strong>调用与返回</strong></p>
+<p><strong>（1）</strong> <code>ModelClient.probe()</code> → <code>Status</code></p>
+<p>读取当前模型和凭据引用，要求对合成对象给出只读动作。返回连通与结构检测状态。鉴权失败需更换凭据，回复缺少动作名时禁用创作。</p>
+<p><strong>（2）</strong> <code>ProjectFile.open(path)</code> → <code>Project</code></p>
+<p>输入用户选择的项目目录，返回已校验项目及其修订号。新建时先以空基准调用 commit 创建版本 0，再打开。目录非空且存在同名入口时禁止覆盖。缺件则保留原工作区。</p>
+<p>新建与打开共用读取校验。下列示例展示空项目的返回摘要。浏览功能不依赖模型检测结果。</p>
+<pre><code class="language-json">{
+  &quot;projectId&quot;: &quot;lab&quot;, &quot;revision&quot;: 0,
+  &quot;commitId&quot;: null, &quot;scene&quot;: null, &quot;assets&quot;: []
+}
+</code></pre>
+</section><section class="sheet"><h5 id="wbh16">2.3.1.2 选择与决定（UC03、UC04）</h5>
+<p>从对象树选择时使用对象编号。画面拾取经第 2.5.5 节校验后进入同一入口。</p>
+<p><strong>（1）</strong> <code>Workbench.select(id)</code> → <code>Selection</code></p>
+<p>输入 lamp_01，按当前视图返回对象编号、显示名和属性。空白选择解除高亮。对象名重合时不据名称猜测目标。</p>
+<p><strong>（2）</strong> <code>Candidate.diff(base)</code> → <code>ChangeSet</code></p>
+<p>输入版本 1 的正式基准，返回新增、删除、改变的对象及前后值。例中仅第一盏灯的中心线半径由 0.30 m 改为 0.40 m，引用由 H30 改为 H40。基准不同则停止比较。</p>
+<p><strong>（3）</strong> <code>Project.accept(id,base)</code> → <code>Receipt</code></p>
+<p>输入候选 c1 与基准，返回项目、提交标识、修订号和新内容摘要。成功时版本由 1 变为 2。若磁盘已前移，保留已保存内容并提示重开。</p>
+<p><strong>（4）</strong> <code>Project.reject(id)</code> → <code>Status</code></p>
+<p>传入 c1，返回释放状态。正式修订保持为 1，保留两份视图共享的资源。未知编号不得释放当前候选。</p>
+<p>接受与放弃是互斥操作。界面在提交过程中禁止重复操作，后端仍核对提交标识。切换比较视图不触发上述两项决定。用户选择保存后若响应中断，工作台先读取正式头再更新按钮状态。</p>
+<p>下例是接受成功后的回执摘要。保存完成后，重复请求可以依据提交编号返回相同结果。若提交号不同且基准已过期，操作以 STALE_BASE 结束。</p>
+<pre><code class="language-json">{
+  &quot;projectId&quot;: &quot;lab&quot;, &quot;candidateId&quot;: &quot;c1&quot;,
+  &quot;commitId&quot;: &quot;commit_02&quot;, &quot;revision&quot;: 2,
+  &quot;contentHash&quot;: &quot;B2&quot;
+}
+</code></pre>
+<p>B2 代表新正式值的完整摘要。若用户选择放弃，同一候选的后续接受操作必须失败。</p>
+</section><section class="sheet"><h5 id="wbh17">2.3.1.3 资料与技能（UC05、UC06）</h5>
+<p>资料面板只提交用户选择的文件、特征或版本编号。验证结果按技能版本和参数组合展示。</p>
+<p><strong>（1）</strong> <code>KnowledgeBase.importText(file)</code> → <code>SourceRef</code></p>
+<p>输入 UTF-8 文本或 Markdown 文件。返回来源编号、内容版本和段落定位。相同内容复用原记录，解码失败指出文件。</p>
+<p><strong>（2）</strong> <code>KnowledgeBase.retrieve(query,policy)</code> → <code>EvidenceSet</code></p>
+<p>输入黄铜环灯、肋条结构及当前外发策略。返回命中片段、出处和缺失特征。无命中时返回空集合，授权不足时说明未查询的来源。</p>
+<p><strong>（3）</strong> <code>KnowledgeBase.remove(id)</code> → <code>Status</code></p>
+<p>输入来源编号，返回停用状态和受影响的引用。原文不可用时已有规则保留可用性标记。</p>
+<p><strong>（4）</strong> <code>SkillStudy.acquire(spec,quota)</code> → <code>SkillRef</code></p>
+<p>输入工具、材料、参数和共享额度。已验证的组合返回 brass_ring@1。新组合需补验，证据不足返回缺口，试做失败不登记。</p>
+<p><strong>（5）</strong> <code>SkillLibrary.disable(ref)</code> → <code>Status</code></p>
+<p>按技能编号和版本停止后续匹配。失效版本给出当前状态，历史对象仍可访问其固定资源。</p>
+<p>独立学习由工作台发起。创作过程中遇到的技能缺口复用所属请求和剩余额度，不能通过重新打开面板获得额外搜索机会。</p>
+<p>例如，本地资料只能说明吊灯由黄铜制作，不能证实附属肋条的构造。禁用网页检索时保留已命中内容并列出缺口。</p>
+<pre><code class="language-json">{
+  &quot;fragments&quot;: [
+    {&quot;sourceId&quot;: &quot;local_01&quot;, &quot;version&quot;: &quot;v1&quot;,
+     &quot;position&quot;: &quot;3&quot;, &quot;excerpt&quot;: &quot;灯环采用黄铜管&quot;}
+  ],
+  &quot;missing&quot;: [&quot;附属肋条构造&quot;], &quot;webPagesRead&quot;: 0
+}
+</code></pre>
+</section><section class="sheet"><h5 id="wbh18">2.3.1.4 场景生成和修改（UC07、UC08）</h5>
+<p>生成意图含文字描述与已确认的要求。单对象意图还须包含正式对象编号。</p>
+<p><strong>（1）</strong> <code>Workbench.submit(intent)</code> → <code>Request</code></p>
+<p>正式视图下输入“将第一盏灯的中心线半径改为 0.40 m”。工作台绑定 lamp_01 与基准，立即返回请求编号供跟踪。存在活动请求或待决定候选时拒绝新创作。</p>
+<p><strong>（2）</strong> <code>CreationFlow.cancel(id)</code> → <code>Status</code></p>
+<p>传入活动请求编号，返回停派状态。已经发出的外部请求仍计入用量，旧回执不能生成候选。</p>
+<h5 id="wbh19">2.3.1.5 资产与交付（UC09、UC10）</h5>
+<p>资产面板按用途、尺寸和摘要区分已有内容。导出面板只读正式基准。</p>
+<p><strong>（1）</strong> <code>AssetLibrary.create(spec)</code> → <code>AssetRef</code></p>
+<p>输入配方或提取自正式对象的规格。返回已有引用或受控暂存引用，例如 H30。工具不可用时保留已有资源。</p>
+<p><strong>（2）</strong> <code>AssetLibrary.register(ref)</code> → <code>Status</code></p>
+<p>传入用户确认的资产引用。返回登记状态，重复摘要复用既有内容。未经校验的样件不可登记。</p>
+<p><strong>（3）</strong> <code>GlbExporter.write(scene,path)</code> → <code>FileRef</code></p>
+<p>输入正式场景和输出位置，返回临时文件引用。通过读回且同名替换已获确认后，界面才显示最终路径。输出与源目录冲突则拒绝写入。</p>
+<p>以下为导出完成后面板显示的结果摘要。文件读回通过时，Unity 验证状态仍保持未测。</p>
+<pre><code class="language-json">{
+  &quot;sourceRevision&quot;: 2, &quot;file&quot;: &quot;lab.glb&quot;,
+  &quot;readBack&quot;: &quot;passed&quot;, &quot;missingNodes&quot;: [],
+  &quot;unityImport&quot;: &quot;untested&quot;
+}
+</code></pre>
+</section><section class="sheet"><h4 id="wbh20">2.3.2 子系统间调用</h4>
+<h5 id="wbh21">2.3.2.1 工作台向智能创作提交任务</h5>
+<p>S1 固定输入后向 S3 发起一次创作。双方用不可变值传递请求，S3 不持有 Project 的写入入口。</p>
+<p><strong>（1）</strong> <code>CreationFlow.start(intent,base)</code> → <code>SceneResult</code></p>
+<p>传入已确认意图及正式基准，返回拟议场景、实际差异、检查、证据与资源引用。无实质变化只提示原值。必需项缺证、越界或取消均不返回可接受结果。</p>
+<p><strong>（2）</strong> <code>Project.offer(result)</code> → <code>Candidate</code></p>
+<p>由 S1 接收通过核验的 SceneResult，复核请求身份及基准，绑定唯一候选。结果过期或已有候选时拒收。</p>
+<p>例如，工作台将本次修改约束为一盏灯。内容摘要及资源摘要在示例中使用缩写。下列输入与结果分别表示方法参数和返回值的主要字段。</p>
+<pre><code class="language-json">{
+  &quot;intent&quot;: {&quot;targetId&quot;: &quot;lamp_01&quot;, &quot;ring_radius_m&quot;: 0.40},
+  &quot;base&quot;: {&quot;projectId&quot;: &quot;lab&quot;, &quot;revision&quot;: 1, &quot;contentHash&quot;: &quot;B1&quot;}
+}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;requestId&quot;: &quot;run_lab_02&quot;, &quot;scene&quot;: &quot;draft_02&quot;,
+  &quot;changedIds&quot;: [&quot;lamp_01&quot;], &quot;assetRefs&quot;: [&quot;H40&quot;],
+  &quot;checks&quot;: [{&quot;id&quot;: &quot;route&quot;, &quot;minimumM&quot;: 2.50, &quot;measuredM&quot;: 3.20}],
+  &quot;evidenceRefs&quot;: [&quot;trial_40&quot;, &quot;mesh_40&quot;]
+}
+</code></pre>
+<p>结果中的场景引用限于当前请求，S1 解析后绑定候选。更换基准必须重新核对全部保留项，不能仅替换版本号。</p>
+</section><section class="sheet"><h5 id="wbh22">2.3.2.2 智能创作向知识与技能查询</h5>
+<p>S3 先检查已知技能及验证范围。S2 处理匹配、检索和持久化，试做过程留在 S3 组织。</p>
+<p><strong>（1）</strong> <code>SkillLibrary.match(spec)</code> → <code>SkillRef?</code></p>
+<p>按对象类型、工具版本、材料与参数组合匹配。命中返回技能版本。规则适用而缺少该组合的证明时，须转交补验。</p>
+<p><strong>（2）</strong> <code>KnowledgeBase.retrieve(query,policy)</code> → <code>EvidenceSet</code></p>
+<p>查询需补充的构造特征，策略包含可用来源、网页许可与剩余页数。引用须能回查正文。资料矛盾时分别列明，不能按命中数裁决。</p>
+<p><strong>（3）</strong> <code>StyleSkill.bind(params)</code> → <code>BuildSpec</code></p>
+<p>核对适用域和参数类型，将 0.40 m 环半径、0.04 m 管半径、1.80 m 下垂量和 6 根肋条绑定到 hanging_ring 1.0。工具缺失或参数越界则返回原因。</p>
+<p><strong>（4）</strong> <code>SkillLibrary.register(skill,proof)</code> → <code>SkillRef</code></p>
+<p>接收规则、引用与通过记录。返回版本引用。相同规则的新组合追加独立证明，不覆盖旧证明。规则改变才建立新版本。</p>
+<h5 id="wbh23">2.3.2.3 工作台向知识与技能维护资料</h5>
+<p>S1 使用第 2.3.1.3 节的导入、撤除和停用接口。用户可直接查看规则和引用，但登记只能由验证流程完成。维护发生在检索之后、登记之前时，登记方须再次确认来源版本与授权。</p>
+<p>以首次复用技能为例，命中规则后先核对工具环境，再核对参数。两次匹配的处理如下。</p>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>技能</th>
+<th>输入组合</th>
+<th>返回与后续操作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>brass_ring@1</td>
+<td>半径 0.30 m，工具 1.0，其他参数一致</td>
+<td>取得既有证明。几何一致时直接复用 H30。</td>
+</tr>
+<tr>
+<td>brass_ring@1</td>
+<td>半径 0.40 m，工具 1.0，其他参数一致</td>
+<td>首次使用时缺少证明，补验后登记 trial_40。</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sheet"><h5 id="wbh24">2.3.2.4 智能创作向建模与交付请求资产</h5>
+<p>构建参数由本地程序核准。试做、场景暂存与正式资产登记使用独立的生命周期。</p>
+<p><strong>（1）</strong> <code>AssetLibrary.create(spec)</code> → <code>AssetRef</code></p>
+<p>S3 交付 BuildSpec，含工具版本、绑定参数、枢轴、材质和任务标识。S4 优先复用，或在指定暂存区构建并返回 AssetRef。尺寸不符合约定则保留诊断。</p>
+<p><strong>（2）</strong> <code>AssetLibrary.resolve(ref)</code> → <code>Asset</code></p>
+<p>按摘要取得对象引用的实际几何、局部范围和材质。S3 用于范围核对，S1 用于准备快照和提交。字节损坏时返回引用及受影响对象。</p>
+<h5 id="wbh25">2.3.2.5 工作台向建模与交付请求发布</h5>
+<p>S1 在独立登记或接受场景时核对内容身份。资源先固化并验证，场景引用随正式入口替换生效。后续目录登记失败时可由清单复核，不能把写入中途遗留的文件当作资产。</p>
+<p>静态交付先调用第 2.3.1.5 节的写入方法，再独立读回。</p>
+<p><strong>（1）</strong> <code>GlbExporter.verify(file,scene)</code> → <code>Verdict</code></p>
+<p>以临时文件和同一源场景为输入，返回节点、层级、材质、方向及尺寸的逐项判定。例如读回两盏灯而正式值含三盏时，列明缺失编号并停止发布。</p>
+<p>候选存在期间可交付原正式场景。交付记录固定源修订号与内容摘要，后续接受候选不会改变已生成的文件。</p>
+<p>例如，操作员在查看候选 c1 时导出正式版本 1。资产解析按正式对象的引用执行，忽略当前视图的网格缓存。</p>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>对象</th>
+<th>正式引用</th>
+<th>候选引用</th>
+<th>交付引用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>lamp_01</td>
+<td>H30</td>
+<td>H40</td>
+<td>H30</td>
+</tr>
+<tr>
+<td>lamp_02</td>
+<td>H30</td>
+<td>H30</td>
+<td>H30</td>
+</tr>
+<tr>
+<td>lamp_03</td>
+<td>H30</td>
+<td>H30</td>
+<td>H30</td>
+</tr>
+</tbody>
+</table></div>
+<p>读回时应能按编号分辨三个实例，不能因几何相同而将三盏灯合并成一个对象。</p>
+</section><section class="sheet"><h4 id="wbh26">2.3.3 子系统内部调用</h4>
+<p>下表按调用责任列出方法。参数为本地值或只读引用，问号表示允许返回空值。失败时保留输入身份及相应诊断。</p>
+<h5 id="wbh27">2.3.3.1 项目控制与显示</h5>
+<p>Project 以候选身份核对为前提调用文件访问方法。Workbench 在提交成功或放弃后更新视图，显示过程不占用项目写入锁。</p>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>接收者</th>
+<th>操作与返回类型</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ProjectFile</td>
+<td>commit(base,draft) → Receipt</td>
+<td>固化资源后比对基准，原子替换正式值</td>
+</tr>
+<tr>
+<td>Candidate</td>
+<td>matches(context) → Bool</td>
+<td>确认项目、基准及候选身份</td>
+</tr>
+<tr>
+<td>PreviewAdapter</td>
+<td>project(scene,assets) → PreviewSnapshot</td>
+<td>展平变换并去重资源</td>
+</tr>
+<tr>
+<td>PreviewAdapter</td>
+<td>handle(event) → Selection?</td>
+<td>屏蔽过期回执，转交合法选择或诊断</td>
+</tr>
+<tr>
+<td>PreviewPort</td>
+<td>show(snapshot) → Status</td>
+<td>呈现完整快照</td>
+</tr>
+<tr>
+<td>PreviewPort</td>
+<td>highlight(snapshotId,id) → Status</td>
+<td>更新选择显示</td>
+</tr>
+<tr>
+<td>PreviewPort</td>
+<td>dispose() → Void</td>
+<td>释放本次呈现的资源</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh28">2.3.3.2 资料检索与规则判断</h5>
+<p>KnowledgeBase 将公开关键词交给 WebSearch。SkillLibrary 使用 StyleSkill 校验可用性。无候选链接与链接无正文是两种不同的失败原因。</p>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>接收者</th>
+<th>操作与返回类型</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WebSearch</td>
+<td>search(terms) → Link[]</td>
+<td>提交脱敏公开关键词</td>
+</tr>
+<tr>
+<td>WebSearch</td>
+<td>read(link) → Fragment[]</td>
+<td>提取正文、标题、网址和获取时间</td>
+</tr>
+<tr>
+<td>StyleSkill</td>
+<td>appliesTo(spec) → Bool</td>
+<td>检查启用状态、版本和适用域</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sheet"><h5 id="wbh29">2.3.3.3 角色调度与技能验证</h5>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>接收者</th>
+<th>操作与返回类型</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CreationFlow</td>
+<td>delegate(brief) → TaskId</td>
+<td>校验范围、深度与实例数</td>
+</tr>
+<tr>
+<td>CreationFlow</td>
+<td>merge(receipts) → ChangeSet</td>
+<td>按稳定顺序验收局部结果</td>
+</tr>
+<tr>
+<td>SkillStudy</td>
+<td>verify(sample) → Proof</td>
+<td>对照引用、参数和实测数据</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>propose(context) → Proposal</td>
+<td>在允许的动作中给出建议</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>summarize(result) → Summary</td>
+<td>提交摘要、证据和待处理事项</td>
+</tr>
+<tr>
+<td>ModelClient</td>
+<td>request(payload) → Reply</td>
+<td>发送最小上下文并校验返回字段</td>
+</tr>
+</tbody>
+</table></div>
+<p>A 明确目标。B 提供地形或地面，C 归纳内容与风格，D 固定布局，E 负责设计与构建，F 以要求、实测及来源核对整场。已有条件可复用。角色只能向调度程序提交建议。</p>
+<p>E 根任务深度为 0，最大深度为 2。研究室下的灯组与书架可并行，灯组再将单灯委派给下一层。子任务的写入范围必须严格缩小。父任务等待时释放执行槽并保留责任范围。全树同一深度并行不超过 2 个，含根及独立试做实例累计不超过 8 个。</p>
+<p>回执附任务书版本、布局、读写对象、查询区域与实测证据。调度程序按任务编号逐层合并，复查先前为空的区域及共享依赖。兄弟任务争用同一位置时退回共同上级。仅修改单灯时不允许移动宿主或扩大写入范围。</p>
+<p>SkillStudy 协调 C 研究、E 隔离试做和 F 复核。一次请求至多新增一种技能，试样和场景分别至多修正一次。修正须保留原判据、失败实测、改动参数与复测结果。</p>
+</section><section class="sheet"><h5 id="wbh30">2.3.3.4 资产制作与测量</h5>
+<p>AssetLibrary 先查可复用内容。基础构件在本地生成，精细构件由 BlenderBuilder 处理。工具输出通过结构和实测检查方可交回。</p>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>接收者</th>
+<th>操作与返回类型</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BlenderBuilder</td>
+<td>build(spec) → MeshResult</td>
+<td>在隔离目录执行指定工具</td>
+</tr>
+<tr>
+<td>BlenderBuilder</td>
+<td>measure(mesh) → Metrics</td>
+<td>核对包围范围、材质槽和几何有效性</td>
+</tr>
+</tbody>
+</table></div>
+<p>例如，铜管截面半径为 0.04 m，灯环中心线半径为 0.40 m，外径应为 0.88 m。实测范围还须包含肋条和吊索。工具成功退出无法证明构件装入房间后满足通道净高。</p>
+<h5 id="wbh31">2.3.3.5 共享领域内部计算</h5>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>接收者</th>
+<th>操作与返回类型</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scene</td>
+<td>world(id) → Matrix4</td>
+<td>沿父链合成世界变换</td>
+</tr>
+<tr>
+<td>Scene</td>
+<td>resolveStyle(id) → Style</td>
+<td>合并继承项及局部覆盖</td>
+</tr>
+<tr>
+<td>SceneObject</td>
+<td>localMatrix() → Matrix4</td>
+<td>计算局部变换</td>
+</tr>
+<tr>
+<td>SceneObject</td>
+<td>bounds() → Box</td>
+<td>读取局部几何界限</td>
+</tr>
+<tr>
+<td>Asset</td>
+<td>verify() → Bool</td>
+<td>复核内容、索引、几何和材质引用</td>
+</tr>
+<tr>
+<td>SceneCheck</td>
+<td>validate(scene) → Report</td>
+<td>检查完整性、数量、碰撞和净高</td>
+</tr>
+<tr>
+<td>SceneCheck</td>
+<td>compare(base,draft) → ChangeSet</td>
+<td>核对未授权变化和依赖影响</td>
+</tr>
+</tbody>
+</table></div>
+<p>计算世界位置时先从父链得到有序的局部变换。挂接关系用于复核锚点，不能再次施加位移。比较时同时检查解析后的材质、几何和世界矩阵，避免通过修改父级或共享资源影响未选对象。</p>
+</section><section class="sheet"><h3 id="wbh32">2.4 界面设计</h3>
+<h4 id="wbh33">2.4.1 导航和总体结构</h4>
+<p>项目主页显示当前目录、正式版本和可用操作。场景工作区按对象树、三维视口、属性面板排列。配置、知识、资产及导出入口保留当前项目上下文。未打开项目时仅启用配置、新建和打开。</p>
+<figure class="uml" style="--custom-height:50mm"><a class="plate" href="../image/analysis/UI01.svg"><img src="../image/analysis/UI01.svg" alt="图 UI01　项目主页与导航线框图" width="481" height="105" loading="lazy"></a><figcaption>图 UI01　项目主页与导航线框图<span class="source">　<a href="../image/analysis/plantuml/UI01.puml">图源</a></span></figcaption></figure>
+<p>创建项目后可直接填写描述。打开已有项目时先校验入口和资源，再切换工作区。存在未决定的候选时先留在当前项目，用户完成接受或放弃后方可切换。</p>
+<h4 id="wbh34">2.4.2 功能模块页面设计</h4>
+<h5 id="wbh35">2.4.2.1 配置与检测</h5>
+<figure class="uml" style="--custom-height:50mm"><a class="plate" href="../image/analysis/UI02.svg"><img src="../image/analysis/UI02.svg" alt="图 UI02　配置与连接检测线框图" width="444" height="157" loading="lazy"></a><figcaption>图 UI02　配置与连接检测线框图<span class="source">　<a href="../image/analysis/plantuml/UI02.puml">图源</a></span></figcaption></figure>
+<p>密钥输入采用掩码，凭据保存结果与连接测试分列。模型、Blender、资料索引和网页许可分别呈现可用性。用户撤销网页许可后立即停止后续访问，仍可阅读本地材料。</p>
+</section><section class="sheet"><h5 id="wbh36">2.4.2.2 生成与任务进度</h5>
+<figure class="uml" style="--custom-height:50mm"><a class="plate" href="../image/analysis/UI03.svg"><img src="../image/analysis/UI03.svg" alt="图 UI03　生成任务与执行进度线框图" width="499" height="153" loading="lazy"></a><figcaption>图 UI03　生成任务与执行进度线框图<span class="source">　<a href="../image/analysis/plantuml/UI03.puml">图源</a></span></figcaption></figure>
+<p>输入 8 m × 6 m × 5 m 的研究室、三盏黄铜环灯和南门通道。确认区区分必要条件与偏好。进度区显示当前角色、任务路径、模型请求计数和停派操作。发现无法同时满足的硬条件时，列出冲突和可调整项供用户决定。</p>
+<h5 id="wbh37">2.4.2.3 预览与单对象编辑</h5>
+<figure class="uml" style="--custom-height:50mm"><a class="plate" href="../image/analysis/UI04.svg"><img src="../image/analysis/UI04.svg" alt="图 UI04　工作台预览与单对象修改线框图" width="475" height="157" loading="lazy"></a><figcaption>图 UI04　工作台预览与单对象修改线框图<span class="source">　<a href="../image/analysis/plantuml/UI04.puml">图源</a></span></figcaption></figure>
+<p>视口支持旋转、平移、缩放和重置。选中环灯的肋条时，属性面板定位所属灯具。输入框上方保持显示对象编号及当前尺寸。候选视图只供比较，返回正式视图并复核目标后方可提交修改。</p>
+</section><section class="sheet"><h5 id="wbh38">2.4.2.4 知识库与技能</h5>
+<figure class="uml" style="--custom-height:50mm"><a class="plate" href="../image/analysis/UI05.svg"><img src="../image/analysis/UI05.svg" alt="图 UI05　知识库、引用与试做线框图" width="403" height="166" loading="lazy"></a><figcaption>图 UI05　知识库、引用与试做线框图<span class="source">　<a href="../image/analysis/plantuml/UI05.puml">图源</a></span></figcaption></figure>
+<p>来源列表显示标题、段落和可用状态。规则详情将事实依据、用户指定值及创作选择分开。点击验证记录可查看原始参数、工具版本、样件和实测值。缺少新参数的证明时显示补验入口。</p>
+<h5 id="wbh39">2.4.2.5 资产与静态交付</h5>
+<figure class="uml" style="--custom-height:50mm"><a class="plate" href="../image/analysis/UI06.svg"><img src="../image/analysis/UI06.svg" alt="图 UI06　资产及静态交付线框图" width="445" height="142" loading="lazy"></a><figcaption>图 UI06　资产及静态交付线框图<span class="source">　<a href="../image/analysis/plantuml/UI06.puml">图源</a></span></figcaption></figure>
+<p>资产卡片显示尺寸、枢轴、来源和引用次数。用户可按配方制作或从正式对象提取。暂存结果在独立视图核对，登记后不自动插入场景。</p>
+<p>导出区固定显示源修订号与目的路径。若当前正在查看候选，须明确指出将交付正式值。文件读回和 Unity 导入分别列示，未导入时保留“未测”。</p>
+</section><section class="sheet"><h4 id="wbh40">2.4.3 操作细节和弹窗设计</h4>
+<p><strong>接受或放弃。</strong> 弹窗列出候选、基准、变化对象数与关键测量。可返回同一视角检查前后差异。关闭弹窗仅返回查看，保留待决定候选。</p>
+<figure class="uml" style="--custom-height:50mm"><a class="plate" href="../image/analysis/UI07.svg"><img src="../image/analysis/UI07.svg" alt="图 UI07　接受或放弃变更线框图" width="393" height="139" loading="lazy"></a><figcaption>图 UI07　接受或放弃变更线框图<span class="source">　<a href="../image/analysis/plantuml/UI07.puml">图源</a></span></figcaption></figure>
+<p>接受成功后更新版本和预览身份。放弃后回到原版本，独立登记的技能仍可使用。导出同名文件时另行询问替换意图，不从接受操作推定覆盖许可。</p>
+<p><strong>失败与恢复。</strong> 显示失败位置、影响范围、保留内容和有效操作。状态不明时优先提供核对入口。</p>
+<figure class="uml" style="--custom-height:50mm"><a class="plate" href="../image/analysis/UI08.svg"><img src="../image/analysis/UI08.svg" alt="图 UI08　失败提示与恢复线框图" width="304" height="115" loading="lazy"></a><figcaption>图 UI08　失败提示与恢复线框图<span class="source">　<a href="../image/analysis/plantuml/UI08.puml">图源</a></span></figcaption></figure>
+<p>设备失败时保留对象树和属性。加载失败的快照不得响应拾取。点击重试创建新会话，不能重启已取消的创作，亦不改变正式版本。</p>
+</section><section class="sheet"><h3 id="wbh41">2.5 外部接口设计</h3>
+<h4 id="wbh42">2.5.1 模型服务接口（IF01）</h4>
+<p>ModelClient 以本机配置的官方连接向 DeepSeek 发送 HTTPS 请求。传输使用 JSON。认证值只在发往指定服务的请求中使用。连接检测与正式请求分别记录，变更模型或凭据后重新检测。</p>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>方向</th>
+<th>内容</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>发出</td>
+<td>模型标识、角色目标、局部约束、允许动作、授权摘录</td>
+<td>排除密钥正文、完整项目和未获准发送的资料。</td>
+</tr>
+<tr>
+<td>收到</td>
+<td>动作名、参数、引用、可得用量</td>
+<td>先校验结构，再核对任务范围和工具定义。用量缺失标为未知。</td>
+</tr>
+<tr>
+<td>继续推理</td>
+<td>动作编号、实测、错误和可改字段</td>
+<td>沿用原请求额度。已取消任务禁止续发。</td>
+</tr>
+</tbody>
+</table></div>
+<p>例如，E 提出 build 动作，目标为 lamp_01，参数指向 hanging_ring 1.0。回复缺少目标、混入命令或指定未知工具时拒绝执行。模型的动作编号与本机分配的执行编号建立对应关系。</p>
+<h4 id="wbh43">2.5.2 本地资料与公开检索接口（IF02）</h4>
+<p>KnowledgeBase 从 UTF-8 文本和 Markdown 提取标题、段落及内容版本。仅当本地证据不足且项目已授权，WebSearch 才提交脱敏关键词，读取公开网页正文。单次请求最多一轮检索、三个结果页。</p>
+<p>例如，检索黄铜吊灯的环形肋条时只发送公开特征。每次访问及重定向均复查许可与目标，拒绝内部地址和非网页资源。返回实际网址、标题、获取时间、段落位置和必要摘录。只有摘要或无法核实正文时仍列为缺口。</p>
+</section><section class="sheet"><h4 id="wbh44">2.5.3 本地建模接口（IF03）</h4>
+<p>BlenderBuilder 在独立临时目录调用 Blender 后台进程，使用随应用交付的受信构件工具。输入为结构化构件规格，输出为局部网格、材质分区、工具版本、测量记录及诊断。用户或模型均不能指定执行脚本和临时路径。</p>
+<pre><code class="language-json">{
+  &quot;tool&quot;: &quot;hanging_ring&quot;, &quot;tool_version&quot;: &quot;1.0&quot;,
+  &quot;object_id&quot;: &quot;lamp_01&quot;, &quot;material_ref&quot;: &quot;brass&quot;,
+  &quot;parameters&quot;: {
+    &quot;ring_radius_m&quot;: 0.40, &quot;tube_radius_m&quot;: 0.04,
+    &quot;drop_m&quot;: 1.80, &quot;rib_count&quot;: 6
+  }
+}
+</code></pre>
+<p>挂点取局部原点，Z 轴向上。构建完毕后独立核对索引、法线、尺寸与材质槽。进程超时、版本不符、非法数值或缺少必要输出均使该次构建失败。失败文件不得作为资产使用。</p>
+<h4 id="wbh45">2.5.4 Unity 静态交付接口（IF04）</h4>
+<p>交换介质为一个自包含的二进制 glTF 2.0 文件。输入为已接受的 WIR-C2 和全部必要资产。将局部点 (x, y, z) 转为 (x, z, −y)，单位为米。父子局部变换按相同基变换转换，保留节点编号、法线、基础材质和层级。禁止再叠加预览世界矩阵。</p>
+<p>输出先在临时位置读回，核对三盏灯与书架的标识、挂点、材质和尺度。读回通过后发布。Unity 工程另行导入，以 1 m 标尺和非对称三轴标记复核方向，尺寸误差不超过 0.01 m。文件验证、导入和工程重开分别记录。</p>
+</section><section class="sheet"><h4 id="wbh46">2.5.5 独立预览接口（IF05）</h4>
+<p>PreviewAdapter 生成 Preview-1 快照，PreviewPort 由图形模块或离线替身实现。工作台只向其提供可绘制对象、世界矩阵、局部网格、材质纹理、相机和身份信息。</p>
+<figure class="uml" style="--custom-height:85mm"><a class="plate" href="../image/analysis/PV.svg"><img src="../image/analysis/PV.svg" alt="图 PV　预览的输入、交互和替换边界" width="514" height="356" loading="lazy"></a><figcaption>图 PV　预览的输入、交互和替换边界<span class="source">　<a href="../image/analysis/plantuml/PV.puml">图源</a></span></figcaption></figure>
+<p>show 完成后返回首帧状态或诊断。仅待装载身份匹配的首帧可激活交互。highlight 更新指定对象的显示，不产生新的拾取。dispose 解除回调并释放本次显示资源。</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;Picked&quot;, &quot;projectId&quot;: &quot;lab-demo&quot;, &quot;revision&quot;: 1,
+  &quot;candidateId&quot;: &quot;c1&quot;, &quot;snapshotId&quot;: &quot;s2&quot;, &quot;objectId&quot;: &quot;lamp_01&quot;
+}
+</code></pre>
+<p>适配器核对项目、修订、候选、快照，再检查对象可选性。切换后迟到的拾取直接丢弃。Diagnostic 另含错误码、说明和可恢复性。离线联调使用<a href="fixtures/preview-formal.json">正式样例</a>和<a href="fixtures/preview-candidate.json">候选样例</a>，分别验证共享网格的实例选择与局部替换。</p>
+</section><section class="sheet"><h3 id="wbh47">2.6 数据库设计</h3>
+<h4 id="wbh48">2.6.1 数据库逻辑设计</h4>
+<p>逻辑数据库由正式 WIR、内容资源和项目库组成。场景入口采用 UTF-8 JSON，资源以摘要寻址。项目库独立存放资料、技能和命名资产，使用本地 SQLite 建立可重建的检索索引。无云端主副本。</p>
+<figure class="uml" style="--custom-height:112mm"><a class="plate" href="../image/analysis/ER.svg"><img src="../image/analysis/ER.svg" alt="图 ER　项目、对象与技能的逻辑关系" width="391" height="501" loading="lazy"></a><figcaption>图 ER 表示当前项目下的概念关联。来源片段在具体版本内以位置定位。配方可直接调用内置工具，也可依据某一技能版本生成。资产的内容身份与场景对象的实例身份相互独立。<span class="source">　<a href="../image/analysis/plantuml/ER.puml">图源</a></span></figcaption></figure>
+<p>任务书、运行中的子树和待定候选驻留会话及受控临时区。预览缓存、空间索引、导出文件和检索索引均不能用于恢复缺失的正式记录。</p>
+</section><section class="sheet"><h4 id="wbh49">2.6.2 数据库实体设计</h4>
+<h5 id="wbh50">2.6.2.1 项目与场景实体</h5>
+<p>Project 的标识贯穿新建、接受和重开。头部的修订号用于发现过期操作，提交标识用于确认保存结果，内容摘要用于验证实际数据。空项目无 Scene。非空场景有唯一根节点和完整的对象、关系、约束、风格、材质及配方集合。</p>
+<h5 id="wbh51">2.6.2.2 对象与关系实体</h5>
+<p>SceneObject 的编号在同一项目中唯一。归属树决定坐标继承，Relation 描述挂接、支撑或连通。Constraint 表示对象数量或空间保留条件。三者分别回答对象属于哪里、与谁连接、须满足哪些要求。</p>
+<h5 id="wbh52">2.6.2.3 资源、材质与配方实体</h5>
+<p>Asset 按内容摘要识别。Material 描述实际表面，Style 保存来源及继承规则。Recipe 保存工具版本、绑定参数和固定结果。一个资产供多盏灯引用时仍只有一份几何。修改其中一盏要分配新结果引用。</p>
+<h5 id="wbh53">2.6.2.4 来源和技能实体</h5>
+<p>Source 的不同版本分别分段。Fragment 对应可回查的正文位置，多个技能可以引用同一片段。StyleSkill 按技能编号与版本识别。Proof 记录特定工具、参数与样件实测，不将单次试做成功推及未验证组合。</p>
+<h5 id="wbh54">2.6.2.5 项目库登记实体</h5>
+<p>命名资产登记把项目内的名称、用途和规格关联到已核验的内容摘要。名称可供检索，不能取代资源身份。停用规则、重建索引或放弃候选都不改变正式对象的固定结果。</p>
+</section><section class="sheet"><h4 id="wbh55">2.6.3 数据库关系设计</h4>
+<figure class="uml" style="--custom-height:126mm"><a class="plate" href="../image/analysis/WR.svg"><img src="../image/analysis/WR.svg" alt="图 WR　场景内部的层级、关系与资产引用" width="404" height="528" loading="lazy"></a><figcaption>图 WR　场景内部的层级、关系与资产引用<span class="source">　<a href="../image/analysis/plantuml/WR.puml">图源</a></span></figcaption></figure>
+<h5 id="wbh56">2.6.3.1 项目、场景与对象</h5>
+<p>项目与正式场景为一对零或一。非空场景与对象为一对多。除根外每个对象有一个父对象。沿父链必须到达根，禁止自指、环路和悬空引用。父链与运行期任务树允许不同。</p>
+<h5 id="wbh57">2.6.3.2 对象、关系与材质</h5>
+<p>每条关系连接两个有效对象。图中的起点和终点分别落为 objectId 和 hostId。挂点属于宿主局部空间。一个对象可绑定多个材质槽，同一材质可被多个对象引用。槽位按原序解析，不可按名称重排。</p>
+<h5 id="wbh58">2.6.3.3 技能、配方与资产</h5>
+<p>技能与来源片段为多对多，经引用记录关联。一个技能版本可验证多组参数。对象引用配方时还须能解析其固定结果。删除资源前检查正式清单、项目库及仍有效的临时引用。</p>
+</section><section class="sheet"><h4 id="wbh59">2.6.4 数据库表设计</h4>
+<p>下列表为逻辑记录。对象与配方等嵌入 WIR 文档，资料、技能与验证记录保存在项目库。Id 表示稳定字符串，Ref 表示可解析的标识，Hash 为 SHA-256 摘要。数组可为空集合，空集合与空值含义不同。</p>
+<h5 id="wbh60">2.6.4.1 项目入口表（scene.wir.json）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>format</td>
+<td>String</td>
+<td>否</td>
+<td>固定为 WIR-C2</td>
+</tr>
+<tr>
+<td>requiredFeatures</td>
+<td>String[]</td>
+<td>否</td>
+<td>解释文件所需能力</td>
+</tr>
+<tr>
+<td>projectId</td>
+<td>Id</td>
+<td>否</td>
+<td>项目标识，主键</td>
+</tr>
+<tr>
+<td>revision</td>
+<td>Int</td>
+<td>否</td>
+<td>非负，空项目为 0</td>
+</tr>
+<tr>
+<td>commitId</td>
+<td>Id</td>
+<td>是</td>
+<td>最近提交号，仅初始为空</td>
+</tr>
+<tr>
+<td>units</td>
+<td>Object</td>
+<td>否</td>
+<td>米、弧度</td>
+</tr>
+<tr>
+<td>axes</td>
+<td>Object</td>
+<td>否</td>
+<td>右手系，X 东、Y 北、Z 上</td>
+</tr>
+<tr>
+<td>scene</td>
+<td>Scene</td>
+<td>是</td>
+<td>唯一正式场景，初始为空</td>
+</tr>
+<tr>
+<td>assets</td>
+<td>Asset[]</td>
+<td>否</td>
+<td>全部必需资源清单</td>
+</tr>
+<tr>
+<td>contentHash</td>
+<td>Hash</td>
+<td>否</td>
+<td>规范化内容摘要</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh61">2.6.4.2 场景表（Scene）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rootId</td>
+<td>Ref</td>
+<td>否</td>
+<td>唯一根对象</td>
+</tr>
+<tr>
+<td>settings</td>
+<td>Object</td>
+<td>否</td>
+<td>空间范围、数量、排除项与环境</td>
+</tr>
+<tr>
+<td>objects</td>
+<td>Map</td>
+<td>否</td>
+<td>按对象编号访问</td>
+</tr>
+<tr>
+<td>relations</td>
+<td>Edge[]</td>
+<td>否</td>
+<td>关系集合</td>
+</tr>
+<tr>
+<td>constraints</td>
+<td>Rule[]</td>
+<td>否</td>
+<td>保留空间及计数条件</td>
+</tr>
+<tr>
+<td>styles</td>
+<td>Map</td>
+<td>否</td>
+<td>风格及继承规则</td>
+</tr>
+<tr>
+<td>materials</td>
+<td>Map</td>
+<td>否</td>
+<td>解析后的材质</td>
+</tr>
+<tr>
+<td>recipes</td>
+<td>Map</td>
+<td>否</td>
+<td>已绑定配方</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sheet"><h5 id="wbh62">2.6.4.3 对象表（SceneObject）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>Id</td>
+<td>否</td>
+<td>主键，单件修改后保留</td>
+</tr>
+<tr>
+<td>name</td>
+<td>String</td>
+<td>否</td>
+<td>显示名称，允许重名</td>
+</tr>
+<tr>
+<td>kind</td>
+<td>Enum</td>
+<td>否</td>
+<td>对象类型</td>
+</tr>
+<tr>
+<td>parentId</td>
+<td>Ref</td>
+<td>是</td>
+<td>仅根节点为空</td>
+</tr>
+<tr>
+<td>transform</td>
+<td>TRS</td>
+<td>否</td>
+<td>平移、单位四元数和正缩放</td>
+</tr>
+<tr>
+<td>geometry</td>
+<td>Object</td>
+<td>否</td>
+<td>type 指定种类，ref 指向定义</td>
+</tr>
+<tr>
+<td>assetRef</td>
+<td>Ref</td>
+<td>是</td>
+<td>固定资源，纯组织节点无此值</td>
+</tr>
+<tr>
+<td>materialSlots</td>
+<td>Ref[]</td>
+<td>否</td>
+<td>按槽位顺序绑定材质</td>
+</tr>
+<tr>
+<td>styleRef</td>
+<td>Ref</td>
+<td>是</td>
+<td>对象的风格覆盖</td>
+</tr>
+<tr>
+<td>requirementIds</td>
+<td>Id[]</td>
+<td>否</td>
+<td>对应的需求编号</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh63">2.6.4.4 关系表（Relation）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>Id</td>
+<td>否</td>
+<td>主键</td>
+</tr>
+<tr>
+<td>type</td>
+<td>Enum</td>
+<td>否</td>
+<td>挂接、支撑、开口或连通</td>
+</tr>
+<tr>
+<td>objectId</td>
+<td>Ref</td>
+<td>否</td>
+<td>作用对象</td>
+</tr>
+<tr>
+<td>hostId</td>
+<td>Ref</td>
+<td>否</td>
+<td>宿主对象</td>
+</tr>
+<tr>
+<td>anchor</td>
+<td>Id</td>
+<td>是</td>
+<td>需要定位时须指定有效锚点</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh64">2.6.4.5 约束表（Constraint）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>Id</td>
+<td>否</td>
+<td>主键</td>
+</tr>
+<tr>
+<td>type</td>
+<td>Enum</td>
+<td>否</td>
+<td>约束种类</td>
+</tr>
+<tr>
+<td>frame</td>
+<td>Ref</td>
+<td>否</td>
+<td>局部坐标基准</td>
+</tr>
+<tr>
+<td>minM</td>
+<td>Vec3</td>
+<td>是</td>
+<td>区域下界，单位为米</td>
+</tr>
+<tr>
+<td>maxM</td>
+<td>Vec3</td>
+<td>是</td>
+<td>区域上界，与下界成对</td>
+</tr>
+<tr>
+<td>required</td>
+<td>Bool</td>
+<td>否</td>
+<td>是否阻断交付</td>
+</tr>
+<tr>
+<td>requirementId</td>
+<td>Id</td>
+<td>否</td>
+<td>原始要求</td>
+</tr>
+</tbody>
+</table></div>
+<p>数量约束以目标类型及数量替代区域上下界。通道以研究室为基准，下界为 (3, 0, 0)，上界为 (5, 4, 2.5)。进入该范围的全部实体均纳入复查。</p>
+</section><section class="sheet"><h5 id="wbh65">2.6.4.6 风格与材质表（Style、Material）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>Id</td>
+<td>否</td>
+<td>各集合内的独立主键</td>
+</tr>
+<tr>
+<td>parentStyle</td>
+<td>Ref</td>
+<td>是</td>
+<td>风格上级，禁止继承环</td>
+</tr>
+<tr>
+<td>overrides</td>
+<td>Map</td>
+<td>否</td>
+<td>允许覆盖的风格属性</td>
+</tr>
+<tr>
+<td>baseColor</td>
+<td>Vec4</td>
+<td>否</td>
+<td>材质线性 RGBA</td>
+</tr>
+<tr>
+<td>metallic</td>
+<td>Float</td>
+<td>否</td>
+<td>金属度，范围 0 至 1</td>
+</tr>
+<tr>
+<td>roughness</td>
+<td>Float</td>
+<td>否</td>
+<td>粗糙度，范围 0 至 1</td>
+</tr>
+<tr>
+<td>texture</td>
+<td>Ref</td>
+<td>是</td>
+<td>必需时绑定纹理及颜色空间</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh66">2.6.4.7 配方表（Recipe）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>Id</td>
+<td>否</td>
+<td>配方主键</td>
+</tr>
+<tr>
+<td>skillRef</td>
+<td>Ref</td>
+<td>是</td>
+<td>使用技能时锁定版本</td>
+</tr>
+<tr>
+<td>tool</td>
+<td>String</td>
+<td>否</td>
+<td>受信工具标识</td>
+</tr>
+<tr>
+<td>toolVersion</td>
+<td>String</td>
+<td>否</td>
+<td>构建工具版本</td>
+</tr>
+<tr>
+<td>parameters</td>
+<td>Map</td>
+<td>否</td>
+<td>参数实值及约定单位</td>
+</tr>
+<tr>
+<td>material</td>
+<td>Ref</td>
+<td>否</td>
+<td>材质引用</td>
+</tr>
+<tr>
+<td>seed</td>
+<td>Int</td>
+<td>是</td>
+<td>随机生成时必填</td>
+</tr>
+<tr>
+<td>verificationRef</td>
+<td>Ref</td>
+<td>是</td>
+<td>技能配方的验证证明</td>
+</tr>
+<tr>
+<td>resultAssetRef</td>
+<td>Ref</td>
+<td>否</td>
+<td>已固化结果</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh67">2.6.4.8 资源表（Asset）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>contentHash</td>
+<td>Hash</td>
+<td>否</td>
+<td>原始字节摘要，主键</td>
+</tr>
+<tr>
+<td>path</td>
+<td>String</td>
+<td>否</td>
+<td>assets 下的受控相对路径</td>
+</tr>
+<tr>
+<td>mediaType</td>
+<td>String</td>
+<td>否</td>
+<td>资源媒体类型</td>
+</tr>
+<tr>
+<td>formatVersion</td>
+<td>String</td>
+<td>否</td>
+<td>格式版本</td>
+</tr>
+<tr>
+<td>byteLength</td>
+<td>Int</td>
+<td>否</td>
+<td>字节数</td>
+</tr>
+<tr>
+<td>bounds</td>
+<td>Box</td>
+<td>是</td>
+<td>几何的局部范围，单位为米</td>
+</tr>
+<tr>
+<td>materials</td>
+<td>Ref[]</td>
+<td>否</td>
+<td>几何材质分区</td>
+</tr>
+<tr>
+<td>source</td>
+<td>Object</td>
+<td>否</td>
+<td>原单位、轴向、转换及许可</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sheet"><h5 id="wbh68">2.6.4.9 来源片段表（Fragment）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>sourceId</td>
+<td>Id</td>
+<td>否</td>
+<td>来源编号，联合键之一</td>
+</tr>
+<tr>
+<td>version</td>
+<td>Id</td>
+<td>否</td>
+<td>内容版本，联合键之一</td>
+</tr>
+<tr>
+<td>position</td>
+<td>String</td>
+<td>否</td>
+<td>段落位置，联合键之一</td>
+</tr>
+<tr>
+<td>title</td>
+<td>String</td>
+<td>否</td>
+<td>来源标题</td>
+</tr>
+<tr>
+<td>url</td>
+<td>String</td>
+<td>是</td>
+<td>网页实际地址</td>
+</tr>
+<tr>
+<td>fetchedAt</td>
+<td>Time</td>
+<td>是</td>
+<td>网页获取时间</td>
+</tr>
+<tr>
+<td>excerpt</td>
+<td>Text</td>
+<td>否</td>
+<td>必要摘录</td>
+</tr>
+<tr>
+<td>active</td>
+<td>Bool</td>
+<td>否</td>
+<td>能否参与新检索</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh69">2.6.4.10 技能版本表（StyleSkill）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>skillId</td>
+<td>Id</td>
+<td>否</td>
+<td>技能编号，联合键之一</td>
+</tr>
+<tr>
+<td>version</td>
+<td>Int</td>
+<td>否</td>
+<td>规则版本，联合键之一</td>
+</tr>
+<tr>
+<td>recipe</td>
+<td>Object</td>
+<td>否</td>
+<td>受限工具及参数规则</td>
+</tr>
+<tr>
+<td>citations</td>
+<td>Ref[]</td>
+<td>否</td>
+<td>特征与来源片段的对应关系</td>
+</tr>
+<tr>
+<td>enabled</td>
+<td>Bool</td>
+<td>否</td>
+<td>能否参与新任务</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh70">2.6.4.11 试做证明表（Proof）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>Id</td>
+<td>否</td>
+<td>主键</td>
+</tr>
+<tr>
+<td>skillRef</td>
+<td>Ref</td>
+<td>否</td>
+<td>对应技能版本</td>
+</tr>
+<tr>
+<td>toolVersion</td>
+<td>String</td>
+<td>否</td>
+<td>实际构建版本</td>
+</tr>
+<tr>
+<td>parameters</td>
+<td>Map</td>
+<td>否</td>
+<td>已验证参数组合</td>
+</tr>
+<tr>
+<td>sampleRef</td>
+<td>Ref</td>
+<td>否</td>
+<td>样件及回执</td>
+</tr>
+<tr>
+<td>metrics</td>
+<td>Map</td>
+<td>否</td>
+<td>判据、单位及实测结果</td>
+</tr>
+</tbody>
+</table></div>
+</section><section class="sheet"><h5 id="wbh71">2.6.4.12 命名资产登记表（AssetLibrary）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>id</td>
+<td>Id</td>
+<td>否</td>
+<td>项目库内登记编号</td>
+</tr>
+<tr>
+<td>name</td>
+<td>String</td>
+<td>否</td>
+<td>显示名称</td>
+</tr>
+<tr>
+<td>purpose</td>
+<td>String</td>
+<td>否</td>
+<td>用途和适用限制</td>
+</tr>
+<tr>
+<td>contentHash</td>
+<td>Hash</td>
+<td>否</td>
+<td>已核验的资产内容摘要</td>
+</tr>
+<tr>
+<td>spec</td>
+<td>Object</td>
+<td>否</td>
+<td>尺寸、原点和材料规格</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh72">2.6.4.13 规则引用表（Citation）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>skillRef</td>
+<td>Ref</td>
+<td>否</td>
+<td>技能编号及版本</td>
+</tr>
+<tr>
+<td>feature</td>
+<td>String</td>
+<td>否</td>
+<td>对应的构造特征</td>
+</tr>
+<tr>
+<td>sourceId</td>
+<td>Id</td>
+<td>否</td>
+<td>来源编号</td>
+</tr>
+<tr>
+<td>version</td>
+<td>Id</td>
+<td>否</td>
+<td>来源内容版本</td>
+</tr>
+<tr>
+<td>position</td>
+<td>String</td>
+<td>否</td>
+<td>原文位置</td>
+</tr>
+</tbody>
+</table></div>
+<h5 id="wbh73">2.6.4.14 片段检索索引表（Index）</h5>
+<div class="table" data-cols="4"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>可空</th>
+<th>说明与约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>term</td>
+<td>String</td>
+<td>否</td>
+<td>归一化检索词</td>
+</tr>
+<tr>
+<td>sourceId</td>
+<td>Id</td>
+<td>否</td>
+<td>来源编号</td>
+</tr>
+<tr>
+<td>version</td>
+<td>Id</td>
+<td>否</td>
+<td>内容版本</td>
+</tr>
+<tr>
+<td>position</td>
+<td>String</td>
+<td>否</td>
+<td>片段位置</td>
+</tr>
+</tbody>
+</table></div>
+<p>规则引用由技能版本、特征和片段联合标识。同一片段可支持不同特征。用户指定尺寸和设计选择另记其依据，不能将它们标记为原文结论。</p>
+<p>索引以检索词和片段联合键去重。正文变更后先撤销旧条目再生成新索引。失效时按原始记录重建，不从索引反写原文。停用来源后即便索引尚未刷新，检索仍需过滤失效记录。</p>
+</section><section class="sheet"><h3 id="wbh74">2.7 系统出错处理设计</h3>
+<h4 id="wbh75">2.7.1 出错信息</h4>
+<p>工作台按发生阶段、受影响对象、实际原因、保留状态和可执行操作组织提示。诊断码用于关联日志和界面，示例如下。</p>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>诊断码</th>
+<th>触发条件</th>
+<th>呈现与处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>INVALID_INPUT</td>
+<td>缺少目标或参数越界</td>
+<td>标明字段和范围，保留输入。</td>
+</tr>
+<tr>
+<td>SOURCE_MISSING</td>
+<td>正式资源缺失</td>
+<td>列出路径及受影响对象，保留原工作区。</td>
+</tr>
+<tr>
+<td>STALE_BASE</td>
+<td>基准或候选身份失效</td>
+<td>阻止提交，提示重开。</td>
+</tr>
+<tr>
+<td>MODEL_LIMIT</td>
+<td>已发满 20 次请求</td>
+<td>停止推理，显示已用次数。</td>
+</tr>
+<tr>
+<td>SCOPE_CONFLICT</td>
+<td>非目标对象发生改变</td>
+<td>显示实际差异和责任任务。</td>
+</tr>
+<tr>
+<td>CLEARANCE_CONFLICT</td>
+<td>通道净高不足</td>
+<td>显示阈值、实测值与可调整项。</td>
+</tr>
+<tr>
+<td>INVALID_INDEX</td>
+<td>预览网格索引越界</td>
+<td>退出当前显示，保留对象树。</td>
+</tr>
+<tr>
+<td>EXPORT_MISMATCH</td>
+<td>读回节点或材质不符</td>
+<td>列出缺项，保留原输出。</td>
+</tr>
+</tbody>
+</table></div>
+<p>例如，单灯首次下垂 2.70 m，挂点离地 5.00 m。工作台显示“灯具 lamp_01 下方净高为 2.30 m，低于通道要求 2.50 m，侵入 0.20 m”。即使建模进程正常退出，这份结果也不能通过装配。</p>
+<p>本机记录时间、阶段、运行和动作编号、工具版本、失败字段与实际结果。用户提示中省略堆栈，普通日志排除认证内容、整份原文和未经授权的上下文。</p>
+</section><section class="sheet"><h4 id="wbh76">2.7.2 补救措施</h4>
+<ol>
+<li><strong>输入和外部调用。</strong> 在派发前核对目标和参数。模型调用发出即计次，失败和重试均计入全树共享的 20 次上限。结果不明时不盲目重发。网页访问被拒绝时回到本地资料，明确仍缺少的证据。</li>
+<li><strong>空间冲突。</strong> 将失败动作与原判据退还责任任务。若允许调整下垂量，改为 1.80 m 后重新构建并测量。净高 3.20 m 时尚余 0.70 m，仍要检查侧向碰撞和非目标变化。复测失败则结束请求。</li>
+<li><strong>提交中断。</strong> 先核验资源和临时入口，再复读正式基准并原子替换。替换前中断仍读旧值。替换后未收到响应则按提交编号确认，禁止重复递增修订号。</li>
+<li><strong>显示与交付。</strong> 预览失败时切换对象树，重试前注销旧身份。静态文件校验失败只处理本次临时输出，不影响原正式值和既有交付。</li>
+</ol>
+<h4 id="wbh77">2.7.3 系统维护设计</h4>
+<p><strong>记录与清理。</strong> 本机按项目和请求定位运行记录，统计推理、建模和绘制耗时。启动时检查未完成写入，只清理可确认不再受引用的临时内容。迁移时一并复制正式入口、必要资源及需要保留的项目库。</p>
+<p><strong>变更与回归。</strong> 修改接口时同步更新能力声明、样例和测试。以研究室验证离线重开、三灯共享、单灯修改、失效拾取、重复接受和文件读回。更换显示实现后在规定负载下复测选择高亮与属性显示的第 95 百分位耗时，分别不超过 200 ms 和 500 ms。连续漫游 30 s 平均帧率不低于 24 FPS。真实服务、离线回放与 Unity 实测结果分列。</p>
+</section></article></main>
+<dialog aria-label="图形预览"><button>关闭</button><img alt="大图"></dialog>
+<script>
+const q=s=>document.querySelector(s), nav=[...document.querySelectorAll('nav a')], search=q('input'), dialog=q('dialog'), big=q('dialog img')
+const openMenu=open=>{document.body.classList.toggle('open',open);q('#menu').setAttribute('aria-expanded',String(open))}
+search.oninput=e=>nav.forEach(a=>a.hidden=!a.textContent.toLowerCase().includes(search.value.trim().toLowerCase()))
+search.onkeydown=e=>{if(e.key==='Enter')nav.find(a=>!a.hidden)?.click()}
+q('#menu').onclick=()=>openMenu(!document.body.classList.contains('open'))
+q('nav').onclick=e=>{if(e.target.tagName==='A')openMenu(false)}
+const showCurrent=()=>nav.forEach(a=>a.classList.toggle('current',a.hash===location.hash))
+window.addEventListener('hashchange',showCurrent);showCurrent()
+q('article').onclick=e=>{if(e.target.tagName==='IMG'){e.preventDefault();big.src=e.target.src;big.alt=e.target.alt;big.className='';dialog.showModal();dialog.scrollTo(0,0)}}
+dialog.onclick=e=>{if(e.target===big)big.classList.toggle('large');else dialog.close()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')openMenu(false)})
+</script></body></html>

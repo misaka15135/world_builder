@@ -1,0 +1,42 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+skinparam ActivityBackgroundColor #FAFAFA
+skinparam ActivityBorderColor #222222
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityDiamondFontSize 14
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowFontSize 15
+|创作者|
+start
+:指定项目位置;
+|项目文件|
+if (已有文件？) then (有)
+ :检查版本和必需资源;
+else (无)
+ :校验新建条件;
+endif
+|项目|
+if (通过？) then (是)
+ :切换至新项目;
+else (否)
+ :保留原工作区;
+endif
+stop
+@enduml

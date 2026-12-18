@@ -1,0 +1,48 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide footbox
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 12
+skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+actor "创作者" as U
+participant "Project" as P
+participant "GlbExporter" as G
+participant "Unity" as Y
+
+U -> P ++ : 指定输出位置
+P -> G : 传递已接受的只读场景
+G -> G : 转换坐标，写临时文件
+G -> G : 读回并检查
+alt 文件合格且目标可替换
+ G -> G : 发布 GLB
+ G --> P : 版本、摘要与差异
+ P --> U : 返回路径
+ U -> Y ++ : 导入并重开工程
+ Y --> U -- : 核对标尺、方向和材质
+else 发布失败
+ G --> P : 原因与问题对象
+ P --> U : 保留原文件
+end
+deactivate P
+@enduml

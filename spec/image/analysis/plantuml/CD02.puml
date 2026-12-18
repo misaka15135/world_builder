@@ -1,7 +1,7 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -9,8 +9,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -20,32 +20,34 @@ skinparam classAttributeIconSize 0
 hide circle
 skinparam roundcorner 0
 class KnowledgeBase {
- - index : FragmentIndex
- + importText(source)
- + retrieve(query, allowWeb)
- + remove(sourceId)
+ - sources
+ - index
+ + importText(file)
+ + retrieve(query,policy)
+ + remove(id)
 }
 class WebSearch {
- - limit : Integer
- + find(query) : Hit[*]
- + read(url) : Fragment[*]
+ - quota
+ - timeout
+ + search(terms)
+ + read(link)
 }
 class SkillLibrary {
- - entries : SkillRef[*]
- + match(features, params)
- + register(rule, evidence)
+ - entries
+ - evidence
+ + match(spec)
+ + register(skill,proof)
  + disable(ref)
 }
 class StyleSkill {
- - skillId : ID
- - version : Integer
- - recipe : Recipe
- - sources : Citation[*]
- - verified : ParameterSet[*]
- + appliesTo(request) : Boolean
+ - skillId
+ - version
+ - recipe
+ - citations
+ + appliesTo(spec)
+ + bind(params)
 }
-KnowledgeBase ..> WebSearch : 本地不足且允许联网
-SkillLibrary *-- "0..*" StyleSkill : 登记版本
-KnowledgeBase -[hidden]right- SkillLibrary
-WebSearch -[hidden]right- StyleSkill
+KnowledgeBase ..> WebSearch
+SkillLibrary "1" o-- "0..*" StyleSkill
+StyleSkill .right.> KnowledgeBase : 引用
 @enduml

@@ -1,0 +1,39 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+skinparam ActivityBackgroundColor #FAFAFA
+skinparam ActivityBorderColor #222222
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityDiamondFontSize 14
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowFontSize 15
+start
+
+:导入资料或输入关键词;
+:检索内置和本地材料;
+if (缺少依据？) then (是)
+ if (已授权？) then (是)
+  :搜索并读取正文;
+ else (否)
+  :标记未证实项;
+ endif
+endif
+:返回引用和缺口;
+stop
+@enduml

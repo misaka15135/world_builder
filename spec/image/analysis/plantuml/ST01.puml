@@ -1,7 +1,7 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -9,8 +9,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -19,16 +19,15 @@ skinparam ClassBorderThickness 1
 skinparam classAttributeIconSize 0
 hide empty description
 skinparam StateBackgroundColor #FAFAFA
-[*] --> 就绪 : 打开项目
-就绪 --> 生成中 : 提交请求
-生成中 --> 就绪 : 失败或终止
-生成中 --> 待确认 : 候选通过校验
-待确认 --> 就绪 : 放弃
-待确认 --> 保存中 : 确认且基准有效
-待确认 --> 已失效 : 原场景已变
-保存中 --> 待确认 : 写入失败且基准未变
-保存中 --> 已失效 : 新发现版本冲突
-保存中 --> 就绪 : 原子替换成功
-已失效 --> 就绪 : 重读正式文件
-就绪 --> [*] : 关闭项目
+left to right direction
+skinparam ranksep 28
+skinparam ArrowFontSize 16
+skinparam nodesep 43
+[*] --> 未打开
+未打开 --> 就绪 : 新建或载入
+就绪 --> 保存中 : 接受候选
+保存中 --> 已保存 : 提交确认
+保存中 --> 就绪 : 写入失败
+已保存 --> 就绪 : 继续工作
+已保存 --> [*]
 @enduml

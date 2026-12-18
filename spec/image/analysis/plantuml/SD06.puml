@@ -1,0 +1,54 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide footbox
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 12
+skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+participant "SkillStudy" as S
+participant "知识库" as K
+participant "角色\nC、E、F" as R
+participant "建模工具" as B
+participant "技能库" as L
+
+activate S
+S -> L ++ : 查询适用版本
+L --> S -- : 未命中
+S -> K ++ : 取得可定位证据
+K --> S -- : 相关片段及出处
+opt 资料充分
+ S -> R ++ : C 提炼规则，E 选配方
+ R --> S -- : 有来源的受限参数
+ loop 初试，必要时修正一次
+  S -> B ++ : 校验后调用试做
+  B --> S -- : 样件和测量
+  S -> R ++ : F 核对依据与实测
+  R --> S -- : 诊断与建议
+ end
+ opt 样件合格且证据完备
+  S -> L ++ : 登记规则与已验组合
+  L --> S -- : 技能引用
+ end
+end
+deactivate S
+@enduml

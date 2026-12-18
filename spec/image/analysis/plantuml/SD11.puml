@@ -1,0 +1,53 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide footbox
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 12
+skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+participant "E0\n研究室" as P
+participant "本地调度" as T
+participant "E1\n灯组" as L
+participant "E2\n单灯" as J
+participant "SceneCheck" as V
+
+P -> T ++ : 申请委派灯组
+T -> L : 交付挂点及只读通道
+L -> T : 申请转交单灯
+T -> J ++ : 限定 lamp_01
+J --> T -- : 构件引用与下垂量
+T -> V ++ : 实测最低点
+V --> T -- : 净高仅 2.3 m
+opt 可修正
+ T -> J ++ : 原范围内缩短悬挂
+ J --> T -- : 修正为 1.8 m
+ T -> V ++ : 重新测量
+ V --> T -- : 净高 3.2 m
+end
+opt 回执有效
+ T --> L : 单灯摘要与引用
+ L --> T : 组内间距及占用摘要
+ T --> P : 交回范围与变更
+end
+deactivate T
+@enduml

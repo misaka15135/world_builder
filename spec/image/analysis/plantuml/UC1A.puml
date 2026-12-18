@@ -1,0 +1,39 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+left to right direction
+skinparam ranksep 100
+actor "创作者" as U
+rectangle "工作台与项目" {
+usecase "UC01  配置与检测" as C1
+usecase "UC02  新建与打开项目" as C2
+usecase "UC03  预览与选择对象" as C3
+usecase "UC04  接受或放弃候选" as C4
+}
+U -- C1
+U -- C2
+U -- C3
+U -- C4
+actor "DeepSeek" as X14
+C1 -- X14
+actor "图形模块" as X31
+C3 -- X31
+actor "Blender" as X13
+C1 -- X13
+@enduml

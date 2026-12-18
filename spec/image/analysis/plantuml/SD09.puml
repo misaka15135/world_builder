@@ -1,0 +1,48 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide footbox
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 12
+skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+participant "工作台" as W
+participant "AssetLibrary" as L
+participant "BlenderBuilder" as B
+participant "资源存储" as A
+
+W -> L ++ : 提交构件规格
+L -> A ++ : 查可复用内容
+A --> L -- : 命中情况
+opt 未命中且需要精细几何
+ L -> B ++ : 按白名单参数构建
+ B --> L -- : 局部网格及度量
+ L -> L : 校验并计算内容摘要
+end
+L --> W -- : 资产预览和引用
+opt 独立制作且确认登记
+ W -> L ++ : 命名并登记
+ L -> A ++ : 按摘要保存
+ A --> L -- : 不可变引用
+ L --> W -- : 可供后续实例使用
+end
+@enduml

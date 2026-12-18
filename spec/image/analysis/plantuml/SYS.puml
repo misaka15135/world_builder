@@ -1,0 +1,43 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+actor 创作者 as U
+rectangle "Windows 11 本地工作台" {
+ component "交互与项目控制" as UI
+ component "知识与技能" as K
+ component "智能创作" as M
+ component "建模与交付" as B
+ component "预览适配器" as A
+ database "正式 WIR 与资源" as W
+}
+component "图形学模块" as V
+cloud "公开网页" as Web
+cloud "DeepSeek" as DS
+component "Blender" as BL
+U --> UI
+UI --> K
+UI --> M
+UI --> B
+UI --> A
+UI --> W
+K ..> Web : 公开查询
+M ..> DS : 角色请求
+B ..> BL : 受限构件
+A ..> V : Preview-1
+@enduml

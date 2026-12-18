@@ -1,6 +1,6 @@
 @startuml
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -8,8 +8,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -22,40 +22,21 @@ skinparam ActivityDiamondBackgroundColor white
 skinparam ActivityDiamondBorderColor #222222
 skinparam ActivityDiamondFontSize 14
 skinparam SwimlaneTitleFontStyle bold
-skinparam ArrowFontSize 13
-|任务协调|
+skinparam ArrowFontSize 15
+|创作者|
 start
-:提交对象特征和参数;
-|知识与技能|
-if (命中已验证范围？) then (是)
- :返回技能及版本;
-else (否)
- :检索本地资料;
- if (资料不足且允许联网？) then (是)
-  :自动检索网页并保留引用;
- endif
- if (有可用证据？) then (否)
-  :返回具体缺口;
-  stop
- endif
- |任务协调|
- :研究 Agent 提炼规则与配方;
- |建模与检查|
- :检查工具名、参数和边界;
- :Blender 制作隔离样件;
- :测量尺寸并检查风格特征;
- if (样件及审查通过？) then (否)
-  :退回诊断，不登记;
-  stop
- endif
- |知识与技能|
- :登记配方、证据与验证范围;
-endif
-|任务协调|
-:构建 Agent 提供目标参数;
-|建模与检查|
-:构建目标资产并检查实测结果;
-|任务协调|
-:提交场景候选供用户预览;
+:选预设并填写密钥;
+|工作台|
+:只保存凭据引用;
+|模型服务|
+:响应短请求;
+|工作台|
+:验证回复结构;
+|建模工具|
+:执行内置样件检测;
+|工作台|
+:分列连接、建模结果;
+|创作者|
+:单独设置检索许可;
 stop
 @enduml

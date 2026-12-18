@@ -1,0 +1,54 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide circle
+skinparam roundcorner 0
+class CreationFlow {
+ - requestId : Id
+ - tasks : TaskMap
+ - quota : Quota
+ + start(intent,base) : SceneResult
+ + delegate(brief) : TaskId
+ + merge(receipts) : ChangeSet
+ + cancel(id) : Status
+}
+class SkillStudy {
+ - need : FeatureSet
+ - attempt : Int
+ + acquire(spec,quota) : SkillRef
+ + verify(sample) : Proof
+}
+class Agent {
+ - instanceId : Id
+ - role : Enum
+ - brief : Brief
+ + propose(context) : Proposal
+ + summarize(result) : Summary
+}
+class ModelClient {
+ - credentialRef : Ref
+ - model : String
+ + probe() : Status
+ + request(payload) : Reply
+}
+CreationFlow ..> SkillStudy
+CreationFlow "1" o-- "1..*" Agent
+SkillStudy .right.> Agent
+Agent ..> ModelClient
+@enduml

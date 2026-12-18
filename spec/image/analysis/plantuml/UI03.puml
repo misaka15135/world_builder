@@ -1,0 +1,12 @@
+@startsalt
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+scale 1.5
+{+
+场景描述 | "研究室，三盏黄铜吊灯，保留南门通道  " | [确认要求]
+==
+主控 A | 已确认室内尺寸和净高 | 通过
+构建 E | 研究室   /   照明组   /   单灯 | 试做中
+模型调用 | 8 / 20 | [停止]
+}
+@endsalt

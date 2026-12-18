@@ -1,0 +1,11 @@
+@startsalt
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+scale 1.5
+{+
+预览不可用 | 资源装载失败
+项目状态 | 正式版本  1  未更改
+==
+[切换至对象树] | [重试预览]
+}
+@endsalt

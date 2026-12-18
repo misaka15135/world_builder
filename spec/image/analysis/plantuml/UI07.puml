@@ -1,0 +1,12 @@
+@startsalt
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+scale 1.5
+{+
+待确认   /   c1  | 当前正式版本  1
+变更 | lamp_01    0.30 m → 0.40 m
+净高 | 3.20 m    通过
+==
+[放弃候选] | [接受并保存]
+}
+@endsalt

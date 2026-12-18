@@ -1,7 +1,7 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -9,8 +9,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -26,7 +26,7 @@ rectangle "WIR  领域模型\n场景、对象、资产、校验规则" as D
 S1 ..> S3 : 请求创作
 S1 ..> S2 : 浏览及维护
 S1 ..> S4 : 资产及导出
-S1 ..> D : 读写正式值
+S1 ..> D : 项目存取
 S3 ..> S2 : 查询及登记
 S3 ..> S4 : 构建请求
 S3 ..> D : 构造与校验

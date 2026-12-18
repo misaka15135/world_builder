@@ -1,36 +1,45 @@
-# World Builder 课程版架构设计
+# World Builder 课程版设计文档
 
-**版本 C1.0　｜　场景格式 WIR-C1**
+**C2　｜　WIR-C2　｜　Preview-1　｜　2026 年 12 月 19 日**
 
-设计范围由[需求规约](../requirement_spec.md)的十个用例限定，分析类及行为见[需求分析规约](../requirement_analysis_spec.md)。课程版采用本地单项目工作台，单次创作至多产生一份候选。用户接受并保存后，正式场景才发生变化。
+## 1　四份规约
 
-## 1 设计目录
+| 文档 | 组织方式 | 阅读与编辑 |
+|---|---|---|
+| 需求规约 | 两轮迭代、调研、外部接口、总体与子系统用例、事件流、质量与其他要求 | [PDF](../requirement_spec.pdf) · [HTML](../requirement_spec.html) · [Markdown](../requirement_spec.md) |
+| 需求分析规约 | 系统范围与流程，功能、数据和行为建模，非功能指标与运行环境 | [PDF](../requirement_analysis_spec.pdf) · [HTML](../requirement_analysis_spec.html) · [Markdown](../requirement_analysis_spec.md) |
+| 概要设计规约 | 两层体系结构，系统内外接口、界面、数据实体与关系、错误处理 | [PDF](outline_design_spec.pdf) · [HTML](outline_design_spec.html) · [Markdown](outline_design_spec.md) |
+| 详细设计规约 | 软件体系结构、服务功能与接口、子系统设计类与共享领域类 | [PDF](detailed_design_spec.pdf) · [HTML](detailed_design_spec.html) · [Markdown](detailed_design_spec.md) |
 
-| 文档 | 主要问题 |
+四份规约按《旅途印济》对应文件分册。保留修订历史和章节顺序，未取得的评审、批准和签字信息以横线表示。详细设计第 3 章沿用服务划分的章节位置。实际部署为单机模块化应用，模型、网页、Blender 和显示均在适配边界处理。数据库设计描述正式文件和项目库的逻辑结构，片段索引可重建。
+
+## 2　工程专题
+
+| 专题 | 实现时的关注点 |
 |---|---|
-| [多智能体协作](01-mas.md) | 四个角色如何共享连接、查找依据、验证技能及修正场景 |
-| [WIR 与项目](02-wir.md) | 对象身份、局部变换、资源引用及正式文件如何保持一致 |
-| [静态模型交付](03-export.md) | 如何从正式场景生成并核验 Unity 用的 GLB |
-| [模型与工具配置](04-agent-config.md) | 如何检测模型连接、设置联网范围及验证建模环境 |
+| [01　多智能体协作](01-mas.md) | A–F 分工、递归 E 的委派、任务书、父子回执、共享边界、部分返工与限额 |
+| [02　WIR 世界源文件](02-wir.md) | 层级、关系、占用、形状来源、细节、摘要、提交和重开 |
+| [03　Unity 静态交付](03-export.md) | 正式输入、局部坐标变换、材质和资源、文件读回与平台验收 |
+| [04　模型配置与技能验证](04-agent-config.md) | 单连接、角色上下文、检索权限、内置工具、样件证据和参数复验 |
+| [05　独立预览与图形学接口](05-preview.md) | 只读网格、材质、相机、拾取和失效事件，离线替身与独立测量 |
+| [图形目录](../image/analysis/index.md) | 按规约、用例和职责定位可编辑图源及其 SVG |
+| [工具与重建](../tool_list.md) | 工作台、Blender、Unity、离线预览检查和规约生成环境 |
 
-## 2 职责与依赖
+## 3　职责与依赖
 
-![子系统依赖图](../image/analysis/PK.svg)
+| 范围 | 类型 | 不变量 |
+|---|---|---|
+| S1 工作台与项目 | Workbench、Project、ProjectFile、Candidate、PreviewAdapter、PreviewPort（接口） | 正式场景只有一个提交入口。显示模块只接收快照。 |
+| S2 知识与技能 | KnowledgeBase、WebSearch、SkillLibrary、StyleSkill | 证据、规则和适用条件可以追查。停用技能不破坏旧网格。 |
+| S3 智能创作 | CreationFlow、SkillStudy、Agent、ModelClient | 任务树由本地程序维护，角色只提交职责内的建议与回执。 |
+| S4 建模与交付 | AssetLibrary、BlenderBuilder、GlbExporter | 资产内容不可变。导出不依赖生成或绘制。 |
+| 共享领域模型 | Scene、SceneObject、Asset、SceneCheck | 空间、对象身份与约束按同一正式数据解释。 |
 
-四个子系统按业务职责划分，共享 WIR 领域模型。下表列出全部 19 个分析类，每类只有一个归属。参数、片段、测量值与检查结论随请求传递，无独立生命周期。
+共有 20 个类及一个预览接口。A 至 F 共用 Agent 类型。父子任务树记录设计责任，对象树记录变换继承，引用图记录资源与跨对象关系。三者的节点数及层级可以不同。
 
-| 归属 | 分析类与职责 |
-|---|---|
-| S1 工作台与项目 · UC01–04 | `Workbench` 接收操作、预览并展示差异。`Project` 管理正式值及接受决定。`Candidate` 绑定拟议结果和基础版本。`ProjectFile` 读写项目文件。 |
-| S2 知识与技能 · UC05–06 | `KnowledgeBase` 索引并定位资料。`WebSearch` 访问公开网页。`SkillLibrary` 管理技能的登记、匹配及停用。`StyleSkill` 判定特定版本的规则和配方是否适用。 |
-| S3 智能创作 · UC07–08 | `CreationFlow` 协调整场生成及单对象修改。`SkillStudy` 组织缺口研究和样件验证。`Agent` 根据角色提出建议。`ModelClient` 负责连接测试和模型通信。 |
-| S4 建模与交付 · UC09–10 | `AssetLibrary` 查询、创建和重建资产。`BlenderBuilder` 调用可信工具并测量结果。`GlbExporter` 转换及读回静态文件。 |
-| 共享 WIR 领域模型 | `Scene` 持有场景对象和坐标约定。`SceneObject` 描述对象身份、层级和变换。`Asset` 表达按内容标识的网格及材质。`SceneCheck` 检查结构、实际影响和净空。 |
+## 4　从专业模块独立开始
 
-## 3 跨子系统约定
-
-**高内聚。** 同一业务规则只有一个判定位置。创建候选和接受候选都调用 `SceneCheck`。工作台显示检查结果，模型可以提出改法，二者都不能放宽用户指定的限制。项目负责决定能否提交，文件读写只负责验证预期版本及保存结果。
-
-**低耦合。** S1 将需求、基础场景和可写范围交给 S3，只接收拟议场景、检查结果或诊断，由 Project 绑定原基准并产生候选。S3 从 S2 取得片段和技能引用，向 S4 提交受限的构件参数，接收资源引用及实测值。S2 无需了解 Blender，S4 无需了解对话。替换检索来源时只需维持片段与出处约定，更换建模工具时只需维持网格、材质、单位及测量结果约定。
-
-**正式数据。** 每个项目目录以 `scene.wir.json` 和 `assets/` 保存正式场景及必要资源。WIR-C1 采用右手系，X 向东、Y 向北、Z 向上，长度为米，角度为弧度。项目库独立保存资料、技能与可复用资产登记。重建索引不改变正式值。导出仅需可读的正式场景和必要资源，不依赖联网、模型或 Blender。
+1. 图形学开发可直接加载[正式快照](fixtures/preview-formal.json)和[候选快照](fixtures/preview-candidate.json)，运行[数值检查](fixtures/check_preview.py)。不需要模型、项目目录、Blender、Unity 或真实工作台。
+2. 创作开发可先按 [E 任务书](01-mas.md#brief)模拟四个实例，验证父子写集、撤销、迟到回执与局部合并。审查不使用帧缓冲。
+3. 场景开发以真实 WIR 及其资源做重开和导出。预览样例只验证投影协议，缺少完整编辑语义，不可替代正式项目。
+4. 集成验收按需求分析第 3.5 节的 T01–T10 执行。静态资源、合成回执和真实服务结果分别记录。

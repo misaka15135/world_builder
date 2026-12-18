@@ -1,0 +1,47 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+skinparam ActivityBackgroundColor #FAFAFA
+skinparam ActivityBorderColor #222222
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityDiamondFontSize 14
+skinparam SwimlaneTitleFontStyle bold
+skinparam ArrowFontSize 15
+|技能学习|
+start
+:定位缺失特征;
+|知识库|
+:返回证据及出处;
+|内容与风格 C|
+:拟订规则和配方;
+|技能学习|
+:校验工具和参数;
+|Blender|
+:按配方试做;
+|技能学习|
+:F 核对引用与实测;
+if (实测与证据通过？) then (是)
+ |技能库|
+ :登记版本与适用组合;
+else (否)
+ |技能学习|
+ :返回诊断和失败参数;
+endif
+stop
+@enduml

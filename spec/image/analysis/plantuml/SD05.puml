@@ -1,0 +1,47 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide footbox
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 12
+skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+participant "工作台" as W
+participant "KnowledgeBase" as K
+participant "WebSearch" as S
+participant "公开网页" as H
+
+W -> K ++ : 查询造型特征
+K -> K : 匹配本地片段
+opt 证据不足且授权有效
+ K -> S ++ : 提交脱敏关键词
+ S -> H ++ : 发起一次搜索
+ H --> S -- : 结果链接
+ loop 最多三页
+  S -> H ++ : 请求公开正文
+  H --> S -- : 内容或访问错误
+ end
+ S --> K -- : 摘录、网址及位置
+ K -> K : 去重并标明冲突
+end
+K --> W -- : 片段编号和缺失项
+@enduml

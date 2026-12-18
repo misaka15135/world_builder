@@ -1,0 +1,32 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+rectangle "工作台" as UI
+rectangle "正式场景或候选\n只读几何与资源" as S
+rectangle "PreviewAdapter\n变换与编号映射" as A
+interface "PreviewPort" as P
+rectangle "图形学课程实现" as R
+rectangle "离线测试替身" as Test
+S --> A : 只读投影
+UI --> A : 切换场景
+A ..> UI : 已核验的选择
+A --> P : 快照或高亮
+R ..|> P
+Test ..|> P
+@enduml

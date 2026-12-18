@@ -1,0 +1,66 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide circle
+skinparam roundcorner 0
+class Workbench {
+ - selection : Id?
+ - viewMode : Enum
+ + select(id) : Selection
+ + submit(intent) : Request
+}
+class Project {
+ - projectId : Id
+ - revision : Int
+ - candidate : Candidate?
+ + offer(result) : Candidate
+ + accept(id,base) : Receipt
+ + reject(id) : Status
+}
+class ProjectFile {
+ - root : Path
+ - format : String
+ + open(path) : Project
+ + commit(base,draft) : Receipt
+}
+class Candidate {
+ - candidateId : Id
+ - baseRevision : Int
+ - targetId : Id?
+ + diff(base) : ChangeSet
+ + matches(context) : Bool
+}
+class PreviewAdapter {
+ - snapshotId : Id
+ - mapping : IdMap
+ + project(scene,assets) : PreviewSnapshot
+ + handle(event) : Selection?
+}
+interface PreviewPort {
+ - format : String
+ + show(snapshot) : Status
+ + highlight(snapshotId,id) : Status
+ + dispose() : Void
+}
+Workbench --> Project
+Project "1" *-- "0..1" Candidate
+Project ..> ProjectFile
+Workbench ..> PreviewAdapter
+PreviewAdapter ..> PreviewPort
+@enduml

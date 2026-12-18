@@ -1,0 +1,35 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+left to right direction
+skinparam ranksep 55
+actor "创作者" as U
+rectangle "知识与技能子系统" {
+usecase "UC05  管理与检索资料" as C5
+usecase "UC06  获取与验证技能" as C6
+}
+U -- C5
+U -- C6
+actor "DeepSeek" as X14
+C6 -- X14
+actor "公开网页" as X51
+C5 -- X51
+actor "Blender" as X13
+C6 -- X13
+@enduml

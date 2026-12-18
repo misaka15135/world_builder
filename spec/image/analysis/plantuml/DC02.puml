@@ -1,0 +1,53 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide circle
+skinparam roundcorner 0
+class KnowledgeBase {
+ - sources : Source[]
+ - index : Index
+ + importText(file) : SourceRef
+ + retrieve(query,policy) : EvidenceSet
+ + remove(id) : Status
+}
+class WebSearch {
+ - quota : Quota
+ - timeout : Duration
+ + search(terms) : Link[]
+ + read(link) : Fragment[]
+}
+class SkillLibrary {
+ - entries : SkillRef[]
+ - evidence : Ref[]
+ + match(spec) : SkillRef?
+ + register(skill,proof) : SkillRef
+ + disable(ref) : Status
+}
+class StyleSkill {
+ - skillId : Id
+ - version : Int
+ - recipe : Recipe
+ - citations : Ref[]
+ + appliesTo(spec) : Bool
+ + bind(params) : BuildSpec
+}
+KnowledgeBase ..> WebSearch
+SkillLibrary "1" o-- "0..*" StyleSkill
+StyleSkill .right.> KnowledgeBase : 引用
+@enduml

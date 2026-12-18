@@ -1,0 +1,33 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+skinparam roundcorner 0
+skinparam ObjectBackgroundColor #FBFBFB
+object "父任务 : Agent" as E
+object "调度 : CreationFlow" as C
+object "子任务 : Agent" as J
+object "场景检查 : SceneCheck" as S
+object "建模 : AssetLibrary" as B
+E --> C : 1 委派
+C --> J : 2 分配
+J ..> C : 3 提议
+C --> B : 4 请求构建
+C --> S : 5 校验回执
+C ..> E : 6 交回
+@enduml

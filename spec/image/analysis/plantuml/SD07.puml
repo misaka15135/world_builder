@@ -1,0 +1,54 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide footbox
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 12
+skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+participant "主控\nA" as A
+participant "CreationFlow" as T
+participant "地形\nB" as B
+participant "内容\nC" as C
+participant "规划\nD" as D
+participant "构建\nE" as E
+participant "审查\nF" as F
+
+T -> A ++ : 解析要求
+A --> T -- : 硬约束、偏好
+par 地形未固定
+ T -> B ++ : 地形设计
+ B --> T -- : 边界和禁区
+else 内容与风格
+ T -> C ++ : 物件与风格
+ C --> T -- : 数量与尺寸需求
+end
+T -> D ++ : 传入两方已核验结果
+D --> T -- : 布局和接口
+T -> E : 委派根任务
+ref over T,E : SD11 递归设计和构建
+E --> T : 局部变更与摘要
+T -> T : 装配并实测
+T -> F ++ : 提交全场证据
+F --> T -- : 审查意见
+T -> T : 通过后封装建议
+@enduml

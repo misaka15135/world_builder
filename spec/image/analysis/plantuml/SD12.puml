@@ -1,0 +1,43 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide footbox
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 12
+skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+participant "工作台" as W
+participant "CreationFlow" as T
+participant "建模工具" as B
+participant "项目" as P
+
+W -> T ++ : 开始任务
+T -> B ++ : 构建临时资源
+W -> T : 停止
+T -> T : 失效任务标识，撤销派发
+T -> B : 请求停止
+B --> T -- : 延迟到达的构建回执
+T -> T : 拒收并清理临时资源
+T --> W -- : 返回停止状态
+W -> P ++ : 重新读取当前项目
+P --> W -- : 原版本不变
+@enduml

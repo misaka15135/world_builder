@@ -1,6 +1,6 @@
 @startuml
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -8,8 +8,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -20,48 +20,26 @@ hide footbox
 skinparam sequenceParticipantBackgroundColor #FAFAFA
 skinparam sequenceParticipantFontStyle bold
 skinparam sequenceLifeLineBackgroundColor #FCFCFC
-skinparam ParticipantPadding 17
+skinparam ParticipantPadding 12
 skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
 skinparam SequenceMessagePadding 5
 skinparam MaxMessageSize 208
-participant "工作台" as U
-participant "创作协调" as F
-participant "资产库" as A
-participant "场景校验" as V
-participant "项目" as P
-participant "项目文件" as D
-U -> F : 选中 lamp_01 并提交文字
-activate F
-F -> A : 请求指定参数的新灯具
-activate A
-A --> F : 新资源引用及包围范围
-deactivate A
-F -> V : 比较基础场景和拟议结果
-activate V
-V --> F : 净空及实际变动对象
-deactivate V
-F --> U : 拟议场景及检查结果
-deactivate F
-opt 结果合格
- U -> P : 按原基准形成候选
- activate P
- alt 接受
-  U -> P : 提交候选编号
-  P -> V : 复查范围与引用
-  activate V
-  V --> P : 校验结果
-  deactivate V
-  opt 校验通过且基准未变
-   P -> D : 先写资源，再替换场景文件
-   activate D
-   D --> P : 新版本或失败原因
-   deactivate D
-  end
-  P --> U : 仅保存成功时切换场景
- else 放弃
-  U -> P : 丢弃候选
-  P --> U : 保留原正式值
- end
- deactivate P
+participant "工作台" as W
+participant "Project" as P
+participant "ProjectFile" as F
+participant "SceneCheck" as C
+
+W -> P ++ : 打开目录
+P -> F ++ : 读取正式值及必需资源
+F -> C ++ : 检查层级、坐标和引用
+C --> F -- : 结果与问题对象
+F --> P -- : 已核验场景或错误
+alt 文件完整
+ P -> P : 接管项目与版本
+ P --> W : 切换正式场景
+else 缺失必要资源
+ P --> W : 保留原项目并报告缺项
 end
+deactivate P
 @enduml

@@ -1,0 +1,12 @@
+@startsalt
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+scale 1.5
+{+
+[导入文本] | "黄铜环灯       " | [检索] | [学习技能]
+==
+规则 | 来源位置 | 样件 | 适用性
+环形截面 | 网页第 3 段 | [查看] | 已验证
+灯环尺寸 | 用户指定 | 0.30 m | [复用]
+}
+@endsalt

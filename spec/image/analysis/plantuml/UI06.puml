@@ -1,0 +1,11 @@
+@startsalt
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+scale 1.5
+{+
+资产库 | 黄铜环灯  H30 | 已引用 3 次 | [查看规格]
+[创建资产] | [按配方制作] | [从对象提取] | [登记]
+==
+导出 | 正式版本 1 | Unity 静态 GLB | [选择路径]
+}
+@endsalt

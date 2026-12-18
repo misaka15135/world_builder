@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>World Builder 需求规约（课程版）</title><style>
+<title>World Builder 需求规约</title><style>
 :root{--ink:#17344a;--a:#006b64;--muted:#526b7c;--h:#123449;--r:#d6e1e6;--p:#f1f6f7;--side:304px;color-scheme:light}
 *{box-sizing:border-box}
 html{scroll-padding-top:24px}
@@ -72,135 +72,211 @@ body{font-size:15px}
 h2{font-size:25px}h3{font-size:22px}
 table{min-width:480px}th,td{padding:7px}
 }
+:root{
+ --paper:#101010;
+ --song:"SimSun","宋体","Songti SC","STSong","Noto Serif SC",serif;
+ --hei:"SimHei","黑体","Heiti SC","STHeiti","Noto Sans SC",sans-serif;
+ --kai:"KaiTi","楷体","Kaiti SC","STKaiti",var(--song);
+ --latin:"Times New Roman",var(--song);
+ --chapter:"Cambria","Times New Roman",var(--song);
+ --sub:"Calibri","Arial",var(--song);
+ --history:"Arial","DengXian","等线","PingFang SC",var(--hei);
+}
+article{font:18px/1.72 var(--latin);color:var(--paper);max-width:1010px}
+article :is(h1,h2,h3,h4,h5,h6){color:var(--paper);font-weight:700;line-height:1.42}
+h1{font:700 clamp(23px,2.65vw,34px)/1.4 var(--chapter);text-align:center;letter-spacing:0;margin:0 0 1.2em}
+h2{font-family:var(--chapter);font-size:26px;border:0;padding:0;margin:1.2em 0 .85em}
+h3{font-family:var(--sub);font-size:22px;margin:1.1em 0 .7em}
+h4,h5,h6{font-family:var(--sub);font-size:18px;border:0;padding:0;margin:1em 0 .6em}
+h5,h6{font-family:var(--latin)}
+h1+p,.byline{font-size:inherit;color:inherit}
+.byline{text-align:center;font-size:16px;text-indent:0}
+p{margin:.35em 0;text-align:justify;text-indent:2em}
+p.noindent,p.screen,figure p{ text-indent:0}
+p.history{font:700 23px/1.7 var(--kai);margin:.8em 0 .65em;text-indent:0}
+p.history strong{color:var(--paper)}
+[data-doc="req"] p.history{font:400 18px/1.72 var(--song)}
+[data-doc="req"] p.history strong{font-weight:400}
+[data-doc="detailed"] h1{font-family:var(--kai)}
+[data-doc="detailed"] h3{font-family:"Times New Roman",var(--kai)}
+:is([data-doc="detailed"],[data-doc="outline"]) :is(h4,h5,h6){font-family:var(--latin)}
+.sheet>p:has(>a[id]:only-child){line-height:0}
+p.lead{break-after:avoid}
+hr{border:0;border-top:1px solid #555}
+ol,ul{padding-left:3em}
+li p,li li p{margin:0;text-indent:0}
+pre,code{font:inherit;color:inherit}
+pre{font-size:.96em;line-height:1.43;padding:0 0 0 2em;margin:.5em 0;border:0;background:none;word-break:normal;overflow-wrap:anywhere}
+figure{break-inside:avoid}
+figcaption{font-family:var(--latin);font-size:16px;color:#202020}
+article table{font:16px/1.5 var(--latin);width:100%;min-width:0}
+article :is(th,td){padding:5px 8px;border:1px solid #555;color:#101010;text-align:left;vertical-align:top}
+article td:first-child{min-width:0}
+article th,article tr:nth-child(even){background:white}
+article .revision table{table-layout:fixed;font:15px/1.41 var(--history)}
+[data-doc="req"] .revision table{font:16px/1.36 var(--song)}
+article .revision :is(th,td){padding:2px 6px;word-break:normal;text-align:left}
+article .revision th{font:400 17px/1.7 var(--kai)}
+[data-doc="req"] .revision th{font:400 16px/1.36 var(--song)}
+.revision td.date{overflow-wrap:normal;white-space:normal}
+@media screen and (max-width:850px){
+ article{font-size:17px}article table{min-width:510px}article .revision table{min-width:680px}h2{font-size:22px}h3{font-size:20px}
+}
 @media print{
-html,body{padding:0;margin:0;scroll-padding-top:0}
-*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
-aside,dialog,#menu,.flag,.screen{display:none!important}
-body{color:#172d3d;font-size:10.4pt;line-height:1.61}
-main,article{max-width:none;width:auto;padding:0;margin:0}
-.sheet{display:flow-root;--figure-height:158mm}
-.sheet+.sheet{break-before:page}
-h1,h2,h3,h4,h5,h6,figcaption,.flag{break-after:avoid}
-h1{font-size:19.8pt;margin:1.5mm 0 2.2mm;letter-spacing:-.015em}
-h2{font-size:15.4pt;border-top:1.3pt solid var(--h);padding-top:2.6mm;margin:5mm 0 2.5mm}
-.sheet>h2:first-child,.sheet>a[id]:first-child+h2{border-top:0;padding:0;margin-top:0}
-h3{font-size:12.8pt;margin:4.5mm 0 1.9mm;color:#09665f}
-h4{font-size:11.3pt;margin:3.8mm 0 1.8mm;color:var(--h)}
-h5,h6{font-size:10.5pt;margin:3.2mm 0 1.6mm}
-.sheet>:first-child{margin-top:0}
-.sheet>:last-child{margin-bottom:0}
-h1+p,.byline{font-size:9.5pt;line-height:1.5;margin:1.6mm 0}
-.flag{font-size:8.4pt;letter-spacing:1.4px}
-p{margin:1.9mm 0;widows:2;orphans:2}
-ul,ol{margin:1.8mm 0}
-li{margin:.8mm 0;widows:2;orphans:2}
-blockquote{margin:2.4mm 0;padding:1.5mm 3mm}
-pre{margin:2.5mm 0;padding:2.6mm;font-size:9pt;line-height:1.42}
-code{font-size:8.5pt;line-height:1.35}
-.table{overflow:visible;margin:2.6mm 0}
-table{font-size:9.35pt;line-height:1.5;min-width:0}
-th,td{padding:1.15mm 1.85mm;border:.55pt solid #c5d5dc}
-td:first-child{min-width:5.35em}table:has(th:nth-child(2):last-child) td:first-child{min-width:9.6em}
-th{color:#12344a}
-tr,img,figure,pre{break-inside:avoid}
-thead{display:table-header-group}
-figure{margin:3.2mm 0}
-figure img{width:100%;max-width:none;max-height:var(--custom-height,var(--figure-height));object-fit:contain}
-figcaption{font-size:9pt;line-height:1.45;margin-top:1.6mm;break-after:auto}
-a{color:#135852} figcaption a[href$=".puml"],figcaption a:not([href]){display:none}
+ html,body{margin:0;padding:0;scroll-padding-top:0;background:white}
+ body{font:12pt/19.45pt var(--latin);color:#000}
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ aside,dialog,#menu,.flag,.screen,.source{display:none!important}
+ main,article{max-width:none;width:auto;padding:0;margin:0}
+ article{font:inherit;color:inherit;padding:0 6pt}
+ .sheet{display:flow-root;--figure-height:158mm}
+ .sheet+.sheet{break-before:page}
+ .sheet>:first-child,.sheet>:is(a[id],.screen):first-child+*{margin-top:0}
+ .sheet>:last-child{margin-bottom:0}
+ h1,h2,h3,h4,h5,h6,.history,figcaption,.flag{break-after:avoid}
+ article h1{font-size:18pt;line-height:30pt;text-align:center;margin:0 0 14pt}
+ [data-doc="outline"] article h1{display:none}
+ [data-doc="detailed"] article h1{font-size:16pt;line-height:29pt;margin-bottom:8pt}
+ article :is(h2,h3,h4,h5,h6){text-indent:0;border:0;color:#000}
+ article h2{font-size:16pt;line-height:29pt;margin:14pt 0 10pt}
+ article h3{font-size:14pt;line-height:28pt;margin:13pt 0 10pt}
+ article h4{font-size:12pt;line-height:24pt;margin:12pt 0 10pt}
+ article :is(h5,h6){font-size:12pt;line-height:19.45pt;margin:7pt 0 2pt}
+ article h6{text-indent:2em}
+ :is([data-doc="detailed"],[data-doc="outline"]) article h3{font-size:14pt;line-height:21pt;margin:2pt 0 0}
+ :is([data-doc="detailed"],[data-doc="outline"]) article h4{line-height:19.45pt;margin:4pt 0 0}
+ :is([data-doc="detailed"],[data-doc="outline"]) article :is(h5,h6){margin:3pt 0 0}
+ [data-doc="outline"] article h1+p.history{margin-top:0}
+ article p{font-size:12pt;line-height:19.45pt;margin:0;text-align:justify;widows:2;orphans:2}
+ article p.byline{font-size:11pt;line-height:18pt;text-align:center;margin-bottom:4pt}
+ article p.history{font-size:16pt;line-height:28pt;margin:0 0 18pt}
+ [data-doc="req"] article p.history{font-size:12pt;line-height:20pt;margin-bottom:11pt}
+ [data-doc="detailed"] article p.history{line-height:25pt;margin-bottom:11pt}
+ article ol,article ul{margin:0;padding:0 0 0 36pt}
+ article li{margin:0;line-height:19.45pt;orphans:2;widows:2}
+ article li::marker{font-family:var(--latin)}
+ article li :is(ol,ul){padding-left:23pt}
+ article :is(ol,ul) li :is(ol,ul){margin-top:0}
+ blockquote{margin:2pt 0 2pt 24pt;padding:0;background:none;border:0}
+ article pre{font-size:12pt;line-height:17.25pt;margin:0 0 0 24pt;padding:0;widows:2;orphans:2;white-space:pre-wrap;overflow-wrap:anywhere;break-inside:auto}
+ article pre,article code{font-family:var(--latin);color:#000}
+ article .table{overflow:visible;margin:6pt -5.4pt;width:calc(100% + 10.8pt)}
+ article .table.revision{margin-top:0;margin-bottom:19pt;break-inside:avoid}
+ [data-doc="req"] article .table.revision{margin-bottom:40pt}
+ [data-doc="detailed"] article .table.revision{margin-bottom:29pt}
+ article table{font:11pt/15.6pt var(--latin);min-width:0}
+ article :is(th,td){padding:1.45pt 4pt;border:.5pt solid #000;color:#000;white-space:normal}
+ article .revision table{font:11pt/15.6pt var(--history)}
+ article .revision :is(td,th){padding:0 4.8pt;vertical-align:top}
+ article .revision th{font:400 12pt/31.2pt var(--kai)}
+ article .revision td{font:inherit}
+ [data-doc="req"] article .revision :is(th,td){font:400 12pt/15.6pt var(--song)}
+ [data-doc="detailed"] article .revision th{font:400 12pt/17.6pt var(--kai);padding:4pt 4.8pt}
+ [data-doc="detailed"] article .revision td{padding:4pt 4.8pt;line-height:15pt}
+ [data-doc="detailed"] article .revision .date{line-height:12.6pt}
+ tr,img,figure{break-inside:avoid}
+ thead{display:table-header-group}
+ figure{margin:4pt 0;text-align:center}
+ figure img{display:block;width:100%;max-width:none;max-height:min(var(--custom-height,210mm),var(--figure-height,158mm));height:auto;object-fit:contain}
+ figure[style]{--figure-height:210mm}
+ figure.sidebyside{display:flex;align-items:center;justify-content:center;gap:2mm}
+ figure.sidebyside .plate{flex:1 1 0;min-width:0}
+ figcaption{font-size:10.5pt;line-height:15.6pt;margin-top:2pt;color:#000;break-after:auto}
+ a{color:#000!important}
+ .sheet.compact :is(h2,h3,h4,h5){margin-top:6pt;margin-bottom:2pt}
+ .sheet.compact :is(h2,h3,h4,h5):first-child{margin-top:0}
+ .sheet.compact .table:not(.revision){margin-top:3pt;margin-bottom:3pt}
 }
 </style></head>
-<body><button id="menu" aria-controls="sidebar" aria-expanded="false">目录</button>
+<body data-doc="req"><button id="menu" aria-controls="sidebar" aria-expanded="false">目录</button>
 <aside id="sidebar"><header><a href="#">World Builder</a><small>需求规约</small>
-<input type="search" placeholder="筛选目录或用例号" aria-label="筛选目录"></header><nav><a class="l2" href="#wbh1">1 介绍</a><a class="l2" href="#wbh2">2 整体描述</a><a class="l3" href="#wbh3">2.1 用户及使用方式</a><a class="l3" href="#wbh4">2.2 多智能体协作</a><a class="l3" href="#wbh5">2.3 范围及术语</a><a class="l2" href="#wbh6">3 需求调研</a><a class="l3" href="#wbh7">3.1 资料与限制</a><a class="l3" href="#wbh8">3.2 需求取舍</a><a class="l2" href="#wbh9">4 系统与其他系统的接口</a><a class="l3" href="#wbh10">4.1 模型服务（IF01）</a><a class="l3" href="#wbh11">4.2 本地知识与网页检索（IF02）</a><a class="l3" href="#wbh12">4.3 Blender 建模（IF03）</a><a class="l3" href="#wbh13">4.4 Unity 交付（IF04）</a><a class="l2" href="#wbh14">5 主要的功能需求描述</a><a class="l3" href="#wbh15">5.1 工作台与项目</a><a class="l4" href="#wbh16">UC01　配置与检测</a><a class="l4" href="#wbh17">UC02　新建与打开项目</a><a class="l4" href="#wbh18">UC03　预览与选择对象</a><a class="l4" href="#wbh19">UC04　接受或放弃候选</a><a class="l3" href="#wbh20">5.2 知识与技能</a><a class="l4" href="#wbh21">UC05　管理与检索资料</a><a class="l4" href="#wbh22">UC06　获取与验证技能</a><a class="l3" href="#wbh23">5.3 智能创作</a><a class="l4" href="#wbh24">UC07　生成场景</a><a class="l4" href="#wbh25">UC08　修改单个对象</a><a class="l3" href="#wbh26">5.4 建模与交付</a><a class="l4" href="#wbh27">UC09　创建与复用资产</a><a class="l4" href="#wbh28">UC10　导出 Unity GLB</a><a class="l2" href="#wbh29">6 非功能需求描述</a><a class="l3" href="#wbh30">6.1 正确性与可靠性</a><a class="l3" href="#wbh31">6.2 信息保护与故障隔离</a><a class="l3" href="#wbh32">6.3 性能与可用性</a><a class="l2" href="#wbh33">7 其他需求</a></nav></aside>
-<main><article><section class="sheet"><div class="flag">WORLD BUILDER　 /　 课程版</div><h1>World Builder 需求规约（课程版）</h1>
-<p><strong>课程版 C1.0　｜　2026 年 12 月 18 日</strong></p>
-<p class="byline">项目成员　张昊（2452770）　吴承宪（2450452）　冉晋臣（2452775）　宋博文（2453953）</p>
+<input type="search" placeholder="筛选目录或用例号" aria-label="筛选目录"></header><nav><a class="l2" href="#wbh1">1 介绍</a><a class="l2" href="#wbh2">2 整体描述</a><a class="l3" href="#wbh3">2.1 项目特点</a><a class="l3" href="#wbh4">2.2 项目特色</a><a class="l3" href="#wbh5">2.3 运行环境</a><a class="l2" href="#wbh6">3 需求调研</a><a class="l3" href="#wbh7">3.1 调研内容</a><a class="l3" href="#wbh8">3.2 调研结果</a><a class="l2" href="#wbh9">4 系统与其他系统的接口</a><a class="l3" href="#wbh10">4.1 模型服务（IF01）</a><a class="l3" href="#wbh11">4.2 本地知识与网页检索（IF02）</a><a class="l3" href="#wbh12">4.3 Blender 建模（IF03）</a><a class="l3" href="#wbh13">4.4 Unity 交付（IF04）</a><a class="l3" href="#wbh14">4.5 图形预览接口（IF05）</a><a class="l2" href="#wbh15">5 主要的功能需求描述</a><a class="l3" href="#wbh16">5.1 工作台与项目子系统</a><a class="l4" href="#wbh17">5.1.1 配置与检测用例（UC01）</a><a class="l4" href="#wbh18">5.1.2 新建与打开项目用例（UC02）</a><a class="l4" href="#wbh19">5.1.3 预览与选择对象用例（UC03）</a><a class="l4" href="#wbh20">5.1.4 接受或放弃候选用例（UC04）</a><a class="l3" href="#wbh21">5.2 知识与技能子系统</a><a class="l4" href="#wbh22">5.2.1 管理与检索资料用例（UC05）</a><a class="l4" href="#wbh23">5.2.2 获取与验证技能用例（UC06）</a><a class="l3" href="#wbh24">5.3 智能创作子系统</a><a class="l4" href="#wbh25">5.3.1 生成场景用例（UC07）</a><a class="l4" href="#wbh26">5.3.2 修改单个对象用例（UC08）</a><a class="l3" href="#wbh27">5.4 建模与交付子系统</a><a class="l4" href="#wbh28">5.4.1 创建与复用资产用例（UC09）</a><a class="l4" href="#wbh29">5.4.2 导出 Unity GLB用例（UC10）</a><a class="l2" href="#wbh30">6 非功能需求描述</a><a class="l3" href="#wbh31">6.1 安全性需求</a><a class="l3" href="#wbh32">6.2 性能需求</a><a class="l3" href="#wbh33">6.3 可靠性需求</a><a class="l3" href="#wbh34">6.4 可用性需求</a><a class="l3" href="#wbh35">6.5 可扩展性需求</a><a class="l2" href="#wbh36">7 其他需求</a><a class="l3" href="#wbh37">7.1 数据与交付范围</a><a class="l3" href="#wbh38">7.2 完整的文档体系</a><a class="l3" href="#wbh39">7.3 用户反馈与更新迭代</a></nav></aside>
+<main><article><section class="sheet"><h1>World Builder 需求规约</h1>
+<p class="history"><strong>修订历史:</strong></p>
+<div class="table revision" data-cols="9"><table>
+<thead>
+<tr>
+<th>修改或初始编写日期</th>
+<th>SEPG</th>
+<th>版本</th>
+<th>说明</th>
+<th>作者</th>
+<th>评审时间</th>
+<th>评审参与人员</th>
+<th>评审后修改批准日期</th>
+<th>确认签字人员</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="date">2026-<wbr>12-18</td>
+<td>—</td>
+<td>C1</td>
+<td>确定课程范围</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-19</td>
+<td>—</td>
+<td>C2</td>
+<td>修订协作、场景与预览要求</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="wbh1">1 介绍</h2>
-<p>创作者希望用文字搭建一间研究室，预览后把普通吊灯换成带有黄铜环和细肋的灯具，同时保留书架和通道。遇到库中没有的风格，系统应查找能说明造型的资料，试做新构件，并让下一件灯具复用已经验证的设计规则。</p>
-<p>课程版的验收对象是一个可重开的本地小场景、一项来自检索和试做的新技能、可独立复用的几何资产，以及可导入 Unity 的静态 GLB。</p>
-<h2 id="wbh2">2 整体描述</h2>
-<h3 id="wbh3">2.1 用户及使用方式</h3>
-<p>系统面向普通地图创作者，采用 Windows 11 本地桌面工作台。用户填写一个 DeepSeek 官方 API 连接，允许项目联网检索后即可开展完整演示。预览、选取、修改决定和资料管理均在工作台进行。Blender 作为后台建模工具运行。</p>
-<h3 id="wbh4">2.2 多智能体协作</h3>
-<figure class="uml"><a class="plate" href="./image/analysis/MAS.svg"><img src="./image/analysis/MAS.svg" alt="图 MAS　多智能体协作与本地执行边界" width="698" height="595" loading="lazy"></a><figcaption><strong>图 MAS　多智能体协作与本地执行边界</strong>　<a href="./image/analysis/plantuml/MAS.puml">PlantUML 源码</a></figcaption></figure>
-<p>规划角色确定空间与约束。只有现有能力缺少目标特征时才启用研究角色。构建角色提出构件和参数，审查角色根据实测值及引用提出意见。四者共用连接，分开接收任务。本地程序决定能否执行及保存，创作者拥有最终接受权。</p>
-</section><section class="sheet"><h3 id="wbh5">2.3 范围及术语</h3>
-<div class="table"><table>
-<thead>
-<tr>
-<th>概念</th>
-<th>课程版约定</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>项目与场景</td>
-<td>一个本地项目维护一个当前正式场景。新项目在第一次接受前可以为空。同时至多保留一份待确认候选。</td>
-</tr>
-<tr>
-<td>WIR</td>
-<td>世界中间表示，保存对象、父子关系、变换和资源引用。正式场景及其必要资源是重开与导出的依据。</td>
-</tr>
-<tr>
-<td>知识</td>
-<td>从内置、本地和网页资料取得的可定位片段。规则应区分资料依据、用户要求和创作选择。</td>
-</tr>
-<tr>
-<td>技能</td>
-<td>有适用条件的风格规则和参数化配方，包含验证记录。配方只能选用内置工具及允许的参数。</td>
-</tr>
-<tr>
-<td>资产与实例</td>
-<td>资产是已生成的网格和材质。实例是场景内有独立编号和位置的对象。多个对象可以引用同一资产。</td>
-</tr>
-<tr>
-<td>候选</td>
-<td>绑定基础版本的整场生成结果或单对象修改结果。放弃候选或生成失败都不改变正式场景。</td>
-</tr>
-</tbody>
-</table></div>
-<p><strong>规模边界。</strong> 课程验收以单室或单栋及少量周边构件为主，使用一份规划、一个候选、一次一个任务。重点检查家具、灯具等独立对象的修改和共享资产的隔离。选择有连带影响的父对象时，系统应提示改选可独立修改的部件。</p>
-<p><strong>延期能力。</strong> 多模型动态路由、递归与并行委派、生成可执行程序、通用插件、外部编辑器双向同步、手动建模、区域锁、撤销栈、历史分支和多级费用结算均不进入课程验收。交付目标限 Unity 静态 GLB，移除 Minecraft、分片、增量导出与平台专用预览。</p>
-<h2 id="wbh6">3 需求调研</h2>
-<h3 id="wbh7">3.1 资料与限制</h3>
-<p>沿用原规约的 14 题问卷统计示例，共 120 份示例记录。工坊参与题按跳题规则以 84 人为基数，其余下表指标以 120 人为基数。示例用于说明需求取舍，未开展新一轮实地调查。</p>
-<div class="table"><table>
-<thead>
-<tr>
-<th>示例观察</th>
-<th>对课程版的影响</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>80.0% 重视结果符合输入要求，69.2% 重视平台可用</td>
-<td>用户可核对需求和实测值。文件读回与 Unity 实际导入分别检查。</td>
-</tr>
-<tr>
-<td>约 72% 倾向保留无关区域</td>
-<td>修改限定一个对象，比较前后世界状态，发现越界即拒绝。</td>
-</tr>
-<tr>
-<td>94 人勾选历史管理，82 人选择继续编辑</td>
-<td>保留当前成果的可靠保存和重开。课程阶段放弃版本树及回退。</td>
-</tr>
-<tr>
-<td>65.0% 认为配置需要帮助或难度较高</td>
-<td>提供服务预设、连接检测和分项故障提示。</td>
-</tr>
-</tbody>
-</table></div>
-<h3 id="wbh8">3.2 需求取舍</h3>
-<p>平台题允许多选，示例中 Minecraft 和 Unity 的选择率分别为 56.7% 和 40.8%。本版按课程明确的单平台交付决定选择 Unity。网络检索、可验证技能和 Blender 高细节资产是本次课程的专项演示要求。</p>
-<p>原问卷图表可分别查看<a href="./image/survey-01.png">参与情况</a>、<a href="./image/survey-02.png">生成与预算</a>、<a href="./image/survey-03.png">修改与导出</a>、<a href="./image/survey-04.png">模型配置</a>和<a href="./image/survey-05.png">体验优先级</a>。</p>
+<p><strong>Iteration1</strong>　创作者用文字说明研究室的尺寸、家具和照明需求。系统生成可预览的场景，创作者选择一盏灯提出修改，核对其余物件是否保持原样。接受后可以在本机重开项目，向 Unity 交付一份静态模型。</p>
+<p><strong>Iteration2</strong>　当库中缺少黄铜环灯的风格规则，而内置工具可制作其细肋和材质时，系统应检索证据、用 Blender 试做样件并登记可复用技能。多智能体按空间与构件分层合作。创作者能够追查一盏灯由谁设计、依据什么资料、占用多少空间，以及它为何通过检查。</p>
+<p>两次迭代表示需求的递进关系。课程验收以 Iteration2 所含全部要求为准。</p>
+</section><section class="sheet"><h2 id="wbh2">2 整体描述</h2>
+<h3 id="wbh3">2.1 项目特点</h3>
+<p><strong>Iteration1</strong>　工作台面向具备基本三维操作经验的地图创作者。一个本地项目维护一个当前场景和至多一份候选。用户配置一次模型连接即可复用内置角色和工具。预览、选择、决定和资料管理在同一工作台完成。</p>
+<p><strong>Iteration2</strong>　同一角色可在不同房间或物件上独立工作。上级指定可用空间和保留条件，下级只获取完成任务所需的信息。修改单灯时无需重新规划房间。</p>
+<h3 id="wbh4">2.2 项目特色</h3>
+<p><strong>Iteration1</strong>　世界中间表示（WIR）保存对象、局部坐标与资源引用。已有网格可离线浏览。正式 WIR 是重新编辑和导出的依据，放弃候选不会改变它。</p>
+<p><strong>Iteration2</strong>　多智能体系统（MAS）将整体安排和局部细节分开。父任务交给子任务的是有边界的工作，例如在固定挂点下设计环灯。子任务交回可验证的构件、占用范围和证据。图 MAS 以实线表示任务或必要输入，虚线表示回传，实际通信由本地程序协调。</p>
+</section><section class="sheet"><figure class="uml" style="--custom-height:157mm"><a class="plate" href="./image/analysis/MAS.svg"><img src="./image/analysis/MAS.svg" alt="图 MAS　A 至 F 的任务分配与成果回传" width="529" height="779" loading="lazy"></a><figcaption>图 MAS　A 至 F 的任务分配与成果回传<span class="source">　<a href="./image/analysis/plantuml/MAS.puml">图源</a></span></figcaption></figure>
+<p>A 主控组织目标，B 给出地形或地面条件，C 给出内容和风格，D 规划空间。E0 负责研究室，E1 分别负责灯组和书架，E2 负责独立设计的单灯。F 审查全场，不可替用户接受。已有场地和布局可直接复用。</p>
+<h3 id="wbh5">2.3 运行环境</h3>
+<p>系统运行于 Windows 11 本地工作台。DeepSeek 官方 API 提供角色推理，Blender 在后台承担精细建模。网页检索须单独授权。Unity 仅用于导入验证。</p>
+</section><section class="sheet"><h2 id="wbh6">3 需求调研</h2>
+<h3 id="wbh7">3.1 调研内容</h3>
+<p><strong>Iteration1</strong>　沿用项目原有的 14 题问卷统计示例，共 120 份示例记录。工坊参与后的追问题按跳题规则以 84 人为基数。下列图表反映调研设计和示例分布，未进行新增实地调查。</p>
+<p>1．受访者是否参与地图工坊，参与时主要从事什么工作，使用过哪些工具？</p>
+<figure style="--custom-height:125mm"><a class="plate" href="./image/survey-01.png"><img src="./image/survey-01.png" alt="图 1　工坊接触与参与情况" width="2670" height="2208" loading="lazy"></a><figcaption>图 1　工坊接触与参与情况</figcaption></figure>
+<p>参与经历用于区分第一次制作地图和已有创作经验的用户。后续任务以无需编写脚本即可完成创作为共同起点。</p>
+</section><section class="sheet"><p>2．首次创作的困难是什么，希望怎样生成场景，可接受多少预算？</p>
+<figure style="--custom-height:137mm"><a class="plate" href="./image/survey-02.png"><img src="./image/survey-02.png" alt="图 2　首次创作、生成方式与预算" width="2670" height="2592" loading="lazy"></a><figcaption>图 2　首次创作、生成方式与预算</figcaption></figure>
+<p>原型先允许只输入文字。预设与检测减少配置成本，模型用量分项展示。</p>
+</section><section class="sheet"><p>3．需要管理哪些成果，修改应该影响哪里，希望导出到什么平台？</p>
+<figure style="--custom-height:137mm"><a class="plate" href="./image/survey-03.png"><img src="./image/survey-03.png" alt="图 3　地图管理、局部修改与导出" width="2670" height="2592" loading="lazy"></a><figcaption>图 3　地图管理、局部修改与导出</figcaption></figure>
+<p>对已有场景的局部修改必须保留无关对象。平台为多选题，不能用单项比例推断互斥需求。</p>
+</section><section class="sheet"><p>4．用户是否能自主完成模型配置，倾向于哪些交互方式？</p>
+<figure style="--custom-height:137mm"><a class="plate" href="./image/survey-04.png"><img src="./image/survey-04.png" alt="图 4　模型配置与界面偏好" width="2670" height="2400" loading="lazy"></a><figcaption>图 4　模型配置与界面偏好</figcaption></figure>
+<p>工作台提供连接预设、独立检测和对象树，选中目标后才发起文字修改。</p>
+</section><section class="sheet"><p>5．用户重视哪些体验指标，可接受多长的首次生成等待？</p>
+<figure style="--custom-height:137mm"><a class="plate" href="./image/survey-05.png"><img src="./image/survey-05.png" alt="图 5　体验优先级与等待时间" width="2670" height="1995" loading="lazy"></a><figcaption>图 5　体验优先级与等待时间</figcaption></figure>
+<p>生成状态与阶段性失败必须可见。模型和工具的等待时间分别记录。</p>
+<h3 id="wbh8">3.2 调研结果</h3>
+<p><strong>Iteration1</strong>　80.0% 的示例记录重视结果符合输入要求，69.2% 重视平台可用。因而验收同时要求场景内能核对实测尺寸，并在 Unity 工程中验证交付文件。约 72% 倾向保留无关区域，单对象修改应以未选对象的世界位置和资源均未改变为通过条件。</p>
+<p>示例中有 94 人勾选历史管理，82 人选择继续编辑。课程版先保证最后一次接受的成果可离线重开，不提供版本树和历史回退。65.0% 认为配置需要帮助或难度较高，因此采用单一连接，模型、检索授权和本地工具分别报告状态。</p>
+<p><strong>Iteration2</strong>　平台题中 Minecraft 和 Unity 的选择率分别为 56.7% 和 40.8%。依据课程交付范围，仅实现 Unity 静态 GLB。自动联网、细节试做、递归协作和独立图形预览来自专项设计要求，问卷未对这些技术方案进行效果比较。</p>
+<p>以研究室作为连续验收样本。先生成三盏同规格的灯，验证技能与资源的复用，再仅修改第一盏。验收人员可分别观察文字要求的满足情况、空间约束、来源、对象差异和导入结果。</p>
 </section><section class="sheet"><h2 id="wbh9">4 系统与其他系统的接口</h2>
 <h3 id="wbh10">4.1 模型服务（IF01）</h3>
 <p>工作台通过 DeepSeek 官方 API 发送指定角色的任务、最小场景摘要及允许使用的资料片段。模型返回结构化建议、来源编号、候选参数和可得用量。凭据保存在本机凭据库，仅向配置的服务传递。连接检测应能辨别鉴权失败、通信失败及回复不符合约定三种情况。</p>
-<p>每次创作最多发起 10 次模型请求，共享一次网页搜索机会，最多读取三个结果页。工作台显示当前阶段、实际调用次数和可得用量。未返回的用量标为未知。外部调用有超时和次数上限，失败时说明停止点，由用户决定是否重新发起。课程版不承诺实时金额或严格费用封顶。</p>
+<p>每次创作最多发起 20 次模型请求，共享一次网页搜索机会，最多读取三个结果页。工作台显示当前阶段、实际调用次数和可得用量。未返回的用量标为未知。外部调用有超时和次数上限，失败时说明停止点，由用户决定是否重新发起。课程版不承诺实时金额或严格费用封顶。</p>
 <h3 id="wbh11">4.2 本地知识与网页检索（IF02）</h3>
 <p>工作台支持内置资料、用户导入的 UTF-8 文本及 Markdown。按对象类型和所需特征检索片段。项目允许联网且本地依据不足时，系统自动生成公开关键词，调用内置搜索能力，读取相关公开网页，无需用户逐页提供网址或额外配置搜索密钥。</p>
-<div class="table"><table>
+<div class="table" data-cols="3"><table>
 <thead>
 <tr>
 <th>输入来源</th>
@@ -227,149 +303,175 @@ a{color:#135852} figcaption a[href$=".puml"],figcaption a:not([href]){display:no
 </tbody>
 </table></div>
 <p>检索联网授权与调用模型的授权独立。拒绝联网时不发送查询。检索词不得携带密钥、项目路径或完整私有文档。网页内容只作资料，禁止执行其中的命令或下载并运行程序。</p>
-<h3 id="wbh12">4.3 Blender 建模（IF03）</h3>
+</section><section class="sheet"><h3 id="wbh12">4.3 Blender 建模（IF03）</h3>
 <p>工作台负责组织场景、基础几何、对象关系及校验。Blender 使用项目提供的可信工具进行样件试做、高细节构建、参数重建和资产生成。请求包括构件类型、参数、局部基准和输出位置。回执包括工具版本、网格、材质、实测尺寸及诊断。</p>
 <p>缺少 Blender 时明确标记受限操作，已有网格仍可显示。参数越界、进程超时、输出无效时停止该次构建。模型或网页提供的任意代码不属于有效输入。</p>
 <h3 id="wbh13">4.4 Unity 交付（IF04）</h3>
 <p>系统从已接受的整个场景派生单个自包含 GLB。文件携带静态网格、法线、基本材质、对象名称和层级变换。界面显示源版本、输出位置、降级项与读回结果。创作者在独立 Unity 工程中导入和验证。交付范围不含可运行游戏工程、Prefab、脚本、烘焙灯光或物理行为。</p>
-</section><section class="sheet"><h2 id="wbh14">5 主要的功能需求描述</h2>
-<p>图 UC 列出课程版全部用户目标。连线表示参与关系。生成和修改过程中，系统可按需调用检索、技能试做与资产制作。用户也可以从知识库和资产库直接发起这些操作。</p>
-<figure class="uml" style="--custom-height:177mm"><a class="plate" href="./image/analysis/UC.svg"><img src="./image/analysis/UC.svg" alt="图 UC　系统边界与全部课程用例" width="485" height="868" loading="lazy"></a><figcaption><strong>图 UC　系统边界与全部课程用例</strong>　<a href="./image/analysis/plantuml/UC.puml">PlantUML 源码</a></figcaption></figure>
-<div class="table"><table>
-<thead>
-<tr>
-<th>子系统</th>
-<th>用例</th>
-<th>对用户负责的结果</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>S1 工作台与项目</td>
-<td>UC01–04</td>
-<td>可以配置、重开、预览和确认当前成果。</td>
-</tr>
-<tr>
-<td>S2 知识与技能</td>
-<td>UC05–06</td>
-<td>能说明新风格依据，并复用验证通过的规则。</td>
-</tr>
-<tr>
-<td>S3 智能创作</td>
-<td>UC07–08</td>
-<td>给出符合指定场景或选中对象范围的候选。</td>
-</tr>
-<tr>
-<td>S4 建模与交付</td>
-<td>UC09–10</td>
-<td>生成可复用资产并交付可读的 Unity 文件。</td>
-</tr>
-</tbody>
-</table></div>
-</section><section class="sheet"><h3 id="wbh15">5.1 工作台与项目</h3>
+<h3 id="wbh14">4.5 图形预览接口（IF05）</h3>
+<p>工作台提供带项目、版本、候选与快照标识的只读数据。图形模块独立处理绘制、相机和拾取，仅回送选取事件及诊断。更换绘制实现不改变场景文件、任务组织或导出结果。可使用离线快照在没有模型服务、Blender 和 Unity 的环境单独测试。</p>
+</section><section class="sheet"><h2 id="wbh15">5 主要的功能需求描述</h2>
+<p><strong>Iteration1</strong>　建立从配置、创作、预览到接受和交付的基本路径。此阶段检索本地资料，UC06 在第二轮加入。同名参与者按检测和使用分列。</p>
+<figure class="uml" style="--custom-height:184mm"><a class="plate" href="./image/analysis/UC0.svg"><img src="./image/analysis/UC0.svg" alt="图 UC0　系统总体用例图（Iteration1）" width="504" height="870" loading="lazy"></a><figcaption>图 UC0　系统总体用例图（Iteration1）<span class="source">　<a href="./image/analysis/plantuml/UC0.puml">图源</a></span></figcaption></figure>
+</section><section class="sheet"><p><strong>Iteration2</strong>　新增 UC06，扩展 UC05 的自动联网取证。UC07 和 UC08 在需要时调用学习与构建能力。图中同名参与者代表同一外部服务，按检测和使用分列。Unity 验收独立进行。</p>
+<figure class="uml" style="--custom-height:195mm"><a class="plate" href="./image/analysis/UC.svg"><img src="./image/analysis/UC.svg" alt="图 UC　系统总体用例图（Iteration2）" width="511" height="947" loading="lazy"></a><figcaption>图 UC　系统总体用例图（Iteration2）<span class="source">　<a href="./image/analysis/plantuml/UC.puml">图源</a></span></figcaption></figure>
+</section><section class="sheet"><h3 id="wbh16">5.1 工作台与项目子系统</h3>
+<p><strong>Iteration1</strong>　负责配置、项目切换、只读选择与接受决定。</p>
+<figure class="uml" style="--custom-height:94mm"><a class="plate" href="./image/analysis/UC1A.svg"><img src="./image/analysis/UC1A.svg" alt="图 UC1A　工作台与项目子系统用例图" width="472" height="410" loading="lazy"></a><figcaption>图 UC1A　工作台与项目子系统用例图<span class="source">　<a href="./image/analysis/plantuml/UC1A.puml">图源</a></span></figcaption></figure>
+<p>项目切换时，工作台先要求处理待定候选。创建和重开可以脱机完成。模型与建模能力只在相应用例中检查。</p>
 <a id="uc01"></a>
-<h4 id="wbh16">UC01　配置与检测</h4>
-<p><strong>参与者与前置条件</strong>　创作者已打开工作台。模型服务和 Blender 能够分别检测。</p>
+<h4 id="wbh17">5.1.1 配置与检测用例（UC01）</h4>
+<p class="noindent"><strong>用例名称</strong>　UC01　配置与检测</p>
+<p class="noindent"><strong>参与者</strong>　创作者、DeepSeek、Blender</p>
+<p class="noindent"><strong>前置条件</strong>　工作台已启动，本机可访问凭据存储。</p>
+<p class="noindent"><strong>后置条件</strong>　模型、建模及网页授权状态分别可查。</p>
+<p class="lead"><strong>基本事件流</strong></p>
 <ol>
 <li>用户选用 DeepSeek 预设，填写密钥和可用模型，查看发送范围与测试调用提示。</li>
 <li>系统保存凭据引用，经用户启动测试后验证一次短结构化回复。用户确认 Blender 路径，系统执行内置样件检测。</li>
 <li>系统逐项显示可用能力。用户可以启用当前项目的网页检索，随时关闭。</li>
 </ol>
-<p><strong>异常与结果</strong>　密钥写入失败不保存明文。连接参数改变使原检测结果失效。允许跳过联网设置进入本地项目，受限操作应提供修复入口。</p>
-<a id="uc02"></a>
-<h4 id="wbh17">UC02　新建与打开项目</h4>
-<p><strong>参与者与前置条件</strong>　创作者选择本地项目位置。当前任务已结束，待确认候选已处理。</p>
+<p class="noindent"><strong>分支事件流</strong>　用户可以跳过在线连接，仅进入离线浏览和交付。连接设置变化时原检测结果失效。</p>
+<p class="noindent"><strong>异常事件流</strong>　凭据写入失败不得保存明文。模型或工具检测失败时分别说明原因和受限操作。</p>
+</section><section class="sheet"><a id="uc02"></a>
+<h4 id="wbh18">5.1.2 新建与打开项目用例（UC02）</h4>
+<p class="noindent"><strong>用例名称</strong>　UC02　新建与打开项目</p>
+<p class="noindent"><strong>参与者</strong>　创作者</p>
+<p class="noindent"><strong>前置条件</strong>　用户已指定本地位置，无活动任务或待确认候选。</p>
+<p class="noindent"><strong>后置条件</strong>　切换到新建的空项目或最近一次成功保存的场景。</p>
+<p class="lead"><strong>基本事件流</strong></p>
 <ol>
 <li>新建时指定名称与空目录，系统建立项目身份、空场景状态和项目库。</li>
 <li>打开时读取项目格式、正式场景和必要资源，核对对象引用、单位、坐标和资源完整性。</li>
 <li>检查通过后切换项目，恢复最近一次成功保存的场景及可用资料、技能与资产。</li>
 </ol>
-<p><strong>异常与结果</strong>　首次接受前允许空项目。已有正式场景缺少必要资源时列出缺项，禁止以空项目覆盖。索引损坏可重建，不能影响完整场景的离线读取。</p>
+<p class="noindent"><strong>分支事件流</strong>　新建时建立空项目。重开时即使知识索引缺失也可继续读取完整场景。</p>
+<p class="noindent"><strong>异常事件流</strong>　正式场景缺件或格式不支持时报告位置，保留原工作区，禁止空值覆盖。</p>
 <a id="uc03"></a>
-<h4 id="wbh18">UC03　预览与选择对象</h4>
-<p><strong>参与者与前置条件</strong>　项目内存在正式场景或可读候选。</p>
+<h4 id="wbh19">5.1.3 预览与选择对象用例（UC03）</h4>
+<p class="noindent"><strong>用例名称</strong>　UC03　预览与选择对象</p>
+<p class="noindent"><strong>参与者</strong>　创作者、图形预览模块</p>
+<p class="noindent"><strong>前置条件</strong>　已打开项目，存在可读取的正式场景或候选。</p>
+<p class="noindent"><strong>后置条件</strong>　工作台显示当前视图和选中对象，场景保持只读。</p>
+<p class="lead"><strong>基本事件流</strong></p>
 <ol>
-<li>工作台直接显示 WIR 场景，支持旋转、平移和缩放。预览标明正式或候选状态。</li>
+<li>工作台将 WIR 投影成只读快照供图形模块显示，支持旋转、平移和缩放。预览标明正式或候选状态。</li>
 <li>用户在画面或对象树中选择一个对象。系统同步高亮，列出编号、名称、尺寸、资产及可用配方。</li>
 <li>有候选时，用户可在同一视角切换前后结果，查看变动对象、阻塞项与检查证据。</li>
 </ol>
-<p><strong>异常与结果</strong>　同名对象按编号和位置区分。选择和切换视图不写入场景。未选中可修改对象时说明原因。</p>
-<a id="uc04"></a>
-<h4 id="wbh19">UC04　接受或放弃候选</h4>
-<p><strong>参与者与前置条件</strong>　创作者正在查看一份候选及其检查结果。</p>
+<p class="noindent"><strong>分支事件流</strong>　同名对象按编号和位置区分。预览不可用时允许改用对象树查询。</p>
+<p class="noindent"><strong>异常事件流</strong>　丢弃项目、修订号、候选或快照标识不匹配的拾取。载入失败允许重试，禁止依赖预览结果判定几何合格。</p>
+</section><section class="sheet"><a id="uc04"></a>
+<h4 id="wbh20">5.1.4 接受或放弃候选用例（UC04）</h4>
+<p class="noindent"><strong>用例名称</strong>　UC04　接受或放弃候选</p>
+<p class="noindent"><strong>参与者</strong>　创作者</p>
+<p class="noindent"><strong>前置条件</strong>　存在一份绑定基础版本的候选及其检查结果。</p>
+<p class="noindent"><strong>后置条件</strong>　接受成功时保存唯一正式值，放弃时恢复原场景或空项目。</p>
+<p class="lead"><strong>基本事件流</strong></p>
 <ol>
 <li>用户明确选择接受或放弃。放弃时丢弃候选，返回原场景或空项目。</li>
 <li>接受时系统核对候选身份、基础版本、变动范围、约束和资源，保存必要资源和当前 WIR。</li>
 <li>保存成功后显示正式版本号，清除临时候选。用户可继续修改、关闭或导出。</li>
 </ol>
-<p><strong>异常与结果</strong>　基准过期时要求重新载入和生成。写入失败保留原文件，基准仍有效时允许重试。不得重复提交同一候选。独立登记的技能不会因放弃场景而消失。</p>
-</section><section class="sheet"><h3 id="wbh20">5.2 知识与技能</h3>
+<p class="noindent"><strong>分支事件流</strong>　放弃时只清理候选专属内容，已独立登记的技能保留。</p>
+<p class="noindent"><strong>异常事件流</strong>　基准过期拒绝提交。写入失败保留旧值，确认基准未变后可重试。重复提交须核对原提交标识。</p>
+</section><section class="sheet"><h3 id="wbh21">5.2 知识与技能子系统</h3>
+<p><strong>Iteration2</strong>　本地资料支持自动补充，技能经试做后可复用。</p>
+<figure class="uml" style="--custom-height:94mm"><a class="plate" href="./image/analysis/UC2A.svg"><img src="./image/analysis/UC2A.svg" alt="图 UC2A　知识与技能子系统用例图" width="472" height="340" loading="lazy"></a><figcaption>图 UC2A　知识与技能子系统用例图<span class="source">　<a href="./image/analysis/plantuml/UC2A.puml">图源</a></span></figcaption></figure>
+<p>资料、技能与资产分别管理。资料是可定位的依据，技能是已验证的规则，资产是构建产生的几何和材质。一条规则可以应用于多个对象。</p>
 <a id="uc05"></a>
-<h4 id="wbh21">UC05　管理与检索资料</h4>
-<p><strong>参与者与前置条件</strong>　创作者或创作任务已进入项目知识库。公开网页检索受项目开关控制。</p>
+<h4 id="wbh22">5.2.1 管理与检索资料用例（UC05）</h4>
+<p class="noindent"><strong>用例名称</strong>　UC05　管理与检索资料</p>
+<p class="noindent"><strong>参与者</strong>　创作者、公开网页服务</p>
+<p class="noindent"><strong>前置条件</strong>　项目知识库可用，已指定对象或目标特征。</p>
+<p class="noindent"><strong>后置条件</strong>　返回可定位的资料集合及仍未证实的特征。</p>
+<p class="lead"><strong>基本事件流</strong></p>
 <ol>
 <li>用户导入资料，系统分段、去重并记录出处。用户可浏览、搜索、更新或移除项目条目。</li>
 <li>系统按对象与风格特征查询内置和项目知识，返回可定位的相关片段。</li>
 <li>存在明确证据缺口且获准联网时，系统自动搜索和读取公开网页，剔除重复内容。用户可查看哪些段落支持哪些特征。</li>
-<li>系统把选中的必要片段及编号交给研究角色，生成规则时必须能追溯引用。</li>
+<li>系统把选中的必要片段及编号交给内容与风格角色 C，生成规则时必须能追溯引用。</li>
 </ol>
-<p><strong>分支与异常</strong>　资料足够时不启动网络搜索。关闭联网、来源相互矛盾或无结果时，列出未证实项和补充资料入口。移除文档后停止新的命中，已有技能保留必要引用信息并标注原文可用性。</p>
-<p><strong>结果</strong>　得到带位置和来源的资料集合或明确的缺口。单纯保存链接不等于已取得可用证据。</p>
-<a id="uc06"></a>
-<h4 id="wbh22">UC06　获取与验证技能</h4>
-<p><strong>参与者与前置条件</strong>　用户从知识库指定新风格，或生成、修改任务报告缺口。试做需要可用的 Blender 和内置构件工具。</p>
+<p class="noindent"><strong>分支事件流</strong>　本地证据足够时不联网。移除资料后停止新命中，旧引用注明可用性。</p>
+<p class="noindent"><strong>异常事件流</strong>　拒绝联网时不发出查询。资料冲突、访问失败或正文不足时列出缺口，允许补充本地资料。</p>
+</section><section class="sheet"><a id="uc06"></a>
+<h4 id="wbh23">5.2.2 获取与验证技能用例（UC06）</h4>
+<p class="noindent"><strong>用例名称</strong>　UC06　获取与验证技能</p>
+<p class="noindent"><strong>参与者</strong>　创作者、DeepSeek、Blender</p>
+<p class="noindent"><strong>前置条件</strong>　项目已打开。新技能试做须具备模型连接、Blender 和受信工具。</p>
+<p class="noindent"><strong>后置条件</strong>　项目库中可查技能版本、适用组合与试做回执，正式场景不变。</p>
+<p class="lead"><strong>基本事件流</strong></p>
 <ol>
 <li>系统按对象类别、必要特征与参数检查已有技能。已验证范围覆盖本次要求时直接返回对应版本。</li>
-<li>未命中时调用 UC05。研究角色提炼风格规则，将每条来源事实关联到片段，单独列出用户要求和原创参数。</li>
+<li>规则缺失时调用 UC05，由 C 提炼规则并关联来源，区分用户要求和原创参数。仅参数未验证时沿用已有规则补验。</li>
 <li>系统检查配方中的工具标识、参数名、类型、单位和允许范围。检查通过后调用内置 Blender 工具，在独立位置生成一个正常样件。</li>
-<li>系统读取样件，核对几何、尺寸及可检验风格特征。审查角色对照引用和实测值指出不符项。</li>
+<li>系统读取样件，核对几何、尺寸及可检验风格特征。整场审查角色 F 对照引用和实测值指出不符项。</li>
 <li>验证通过后，系统将规则、配方、出处、样件证据和适用条件登记为项目技能。用户可查看、停用或在另一个对象上选用。</li>
 </ol>
-<p><strong>分支与异常</strong>　未通过时最多修正一次并复验。依然失败则保留诊断并停止登记。超出已验证参数组合时重新试做。工具无法表达目标特征时报告能力缺口，不允许运行模型编写的脚本。</p>
-<p><strong>结果</strong>　能在新对象的构建记录中查到命中的技能版本和目标参数。样件留在验证区，正式场景不随登记改变。</p>
-<blockquote>
-<p><strong>复用判据</strong>　第二件灯具应能使用相同的规则版本，按其自身参数重新构建或命中相同规格的资产。验证技能复用时须检查规则引用和构建输入。只复制第一次生成的网格不足以证明配方有效。</p>
-</blockquote>
-</section><section class="sheet"><h3 id="wbh23">5.3 智能创作</h3>
+<p class="noindent"><strong>分支事件流</strong>　第二个对象可指定相同配方。已验证组合直接复用，其他组合重新试做。仅复制网格不能证明技能复用。</p>
+<p class="noindent"><strong>异常事件流</strong>　非法工具在执行前拒绝。样件失败至多修正一次，仍失败时停止登记。不得运行模型生成的脚本。</p>
+</section><section class="sheet"><h3 id="wbh24">5.3 智能创作子系统</h3>
+<p><strong>Iteration1</strong>　创作者可生成整场，也可只修改已选中的对象。</p>
+<figure class="uml" style="--custom-height:94mm"><a class="plate" href="./image/analysis/UC3A.svg"><img src="./image/analysis/UC3A.svg" alt="图 UC3A　智能创作子系统用例图" width="457" height="173" loading="lazy"></a><figcaption>图 UC3A　智能创作子系统用例图<span class="source">　<a href="./image/analysis/plantuml/UC3A.puml">图源</a></span></figcaption></figure>
+<p>Iteration2 增加父子 E 的递归委派。用户只确认公共约束与最终差异。程序在允许的范围内协调局部构建，待确认候选不超过一份。</p>
 <a id="uc07"></a>
-<h4 id="wbh24">UC07　生成场景</h4>
-<p><strong>参与者与前置条件</strong>　创作者已打开项目并通过模型检测。当前无未处理候选。</p>
+<h4 id="wbh25">5.3.1 生成场景用例（UC07）</h4>
+<p class="noindent"><strong>用例名称</strong>　UC07　生成场景</p>
+<p class="noindent"><strong>参与者</strong>　创作者、DeepSeek</p>
+<p class="noindent"><strong>前置条件</strong>　已打开项目并通过模型检测，无活动任务或待确认候选。</p>
+<p class="noindent"><strong>后置条件</strong>　产生一份通过校验的场景候选，正式场景保持原值。</p>
+<p class="lead"><strong>基本事件流</strong></p>
 <ol>
-<li>用户输入场景文字，必要时补充尺寸、物件数量、风格或必须留空的位置。只填写文字也能启动。</li>
-<li>规划角色形成一份可核对的要求和空间安排。用户确认关键要求。若新要求将替换原场景，工作台明确提示替换范围。</li>
-<li>系统逐项匹配资产及技能。已有能力不足时调用 UC06，按 UC09 构建或引用需要的资源。</li>
-<li>工作台在独立场景中装配对象，检查编号、尺寸、父子关系、占用、必需数量和指定通道。审查角色对照条件给出结论。</li>
-<li>通过检查后展示候选及实测依据，进入 UC03 和 UC04。任务期间展示当前阶段，允许用户停止后续操作。</li>
+<li>创作者描述房间尺寸、物件、风格和必须留空的通道。只提交文字即可启动。</li>
+<li>A 归纳硬性要求和偏好。用户确认关键条件及替换范围。B 与 C 可分别准备地形及内容，D 据此固定边界、通道和挂点。</li>
+<li>E 按任务书选择复用、参数构建或继续委派。子任务只在获准范围内工作，缺少技能时调用 UC06，制作构件时调用 UC09。</li>
+<li>子任务交回引用、实测值和遗留问题。上级逐层核对，系统检查数量、占用与净高，F 复核要求覆盖情况。</li>
+<li>工作台显示一份候选、差异及证据。用户可按 UC03 查看，按 UC04 接受或放弃。执行中可随时停止后续派发。</li>
 </ol>
-<p><strong>分支与异常</strong>　相互矛盾的必需要求交用户决定。可修正的布局或建模错误最多进行一次针对性修正。取消、超时或仍未满足要求时不提交场景。延迟返回的产物不得写回正式项目。</p>
-<p><strong>结果</strong>　成功时只产生一份可预览候选。用户尚未接受时，原正式场景仍是唯一的导出来源。</p>
-<a id="uc08"></a>
-<h4 id="wbh25">UC08　修改单个对象</h4>
-<p><strong>参与者与前置条件</strong>　用户已在正式场景中选定一个可独立修改的对象。工作台已取得目标编号和基础版本。</p>
+<p class="noindent"><strong>分支事件流</strong>　已有场地直接供 D 使用。现有资产足够时 E 可结束分解，返回引用和测量。</p>
+<p class="noindent"><strong>异常事件流</strong>　冲突交用户选择。可修正的错误只退回责任任务一次。超限、取消或仍有阻塞时终止，不接纳迟到回执。</p>
+</section><section class="sheet"><a id="uc08"></a>
+<h4 id="wbh26">5.3.2 修改单个对象用例（UC08）</h4>
+<p class="noindent"><strong>用例名称</strong>　UC08　修改单个对象</p>
+<p class="noindent"><strong>参与者</strong>　创作者、DeepSeek</p>
+<p class="noindent"><strong>前置条件</strong>　已在正式场景中选定一个可独立修改的对象，已知基础版本且无待确认候选。</p>
+<p class="noindent"><strong>后置条件</strong>　仅目标发生变化，用户决定前不提交。</p>
+<p class="lead"><strong>基本事件流</strong></p>
 <ol>
 <li>用户输入“把这盏灯换成黄铜环灯，其他东西都不动”。系统显示目标编号、位置和拟修改的属性。</li>
 <li>系统只将该对象列为可写对象，提供必要的只读邻域、通道及连接条件。能复用原规划时跳过整场规划。</li>
-<li>构建角色选择配方及参数。缺少对应风格时调用 UC06。需要重建时通过 UC09 生成独立资源，目标保留原对象编号。</li>
+<li>设计与构建角色 E 选择配方及参数。缺少对应风格时调用 UC06。需要重建时通过 UC09 生成独立资源，目标保留原对象编号。</li>
 <li>系统比较实际变化，复核其他对象的世界变换和资源内容，检查修改后的净空与碰撞。</li>
 <li>用户按 UC03 对比前后效果，并按 UC04 接受或放弃。</li>
 </ol>
-<p><strong>分支与异常</strong>　目标不明确时返回选择。要求同时移动书架或更改共享原型时拒绝扩大写入范围。若新参数会阻塞通道，提示实际值、要求值和受影响对象，允许在原范围内修正一次。</p>
-<p><strong>结果</strong>　只有接受并保存成功后，指定对象的新状态才生效。未选对象、其引用资源及世界位置必须保持不变。</p>
-</section><section class="sheet"><h3 id="wbh26">5.4 建模与交付</h3>
+<p class="noindent"><strong>分支事件流</strong>　若参数不改变形状则复用原资源。无实际变化时直接提示，无需创建候选。</p>
+<p class="noindent"><strong>异常事件流</strong>　影响父级、书架或共享原型时拒绝越界。净高不足时报告要求与实测值，仅允许原范围内一次修正。</p>
+</section><section class="sheet"><h3 id="wbh27">5.4 建模与交付子系统</h3>
+<p><strong>Iteration1</strong>　精细构件由 Blender 制作，交付仅依赖已保存的几何。</p>
+<figure class="uml" style="--custom-height:94mm"><a class="plate" href="./image/analysis/UC4A.svg"><img src="./image/analysis/UC4A.svg" alt="图 UC4A　建模与交付子系统用例图" width="451" height="184" loading="lazy"></a><figcaption>图 UC4A　建模与交付子系统用例图<span class="source">　<a href="./image/analysis/plantuml/UC4A.puml">图源</a></span></figcaption></figure>
+<p>Iteration2 扩展配方来源和材质细节。已接受对象可作为资产来源。平台文件只能从正式场景派生，不回写项目。</p>
 <a id="uc09"></a>
-<h4 id="wbh27">UC09　创建与复用资产</h4>
-<p><strong>参与者与前置条件</strong>　创作者从资产库发起制作，或创作任务请求某一构件。已提供类型、尺寸、材质和适用的配方参数。</p>
+<h4 id="wbh28">5.4.1 创建与复用资产用例（UC09）</h4>
+<p class="noindent"><strong>用例名称</strong>　UC09　创建与复用资产</p>
+<p class="noindent"><strong>参与者</strong>　创作者、Blender</p>
+<p class="noindent"><strong>前置条件</strong>　已指定构件、尺寸和材质，或已选定可提取的正式对象。</p>
+<p class="noindent"><strong>后置条件</strong>　产生可定位的独立资源或已有引用，不隐式插入场景。</p>
+<p class="lead"><strong>基本事件流</strong></p>
 <ol>
 <li>用户选择构件及参数，或从已接受对象提取可复用的局部几何。系统先检查库中是否已有相同内容。</li>
 <li>规则体由基础工具生成。环形截面、装饰肋等高细节构件交由 Blender 生成。构建输出先放入临时区域。</li>
 <li>系统检查网格、局部原点、尺寸、材质和可读性，显示资产预览。主动创建时由用户命名并登记。任务生成的资源在接受场景后成为可复用资产。</li>
 <li>后续创作可以按名称、编号或技能选择已有资产。复用时另建实例，改变实例的位置不改写原型。</li>
 </ol>
-<p><strong>分支与异常</strong>　工具缺失时提示受限操作。试做样件不会自动进入正式资产库。重建失败继续保留旧资源。用户要求改变共享资源的一个实例时，系统为该实例生成独立引用。</p>
-<p><strong>结果</strong>　资产库能定位到稳定内容、构建工具版本和来源。单独制作资产不隐式向场景插入对象。</p>
-<a id="uc10"></a>
-<h4 id="wbh28">UC10　导出 Unity GLB</h4>
-<p><strong>参与者与前置条件</strong>　创作者已有至少一份已接受并成功保存的场景，目标路径可写。导出无需连接模型、启动 Blender 或安装 Unity。</p>
+<p class="noindent"><strong>分支事件流</strong>　相同内容直接实例化。试做样件不自动入库，随场景生成的资源在接受后登记。</p>
+<p class="noindent"><strong>异常事件流</strong>　缺少建模工具时说明受限项。重建失败保留旧内容，不允许覆盖仍被引用的资产。</p>
+</section><section class="sheet"><a id="uc10"></a>
+<h4 id="wbh29">5.4.2 导出 Unity GLB用例（UC10）</h4>
+<p class="noindent"><strong>用例名称</strong>　UC10　导出 Unity GLB</p>
+<p class="noindent"><strong>参与者</strong>　创作者</p>
+<p class="noindent"><strong>前置条件</strong>　已有成功保存的正式场景，用户可指定输出目录。</p>
+<p class="noindent"><strong>后置条件</strong>　发布一个可读回的静态 GLB，并记录源版本和文件检查结果。</p>
+<p class="lead"><strong>基本事件流</strong></p>
 <ol>
 <li>系统显示待导出的正式版本、对象数量和静态交付限制。有未接受候选时明确区分两者。</li>
 <li>用户指定输出位置。系统解析全部必要网格和材质，在副本上完成坐标、单位和层级转换。</li>
@@ -377,76 +479,30 @@ a{color:#135852} figcaption a[href$=".puml"],figcaption a:not([href]){display:no
 <li>检查通过后发布完整文件，显示路径、源版本和已知差异。已有同名文件时先取得用户覆盖决定。</li>
 <li>课程验收时，用户在指定的 Unity 测试工程导入该文件，检查模型后保存并重开工程。</li>
 </ol>
-<p><strong>异常与结果</strong>　缺少正式场景、必要资源损坏或读回失败时停止发布并保留已有文件。不能表达的非必要特征应说明。生成文件与 Unity 导入分别记录结论，不将静态模型解释为可运行游戏。</p>
-</section><section class="sheet"><h2 id="wbh29">6 非功能需求描述</h2>
-<h3 id="wbh30">6.1 正确性与可靠性</h3>
-<div class="table"><table>
-<thead>
-<tr>
-<th>编号</th>
-<th>可验收要求</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>N01　场景一致性</td>
-<td>对象编号唯一，层级无环，必要资源全部可读。重开后对象集合、变换和资源内容与保存时一致，不依赖模型重新生成。</td>
-</tr>
-<tr>
-<td>N02　范围控制</td>
-<td>单对象修改的未授权变动数为零。放弃、校验失败、过期或保存失败时，正式场景内容及其版本不变。</td>
-</tr>
-<tr>
-<td>N03　可复现性</td>
-<td>技能登记应能查到版本、资料引用、工具版本、输入参数和验证结果。缺少必需证据的技能不得进入可用列表。</td>
-</tr>
-<tr>
-<td>N04　交付一致性</td>
-<td>用 1 m 标尺、非对称物件和指定材质核对 GLB。导入后按约定标尺测得的尺寸误差不超过 0.01 m，方向和层级正确。</td>
-</tr>
-</tbody>
-</table></div>
-<h3 id="wbh31">6.2 信息保护与故障隔离</h3>
-<div class="table"><table>
-<thead>
-<tr>
-<th>编号</th>
-<th>可验收要求</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>N05　敏感信息</td>
-<td>合成密钥在项目、导出文件、临时回执和普通日志中命中数为零。禁用网页检索时，向搜索服务及资料站点发出的请求数为零。</td>
-</tr>
-<tr>
-<td>N06　执行边界</td>
-<td>非白名单动作、夹带脚本、非法路径、非有限参数及越界参数应在启动 Blender 前拒绝。任务取消后不再发起新调用。</td>
-</tr>
-</tbody>
-</table></div>
-<h3 id="wbh32">6.3 性能与可用性</h3>
-<div class="table"><table>
-<thead>
-<tr>
-<th>编号</th>
-<th>可验收要求</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>N07　交互性能</td>
-<td>按分析规约第 3 章的小场景样本测量。选择高亮 P95 ≤ 200 ms，属性显示 P95 ≤ 500 ms，预览平均帧率 ≥ 24 FPS。</td>
-</tr>
-<tr>
-<td>N08　服务降级</td>
-<td>模型或网络不可用时仍可离线重开、浏览和导出完整场景。Blender 不可用时标明受限任务。失败应显示失败阶段、原因与可执行的下一步。</td>
-</tr>
-</tbody>
-</table></div>
-<h2 id="wbh33">7 其他需求</h2>
-<p><strong>数据约定。</strong> WIR 使用右手系，X 向东、Y 向北、Z 向上，长度用米、角度用弧度。版本信息与坐标约定随场景保存。导出不得回写世界。网页摘录记录已知来源和用途限制，未知项明确标记，不把原网页打包进交付文件。</p>
-<p><strong>课程交付。</strong> 提供配置说明、试验环境、固定输入、网页引用、失败及修正证据、可重开的项目和 Unity 导入记录。现场演示应区分真实联网结果与离线回放。分析对象、图和验收路径见<a href="./requirement_analysis_spec.html">需求分析规约</a>，环境见<a href="./tool_list.md">工具清单</a>。</p>
+<p class="noindent"><strong>分支事件流</strong>　允许在存在候选时导出原正式版本。同名文件须由用户决定是否替换。</p>
+<p class="noindent"><strong>异常事件流</strong>　源资源缺失、路径冲突或读回失败时停止发布并保留旧文件。Unity 未实测时单列为未测。</p>
+</section><section class="sheet"><h2 id="wbh30">6 非功能需求描述</h2>
+<h3 id="wbh31">6.1 安全性需求</h3>
+<p><strong>N05　敏感信息。</strong>　以测试密钥检查项目、导出、临时回执与普通日志，应无明文命中。禁用网页检索时，对检索服务与资料站点的请求数必须为零。模型调用和网页检索的授权互相独立。</p>
+<p><strong>N06　执行边界。</strong>　只允许运行内置工具及有效参数。拒绝未登记动作、脚本文本、越界路径和非有限数。单次创作共享 20 次模型调用上限，含失败与重试。E 从深度 0 到 2，含根最多 8 个实例，全树同一深度最多并行 2 个。取消后不得继续派发。</p>
+<h3 id="wbh32">6.2 性能需求</h3>
+<p><strong>N07　交互性能。</strong>　在分析规约规定的负载和设备上，选择高亮的第 95 百分位耗时不超过 200 ms，属性显示不超过 500 ms。连续漫游 30 s 的平均帧率不低于 24 FPS。模型与建模等待时间单独记录。</p>
+<h3 id="wbh33">6.3 可靠性需求</h3>
+<p><strong>N01　场景一致性。</strong>　对象编号唯一，层级无环。重开后，局部变换、世界位置、材质和必要资源均与保存时一致，无需重新生成。</p>
+<p><strong>N02　范围控制。</strong>　非目标变化数为零。放弃、校验失败、候选过期或写入失败时，原正式内容及版本保持不变。</p>
+<p><strong>N03　技能依据。</strong>　登记时须能追溯引用、参数、工具版本和样件验证。每次请求至多新增一种技能，样件与场景各最多纠正一次。</p>
+</section><section class="sheet"><p><strong>N04　交付一致性。</strong>　使用 1 m 标尺与非对称构件核验 Unity 中的方向和层级，尺寸误差不超过 0.01 m，必要材质齐备。</p>
+<h3 id="wbh34">6.4 可用性需求</h3>
+<p><strong>N08　受限运行。</strong>　网络、模型和 Blender 均不可用时，仍可重开和导出完整场景。图形设备失效时可通过对象树查看数据。用户能看到失败阶段、原因和可执行的下一步。</p>
+<h3 id="wbh35">6.5 可扩展性需求</h3>
+<p><strong>N09　独立预览。</strong>　替换渲染器只需实现同一预览接口。离线载入正式与候选快照、选择同名灯、切换前后并回放过期事件。正式源文件的内容摘要须保持不变。模型输入和导出过程均不得依赖渲染帧。</p>
+<h2 id="wbh36">7 其他需求</h2>
+<h3 id="wbh37">7.1 数据与交付范围</h3>
+<p>WIR-C2 使用右手系，X 东、Y 北、Z 上，长度为米，角度为弧度。保留版本、工具和资源来源。课程版交付单室或单栋小场景，限 Unity 静态 GLB，不要求多平台适配、版本树、手动建模或通用插件。</p>
+<h3 id="wbh38">7.2 完整的文档体系</h3>
+<p>交付需求、分析、概要与详细设计，保留图源、<a href="tool_list.md">工具清单</a>及可独立加载的预览样例。格式变化须同步修订接口、示例及测试。</p>
+<h3 id="wbh39">7.3 用户反馈与更新迭代</h3>
+<p>演示记录应附输入、项目基准、引用、修正回执、文件读回与 Unity 导入结论。真实联网与离线回放分别标注。问题按用例编号、失败阶段与受影响对象登记，修订后复测。</p>
 </section></article></main>
 <dialog aria-label="图形预览"><button>关闭</button><img alt="大图"></dialog>
 <script>

@@ -1,7 +1,7 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -9,8 +9,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -20,27 +20,35 @@ skinparam classAttributeIconSize 0
 hide circle
 skinparam roundcorner 0
 class CreationFlow {
- - scope : Scope
- + generate(brief) : SceneResult
- + modify(scene, id, text) : SceneResult
+ - requestId
+ - tasks
+ - quota
+ + start(intent,base)
+ + delegate(brief)
+ + merge(receipts)
+ + cancel(id)
 }
 class SkillStudy {
- + acquire(features) : SkillRef
- + verify(sample, criteria) : Verdict
+ - need
+ - attempt
+ + acquire(spec,quota)
+ + verify(sample)
 }
 class Agent {
- - role : Role
- - allowedActions : Action[*]
- + propose(context) : Proposal
+ - instanceId
+ - role
+ - brief
+ + propose(context)
+ + summarize(result)
 }
 class ModelClient {
- - modelId : String
- - credential : CredentialRef
- + test() : Status
- + request(input) : Reply
+ - credentialRef
+ - model
+ + probe()
+ + request(payload)
 }
-CreationFlow ..> SkillStudy : 缺口处理
-CreationFlow --> Agent : 规划、构建、审查
-SkillStudy --> Agent : 研究、构建、审查
-Agent "0..*" --> "1" ModelClient : 复用连接
+CreationFlow ..> SkillStudy
+CreationFlow "1" o-- "1..*" Agent
+SkillStudy .right.> Agent
+Agent ..> ModelClient
 @enduml

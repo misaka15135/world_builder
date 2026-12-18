@@ -1,0 +1,50 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide footbox
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 12
+skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+actor "创作者" as U
+participant "Project" as P
+participant "SceneCheck" as C
+participant "ProjectFile" as F
+
+U -> P ++ : 处理候选
+alt 放弃
+ P -> P : 清理临时结果
+else 接受
+ P -> C ++ : 复查基准、写集与几何
+ C --> P -- : 返回实测与问题
+ opt 当前且通过
+  P -> F ++ : 提交资源和场景
+  F -> F : 比对基准并替换
+  F --> P -- : 提交标识或错误
+  opt 回执不确定
+   P -> F ++ : 读回正式标识
+   F --> P -- : 实际版本
+  end
+ end
+end
+P --> U -- : 当前正式值及诊断
+@enduml

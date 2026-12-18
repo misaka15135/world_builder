@@ -1,0 +1,26 @@
+@startsalt
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+scale 1.5
+{+
+{T
++ 研究室
+++ 吊灯 01
+++ 吊灯 02
+++ 吊灯 03
+++ 书架 01
+} | {
+{ [正式] | [候选] | [重置视角] }
+.
+三维视口
+.
+旋转   平移   缩放
+} | {
+选中灯具
+lamp_01
+半径  0.30 m
+"改至 0.40 m   "
+[提交修改]
+}
+}
+@endsalt

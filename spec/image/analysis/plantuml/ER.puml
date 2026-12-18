@@ -1,0 +1,64 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide circle
+skinparam roundcorner 0
+hide circle
+entity "项目" as P {
+ * projectId
+ --
+ revision
+ commitId
+}
+entity "场景对象" as O {
+ * id
+ --
+ parentId
+ assetRef
+}
+entity "资源" as A {
+ * contentHash
+ --
+ bounds
+}
+entity "技能版本" as K {
+ * skillId
+ * version
+ --
+ recipe
+}
+entity "来源片段" as F {
+ * sourceId
+ * position
+ --
+ excerpt
+}
+entity "配方" as R {
+ * recipeId
+ --
+ toolVersion
+ params
+}
+P ||--o{ O
+P ||--o{ K
+O }o--o| A
+O }o--o| R
+K |o--o{ R
+K }o--|{ F
+@enduml

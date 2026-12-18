@@ -1,7 +1,7 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -9,8 +9,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -20,31 +20,24 @@ skinparam classAttributeIconSize 0
 hide circle
 skinparam roundcorner 0
 class AssetLibrary {
- - catalog : AssetRef[*]
- + create(spec) : Asset
- + resolve(ref) : Asset
- + rebuild(ref, params) : Asset
+ - catalog
+ - staging
+ + create(spec)
+ + resolve(ref)
+ + register(ref)
 }
 class BlenderBuilder {
- - toolVersion : Version
- + build(spec) : MeshResult
- + measure(result) : Measurements
+ - toolVersion
+ - allowed
+ + build(spec)
+ + measure(mesh)
 }
 class GlbExporter {
- + write(scene, location)
- + verify(file, scene) : Verdict
+ - sourceRevision
+ - destination
+ + write(scene,path)
+ + verify(file,scene)
 }
-class Asset {
- - contentHash : Digest
- - bounds : Box
- + verify() : Boolean
-}
-class Scene {
- - version : Integer
- + assets() : AssetRef[*]
-}
-AssetLibrary ..> BlenderBuilder : 试做或高细节重建
-AssetLibrary "1" --> "0..*" Asset : 按内容引用
-GlbExporter ..> Scene : 只读
-Scene "0..*" --> "0..*" Asset : 通过对象解析
+AssetLibrary ..> BlenderBuilder
+GlbExporter .right.> AssetLibrary : 只读
 @enduml

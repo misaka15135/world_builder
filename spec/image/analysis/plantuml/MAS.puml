@@ -1,7 +1,7 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -9,33 +9,36 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
 skinparam ClassFontStyle bold
 skinparam ClassBorderThickness 1
 skinparam classAttributeIconSize 0
-actor "创作者" as U
-rectangle "工作台" as UI
-rectangle "本地任务协调" as Flow
-rectangle "规划 Agent\n分解场景与约束" as P
-rectangle "研究 Agent\n提炼规则及来源" as R
-rectangle "构建 Agent\n选择构件与参数" as B
-rectangle "审查 Agent\n核对证据并提出修正" as F
-rectangle "知识检索与技能库" as K
-rectangle "内置工具与 Blender" as M
-rectangle "本地几何与范围检查" as V
-rectangle "项目中的正式 WIR" as W
-U --> UI : 描述或选中对象
-UI --> Flow : 发起请求
-Flow --> P : 任务要求
-Flow --> R : 技能缺口
-Flow --> B : 布局与技能
-Flow --> F : 结果与证据
-R ..> K : 请求资料
-B ..> M : 试做与构建
-F ..> V : 读取实测值
-UI --> W : 用户确认后保存
+skinparam ranksep 53
+skinparam nodesep 52
+rectangle "A  主控\n要求 · 范围 · 配额" as A
+rectangle "B  地形设计\n高程与禁区" as B
+rectangle "C  内容与风格\n清单与技能" as C
+rectangle "D  总体规划\n划分空间与共享接口" as D
+rectangle "E0  研究室\n保留通道与挂点" as E
+rectangle "E1  照明组\n分配灯位" as L
+rectangle "E1  书架组\n沿墙布置" as S
+rectangle "E2  单灯\n局部构件与配方" as J
+rectangle "F  整场审查\n覆盖情况与越界检查" as F
+A --> B : 按需启用
+A --> C : 风格要求
+B --> D : 边界
+C --> D : 空间需求
+D --> E : 布局任务书
+E --> L : 灯位
+E --> S : 墙面
+L --> J
+J ..> L
+L ..> E : 灯组摘要
+S ..> E : 占用摘要
+E -right-> F : 合并后复核
+F ..> A : 审查意见
 @enduml

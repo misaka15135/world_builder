@@ -1,7 +1,7 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -9,8 +9,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -20,37 +20,47 @@ skinparam classAttributeIconSize 0
 hide circle
 skinparam roundcorner 0
 class Workbench {
- - selection : ObjectId [0..1]
- + preview(scene)
+ - selection
+ - viewMode
  + select(id)
- + confirm()
+ + submit(intent)
 }
 class Project {
- - projectId : ID
- - /version : Integer
- + propose(scene, checks)
- + accept(candidateId)
- + discard()
-}
-class Candidate {
- - id : ID
- - baseVersion : Integer
- - targetId : ObjectId [0..1]
- + diff(base) : ChangeSet
+ - projectId
+ - revision
+ - candidate
+ + offer(result)
+ + accept(id,base)
+ + reject(id)
 }
 class ProjectFile {
- - directory : Path
- + read() : Scene
- + replace(scene, expectedVersion)
+ - root
+ - format
+ + open(path)
+ + commit(base,draft)
 }
-class Scene {
- - version : Integer
- + find(id) : SceneObject
+class Candidate {
+ - candidateId
+ - baseRevision
+ - targetId
+ + diff(base)
+ + matches(context)
 }
-Workbench --> Project : 发出用户决定
-Project "1" *-- "0..1" Candidate : 待确认
-Project --> ProjectFile : 请求持久化
-Project "1" --> "0..1" Scene : 当前正式值
-Candidate "0..1" --> "1" Scene : 拟议结果
-ProjectFile ..> Scene : 读写
+class PreviewAdapter {
+ - snapshotId
+ - mapping
+ + project(scene,assets)
+ + handle(event)
+}
+interface PreviewPort {
+ - format
+ + show(snapshot)
+ + highlight(snapshotId,id)
+ + dispose()
+}
+Workbench --> Project
+Project "1" *-- "0..1" Candidate
+Project ..> ProjectFile
+Workbench ..> PreviewAdapter
+PreviewAdapter ..> PreviewPort
 @enduml

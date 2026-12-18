@@ -1,0 +1,63 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide circle
+skinparam roundcorner 0
+skinparam ranksep 48
+class Workbench {
+ - selection
+ + select()
+}
+class Project {
+ - projectId
+ + offer()
+}
+class Scene {
+ - rootId
+ + world()
+}
+class SceneObject {
+ - id
+ + localMatrix()
+}
+class Asset {
+ - contentHash
+ + verify()
+}
+class CreationFlow {
+ - requestId
+ + start()
+}
+class Agent {
+ - instanceId
+ + propose()
+}
+class AssetLibrary {
+ - catalog
+ + create()
+}
+Workbench --> Project
+Project "1" *-- "0..1" Scene
+Scene "1" *-- "1..*" SceneObject
+SceneObject "*" --> "0..1" Asset
+Workbench ..> CreationFlow
+CreationFlow o-- Agent
+CreationFlow ..> AssetLibrary
+AssetLibrary --> Asset
+@enduml

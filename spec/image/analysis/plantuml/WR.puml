@@ -1,0 +1,57 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide circle
+skinparam roundcorner 0
+hide circle
+class Scene {
+ rootId
+ constraints
+}
+class SceneObject {
+ id
+ parentId
+ transform
+ geometry
+}
+class Relation {
+ type
+ objectId
+ hostId
+}
+class Material {
+ baseColor
+ texture
+}
+class Asset {
+ contentHash
+ bounds
+}
+class Recipe {
+ tool
+ parameters
+ seed
+}
+Scene *-- SceneObject
+Scene *-- Relation
+Relation .right.> SceneObject : 端点
+SceneObject --> Asset : 结果
+SceneObject --> Recipe : 来源
+SceneObject --> Material : 槽位
+@enduml

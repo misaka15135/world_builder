@@ -1,0 +1,51 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 32
+skinparam ranksep 45
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+hide footbox
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 12
+skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+participant "工作台" as W
+participant "CreationFlow" as T
+participant "构建\nE" as E
+participant "资产库" as B
+participant "SceneCheck" as C
+
+W -> T ++ : 修改 lamp_01
+T -> T : A 确认唯一目标
+T -> E ++ : 邻域只读，限定写集
+E --> T -- : 新半径及重建要求
+opt 参数未验证
+ T -> T : 通过技能流程复验
+end
+T -> B ++ : 请求独立几何
+B --> T -- : H40 及测量
+T -> C ++ : 比较场景及世界变换
+C --> T -- : 差异、碰撞与净高
+alt 仅目标改变且审查通过
+ T --> W : 返回候选输入
+else 仍有越界
+ T --> W : 返回冲突对象
+end
+deactivate T
+@enduml

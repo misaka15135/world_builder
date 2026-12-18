@@ -1,6 +1,6 @@
 @startuml
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -8,8 +8,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -20,49 +20,21 @@ hide footbox
 skinparam sequenceParticipantBackgroundColor #FAFAFA
 skinparam sequenceParticipantFontStyle bold
 skinparam sequenceLifeLineBackgroundColor #FCFCFC
-skinparam ParticipantPadding 17
+skinparam ParticipantPadding 12
 skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
 skinparam SequenceMessagePadding 5
 skinparam MaxMessageSize 208
-participant "技能获取" as S
-participant "知识库" as K
-participant "网页检索" as W
-participant "研究 Agent" as R
-participant "资产库" as A
-participant "技能库" as L
-activate S
-S -> L : 查询已验证配方
-activate L
-L --> S : 缺少指定风格
-deactivate L
-S -> K : 查询对象及风格
-activate K
-opt 本地资料不足且已允许联网
- K -> W : 以公开关键词搜索
- activate W
- W --> K : 段落、网址、标题及时间
- deactivate W
-end
-K --> S : 片段和引用编号
-deactivate K
-alt 有可核对的依据
- S -> R : 提交特征及证据
- activate R
- R --> S : 风格规则与受限参数
- deactivate R
- S -> A : 按配方调用 Blender 试做
- activate A
- A --> S : 临时样件和实测数据
- deactivate A
- S -> S : 复核样件、来源与适用范围
- opt 必需项均通过
-  S -> L : 登记版本、证据及样例参数
-  activate L
-  L --> S : 可复用技能引用
-  deactivate L
- end
-else 缺失
- S -> S : 报告无依据的特征
-end
-deactivate S
+actor "创作者" as U
+participant "工作台" as W
+participant "ModelClient" as M
+participant "BlenderBuilder" as B
+
+U -> W ++ : 提交密钥与位置
+W -> W : 保存本机凭据引用
+W -> M ++ : 测试指定模型
+M --> W -- : 能力或鉴权错误
+W -> B ++ : 内置样件检测
+B --> W -- : 版本及执行结果
+W --> U -- : 两项状态及受限操作
 @enduml

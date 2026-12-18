@@ -83,3 +83,41 @@ if ($LASTEXITCODE -ne 0) { throw 'Blender export failed' }
 4. WIR 使用右手坐标系，X 向东、Y 向北、Z 向上，长度为米，角度为弧度。选取具有明确正面的非对称对象，按导出记录核对 Unity 中的朝向、尺度、层级和材质。保存场景并重开，记录 WIR 版本、文件校验值、导入器版本、截图及错误信息。
 
 GLB 文件可解析、Unity 可导入和场景可重开分别记录结果。静态模型交付不承诺自动生成碰撞体、脚本或可运行游戏工程。
+
+## 6 图形学项目独立联调
+
+设计基准为 [Preview-1](design/05-preview.md)。独立调试只需要能读取 UTF-8 JSON 的宿主和自行选择的图形环境。工作台的 WebView2 仅服务桌面界面，不限定图形学模块的语言与绘制方式。
+
+用 Python 3.12 或 3.13 的标准库可在仓库根目录运行数值检查。
+
+```powershell
+py -3.13 spec/design/fixtures/check_preview.py
+```
+
+脚本读取[正式场景样例](design/fixtures/preview-formal.json)与[候选场景样例](design/fixtures/preview-candidate.json)。每份均为 2,316 个实例展开后的三角形，默认相机中心射线首次命中 lamp_01。期望距离分别约为 8.218 m 和 8.122 m。只改变该灯的网格引用，外径从 0.68 m 增至 0.88 m。脚本验证样例数据和射线计算，实际绘制与性能须由图形项目独立测试。
+
+## 7 建模图与规约重建
+
+[图形目录](image/analysis/index.md)提供可编辑源文件。用例、活动、泳道、类、对象、状态、时序及结构图使用 PlantUML，界面线框图使用其 Salt 模块。本次建图采用 OpenJDK 21、PlantUML 1.2025.4，关系图由内置 Smetana 布局。每个 SVG 从同名 puml 导出，不需要远程渲染服务。
+
+以下命令以仓库根目录为工作目录，在 PowerShell 中把环境变量 PLANTUML_JAR 指向本地对应版本的 jar 文件。未安装苹方时须选择可用的等宽度中文字体替换图源中的 PingFang SC，并复查标签及连线。
+
+```powershell
+$Sources = Get-ChildItem -File -Path spec/image/analysis/plantuml -Filter '*.puml'
+java '-Djava.awt.headless=true' -jar $env:PLANTUML_JAR -charset UTF-8 -failfast2 -nometadata -tsvg -o .. $Sources.FullName
+if ($LASTEXITCODE -ne 0) { throw 'PlantUML render failed' }
+```
+
+四份规约的内容源为 Markdown。先运行[排版脚本](tools/docs/publish.py)，再用[打印脚本](tools/docs/print.cjs)将相同的本地 HTML 输出为 PDF。排版环境与产品运行环境分开。本次构建使用 Python 3.12、markdown-it-py 4.4.0、Pillow 13.0.0、Node.js 24、playwright-core 1.66.1 和本地 Chrome。macOS 使用华文宋体、楷体与 Times New Roman，其他环境的字体度量可能改变分页。
+
+```powershell
+py -3.13 -m venv .venv-docs
+.venv-docs/Scripts/python.exe -m pip install markdown-it-py==4.4.0 Pillow==13.0.0
+npm install --prefix .venv-docs --no-save playwright-core@1.66.1
+$env:NODE_PATH = (Resolve-Path .venv-docs/node_modules).Path
+$env:CHROME = Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'
+.venv-docs/Scripts/python.exe spec/tools/docs/publish.py
+node spec/tools/docs/print.cjs
+```
+
+上述命令会更新同名 HTML 和 PDF。两个脚本均可追加 req、analysis、outline 或 detailed，仅构建指定文档。用 `<!-- page -->` 分隔打印页组，图片上方的 `<!-- fig:120 -->` 指定最大图高为 120 mm。跨平台重建后应检查修订表、标题、图题、分页和图中文字。

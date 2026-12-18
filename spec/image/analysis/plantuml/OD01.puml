@@ -1,7 +1,7 @@
 @startuml
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -9,8 +9,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -20,19 +20,19 @@ skinparam classAttributeIconSize 0
 skinparam roundcorner 0
 skinparam ObjectBackgroundColor #FBFBFB
 object "<u>room : Scene</u>" as Room {
- version = 2
+ revision = 2
  units = m
 }
 object "<u>lamp01 : SceneObject</u>" as L1 {
- objectId = lamp_01
+ id = lamp_01
  radius = 0.40 m
 }
 object "<u>lamp02 : SceneObject</u>" as L2 {
- objectId = lamp_02
+ id = lamp_02
  radius = 0.30 m
 }
 object "<u>lamp03 : SceneObject</u>" as L3 {
- objectId = lamp_03
+ id = lamp_03
  radius = 0.30 m
 }
 object "<u>ring40 : Asset</u>" as A1 {
@@ -45,9 +45,13 @@ object "<u>brass : StyleSkill</u>" as SK {
  skillId = brass_ring
  version = 1
 }
-Room -- L1
-Room -- L2
-Room -- L3
+object "<u>lights : SceneObject</u>" as G {
+ id = lights
+}
+Room -- G
+G -- L1
+G -- L2
+G -- L3
 L1 -- A1 : 引用
 L2 -- A2 : 引用
 L3 -- A2 : 引用

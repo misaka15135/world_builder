@@ -1,6 +1,6 @@
 @startuml
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -8,8 +8,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -22,44 +22,34 @@ skinparam ActivityDiamondBackgroundColor white
 skinparam ActivityDiamondBorderColor #222222
 skinparam ActivityDiamondFontSize 14
 skinparam SwimlaneTitleFontStyle bold
-skinparam ArrowFontSize 13
+skinparam ArrowFontSize 15
 start
-:新建或打开项目;
-if (已有正式场景？) then (是)
- :读取场景并预览;
- if (只需导出？) then (是)
-   :从正式场景生成 GLB;
+:建立或打开项目;
+if (本次目标？) then (创作)
+ :描述整场或指定一个对象;
+ :确认硬性要求和可写范围;
+ :分配角色及局部任务;
+ if (缺少技能？) then (是)
+  :检索依据并试做样件;
+  if (验证通过？) then (否)
+   :指出缺口;
    stop
- else (否)
-   :指定整场或选中一个对象;
+  endif
  endif
-else (否)
- :填写场景描述;
-endif
-:确认创作要求与允许的影响范围;
-if (缺少适用技能？) then (是)
- :检索、试做并验证新技能;
- if (技能可用？) then (否)
-  :报告缺口并保留原状态;
+ :装配构件并检查约束;
+ if (存在阻塞？) then (是)
+  :报告原因并保留原场景;
   stop
  endif
-endif
-:复用资产或调用建模工具;
-:校验结果与允许的修改范围;
-if (存在阻塞项？) then (是)
- :展示问题及可行的修正;
- stop
-endif
-:预览一份候选及其差异;
-if (接受？) then (是)
- :复查基准、资源及约束;
- if (保存成功？) then (是)
-  :切换到新正式场景;
+ :对照候选及实测结果;
+ if (接受？) then (是)
+  :复核并保存当前场景;
  else (否)
-  :报告失败，不替换正式文件;
+  :放弃候选;
  endif
-else (否)
- :丢弃候选，返回原状态;
+else (离线交付)
+ :校验正式场景及资源;
+ :导出静态文件并读回;
 endif
 stop
 @enduml

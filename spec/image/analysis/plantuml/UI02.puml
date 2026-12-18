@@ -1,0 +1,11 @@
+@startsalt
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 16
+scale 1.5
+{+
+模型服务 | ^DeepSeek 官方^ | [检测连接]
+密钥 | "***************" | 仅本机保存
+Blender | "blender.exe    " | [试做检查]
+[] 允许公开检索 | . | [保存设置]
+}
+@endsalt

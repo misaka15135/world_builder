@@ -1,6 +1,6 @@
 @startuml
 skinparam defaultFontName PingFang SC
-skinparam defaultFontSize 15
+skinparam defaultFontSize 16
 skinparam ArrowFontSize 14
 skinparam defaultFontColor #111111
 skinparam ArrowColor #222222
@@ -8,8 +8,8 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam backgroundColor white
 skinparam dpi 110
-skinparam nodesep 44
-skinparam ranksep 60
+skinparam nodesep 32
+skinparam ranksep 45
 skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
@@ -20,32 +20,32 @@ hide footbox
 skinparam sequenceParticipantBackgroundColor #FAFAFA
 skinparam sequenceParticipantFontStyle bold
 skinparam sequenceLifeLineBackgroundColor #FCFCFC
-skinparam ParticipantPadding 17
+skinparam ParticipantPadding 12
 skinparam sequenceMessageAlign center
+skinparam sequenceMessageBackgroundColor white
 skinparam SequenceMessagePadding 5
 skinparam MaxMessageSize 208
-participant "工作台" as U
-participant "项目文件" as P
-participant "场景校验" as V
-participant "GLB 导出器" as E
-U -> P : 打开项目目录
-activate P
-P -> V : 校验正式场景及资产
-activate V
-V --> P : 结果与缺失项
-deactivate V
-P --> U : 可读场景或诊断
-deactivate P
-opt 正式场景可用
- U -> E : 传递只读场景和目标位置
- activate E
- E -> E : 解析网格，应用坐标变换
- E -> E : 写临时 GLB 并独立读回
- alt 文件完整
-  E --> U : 发布路径、源版本和限制
- else 失败
-  E --> U : 指出对象，保留旧文件
+participant "工作台" as W
+participant "PreviewAdapter" as A
+participant "PreviewPort" as V
+participant "图形模块" as R
+
+W -> A ++ : 指定版本和只读几何
+A -> A : 展平变换并建立编号表
+A -> V ++ : show(snapshot)
+V -> R ++ : 装载资源并绘制
+R --> V -- : 首帧或诊断
+V --> A -- : 返回显示状态
+alt 当前首帧成功
+ A --> W : 启用当前快照
+ R -> A : Picked（身份，对象编号）
+ opt 当前且允许选择
+  A --> W : 同步对象树与属性
+  W -> A : 请求高亮
+  A -> V : highlight(snapshotId, id)
  end
- deactivate E
+else 加载失败
+ A --> W : 显示诊断并转对象树
 end
+deactivate A
 @enduml
