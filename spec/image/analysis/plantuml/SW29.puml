@@ -1,0 +1,60 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|调度器|
+|预算控制|
+|资源管理|
+|模型／工具|
+|调度器|
+start
+|调度器|
+:提交最高费用及资源需求;
+|预算控制|
+:核对各层已用与预留;
+|资源管理|
+:核对设备负载与名额;
+|预算控制|
+:尝试统一预留;
+if (预留成功？) then (是)
+|调度器|
+:派发获准动作;
+|模型／工具|
+:返回实际用量;
+if (用量可核对？) then (是)
+|预算控制|
+:核算并释放余额;
+else (否)
+|预算控制|
+:保留原预留等待核对;
+endif
+|资源管理|
+:回收资源名额;
+else (否)
+|调度器|
+:等待或请求调整预算;
+endif
+stop
+@enduml

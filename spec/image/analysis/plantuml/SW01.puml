@@ -1,0 +1,65 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|用户|
+|配置向导|
+|配置管理|
+|凭据服务|
+|用户|
+start
+if (首次配置时启用模型？) then (启用)
+|用户|
+:选定服务并输入密钥;
+|配置向导|
+:显示外发范围与默认模型;
+|配置管理|
+:核对端点与必填项;
+if (必填项完整？) then (是)
+|凭据服务|
+:写入本机凭据库;
+if (凭据写入成功？) then (是)
+|配置管理|
+:仅存凭据引用;
+|配置向导|
+:显示掩码及测试入口;
+|用户|
+:选择是否测试连接;
+else (否)
+|配置向导|
+:放弃半成品并提示修复;
+stop
+endif
+else (否)
+|配置向导|
+:指出缺少的端点或模型;
+stop
+endif
+else (暂缓)
+|配置向导|
+:进入本地项目工作台;
+endif
+stop
+@enduml

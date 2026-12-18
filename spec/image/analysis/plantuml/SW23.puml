@@ -1,0 +1,62 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|用户|
+|项目工作台|
+|修订控制|
+|项目存储|
+|用户|
+start
+if (保存类型？) then (草稿)
+|修订控制|
+:收集编辑状态与历史;
+|项目存储|
+:保存工作草稿;
+|项目工作台|
+:显示保存时间;
+else (正式提交)
+|用户|
+:选择提交手动修改;
+|项目工作台|
+:显示待提交范围;
+|修订控制|
+:排除未接受候选;
+|项目存储|
+:核对资源及依赖;
+if (资源就绪？) then (是)
+|修订控制|
+:固定快照和变化摘要;
+|项目存储|
+:保存并推进分支;
+|项目工作台|
+:显示新修订号;
+else (否)
+|项目工作台|
+:保留最后成功版本;
+endif
+endif
+stop
+@enduml

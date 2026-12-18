@@ -1,0 +1,59 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "任务甲" as P0
+participant "预算控制" as P1
+participant "任务乙" as P2
+participant "模型服务" as P3
+activate P0
+P0 -> P1 : 剩0.50元申请0.30元
+activate P1
+activate P2
+P2 -> P1 : 同时申请0.30元
+P1 --> P0 : 仅甲取得预留
+P1 --> P2 : 乙等待
+deactivate P1
+deactivate P2
+P0 -> P3 : 发出一次请求
+activate P3
+alt 获得回执
+P3 --> P0 : 用量
+deactivate P3
+P0 -> P1 : 按实结算释放余量
+activate P1
+else 未知
+P0 -> P1 : 保留原预算预留
+deactivate P0
+deactivate P1
+end
+@enduml

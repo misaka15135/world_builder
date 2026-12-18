@@ -1,0 +1,81 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassBorderColor #222222
+skinparam ClassBorderThickness 1
+skinparam ClassFontStyle bold
+skinparam ObjectBackgroundColor #FCFCFC
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 42
+skinparam ranksep 58
+skinparam roundcorner 0
+hide circle
+class Requirement {
+  - requirementId : ID
+  - level : Priority
+  - source : Ref
+  + verify() : Verdict
+}
+class ValidationRule {
+  - ruleId : ID
+  - criterion : Text
+  + evaluate(input) : Verdict
+}
+class QualityReport {
+  - scope : Scope
+  - verdict : Verdict
+  + blocking() : Issue[*]
+  + passed() : Boolean
+}
+class ValidationResult {
+  - result : Verdict
+  - measured : Measure[0..1]
+  + evidence() : Evidence[*]
+}
+class Issue {
+  - severity : Level
+  - status : Status
+  - scope : Scope
+  + reopen() : Result
+}
+class RepairRequest {
+  - target : Reference
+  - reason : Text
+  + assign(task) : Result
+}
+class Evidence {
+  - kind : EvidenceType
+  - source : Reference
+  + appliesTo(scope) : Boolean
+}
+class ExportConflict {
+  - options : Ref[*]
+  - required : Boolean
+  + resolve(choice) : Result
+}
+
+Requirement "0..*" -right- "0..*" ValidationRule : 采用
+ValidationRule "1" -- "0..*" ValidationResult : 判定
+QualityReport "0..*" -- "1..*" ValidationResult : 汇总
+QualityReport "0..*" -- "0..*" Issue : 指出
+ValidationResult "1..*" -- "0..*" RepairRequest : 触发
+Issue "1..*" -- "0..*" RepairRequest : 请求修正
+Issue <|-- ExportConflict
+ValidationResult "0..*" -- "0..*" Evidence : 引用
+RepairRequest .up.> ValidationRule : 复验
+@enduml

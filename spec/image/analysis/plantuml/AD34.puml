@@ -1,0 +1,46 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:查看转换差异;
+:定位对象和原有要求;
+if (关键要求受阻？) then (是)
+:提出目标副本替代方案;
+:复核必需功能;
+if (替代保留必需项？) then (是)
+:确认可选替代;
+:重新转换受影响对象;
+else (否)
+:停止交付并请求决定;
+:决定修改源设计或停止;
+stop
+endif
+else (否)
+:采用已允许的轻微近似;
+endif
+:保存损失说明;
+stop
+@enduml

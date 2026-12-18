@@ -1,0 +1,45 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>lamp : Artifact</u>" as lamp {
+  lamp_try_2
+}
+object "<u>room : Candidate</u>" as room {
+  T413·阅览室
+}
+object "<u>library : Candidate</u>" as library {
+  T410·图书馆
+}
+object "<u>floor : Candidate</u>" as floor {
+  二楼·装配完成
+}
+object "<u>campus : Candidate</u>" as campus {
+  T000·待验收
+}
+object "<u>report : QualityReport</u>" as report {
+  楼层连通复检
+}
+
+lamp -- room : 提交
+room -- floor : 装配
+library -- floor : 接收楼层
+library -- campus : 提交全局
+floor -- report : 装配后检查
+campus -- report : 采用证据
+@enduml

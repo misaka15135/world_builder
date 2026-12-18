@@ -1,0 +1,84 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassBorderColor #222222
+skinparam ClassBorderThickness 1
+skinparam ClassFontStyle bold
+skinparam ObjectBackgroundColor #FCFCFC
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 42
+skinparam ranksep 58
+skinparam roundcorner 0
+hide circle
+class Project {
+  - projectId : ProjectID
+  - name : String
+  - location : Path
+  - formatVersion : Version
+  + rename(name) : Result
+  + createBranch(base) : Branch
+  + openWorld() : World
+}
+class World {
+  - worldId : WorldID
+  - name : String
+  + resolve(ref) : ObjectState
+  + snapshot() : WorldSnapshot
+}
+class Branch {
+  - branchId : BranchID
+  - name : String
+  + head() : Revision[0..1]
+}
+class Revision {
+  - revisionId : RevisionID
+  - summary : String
+  - source : RevisionSource
+  + compare(other) : ChangeSet
+  + restore(scope) : Candidate
+}
+class WorkingDraft {
+  - draftId : ID
+  - savedAt : Time
+  + apply(change) : Result
+  + save() : Result
+}
+class WorldSnapshot {
+  - hash : Digest
+  - units : Units
+  - axes : Frame
+  + find(id) : ObjectState
+  + verify() : Verdict
+}
+class TaskCheckpoint {
+  - version : Version
+  - steps : ID[*]
+  + resume() : Result
+}
+
+Project "1" *-- "1" World : 拥有
+Project "1" *-- "1..*" Branch : 建立
+World "1" -- "0..*" Revision : 保有
+Branch "0..*" -right- "0..1" Revision : 指向
+Branch "1" *-- "0..1" WorkingDraft : 独立草稿
+Revision "0..*" -- "1" WorldSnapshot : 固定
+WorkingDraft "0..*" -- "0..1" WorldSnapshot : 基于
+Branch "1" -- "0..*" TaskCheckpoint : 保存
+TaskCheckpoint ..> WorldSnapshot : 恢复依据
+Revision "0..1" <-left- "0..*" Revision : 直接前驱
+@enduml

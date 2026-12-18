@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>total : Budget</u>" as total {
+  校园上限10元
+}
+object "<u>share : BudgetAllocation</u>" as share {
+  图书馆2元
+}
+object "<u>call : CostReservation</u>" as call {
+  灯具预留0.15元
+}
+object "<u>fee : CostRecord</u>" as fee {
+  示例核算0.09元
+}
+
+total -- share : 内部划分
+total -- call : 计入总额度
+share -- fee : 计入份额
+call -- fee : 释放0.06元
+@enduml

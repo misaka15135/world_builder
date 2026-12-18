@@ -1,0 +1,27 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam StateBackgroundColor #FCFCFC
+skinparam StateBorderColor #222222
+skinparam StateFontStyle bold
+skinparam nodesep 42
+skinparam ranksep 42
+hide empty description
+[*] --> 任务活动中
+任务活动中 --> 取消中 : 记录取消决定
+取消中 --> 回收中 : 活动均已处置
+回收中 --> 已取消 : 释放本地占用
+取消中 -right-> 待核对 : 调用结局未知
+待核对 --> 取消中 : 保留预留后脱离
+已取消 --> [*]
+@enduml

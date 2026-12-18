@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>entry : KnowledgeEntry</u>" as entry {
+  学院灯具示例
+}
+object "<u>part : KnowledgeFragment</u>" as part {
+  图示3·铜环
+}
+object "<u>evidence : Evidence</u>" as evidence {
+  轮廓依据
+}
+object "<u>style : SkillCandidate</u>" as style {
+  学院黄铜候选
+}
+
+entry -- part : 摘取
+part -- style : 参考
+entry -- evidence : 对应
+evidence -- style : 支持
+@enduml

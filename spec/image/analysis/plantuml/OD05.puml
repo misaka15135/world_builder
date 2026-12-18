@@ -1,0 +1,44 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>campus : SceneObject</u>" as campus {
+  校园
+}
+object "<u>lib : SceneObject</u>" as lib {
+  图书馆
+}
+object "<u>room : SceneObject</u>" as room {
+  阅览室
+}
+object "<u>floor : SceneObject</u>" as floor {
+  二楼
+}
+object "<u>lamp : SceneObject</u>" as lamp {
+  lamp_01
+}
+object "<u>shelf : SceneObject</u>" as shelf {
+  shelf_03
+}
+
+campus -- lib : 包含
+lib -- floor : 包含
+room -- floor : 归属于
+room -- lamp : 包含
+lamp -- shelf : 同处阅览室
+@enduml

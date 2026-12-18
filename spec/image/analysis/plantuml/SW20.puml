@@ -1,0 +1,65 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|用户|
+|对比视图|
+|候选控制|
+|修订控制|
+|用户|
+start
+|用户|
+:选择候选及接受项;
+|对比视图|
+:并排高亮实际差异;
+if (部分接受？) then (是)
+|候选控制|
+:补齐选中项依赖并复检;
+else (全部)
+|候选控制|
+:复核完整候选;
+endif
+|用户|
+:确认重组后的候选;
+|修订控制|
+:核对基础、分支及用户锁;
+if (基础仍有效？) then (是)
+|修订控制|
+:保存修订与回执;
+if (持久化完成？) then (是)
+|候选控制|
+:清理同批其余候选;
+|对比视图|
+:显示修订编号;
+else (否)
+|修订控制|
+:先按请求号核对提交结果;
+endif
+else (否)
+|对比视图|
+:拒绝旧结果并重显差异;
+endif
+stop
+@enduml

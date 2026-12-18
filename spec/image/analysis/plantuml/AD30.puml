@@ -1,0 +1,44 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:选择项目及阶段;
+:提交筛选条件;
+:按调用编号去重;
+:核对用量和适用价目;
+if (依据齐全？) then (否)
+:列明未知项及统计范围;
+else (是)
+:按对应价目核算;
+endif
+:汇总实际与估算费用;
+:显示返工开销及趋势;
+if (需要另存报告？) then (是)
+:选择导出脱敏报告;
+:生成脱敏文件;
+endif
+stop
+@enduml

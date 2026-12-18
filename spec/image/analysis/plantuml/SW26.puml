@@ -1,0 +1,69 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|用户|
+|迁移向导|
+|打包控制|
+|文件检查|
+|用户|
+start
+if (项目迁移？) then (导出)
+|用户|
+:选择世界包或完整备份;
+|迁移向导|
+:展示范围和来源限制;
+|打包控制|
+:收集必要资源并生成清单;
+|文件检查|
+:核对引用、版本与校验值;
+if (允许打包？) then (是)
+|打包控制|
+:写出自包含文件;
+|文件检查|
+:复核输出完整性;
+|迁移向导|
+:显示迁移说明;
+else (否)
+|迁移向导|
+:列出受限或缺失资源;
+endif
+else (导入)
+|用户|
+:选择项目包;
+|文件检查|
+:隔离检查内容和版本;
+if (可完整读取？) then (是)
+|打包控制|
+:在独立副本中迁移;
+|迁移向导|
+:打开副本;
+else (否)
+|迁移向导|
+:列出损坏或不兼容内容;
+endif
+endif
+stop
+@enduml

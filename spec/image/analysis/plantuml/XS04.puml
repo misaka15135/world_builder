@@ -1,0 +1,54 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "B地形" as P0
+participant "C风格" as P1
+participant "D规划" as P2
+participant "A主控" as P3
+participant "用户" as P4
+P0 ->> P2 : 提交可建区域
+activate P2
+P1 ->> P2 : 提交对象需求与比例
+P2 -> P3 : 提供三个差异方案
+activate P3
+opt 分阶段确认
+P3 -> P4 : 展示白模及成本
+activate P4
+P4 --> P3 : 选定或融合区域
+deactivate P4
+end
+P3 -> P2 : 复查共享接口
+P2 --> P3 : 只读规划版本
+deactivate P2
+deactivate P3
+@enduml

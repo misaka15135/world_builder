@@ -1,0 +1,57 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|用户|
+|锁管理|
+|锁控制|
+|影响分析|
+|用户|
+start
+|用户|
+:选择保护范围及类型;
+|锁管理|
+:显示直接与继承保护;
+|锁控制|
+:解析父级和资源依赖;
+|影响分析|
+:列出受影响的任务;
+if (执行解锁？) then (是)
+|锁控制|
+:仅撤销选中的锁;
+if (上层锁仍生效？) then (是)
+|锁管理|
+:指出仍生效的上层锁;
+endif
+else (新增)
+|用户|
+:确认变更;
+|锁控制|
+:记录基准及锁状态;
+endif
+|锁管理|
+:刷新适用限制;
+stop
+@enduml

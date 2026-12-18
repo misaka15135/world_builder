@@ -1,0 +1,58 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|用户|
+|历史面板|
+|编辑历史|
+|资源与锁|
+|用户|
+start
+|用户|
+:选择撤销或重做;
+|历史面板|
+:显示所涉对象;
+if (历史方向？) then (撤销)
+|编辑历史|
+:提取操作前状态;
+else (重做)
+|编辑历史|
+:提取操作后状态;
+endif
+|资源与锁|
+:复核依赖和新锁;
+if (允许恢复？) then (是)
+|编辑历史|
+:整体恢复状态;
+|编辑历史|
+:更新可重做范围;
+|历史面板|
+:刷新对象与选区;
+else (否)
+|历史面板|
+:保持现状并说明原因;
+endif
+stop
+@enduml

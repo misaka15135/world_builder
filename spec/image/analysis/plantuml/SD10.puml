@@ -1,0 +1,61 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "需求面板" as P1
+participant "A主控" as P2
+participant "专业角色" as P3
+activate P0
+P0 -> P1 : 提交描述和参考
+activate P1
+P1 -> P2 : 提取要求与假定
+activate P2
+P2 -> P3 : 复核尺寸与可行性
+activate P3
+P3 --> P2 : 限制及冲突
+deactivate P3
+opt 有重大取舍
+P2 --> P1 : 提交待决清单
+deactivate P2
+P1 --> P0 : 展示影响
+deactivate P1
+P0 -> P1 : 确认要求
+activate P1
+deactivate P0
+P1 -> P2 : 应用决定
+activate P2
+end
+P2 --> P1 : 固定需求版本
+deactivate P2
+deactivate P1
+@enduml

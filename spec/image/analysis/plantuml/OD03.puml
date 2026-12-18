@@ -1,0 +1,45 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>style : Artifact</u>" as style {
+  学院黄铜·v1
+}
+object "<u>ws : SharedWorkspace</u>" as ws {
+  校园·layout_3
+}
+object "<u>d : AgentInstance</u>" as d {
+  D-01·只读规划
+}
+object "<u>room : AgentContext</u>" as room {
+  T413·房间边界
+}
+object "<u>lamp : AgentContext</u>" as lamp {
+  T415·挂点及净空
+}
+object "<u>hook : Anchor</u>" as hook {
+  hook_01·顶面
+}
+
+style -- ws : 登记
+style -- d : 采用
+ws -- room : 筛选
+d -- lamp : 引用布局
+room -- hook : 分配挂点
+lamp -- hook : 只读引用
+@enduml

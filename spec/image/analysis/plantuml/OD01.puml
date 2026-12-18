@@ -1,0 +1,54 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>a : AgentInstance</u>" as a {
+  A-01·校园主控
+}
+object "<u>b : AgentInstance</u>" as b {
+  B-01·地势
+}
+object "<u>c : AgentInstance</u>" as c {
+  C-01·学院黄铜
+}
+object "<u>d : AgentInstance</u>" as d {
+  D-01·布局
+}
+object "<u>e : AgentInstance</u>" as e {
+  E-04·阅览室
+}
+object "<u>f : AgentInstance</u>" as f {
+  F-01·净空审查
+}
+object "<u>lamp : AgentInstance</u>" as lamp {
+  E-06·灯具
+}
+object "<u>role : AgentRole</u>" as role {
+  E·设计与构建
+}
+
+a -- b : 请求地形
+a -- c : 请求风格
+b -- d : 地形输入
+c -- d : 风格输入
+d -- f : 交付审查
+c -- e : 风格引用
+e -- lamp : 申请委派
+e -- f : 送审
+lamp -- role : 实例化
+@enduml

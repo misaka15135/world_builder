@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>rule : SpatialConstraint</u>" as rule {
+  净高至少2.5m
+}
+object "<u>issue : Issue</u>" as issue {
+  实测2.3m
+}
+object "<u>revision : ValidationResult</u>" as revision {
+  复验3.2m·通过
+}
+object "<u>repair : RepairRequest</u>" as repair {
+  下垂改为1.8m
+}
+
+rule -- issue : 侵入0.2m
+rule -- revision : 再次检查
+issue -- repair : 交回E-06
+revision -- repair : 复验对象
+@enduml

@@ -1,0 +1,76 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassBorderColor #222222
+skinparam ClassBorderThickness 1
+skinparam ClassFontStyle bold
+skinparam ObjectBackgroundColor #FCFCFC
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 42
+skinparam ranksep 58
+skinparam roundcorner 0
+hide circle
+class ModelProvider {
+  - name : String
+  - protocols : Protocol[*]
+  + supports(protocol) : Boolean
+}
+class ModelConnection {
+  - endpoint : URI
+  - credential : CredentialRef
+  + invalidate() : Result
+  + probe() : CapabilityTestResult
+}
+class ModelDefinition {
+  - modelId : ModelID
+  - version : Version
+  + declares(action) : Boolean
+}
+class CapabilityTestResult {
+  - mode : Mode
+  - outcome : Verdict
+  - time : Time
+  + validFor(binding) : Boolean
+}
+class ModelPricing {
+  - currency : Currency
+  - unit : Unit
+  - period : Interval
+  - source : URI
+  + estimate(usage) : Money
+}
+class AgentProfile {
+  - mode : SelectionMode
+  - retryLimit : Integer
+  + resolve(task) : Binding
+}
+class ModelSelector {
+  - role : RoleID
+  + select(task) : Binding
+}
+
+ModelProvider "1" -right- "0..*" ModelConnection : 提供
+ModelProvider "1" -- "0..*" ModelDefinition : 声明
+ModelConnection "1" -- "0..*" CapabilityTestResult : 受测
+ModelDefinition "1" -- "0..*" CapabilityTestResult : 对应
+ModelDefinition "1" -- "0..*" ModelPricing : 适用
+CapabilityTestResult "0..*" -- "0..*" AgentProfile : 筛选依据
+ModelSelector ..> AgentProfile : 读取绑定
+ModelSelector ..> ModelPricing : 核对计价
+ModelSelector ..> CapabilityTestResult : 检查能力
+@enduml

@@ -1,0 +1,60 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "冲突面板" as P1
+participant "适配控制" as P2
+participant "质量检查" as P3
+activate P0
+P0 -> P1 : 查看受限对象
+activate P1
+P1 -> P2 : 读取原始特征
+activate P2
+P2 -> P3 : 检查替代效果
+activate P3
+P3 --> P2 : 受影响要求
+deactivate P3
+alt 轻微且非关键
+P2 --> P1 : 采用近似并记录差异
+else 受阻
+P2 --> P1 : 暂停交付
+P1 --> P0 : 请求放宽或返回编辑
+deactivate P1
+P0 -> P1 : 选择处理方式
+activate P1
+deactivate P0
+P1 -> P2 : 重新核对目标
+deactivate P1
+deactivate P2
+end
+@enduml

@@ -1,0 +1,57 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "预算面板" as P1
+participant "费用控制" as P2
+participant "官方价格来源" as P3
+activate P0
+P0 -> P1 : 设置三级限额
+activate P1
+P1 -> P2 : 请求方案估算
+activate P2
+P2 -> P3 : 核对官方计价依据
+activate P3
+P3 --> P2 : 价格版本与单位
+deactivate P3
+alt 价格可靠
+P2 --> P1 : 返回金额与时间区间
+P1 --> P0 : 选择可简化内容
+else 未知
+P2 --> P1 : 标记不确定金额
+deactivate P2
+P1 --> P0 : 补充价格或调整限制
+deactivate P1
+deactivate P0
+end
+@enduml

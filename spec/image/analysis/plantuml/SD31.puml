@@ -1,0 +1,60 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "导出面板" as P1
+participant "导出控制" as P2
+participant "WIR读取" as P3
+activate P0
+P0 -> P1 : 指定单个目标
+activate P1
+P1 -> P2 : 核对修订及范围
+activate P2
+P2 -> P3 : 查找依赖和跨界项
+activate P3
+P3 --> P2 : 资源及世界变换
+deactivate P3
+P2 --> P1 : 范围和原点
+deactivate P2
+P1 --> P0 : 请求确认
+deactivate P1
+P0 -> P1 : 确认配置
+activate P1
+P1 -> P2 : 固定源和目标参数
+activate P2
+P2 --> P1 : 任务编号或配置错误
+deactivate P2
+P1 --> P0 : 显示任务编号或保留配置
+deactivate P1
+deactivate P0
+@enduml

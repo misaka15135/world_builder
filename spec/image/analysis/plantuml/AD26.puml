@@ -1,0 +1,51 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+if (项目迁移？) then (导出)
+:选择世界包或完整备份;
+:展示范围和来源限制;
+:收集必要资源并生成清单;
+:核对引用、版本与校验值;
+if (允许打包？) then (是)
+:写出自包含文件;
+:复核输出完整性;
+:显示迁移说明;
+else (否)
+:列出受限或缺失资源;
+endif
+else (导入)
+:选择项目包;
+:隔离检查内容和版本;
+if (可完整读取？) then (是)
+:在独立副本中迁移;
+:打开副本;
+else (否)
+:列出损坏或不兼容内容;
+endif
+endif
+stop
+@enduml

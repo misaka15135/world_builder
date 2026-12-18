@@ -1,0 +1,63 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "导出控制" as P1
+participant "WIR" as P2
+participant "目标适配" as P3
+participant "文件检查" as P4
+activate P0
+P0 -> P1 : 选择r8及一个目标
+activate P1
+P1 -> P2 : 只读解析选区
+activate P2
+P2 --> P1 : 资源和原始坐标
+deactivate P2
+P1 -> P3 : 转换到独立目标副本
+activate P3
+P3 -> P4 : 回读全部必需文件
+activate P4
+alt 通过
+P4 --> P3 : 可解析
+P3 --> P1 : 完整清单
+P1 --> P0 : 提供结果
+else 失败
+P4 --> P3 : 错误定位
+deactivate P4
+P3 --> P1 : 隔离本次输出
+deactivate P3
+P1 --> P0 : 保留旧版
+deactivate P1
+deactivate P0
+end
+@enduml

@@ -1,0 +1,107 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassBorderColor #222222
+skinparam ClassBorderThickness 1
+skinparam ClassFontStyle bold
+skinparam ObjectBackgroundColor #FCFCFC
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 42
+skinparam ranksep 58
+skinparam roundcorner 0
+hide circle
+class UserRequest {
+  - text : Text
+  - inputs : Reference[*]
+  + extract() : RequirementSet
+}
+class RequirementSet {
+  - version : Version
+  - confirmed : Boolean
+  + diff(other) : ChangeSet
+}
+class Task {
+  - taskId : TaskID
+  - status : TaskStatus
+  - phase : Phase
+  - priority : Priority
+  - depth : Integer
+  + ready() : Boolean
+  + delegate(brief) : Task
+  + submit(result) : Verdict
+}
+class TaskBrief {
+  - goal : Text
+  - version : Version
+  - frame : Frame
+  + checkScope() : Verdict
+  + dependencies() : Reference[*]
+}
+class TaskResult {
+  - status : Status
+  - openIssues : IssueID[*]
+  + deliver() : Reference
+}
+class Candidate {
+  - candidateId : ID
+  - hash : Digest
+  - status : Status
+  + compare(base) : ChangeSet
+  + validate() : Verdict
+}
+class QualityReport {
+  - scope : Scope
+  - verdict : Verdict
+  + blocking() : Issue[*]
+  + passed() : Boolean
+}
+class AcceptanceRecord {
+  - requestId : ID
+  - hash : Digest
+  - acceptedAt : Time
+  + receipt() : RevisionID
+}
+class LayoutCandidate {
+  - plan : Reference
+  - entrances : Ref[*]
+  + verifyLayout() : Verdict
+}
+class GenerationCandidate {
+  - snapshot : Reference
+  - openIssues : ID[*]
+  + review() : QualityReport
+}
+class ModificationCandidate {
+  - base : Reference
+  - feedback : Text
+  + combine(items) : Candidate
+}
+
+UserRequest "1" -- "0..*" RequirementSet : 解析为
+UserRequest "1" -- "0..*" Task : 组织
+RequirementSet "1" -- "0..*" TaskBrief : 约束
+Task "1" -- "1..*" TaskBrief : 采用版本
+Task "1" -right- "0..*" TaskResult : 产生
+TaskResult "0..1" -- "0..*" Candidate : 交付
+Candidate "1" -- "0..1" AcceptanceRecord : 接受
+TaskResult "0..1" -- "0..*" QualityReport : 附检查
+QualityReport "1..*" -- "0..1" AcceptanceRecord : 支持
+Candidate <|-- LayoutCandidate
+Candidate <|-- GenerationCandidate
+Candidate <|-- ModificationCandidate
+@enduml

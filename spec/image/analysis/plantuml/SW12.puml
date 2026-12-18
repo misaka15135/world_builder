@@ -1,0 +1,67 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|A主控|
+|调度器|
+|E构建|
+|建模及检查|
+|A主控|
+start
+|A主控|
+:提交规划与根任务书;
+|调度器|
+:分派独占写入范围;
+if (可直接复用？) then (是)
+|E构建|
+:绑定已有资产及版本;
+else (否)
+if (需要继续细分？) then (是)
+|E构建|
+:申请更小的子任务;
+|调度器|
+:检查范围和依赖;
+|E构建|
+:收集子任务成果;
+else (否)
+|建模及检查|
+:生成局部模型并测量;
+endif
+endif
+|E构建|
+:提交变更集及证据;
+|调度器|
+:复核版本和空间依赖;
+if (允许装配？) then (是)
+|调度器|
+:按层级装配;
+|A主控|
+:交付整场候选;
+else (否)
+|E构建|
+:定位冲突并局部返工;
+endif
+stop
+@enduml

@@ -1,0 +1,50 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:提交规划与根任务书;
+:分派独占写入范围;
+if (可直接复用？) then (是)
+:绑定已有资产及版本;
+else (否)
+if (需要继续细分？) then (是)
+:申请更小的子任务;
+:检查范围和依赖;
+:收集子任务成果;
+else (否)
+:生成局部模型并测量;
+endif
+endif
+:提交变更集及证据;
+:复核版本和空间依赖;
+if (允许装配？) then (是)
+:按层级装配;
+:交付整场候选;
+else (否)
+:定位冲突并局部返工;
+endif
+stop
+@enduml

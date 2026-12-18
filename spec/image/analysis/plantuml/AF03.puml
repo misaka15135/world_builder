@@ -1,0 +1,44 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:指定目标及保留项;
+:解析依赖与可写范围;
+if (获得授权？) then (是)
+:冻结对象并构建候选;
+:检查变化与未授权影响;
+if (变化均获准？) then (是)
+:释放临时占用并对比;
+:选择接受项并确认;
+:复核基础后独立提交;
+else (否)
+:解除占用并请求调整;
+endif
+else (否)
+:保持原状态并澄清范围;
+endif
+stop
+@enduml

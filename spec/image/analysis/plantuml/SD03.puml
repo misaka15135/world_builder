@@ -1,0 +1,58 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "模型设置" as P1
+participant "角色分配" as P2
+participant "配置库" as P3
+activate P0
+P0 -> P1 : 设置角色及备用顺序
+activate P1
+P1 -> P2 : 解析默认与显式绑定
+activate P2
+P2 -> P3 : 读取已检测的连接
+activate P3
+P3 --> P2 : 可用模型与费用限制
+alt 存在可用绑定
+P2 -> P3 : 登记新配置
+deactivate P3
+P2 --> P1 : 返回分配依据
+P1 --> P0 : 显示新配置
+else 失效
+P2 --> P1 : 列出受影响角色
+deactivate P2
+P1 --> P0 : 改绑或停用
+deactivate P1
+deactivate P0
+end
+@enduml

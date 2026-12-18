@@ -1,0 +1,63 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|用户|
+|预览视图|
+|预览控制|
+|目标适配器|
+|用户|
+start
+|用户|
+:打开世界或候选;
+|预览控制|
+:读取指定范围;
+|预览视图|
+:默认显示WIR;
+if (切换平台预览？) then (是)
+|用户|
+:主动选择平台预览;
+if (选择目标？) then (Unity)
+|目标适配器|
+:生成静态模型副本;
+else (Minecraft)
+|目标适配器|
+:生成方块化副本;
+endif
+|预览控制|
+:核对来源版本与参数;
+if (副本有效？) then (是)
+|预览视图|
+:切换视图并保留视点;
+else (否)
+|预览视图|
+:保留原视图并标记失败;
+endif
+else (否)
+|预览视图|
+:继续浏览原始世界;
+endif
+stop
+@enduml

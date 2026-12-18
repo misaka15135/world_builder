@@ -1,0 +1,62 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "锁管理" as P1
+participant "锁控制" as P2
+participant "影响分析" as P3
+activate P0
+P0 -> P1 : 指定锁项和范围
+activate P1
+P1 -> P2 : 查找适用保护
+activate P2
+P2 -> P3 : 计算间接变化
+activate P3
+P3 --> P2 : 影响任务和对象
+deactivate P3
+P2 --> P1 : 保护来源
+deactivate P2
+P1 --> P0 : 展示保护效果
+deactivate P1
+opt 用户确认
+P0 -> P1 : 确认变更
+activate P1
+P1 -> P2 : 保存基准并使冲突检查失效
+activate P2
+P2 --> P1 : 返回有效保护
+deactivate P2
+P1 --> P0 : 显示生效范围
+deactivate P1
+deactivate P0
+end
+@enduml

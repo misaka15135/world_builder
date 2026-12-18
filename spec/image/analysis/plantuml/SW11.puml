@@ -1,0 +1,63 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|A主控|
+|B／C|
+|D总体规划|
+|本地检查|
+|A主控|
+start
+|A主控|
+:分配并行研究任务;
+fork
+|B／C|
+:B交付地形与水线;
+fork again
+|B／C|
+:C交付风格和空间要求;
+end fork
+|D总体规划|
+:编制差异化布局;
+|本地检查|
+:检查入口及可建范围;
+if (存在可行方案？) then (是)
+|A主控|
+:组织对比与局部融合;
+|本地检查|
+:复核连接及用户锁;
+if (共享边界有效？) then (是)
+|A主控|
+:固定规划版本;
+else (否)
+|D总体规划|
+:退回冲突区域调整;
+endif
+else (否)
+|A主控|
+:调整条件并重新规划;
+endif
+stop
+@enduml

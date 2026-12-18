@@ -1,0 +1,68 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "A 主控" as P0
+participant "B 地形" as P1
+participant "C 风格" as P2
+participant "D 规划" as P3
+participant "本地检查" as P4
+activate P0
+par 地形研究
+P0 ->> P1 : 生成可建区
+activate P1
+P1 --> P0 : 高程和岸线
+deactivate P1
+else 内容
+P0 ->> P2 : 整理风格与对象
+activate P2
+P2 --> P0 : 对象和空间需求
+deactivate P2
+end
+P0 -> P3 : 汇合成果并生成布局
+activate P3
+P3 -> P4 : 核查边界与入口
+activate P4
+P4 --> P3 : 各方案差异及违规项
+deactivate P4
+alt 存在可行解
+P3 --> P0 : 提交白模与区域清单
+P0 -> P4 : 复核选择或融合结果
+activate P4
+P4 --> P0 : 固定方案编号
+deactivate P4
+else 无解
+P3 --> P0 : 列出冲突条件
+deactivate P3
+deactivate P0
+end
+@enduml

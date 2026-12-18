@@ -1,0 +1,62 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "对比视图" as P1
+participant "候选控制" as P2
+participant "修订控制" as P3
+activate P0
+P0 -> P1 : 选择接受范围
+activate P1
+P1 -> P2 : 组合独立变更并复验
+activate P2
+P2 --> P1 : 最终差异
+P1 --> P0 : 展示预览
+deactivate P1
+P0 -> P1 : 确认当前候选
+activate P1
+P1 -> P3 : 提交请求和内容标识
+activate P3
+alt 有效或已成功
+P3 --> P1 : 新建或原有回执
+P1 -> P2 : 清理其余候选
+deactivate P2
+P1 --> P0 : 显示修订号
+else 过期
+P3 --> P1 : 拒绝写入
+deactivate P3
+P1 --> P0 : 重查后再次确认
+deactivate P1
+deactivate P0
+end
+@enduml

@@ -1,0 +1,74 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassBorderColor #222222
+skinparam ClassBorderThickness 1
+skinparam ClassFontStyle bold
+skinparam ObjectBackgroundColor #FCFCFC
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 42
+skinparam ranksep 58
+skinparam roundcorner 0
+hide circle
+class KnowledgeFragment {
+  - locator : Locator
+  - hash : Digest
+  + reference() : Reference
+}
+class SkillCandidate {
+  - candidateId : ID
+  - status : Status
+  + revise(feedback) : CandidateID
+}
+class Evidence {
+  - kind : EvidenceType
+  - source : Reference
+  + appliesTo(scope) : Boolean
+}
+class SkillValidationRecord {
+  - scope : Scope
+  - version : Version
+  - outcome : Verdict
+  + validFor(task) : Boolean
+}
+class SkillTestCase {
+  - inputs : Value[*]
+  - expected : Rule[*]
+  + check(result) : Verdict
+}
+class SkillVersion {
+  - version : Version
+  - hash : Digest
+  + matches(brief) : Boolean
+  + verify(sample) : Verdict
+}
+class DesignRule {
+  - feature : Text
+  - criterion : Text
+  + verify(sample) : Verdict
+}
+
+KnowledgeFragment "0..*" -- "0..*" SkillCandidate : 支持
+KnowledgeFragment "0..*" -- "0..*" Evidence : 提供
+SkillCandidate "1" -- "0..*" SkillValidationRecord : 查验
+Evidence "0..*" -- "0..*" SkillValidationRecord : 作为依据
+SkillValidationRecord "1..*" -right- "0..1" SkillVersion : 批准范围
+SkillCandidate "0..*" -right- "1..*" DesignRule : 提出
+DesignRule .up.> Evidence : 依据
+SkillValidationRecord "1" -up- "1..*" SkillTestCase : 试做
+@enduml

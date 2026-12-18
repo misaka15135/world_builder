@@ -1,0 +1,57 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "导出控制" as P1
+participant "Unity适配" as P2
+participant "文件检查" as P3
+activate P0
+P0 -> P1 : 确认优化方式
+activate P1
+P1 -> P2 : 传入选区及比例
+activate P2
+P2 -> P3 : 提交GLB和清单
+activate P3
+P3 --> P2 : 解析结果及损失
+deactivate P3
+alt 文件完整
+P2 --> P1 : 模型与对象映射
+P1 --> P0 : 提供导入说明
+else 失败
+P2 --> P1 : 失败文件和诊断
+deactivate P2
+P1 --> P0 : 保留旧版入口
+deactivate P1
+deactivate P0
+end
+@enduml

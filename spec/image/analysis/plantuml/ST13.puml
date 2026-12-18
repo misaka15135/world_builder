@@ -1,0 +1,30 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam StateBackgroundColor #FCFCFC
+skinparam StateBorderColor #222222
+skinparam StateFontStyle bold
+skinparam nodesep 42
+skinparam ranksep 42
+hide empty description
+[*] --> 已配置
+已配置 --> 转换中 : 启动目标转换
+转换中 --> 读回检查 : 必需文件齐备
+读回检查 --> 已发布 : 可解析且清单完整
+转换中 -right-> 待决定 : 硬性损失
+待决定 --> 转换中 : 接受可行替代
+已发布 --> [*]
+读回检查 --> 已失败 : 文件不完整
+待决定 --> 已失败 : 无法保留必需项
+已失败 --> [*]
+@enduml

@@ -1,0 +1,64 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "生成面板" as P1
+participant "任务控制" as P2
+participant "环境与预算" as P3
+activate P0
+P0 -> P1 : 描述校园与重点建筑
+activate P1
+P1 -> P2 : 创建请求草稿
+activate P2
+P2 -> P3 : 预查依赖和有效限额
+activate P3
+P3 --> P2 : 预计费用及能力缺口
+deactivate P3
+alt 前提满足
+P2 --> P1 : 展示预填项
+deactivate P2
+P1 --> P0 : 核对预填信息
+deactivate P1
+P0 -> P1 : 确认提交
+activate P1
+P1 -> P2 : 绑定基础修订与任务
+activate P2
+P2 --> P1 : 根任务号
+else 阻塞
+P2 --> P1 : 保留输入和缺口
+deactivate P2
+P1 --> P0 : 引导补充
+deactivate P1
+deactivate P0
+end
+@enduml

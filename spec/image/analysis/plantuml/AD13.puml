@@ -1,0 +1,51 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:查看进度与消耗;
+:展示执行阶段和待决项;
+if (任务操作？) then (暂停)
+:选择暂停任务;
+:停止新派发;
+:收齐可安全结束的动作;
+if (已到安全点？) then (是)
+:保存任务检查点;
+:显示可继续范围;
+else (否)
+:显示暂停中并等待回执;
+endif
+else (其他)
+if (取消任务？) then (是)
+:记录取消决定;
+:停止新派发并回收资源;
+:展示已取消和待核对费用;
+else (继续)
+:核对检查点及运行条件;
+:重新调度未完成步骤;
+endif
+endif
+stop
+@enduml

@@ -1,0 +1,80 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassBorderColor #222222
+skinparam ClassBorderThickness 1
+skinparam ClassFontStyle bold
+skinparam ObjectBackgroundColor #FCFCFC
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 42
+skinparam ranksep 58
+skinparam roundcorner 0
+hide circle
+class KnowledgeBase {
+  - scope : Scope
+  - name : String
+  + search(query) : Hit[*]
+}
+class KnowledgeEntry {
+  - title : String
+  - category : Category
+  - version : Version
+  + fragments() : Reference[*]
+}
+class Skill {
+  - skillId : SkillID
+  - kind : SkillKind
+  + versions() : SkillVersion[*]
+}
+class SkillVersion {
+  - version : Version
+  - hash : Digest
+  + matches(brief) : Boolean
+  + verify(sample) : Verdict
+}
+class Asset {
+  - assetId : AssetID
+  - version : Version
+  - unit : Unit
+  + instantiate() : AssetInstance
+}
+class SkillRegistration {
+  - scope : Scope
+  - enabled : Boolean
+  + activate(version) : Result
+}
+class KnowledgeFragment {
+  - locator : Locator
+  - hash : Digest
+  + reference() : Reference
+}
+class AssetInstance {
+  - assetVersion : Version
+  - overrides : Value[*]
+  + derive() : Asset
+}
+
+KnowledgeBase "1" -right- "0..*" KnowledgeEntry : 收录
+KnowledgeEntry "0..*" -- "0..*" SkillVersion : 提供依据
+Skill "1" *-- "0..*" SkillVersion : 发布
+SkillVersion "1" -- "0..*" SkillRegistration : 登记
+Skill "0..*" -- "0..*" Asset : 可使用
+KnowledgeEntry "1" *-- "0..*" KnowledgeFragment : 分段
+Asset "1" -- "0..*" AssetInstance : 实例化
+SkillVersion ..> KnowledgeFragment : 引用依据
+@enduml

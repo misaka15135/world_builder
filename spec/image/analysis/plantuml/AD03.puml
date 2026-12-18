@@ -1,0 +1,46 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:选择默认或分角色模式;
+:列出关联任务;
+if (关联任务正在运行？) then (是)
+:停止任务或放弃更改;
+if (已停止？) then (否)
+:维持原有绑定;
+stop
+endif
+endif
+:核对连接与角色能力;
+:核对预算及外发范围;
+if (存在可用绑定？) then (是)
+:保存角色配置;
+:显示实际选择依据;
+else (否)
+:列出缺口并保留原配置;
+endif
+stop
+@enduml

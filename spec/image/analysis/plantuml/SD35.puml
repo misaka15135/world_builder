@@ -1,0 +1,60 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "记录视图" as P1
+participant "导出控制" as P2
+participant "成果存储" as P3
+activate P0
+P0 -> P1 : 选择历史配置
+activate P1
+P1 -> P2 : 申请再次导出
+activate P2
+P2 -> P3 : 核对文件与源版本
+activate P3
+P3 --> P2 : 有效资源和缺口
+deactivate P3
+alt 可增量更新
+P2 -> P3 : 更新受影响分片与索引
+activate P3
+else 全量
+P2 -> P3 : 执行完整导出
+end
+P3 --> P2 : 新记录和完整清单
+deactivate P3
+P2 --> P1 : 复用及失败说明
+deactivate P2
+P1 --> P0 : 定位输出目录
+deactivate P1
+deactivate P0
+@enduml

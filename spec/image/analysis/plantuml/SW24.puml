@@ -1,0 +1,62 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|用户|
+|版本树|
+|修订控制|
+|项目存储|
+|用户|
+start
+|用户|
+:选择两个修订比较;
+|版本树|
+:展示对象与要求差异;
+|用户|
+:选择恢复范围;
+|修订控制|
+:检查当前锁及未提交内容;
+|项目存储|
+:读取历史快照与资源;
+if (依赖完整且符合锁？) then (是)
+if (局部恢复？) then (是)
+|修订控制|
+:组合新旧内容并复核;
+else (整体)
+|修订控制|
+:使用完整历史快照;
+endif
+|用户|
+:确认完整或局部恢复;
+|修订控制|
+:在当前分支追加修订;
+|版本树|
+:显示恢复来源;
+else (否)
+|版本树|
+:保留当前状态并定位资源;
+endif
+stop
+@enduml

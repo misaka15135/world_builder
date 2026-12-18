@@ -1,0 +1,62 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|用户|
+|环境设置|
+|环境检测|
+|Python／Blender|
+|用户|
+start
+|用户|
+:选择环境与资源预设;
+|环境设置|
+:提交路径及上限;
+|环境检测|
+:检查依赖与版本;
+|Python／Blender|
+:运行基础几何样例;
+if (基础几何有效？) then (是)
+if (已配置Blender？) then (是)
+|Python／Blender|
+:试做独立建模样件;
+|环境检测|
+:核对尺寸及可用能力;
+if (样件有效？) then (否)
+|环境设置|
+:保留可用环境并标限;
+endif
+else (否)
+|环境检测|
+:仅启用基础工具;
+endif
+|环境设置|
+:显示资源与建模限制;
+else (否)
+|环境设置|
+:提示修复基础环境;
+endif
+stop
+@enduml

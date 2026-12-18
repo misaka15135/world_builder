@@ -1,0 +1,38 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam StateBackgroundColor #FCFCFC
+skinparam StateBorderColor #222222
+skinparam StateFontStyle bold
+skinparam nodesep 42
+skinparam ranksep 42
+hide empty description
+[*] --> 草稿
+草稿 --> 待派发 : 预检通过
+待派发 --> 执行中 : 额度与依赖就绪
+执行中 --> 待接受 : 必需成果齐备
+待派发 -right-> 等待资源 : 资源不足
+等待资源 --> 待派发 : 条件恢复
+执行中 --> 等待决定 : 关键冲突
+等待决定 --> 执行中 : 确认处理方式
+执行中 --> 暂停中 : 暂停请求
+暂停中 --> 已暂停 : 保存检查点
+已暂停 --> 待派发 : 请求继续
+执行中 --> 已失败 : 不可恢复
+执行中 --> 取消中 : 取消请求
+取消中 --> 已取消 : 资源回收完成
+待接受 --> 已完成 : 提交成功
+已失败 --> [*]
+已取消 --> [*]
+已完成 --> [*]
+@enduml

@@ -1,0 +1,80 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassBorderColor #222222
+skinparam ClassBorderThickness 1
+skinparam ClassFontStyle bold
+skinparam ObjectBackgroundColor #FCFCFC
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 42
+skinparam ranksep 58
+skinparam roundcorner 0
+hide circle
+class ToolVersion {
+  - version : Version
+  - capabilities : Tag[*]
+  + available() : Boolean
+}
+class Tool {
+  - toolId : ToolID
+  - category : ToolKind
+  + versions() : ToolVersion[*]
+}
+class ToolInvocation {
+  - actionId : ID
+  - args : Value[*]
+  - status : Status
+  + validate() : Verdict
+  + execute() : ToolResult
+}
+class ModelingProgram {
+  - version : Version
+  - code : Reference
+  - hash : Digest
+  + compatible(env) : Boolean
+}
+class ToolResult {
+  - status : Status
+  - diagnostic : Ref[0..1]
+  + artifacts() : Reference[*]
+}
+class ExecutionEnvironment {
+  - runtime : Version
+  - limits : Limit[*]
+  + supports(tool) : Boolean
+}
+class ProgramCandidate {
+  - source : Ref
+  - status : Status
+  + test() : ToolResult
+}
+class ToolDiagnostic {
+  - message : Text
+  - observed : Value
+  + locate() : Reference
+}
+
+ToolVersion "1..*" -right- "1" Tool : 所属工具
+ToolVersion "1" -- "0..*" ToolInvocation : 使用
+Tool "0..*" -- "0..1" ModelingProgram : 调用程序
+ToolInvocation "1" -- "0..1" ToolResult : 回执
+ModelingProgram "0..*" -- "0..*" ExecutionEnvironment : 兼容
+ProgramCandidate ..> ModelingProgram : 通过验证
+ToolResult "1" -- "0..*" ToolDiagnostic
+ToolInvocation ..> ExecutionEnvironment : 受限执行
+@enduml

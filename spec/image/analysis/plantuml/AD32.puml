@@ -1,0 +1,47 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:选定组织方式和精度;
+:读取固定版本的资源;
+:转换轴向、单位与层级;
+if (有无法表达的特征？) then (是)
+:转入UC34核对替代;
+if (必需项保留？) then (否)
+:暂停交付;
+stop
+endif
+endif
+:写出静态模型及对象映射;
+:重新解析GLB和配套文件;
+if (结构完整？) then (是)
+:发布完整输出;
+:查看导入说明;
+else (否)
+:隔离本次输出并保留旧版;
+endif
+stop
+@enduml

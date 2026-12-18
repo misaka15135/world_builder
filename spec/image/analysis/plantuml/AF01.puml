@@ -1,0 +1,49 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:打开项目或创建主世界;
+if (工作方式？) then (智能生成)
+:输入需求并确认限制;
+:生成规划与场景候选;
+:检查需求及空间证据;
+if (必需条件满足？) then (是)
+:预览并确认接受;
+else (否)
+:返回受影响任务局部修正;
+stop
+endif
+else (本地编辑)
+:选择对象及操作;
+:核对用户锁并更新草稿;
+:确认手动提交;
+endif
+:保存正式修订;
+if (导出文件？) then (是)
+:按需选择一个平台导出;
+endif
+stop
+@enduml

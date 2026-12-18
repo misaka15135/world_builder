@@ -1,0 +1,45 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:选择分支和正式修订;
+:选择一个平台与范围;
+:列出必要依赖和跨界对象;
+if (目标平台？) then (Unity)
+:设置模型精度和分区;
+else (Minecraft)
+:设置数据版本和分片;
+endif
+:确认原点及目标参数;
+:核对必要资源及版本;
+if (配置可用？) then (是)
+:检查输出位置并绑定配置;
+:显示导出任务;
+else (否)
+:保留参数并定位缺项;
+endif
+stop
+@enduml

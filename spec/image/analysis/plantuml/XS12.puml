@@ -1,0 +1,67 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "书桌E" as P0
+participant "共享空间" as P1
+participant "书架E" as P2
+participant "装配控制" as P3
+activate P0
+P0 -> P1 : 读取空闲范围
+activate P1
+activate P2
+P2 -> P1 : 读取同一范围
+P1 --> P0 : 版本v3
+P1 --> P2 : 版本v3
+deactivate P1
+P0 ->> P3 : 提交书桌
+activate P3
+deactivate P0
+P2 ->> P3 : 提交书架
+P3 -> P1 : 重查占用和门扇扫掠
+activate P1
+opt 冲突
+P1 --> P3 : 对象不同但占用重叠
+deactivate P1
+P3 -> P2 : 仅调整书架
+P2 --> P3 : 新候选
+deactivate P2
+end
+P3 -> P1 : 重检组合后的空间占用
+activate P1
+P1 --> P3 : 更新后的检查结果
+opt 满足约束
+P3 -> P1 : 登记组合后状态
+deactivate P3
+deactivate P1
+end
+@enduml

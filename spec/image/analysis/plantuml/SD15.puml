@@ -1,0 +1,64 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "预览视图" as P1
+participant "预览控制" as P2
+participant "目标适配器" as P3
+activate P0
+P0 -> P1 : 打开场景
+activate P1
+P1 -> P2 : 读取原始世界
+activate P2
+P2 --> P1 : 对象及源版本
+deactivate P2
+P1 --> P0 : 默认显示WIR
+deactivate P1
+opt 选择平台预览
+P0 -> P1 : 指定Unity或Minecraft
+activate P1
+P1 -> P2 : 核对已缓存视图
+activate P2
+opt 需重新生成
+P2 -> P3 : 仅转换指定目标
+activate P3
+P3 --> P2 : 平台副本或失败原因
+deactivate P3
+end
+P2 --> P1 : 可用视图及来源
+deactivate P2
+P1 --> P0 : 显示结果或保留原视图
+deactivate P1
+deactivate P0
+end
+@enduml

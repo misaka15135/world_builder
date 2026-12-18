@@ -1,0 +1,62 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+|用户|
+|预算面板|
+|费用控制|
+|官方价格来源|
+|用户|
+start
+|用户|
+:设置各层限额;
+|预算面板|
+:提交质量和重点区域;
+fork
+|费用控制|
+:计算有效剩余额度;
+fork again
+|官方价格来源|
+:提供适用价格依据;
+end fork
+if (价格依据可靠？) then (是)
+|费用控制|
+:估算不同档位区间;
+else (否)
+if (要求严格金额上限？) then (是)
+|预算面板|
+:严格封顶时阻止付费;
+stop
+else (否)
+|费用控制|
+:列出已知用量和未知金额;
+endif
+endif
+|用户|
+:确认生成方案;
+|预算面板|
+:显示生效限制;
+stop
+@enduml

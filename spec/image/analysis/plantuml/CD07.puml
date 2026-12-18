@@ -1,0 +1,83 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassBorderColor #222222
+skinparam ClassBorderThickness 1
+skinparam ClassFontStyle bold
+skinparam ObjectBackgroundColor #FCFCFC
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 42
+skinparam ranksep 58
+skinparam roundcorner 0
+hide circle
+class Budget {
+  - limit : Money[0..1]
+  - period : Period
+  - scope : Scope
+  + remaining() : Money
+  + reserve(amount) : CostReservation
+}
+class BudgetAllocation {
+  - amount : Money
+  - task : TaskID
+  + release() : Money
+}
+class CostReservation {
+  - upperBound : Money
+  - status : Status
+  + settle(usage) : Result
+  + release() : Result
+}
+class CostRecord {
+  - amount : Money[0..1]
+  - basis : CostBasis
+  + reconcile(receipt) : Result
+}
+class ModelInvocation {
+  - invocationId : ID
+  - status : Status
+  + complete(response) : Result
+}
+class UsageRecord {
+  - input : Integer
+  - output : Integer
+  - cached : Integer
+  + price(rule) : Money
+}
+class ConsumptionReport {
+  - scope : Scope
+  - period : Interval
+  + summarize() : Money
+}
+class ModelPricing {
+  - currency : Currency
+  - unit : Unit
+  - period : Interval
+  - source : URI
+  + estimate(usage) : Money
+}
+
+Budget "1..3" -- "0..*" BudgetAllocation : 共同限制
+Budget "1..3" -- "0..*" CostReservation : 约束预留
+CostReservation "1" -right- "0..1" CostRecord : 核算
+CostReservation "0..1" -- "0..1" ModelInvocation : 约束
+CostRecord "0..1" -- "0..1" UsageRecord : 基于
+ModelInvocation "1" -- "0..1" UsageRecord : 报告
+ConsumptionReport ..> CostRecord : 汇总
+UsageRecord ..> ModelPricing : 核算
+@enduml

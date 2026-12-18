@@ -1,0 +1,61 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "连接测试" as P1
+participant "本地探测" as P2
+participant "模型服务" as P3
+activate P0
+P0 -> P1 : 确认合成探测
+activate P1
+P1 -> P2 : 发起两种模式测试
+activate P2
+P2 -> P3 : 请求测量动作
+activate P3
+P3 --> P2 : 测量指定尺寸
+deactivate P3
+P2 -> P3 : 回传本地实测值
+activate P3
+P3 --> P2 : 下一步动作
+deactivate P3
+alt 动作有效
+P2 --> P1 : 记录可用模式
+P1 --> P0 : 显示测试时间与结论
+else 失败
+P2 --> P1 : 分项失败诊断
+deactivate P2
+P1 --> P0 : 限制依赖操作
+deactivate P1
+deactivate P0
+end
+@enduml

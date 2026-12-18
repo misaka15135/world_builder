@@ -1,0 +1,62 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+hide footbox
+skinparam sequence {
+  ParticipantBackgroundColor #FAFAFA
+  ParticipantBorderColor #222222
+  ParticipantBorderThickness 1
+  ParticipantFontSize 16
+  ParticipantFontStyle bold
+  LifeLineBackgroundColor #FAFAFA
+  LifeLineBorderColor #303030
+  GroupBodyBackgroundColor white
+  GroupHeaderFontSize 13
+  MessageAlign center
+}
+skinparam ParticipantPadding 32
+skinparam sequenceGroupFontSize 12
+skinparam BoxPadding 12
+skinparam sequenceMessageAlign center
+skinparam SequenceMessagePadding 6
+skinparam ResponseMessageBelowArrow true
+skinparam MaxMessageSize 245
+skinparam roundcorner 0
+participant "用户" as P0
+participant "编辑视图" as P1
+participant "A／E协作" as P2
+participant "本地检查" as P3
+activate P0
+P0 -> P1 : 描述吊灯修改
+activate P1
+P1 -> P2 : 定位目标及只读邻居
+activate P2
+P2 -> P3 : 核对并冻结写入范围
+activate P3
+alt 范围获准
+P3 --> P2 : 范围及基准版本
+deactivate P3
+P2 -> P3 : 送检候选变更
+activate P3
+P3 --> P2 : 实际差异
+P2 --> P1 : 释放占用并返回候选
+P1 --> P0 : 进入对比
+else 越界
+P3 --> P2 : 影响对象及原因
+deactivate P3
+P2 --> P1 : 暂停受影响环节
+deactivate P2
+P1 --> P0 : 请求单独授权
+deactivate P1
+deactivate P0
+end
+@enduml

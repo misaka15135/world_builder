@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>lamp : SceneObject</u>" as lamp {
+  lamp_01
+}
+object "<u>recipe : ConstructionRecipe</u>" as recipe {
+  ring_lamp_01
+}
+object "<u>brass : Material</u>" as brass {
+  黄铜·v1
+}
+object "<u>mesh : Artifact</u>" as mesh {
+  下垂1.8m·mesh_lamp_01
+}
+
+lamp -- recipe : 采用
+lamp -- brass : 外观
+recipe -- mesh : 生成
+brass -- mesh : 材质分区
+@enduml

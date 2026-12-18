@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>mesh : Geometry</u>" as mesh {
+  雕塑·高精度
+}
+object "<u>near : Artifact</u>" as near {
+  近景网格
+}
+object "<u>proxy : Artifact</u>" as proxy {
+  碰撞体
+}
+object "<u>far : Artifact</u>" as far {
+  远景网格
+}
+
+mesh -- near : 生成
+mesh -- proxy : 简化并检查
+near -- far : 逐级简化
+@enduml

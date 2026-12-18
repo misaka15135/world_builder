@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>domain : Skill</u>" as domain {
+  悬挂灯具
+}
+object "<u>style : SkillVersion</u>" as style {
+  学院黄铜·1.0
+}
+object "<u>recipe : ConstructionRecipe</u>" as recipe {
+  ring_lamp_01
+}
+object "<u>tool : ToolVersion</u>" as tool {
+  hanging_ring·1.0
+}
+
+domain -- style : 组合
+domain -- recipe : 应用
+style -- tool : 依赖
+recipe -- tool : 调用
+@enduml

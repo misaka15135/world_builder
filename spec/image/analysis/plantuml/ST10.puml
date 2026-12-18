@@ -1,0 +1,28 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam StateBackgroundColor #FCFCFC
+skinparam StateBorderColor #222222
+skinparam StateFontStyle bold
+skinparam nodesep 42
+skinparam ranksep 42
+hide empty description
+[*] --> 候选程序
+候选程序 --> 受限试运行 : 依赖与静态检查通过
+受限试运行 --> 任务可用 : 结果有效
+任务可用 --> 已登记 : 通过复用审查
+受限试运行 -right-> 隔离诊断 : 进程失败
+隔离诊断 --> 受限试运行 : 新版本通过静态检查
+任务可用 --> [*] : 一次性使用结束
+已登记 --> [*]
+@enduml

@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>task : Task</u>" as task {
+  T415·吊灯
+}
+object "<u>env : ExecutionEnvironment</u>" as env {
+  Blender·隔离运行
+}
+object "<u>candidate : Candidate</u>" as candidate {
+  lamp_try_2
+}
+object "<u>mesh : Artifact</u>" as mesh {
+  mesh_lamp_01
+}
+
+task -- env : 提交局部输入
+env -- mesh : 生成
+candidate -- mesh : 核验后引用
+task -- candidate : 形成
+@enduml

@@ -1,0 +1,45 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:点选或描述目标;
+if (自然语言选择？) then (是)
+:提取范围和筛选条件;
+else (手动)
+:读取选区形状及相交规则;
+endif
+:解析对象层级与跨界规则;
+:查询位置和属性;
+if (命中明确？) then (否)
+:提示定位或手动重选;
+:补充定位条件;
+:重新查找目标;
+endif
+:高亮候选及锁;
+:核对并增减对象;
+:固定选区及版本;
+stop
+@enduml

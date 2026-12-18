@@ -1,0 +1,75 @@
+@startuml
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ActivityBackgroundColor #FCFCFC
+skinparam ActivityBorderColor #222222
+skinparam ActivityBorderThickness 1
+skinparam ActivityDiamondBackgroundColor white
+skinparam ActivityDiamondBorderColor #222222
+skinparam ActivityFontSize 16
+skinparam ActivityDiamondFontSize 14
+skinparam ActivityStartColor black
+skinparam ActivityEndColor black
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 16
+skinparam SwimlaneBorderColor #888888
+skinparam ConditionStyle InsideDiamond
+skinparam ArrowFontSize 13
+start
+:A 确认需求、范围及可用预算;
+fork
+  :B 确定地形、岸线和可建区;
+fork again
+  :C 整理风格与空间要求;
+end fork
+:D 合并两类成果并提交规划;
+if (规划可行？) then (是)
+  :固定选定的布局和接口;
+else (否)
+  :提交待决条件;
+  stop
+endif
+repeat
+  :E 确定本轮构建范围;
+  if (可直接复用？) then (是)
+    :引用已验证资产或技能;
+  else (否)
+    if (需要细分？) then (是)
+      :申请子任务并核对依赖;
+      :接收局部变更与测量结果;
+    else (否)
+      :调用几何工具或 Blender;
+    endif
+  endif
+  :逐级装配并复查共享空间;
+  fork
+    :本地检查尺寸、碰撞与通行;
+  fork again
+    :F 审查需求覆盖及观感;
+  end fork
+  if (仍有必需项未通过？) then (是)
+    if (允许继续返工？) then (是)
+      :限定受影响对象与责任任务;
+    else (否)
+      :保留诊断并请求用户决定;
+      stop
+    endif
+  endif
+repeat while (需要局部返工？) is (是) not (否)
+:用户查看候选和检查证据;
+if (确认接受？) then (是)
+  :复核并保存 WIR 正式修订;
+else (否)
+  :保留原世界并记录反馈;
+endif
+stop
+@enduml

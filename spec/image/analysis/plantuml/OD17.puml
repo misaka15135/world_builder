@@ -1,0 +1,37 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam defaultFontColor #101010
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam ArrowColor #292929
+skinparam ArrowFontSize 14
+skinparam ArrowThickness 1
+skinparam padding 0
+skinparam dpi 110
+skinparam ObjectBackgroundColor #FAFAFA
+skinparam ObjectBorderColor #222222
+skinparam ObjectBorderThickness 1
+skinparam nodesep 50
+skinparam ranksep 60
+skinparam roundcorner 0
+object "<u>candidate : SkillCandidate</u>" as candidate {
+  学院黄铜·候选
+}
+object "<u>test : SkillTestCase</u>" as test {
+  正常吊灯
+}
+object "<u>result : SkillValidationRecord</u>" as result {
+  样件通过
+}
+object "<u>reg : SkillRegistration</u>" as reg {
+  项目内启用
+}
+
+candidate -- test : 试做
+candidate -- result : 验证对象
+result -- reg : 限定范围
+test -- reg : 限定样件
+@enduml
