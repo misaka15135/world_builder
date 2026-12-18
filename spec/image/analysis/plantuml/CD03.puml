@@ -2,79 +2,45 @@
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
 skinparam defaultFontSize 15
-skinparam defaultFontColor #101010
-skinparam backgroundColor white
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
 skinparam monochrome true
 skinparam shadowing false
-skinparam ArrowColor #292929
-skinparam ArrowFontSize 14
-skinparam ArrowThickness 1
-skinparam padding 0
+skinparam backgroundColor white
 skinparam dpi 110
-top to bottom direction
-skinparam classAttributeIconSize 0
+skinparam nodesep 44
+skinparam ranksep 60
+skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
-skinparam ClassBorderColor #222222
-skinparam ClassBorderThickness 1
 skinparam ClassFontStyle bold
-skinparam ObjectBackgroundColor #FCFCFC
-skinparam ObjectBorderColor #222222
-skinparam ObjectBorderThickness 1
-skinparam nodesep 42
-skinparam ranksep 58
-skinparam roundcorner 0
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
 hide circle
-class KnowledgeBase {
-  - scope : Scope
-  - name : String
-  + search(query) : Hit[*]
+skinparam roundcorner 0
+class CreationFlow {
+ - scope : Scope
+ + generate(brief) : SceneResult
+ + modify(scene, id, text) : SceneResult
 }
-class KnowledgeEntry {
-  - title : String
-  - category : Category
-  - version : Version
-  + fragments() : Reference[*]
+class SkillStudy {
+ + acquire(features) : SkillRef
+ + verify(sample, criteria) : Verdict
 }
-class Skill {
-  - skillId : SkillID
-  - kind : SkillKind
-  + versions() : SkillVersion[*]
+class Agent {
+ - role : Role
+ - allowedActions : Action[*]
+ + propose(context) : Proposal
 }
-class SkillVersion {
-  - version : Version
-  - hash : Digest
-  + matches(brief) : Boolean
-  + verify(sample) : Verdict
+class ModelClient {
+ - modelId : String
+ - credential : CredentialRef
+ + test() : Status
+ + request(input) : Reply
 }
-class Asset {
-  - assetId : AssetID
-  - version : Version
-  - unit : Unit
-  + instantiate() : AssetInstance
-}
-class SkillRegistration {
-  - scope : Scope
-  - enabled : Boolean
-  + activate(version) : Result
-}
-class KnowledgeFragment {
-  - locator : Locator
-  - hash : Digest
-  + reference() : Reference
-}
-class AssetInstance {
-  - assetVersion : Version
-  - overrides : Value[*]
-  + derive() : Asset
-}
-
-KnowledgeBase "1" -right- "0..*" KnowledgeEntry : 收录
-KnowledgeEntry "0..*" -- "0..*" SkillVersion : 提供依据
-Skill "1" *-- "0..*" SkillVersion : 发布
-SkillVersion "1" -- "0..*" SkillRegistration : 登记
-Skill "0..*" -- "0..*" Asset : 可使用
-KnowledgeEntry "1" *-- "0..*" KnowledgeFragment : 分段
-Asset "1" -- "0..*" AssetInstance : 实例化
-SkillVersion ..> KnowledgeFragment : 引用依据
+CreationFlow ..> SkillStudy : 缺口处理
+CreationFlow --> Agent : 规划、构建、审查
+SkillStudy --> Agent : 研究、构建、审查
+Agent "0..*" --> "1" ModelClient : 复用连接
 @enduml

@@ -1,50 +1,65 @@
 @startuml
 skinparam defaultFontName PingFang SC
 skinparam defaultFontSize 15
-skinparam defaultFontColor #101010
-skinparam backgroundColor white
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
 skinparam monochrome true
 skinparam shadowing false
-skinparam ArrowColor #292929
-skinparam ArrowFontSize 14
-skinparam ArrowThickness 1
-skinparam padding 0
+skinparam backgroundColor white
 skinparam dpi 110
-skinparam ActivityBackgroundColor #FCFCFC
+skinparam nodesep 44
+skinparam ranksep 60
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+skinparam ActivityBackgroundColor #FAFAFA
 skinparam ActivityBorderColor #222222
-skinparam ActivityBorderThickness 1
 skinparam ActivityDiamondBackgroundColor white
 skinparam ActivityDiamondBorderColor #222222
-skinparam ActivityFontSize 16
 skinparam ActivityDiamondFontSize 14
-skinparam ActivityStartColor black
-skinparam ActivityEndColor black
 skinparam SwimlaneTitleFontStyle bold
-skinparam SwimlaneTitleFontSize 16
-skinparam SwimlaneBorderColor #888888
-skinparam ConditionStyle InsideDiamond
 skinparam ArrowFontSize 13
 start
-if (首次配置时启用模型？) then (启用)
-:选定服务并输入密钥;
-:显示外发范围与默认模型;
-:核对端点与必填项;
-if (必填项完整？) then (是)
-:写入本机凭据库;
-if (凭据写入成功？) then (是)
-:仅存凭据引用;
-:显示掩码及测试入口;
-:选择是否测试连接;
+:新建或打开项目;
+if (已有正式场景？) then (是)
+ :读取场景并预览;
+ if (只需导出？) then (是)
+   :从正式场景生成 GLB;
+   stop
+ else (否)
+   :指定整场或选中一个对象;
+ endif
 else (否)
-:放弃半成品并提示修复;
-stop
+ :填写场景描述;
 endif
+:确认创作要求与允许的影响范围;
+if (缺少适用技能？) then (是)
+ :检索、试做并验证新技能;
+ if (技能可用？) then (否)
+  :报告缺口并保留原状态;
+  stop
+ endif
+endif
+:复用资产或调用建模工具;
+:校验结果与允许的修改范围;
+if (存在阻塞项？) then (是)
+ :展示问题及可行的修正;
+ stop
+endif
+:预览一份候选及其差异;
+if (接受？) then (是)
+ :复查基准、资源及约束;
+ if (保存成功？) then (是)
+  :切换到新正式场景;
+ else (否)
+  :报告失败，不替换正式文件;
+ endif
 else (否)
-:指出缺少的端点或模型;
-stop
-endif
-else (暂缓)
-:进入本地项目工作台;
+ :丢弃候选，返回原状态;
 endif
 stop
 @enduml

@@ -2,108 +2,55 @@
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
 skinparam defaultFontSize 15
-skinparam defaultFontColor #101010
-skinparam backgroundColor white
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
 skinparam monochrome true
 skinparam shadowing false
-skinparam ArrowColor #292929
-skinparam ArrowFontSize 14
-skinparam ArrowThickness 1
-skinparam padding 0
+skinparam backgroundColor white
 skinparam dpi 110
-top to bottom direction
-skinparam classAttributeIconSize 0
+skinparam nodesep 44
+skinparam ranksep 60
+skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
-skinparam ClassBorderColor #222222
-skinparam ClassBorderThickness 1
 skinparam ClassFontStyle bold
-skinparam ObjectBackgroundColor #FCFCFC
-skinparam ObjectBorderColor #222222
-skinparam ObjectBorderThickness 1
-skinparam nodesep 42
-skinparam ranksep 58
-skinparam roundcorner 0
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
 hide circle
+skinparam roundcorner 0
+class Workbench {
+ - selection : ObjectId [0..1]
+ + preview(scene)
+ + select(id)
+ + confirm()
+}
 class Project {
-  - projectId : ProjectID
-  - name : String
-  - location : Path
-  - formatVersion : Version
-  + rename(name) : Result
-  + createBranch(base) : Branch
-  + openWorld() : World
+ - projectId : ID
+ - /version : Integer
+ + propose(scene, checks)
+ + accept(candidateId)
+ + discard()
 }
-class World {
-  - worldId : WorldID
-  - name : String
-  + resolve(ref) : ObjectState
-  + snapshot() : WorldSnapshot
+class Candidate {
+ - id : ID
+ - baseVersion : Integer
+ - targetId : ObjectId [0..1]
+ + diff(base) : ChangeSet
 }
-class Branch {
-  - branchId : BranchID
-  - name : String
-  + head() : Revision[0..1]
+class ProjectFile {
+ - directory : Path
+ + read() : Scene
+ + replace(scene, expectedVersion)
 }
-class Revision {
-  - revisionId : RevisionID
-  - summary : String
-  - source : RevisionSource
-  + compare(other) : ChangeSet
-  + restore(scope) : Candidate
+class Scene {
+ - version : Integer
+ + find(id) : SceneObject
 }
-class Task {
-  - taskId : TaskID
-  - status : TaskStatus
-  - phase : Phase
-  - priority : Priority
-  - depth : Integer
-  + ready() : Boolean
-  + delegate(brief) : Task
-  + submit(result) : Verdict
-}
-class WorldSnapshot {
-  - hash : Digest
-  - units : Units
-  - axes : Frame
-  + find(id) : ObjectState
-  + verify() : Verdict
-}
-class AgentInstance {
-  - agentId : AgentID
-  - status : AgentStatus
-  + requestTool(action) : Request
-  + accept(brief) : Result
-  + deliver() : TaskResult
-}
-class SceneObject {
-  - objectId : ObjectID
-  + stateAt(snapshot) : ObjectState
-  + existsAt(snapshot) : Boolean
-}
-class ObjectState {
-  - name : String
-  - type : ObjectType
-  - version : Version
-  + worldTransform() : Transform
-  + canMove(transform) : Verdict
-}
-class TaskResult {
-  - status : Status
-  - openIssues : IssueID[*]
-  + deliver() : Reference
-}
-
-Project "1" *-- "1" World : 拥有
-Project "1" *-- "1..*" Branch : 组织
-Branch "0..*" -- "0..1" Revision : 当前
-World "1" -right- "0..*" Revision : 记录
-Revision "0..*" -- "1" WorldSnapshot : 固定
-Branch "1" -right- "0..*" Task : 发起
-Task "0..1" -right- "0..1" AgentInstance : 当前执行者
-Task "0..*" -- "0..1" WorldSnapshot : 基于
-WorldSnapshot "0..*" -- "1..*" ObjectState : 选取
-SceneObject "1" -right- "1..*" ObjectState : 历史状态
-Task "1" -- "0..*" TaskResult : 交付
-TaskResult .up.> WorldSnapshot : 引用
+Workbench --> Project : 发出用户决定
+Project "1" *-- "0..1" Candidate : 待确认
+Project --> ProjectFile : 请求持久化
+Project "1" --> "0..1" Scene : 当前正式值
+Candidate "0..1" --> "1" Scene : 拟议结果
+ProjectFile ..> Scene : 读写
 @enduml

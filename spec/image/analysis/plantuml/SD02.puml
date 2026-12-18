@@ -1,61 +1,67 @@
 @startuml
 skinparam defaultFontName PingFang SC
 skinparam defaultFontSize 15
-skinparam defaultFontColor #101010
-skinparam backgroundColor white
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
 skinparam monochrome true
 skinparam shadowing false
-skinparam ArrowColor #292929
-skinparam ArrowFontSize 14
-skinparam ArrowThickness 1
-skinparam padding 0
+skinparam backgroundColor white
 skinparam dpi 110
+skinparam nodesep 44
+skinparam ranksep 60
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
 hide footbox
-skinparam sequence {
-  ParticipantBackgroundColor #FAFAFA
-  ParticipantBorderColor #222222
-  ParticipantBorderThickness 1
-  ParticipantFontSize 16
-  ParticipantFontStyle bold
-  LifeLineBackgroundColor #FAFAFA
-  LifeLineBorderColor #303030
-  GroupBodyBackgroundColor white
-  GroupHeaderFontSize 13
-  MessageAlign center
-}
-skinparam ParticipantPadding 32
-skinparam sequenceGroupFontSize 12
-skinparam BoxPadding 12
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 17
 skinparam sequenceMessageAlign center
-skinparam SequenceMessagePadding 6
-skinparam ResponseMessageBelowArrow true
-skinparam MaxMessageSize 245
-skinparam roundcorner 0
-participant "用户" as P0
-participant "连接测试" as P1
-participant "本地探测" as P2
-participant "模型服务" as P3
-activate P0
-P0 -> P1 : 确认合成探测
-activate P1
-P1 -> P2 : 发起两种模式测试
-activate P2
-P2 -> P3 : 请求测量动作
-activate P3
-P3 --> P2 : 测量指定尺寸
-deactivate P3
-P2 -> P3 : 回传本地实测值
-activate P3
-P3 --> P2 : 下一步动作
-deactivate P3
-alt 动作有效
-P2 --> P1 : 记录可用模式
-P1 --> P0 : 显示测试时间与结论
-else 失败
-P2 --> P1 : 分项失败诊断
-deactivate P2
-P1 --> P0 : 限制依赖操作
-deactivate P1
-deactivate P0
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+participant "工作台" as U
+participant "创作协调" as F
+participant "资产库" as A
+participant "场景校验" as V
+participant "项目" as P
+participant "项目文件" as D
+U -> F : 选中 lamp_01 并提交文字
+activate F
+F -> A : 请求指定参数的新灯具
+activate A
+A --> F : 新资源引用及包围范围
+deactivate A
+F -> V : 比较基础场景和拟议结果
+activate V
+V --> F : 净空及实际变动对象
+deactivate V
+F --> U : 拟议场景及检查结果
+deactivate F
+opt 结果合格
+ U -> P : 按原基准形成候选
+ activate P
+ alt 接受
+  U -> P : 提交候选编号
+  P -> V : 复查范围与引用
+  activate V
+  V --> P : 校验结果
+  deactivate V
+  opt 校验通过且基准未变
+   P -> D : 先写资源，再替换场景文件
+   activate D
+   D --> P : 新版本或失败原因
+   deactivate D
+  end
+  P --> U : 仅保存成功时切换场景
+ else 放弃
+  U -> P : 丢弃候选
+  P --> U : 保留原正式值
+ end
+ deactivate P
 end
 @enduml

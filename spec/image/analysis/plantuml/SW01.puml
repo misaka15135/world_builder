@@ -1,65 +1,61 @@
 @startuml
 skinparam defaultFontName PingFang SC
 skinparam defaultFontSize 15
-skinparam defaultFontColor #101010
-skinparam backgroundColor white
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
 skinparam monochrome true
 skinparam shadowing false
-skinparam ArrowColor #292929
-skinparam ArrowFontSize 14
-skinparam ArrowThickness 1
-skinparam padding 0
+skinparam backgroundColor white
 skinparam dpi 110
-skinparam ActivityBackgroundColor #FCFCFC
+skinparam nodesep 44
+skinparam ranksep 60
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+skinparam ActivityBackgroundColor #FAFAFA
 skinparam ActivityBorderColor #222222
-skinparam ActivityBorderThickness 1
 skinparam ActivityDiamondBackgroundColor white
 skinparam ActivityDiamondBorderColor #222222
-skinparam ActivityFontSize 16
 skinparam ActivityDiamondFontSize 14
-skinparam ActivityStartColor black
-skinparam ActivityEndColor black
 skinparam SwimlaneTitleFontStyle bold
-skinparam SwimlaneTitleFontSize 16
-skinparam SwimlaneBorderColor #888888
-skinparam ConditionStyle InsideDiamond
 skinparam ArrowFontSize 13
-|用户|
-|配置向导|
-|配置管理|
-|凭据服务|
-|用户|
+|任务协调|
 start
-if (首次配置时启用模型？) then (启用)
-|用户|
-:选定服务并输入密钥;
-|配置向导|
-:显示外发范围与默认模型;
-|配置管理|
-:核对端点与必填项;
-if (必填项完整？) then (是)
-|凭据服务|
-:写入本机凭据库;
-if (凭据写入成功？) then (是)
-|配置管理|
-:仅存凭据引用;
-|配置向导|
-:显示掩码及测试入口;
-|用户|
-:选择是否测试连接;
+:提交对象特征和参数;
+|知识与技能|
+if (命中已验证范围？) then (是)
+ :返回技能及版本;
 else (否)
-|配置向导|
-:放弃半成品并提示修复;
-stop
+ :检索本地资料;
+ if (资料不足且允许联网？) then (是)
+  :自动检索网页并保留引用;
+ endif
+ if (有可用证据？) then (否)
+  :返回具体缺口;
+  stop
+ endif
+ |任务协调|
+ :研究 Agent 提炼规则与配方;
+ |建模与检查|
+ :检查工具名、参数和边界;
+ :Blender 制作隔离样件;
+ :测量尺寸并检查风格特征;
+ if (样件及审查通过？) then (否)
+  :退回诊断，不登记;
+  stop
+ endif
+ |知识与技能|
+ :登记配方、证据与验证范围;
 endif
-else (否)
-|配置向导|
-:指出缺少的端点或模型;
-stop
-endif
-else (暂缓)
-|配置向导|
-:进入本地项目工作台;
-endif
+|任务协调|
+:构建 Agent 提供目标参数;
+|建模与检查|
+:构建目标资产并检查实测结果;
+|任务协调|
+:提交场景候选供用户预览;
 stop
 @enduml

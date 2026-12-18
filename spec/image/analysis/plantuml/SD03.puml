@@ -1,58 +1,51 @@
 @startuml
 skinparam defaultFontName PingFang SC
 skinparam defaultFontSize 15
-skinparam defaultFontColor #101010
-skinparam backgroundColor white
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
 skinparam monochrome true
 skinparam shadowing false
-skinparam ArrowColor #292929
-skinparam ArrowFontSize 14
-skinparam ArrowThickness 1
-skinparam padding 0
+skinparam backgroundColor white
 skinparam dpi 110
+skinparam nodesep 44
+skinparam ranksep 60
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
 hide footbox
-skinparam sequence {
-  ParticipantBackgroundColor #FAFAFA
-  ParticipantBorderColor #222222
-  ParticipantBorderThickness 1
-  ParticipantFontSize 16
-  ParticipantFontStyle bold
-  LifeLineBackgroundColor #FAFAFA
-  LifeLineBorderColor #303030
-  GroupBodyBackgroundColor white
-  GroupHeaderFontSize 13
-  MessageAlign center
-}
-skinparam ParticipantPadding 32
-skinparam sequenceGroupFontSize 12
-skinparam BoxPadding 12
+skinparam sequenceParticipantBackgroundColor #FAFAFA
+skinparam sequenceParticipantFontStyle bold
+skinparam sequenceLifeLineBackgroundColor #FCFCFC
+skinparam ParticipantPadding 17
 skinparam sequenceMessageAlign center
-skinparam SequenceMessagePadding 6
-skinparam ResponseMessageBelowArrow true
-skinparam MaxMessageSize 245
-skinparam roundcorner 0
-participant "用户" as P0
-participant "模型设置" as P1
-participant "角色分配" as P2
-participant "配置库" as P3
-activate P0
-P0 -> P1 : 设置角色及备用顺序
-activate P1
-P1 -> P2 : 解析默认与显式绑定
-activate P2
-P2 -> P3 : 读取已检测的连接
-activate P3
-P3 --> P2 : 可用模型与费用限制
-alt 存在可用绑定
-P2 -> P3 : 登记新配置
-deactivate P3
-P2 --> P1 : 返回分配依据
-P1 --> P0 : 显示新配置
-else 失效
-P2 --> P1 : 列出受影响角色
-deactivate P2
-P1 --> P0 : 改绑或停用
-deactivate P1
-deactivate P0
+skinparam SequenceMessagePadding 5
+skinparam MaxMessageSize 208
+participant "工作台" as U
+participant "项目文件" as P
+participant "场景校验" as V
+participant "GLB 导出器" as E
+U -> P : 打开项目目录
+activate P
+P -> V : 校验正式场景及资产
+activate V
+V --> P : 结果与缺失项
+deactivate V
+P --> U : 可读场景或诊断
+deactivate P
+opt 正式场景可用
+ U -> E : 传递只读场景和目标位置
+ activate E
+ E -> E : 解析网格，应用坐标变换
+ E -> E : 写临时 GLB 并独立读回
+ alt 文件完整
+  E --> U : 发布路径、源版本和限制
+ else 失败
+  E --> U : 指出对象，保留旧文件
+ end
+ deactivate E
 end
 @enduml

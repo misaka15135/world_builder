@@ -1,0 +1,34 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName PingFang SC
+skinparam defaultFontSize 15
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam dpi 110
+skinparam nodesep 44
+skinparam ranksep 60
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
+skinparam componentBackgroundColor #FAFAFA
+component "S1  工作台与项目\n交互、候选决策、持久化" as S1
+component "S3  智能创作\n角色协作、局部变更" as S3
+component "S2  知识与技能\n检索、证据、技能版本" as S2
+component "S4  建模与交付\n几何资源、静态 GLB" as S4
+rectangle "WIR  领域模型\n场景、对象、资产、校验规则" as D
+S1 ..> S3 : 请求创作
+S1 ..> S2 : 浏览及维护
+S1 ..> S4 : 资产及导出
+S1 ..> D : 读写正式值
+S3 ..> S2 : 查询及登记
+S3 ..> S4 : 构建请求
+S3 ..> D : 构造与校验
+S4 ..> D : 创建资产或读取场景
+@enduml

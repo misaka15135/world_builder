@@ -2,37 +2,33 @@
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
 skinparam defaultFontSize 15
-skinparam defaultFontColor #101010
-skinparam backgroundColor white
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
 skinparam monochrome true
 skinparam shadowing false
-skinparam ArrowColor #292929
-skinparam ArrowFontSize 14
-skinparam ArrowThickness 1
-skinparam padding 0
+skinparam backgroundColor white
 skinparam dpi 110
-skinparam StateBackgroundColor #FCFCFC
-skinparam StateBorderColor #222222
-skinparam StateFontStyle bold
-skinparam nodesep 42
-skinparam ranksep 42
+skinparam nodesep 44
+skinparam ranksep 60
+skinparam componentStyle rectangle
+skinparam ClassBackgroundColor #FCFCFC
+skinparam ClassHeaderBackgroundColor #F6F6F6
+skinparam ClassFontStyle bold
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
 hide empty description
-[*] --> 草稿
-草稿 --> 待派发 : 预检通过
-待派发 --> 执行中 : 额度与依赖就绪
-执行中 --> 待接受 : 必需成果齐备
-待派发 -right-> 等待资源 : 资源不足
-等待资源 --> 待派发 : 条件恢复
-执行中 --> 等待决定 : 关键冲突
-等待决定 --> 执行中 : 确认处理方式
-执行中 --> 暂停中 : 暂停请求
-暂停中 --> 已暂停 : 保存检查点
-已暂停 --> 待派发 : 请求继续
-执行中 --> 已失败 : 不可恢复
-执行中 --> 取消中 : 取消请求
-取消中 --> 已取消 : 资源回收完成
-待接受 --> 已完成 : 提交成功
-已失败 --> [*]
-已取消 --> [*]
-已完成 --> [*]
+skinparam StateBackgroundColor #FAFAFA
+[*] --> 就绪 : 打开项目
+就绪 --> 生成中 : 提交请求
+生成中 --> 就绪 : 失败或终止
+生成中 --> 待确认 : 候选通过校验
+待确认 --> 就绪 : 放弃
+待确认 --> 保存中 : 确认且基准有效
+待确认 --> 已失效 : 原场景已变
+保存中 --> 待确认 : 写入失败且基准未变
+保存中 --> 已失效 : 新发现版本冲突
+保存中 --> 就绪 : 原子替换成功
+已失效 --> 就绪 : 重读正式文件
+就绪 --> [*] : 关闭项目
 @enduml

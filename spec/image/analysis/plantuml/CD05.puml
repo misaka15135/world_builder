@@ -2,90 +2,52 @@
 !pragma layout smetana
 skinparam defaultFontName PingFang SC
 skinparam defaultFontSize 15
-skinparam defaultFontColor #101010
-skinparam backgroundColor white
+skinparam ArrowFontSize 14
+skinparam defaultFontColor #111111
+skinparam ArrowColor #222222
 skinparam monochrome true
 skinparam shadowing false
-skinparam ArrowColor #292929
-skinparam ArrowFontSize 14
-skinparam ArrowThickness 1
-skinparam padding 0
+skinparam backgroundColor white
 skinparam dpi 110
-top to bottom direction
-skinparam classAttributeIconSize 0
+skinparam nodesep 44
+skinparam ranksep 60
+skinparam componentStyle rectangle
 skinparam ClassBackgroundColor #FCFCFC
 skinparam ClassHeaderBackgroundColor #F6F6F6
-skinparam ClassBorderColor #222222
-skinparam ClassBorderThickness 1
 skinparam ClassFontStyle bold
-skinparam ObjectBackgroundColor #FCFCFC
-skinparam ObjectBorderColor #222222
-skinparam ObjectBorderThickness 1
-skinparam nodesep 42
-skinparam ranksep 58
-skinparam roundcorner 0
+skinparam ClassBorderThickness 1
+skinparam classAttributeIconSize 0
 hide circle
-class WorkingDraft {
-  - draftId : ID
-  - savedAt : Time
-  + apply(change) : Result
-  + save() : Result
+skinparam roundcorner 0
+class Scene {
+ - version : Integer
+ - units : Unit
+ - axis : Frame
+ + find(id) : SceneObject
+ + assets() : AssetRef[*]
 }
-class OperationHistory {
-  - position : Integer
-  - limit : Integer
-  + undo() : Result
-  + redo() : Result
+class SceneObject {
+ - objectId : ID
+ - parentId : ID [0..1]
+ - local : Transform
+ - assetRef : Digest [0..1]
+ - recipe : Recipe [0..1]
+ + worldTransform(scene)
 }
-class ModificationCandidate {
-  - base : Reference
-  - feedback : Text
-  + combine(items) : Candidate
+class Asset {
+ - contentHash : Digest
+ - bounds : Box
+ - geometry : MeshRef
+ - material : Material
+ + verify() : Boolean
 }
-class ChangeSet {
-  - changeId : ID
-  - scope : Scope
-  + affected() : Reference[*]
+class SceneCheck {
+ + validate(scene) : Verdict
+ + checkScope(base, next, id)
+ + clearance(scene, route)
 }
-class UserLock {
-  - kind : LockType
-  - target : Reference
-  - baseline : Reference
-  + blocks(change) : Boolean
-}
-class AcceptanceRecord {
-  - requestId : ID
-  - hash : Digest
-  - acceptedAt : Time
-  + receipt() : RevisionID
-}
-class OperationRecord {
-  - before : Ref
-  - after : Ref
-  + restore() : Result
-}
-class ChangeItem {
-  - field : Name
-  - before : Value
-  - after : Value
-  + reverse() : ChangeItem
-}
-class Candidate {
-  - candidateId : ID
-  - hash : Digest
-  - status : Status
-  + compare(base) : ChangeSet
-  + validate() : Verdict
-}
-
-WorkingDraft "1" *-- "1" OperationHistory : 维护
-WorkingDraft "1" -- "0..*" ModificationCandidate : 派生
-ModificationCandidate "0..1" -- "1" ChangeSet : 提出
-ModificationCandidate "0..*" -- "0..*" UserLock : 受约束
-ChangeSet "1" -- "0..1" AcceptanceRecord : 采用
-Candidate <|-- ModificationCandidate
-OperationHistory "1" *-- "0..*" OperationRecord
-OperationRecord "0..1" --> "1" ChangeSet
-ChangeSet "1" *-- "1..*" ChangeItem
-ChangeSet .right.> UserLock : 复核保护
+Scene "1" *-- "1..*" SceneObject : 对象集合
+SceneObject "0..*" -right-> "0..1" Asset : 引用
+SceneCheck .right.> Scene : 检查整体
+SceneCheck ..> SceneObject : 核对间接影响
 @enduml
