@@ -1311,8 +1311,12 @@ function finishJob() {
   $("compose").hidden =
     !!state.candidate && (state.view !== "candidate" || !editable(current()));
 }
+const LOCAL_CAMPUS_RE =
+  /同济|嘉定校区|友园|朋园|济海|济事楼|济人楼|同心楼|风洞中心|仰望星空|学校|校园|大学|宿舍楼|学生宿舍|教学楼|tongji|jiading/i;
 async function start(args) {
-  if (!state.ready || !state.cfg.send) {
+  const localCampus =
+    !args.target && !args.study && LOCAL_CAMPUS_RE.test(args.text || "");
+  if (!localCampus && (!state.ready || !state.cfg.send)) {
     config();
     notice("请允许创作外发并完成官方连接检测");
     return;
@@ -1326,7 +1330,13 @@ async function start(args) {
   let showing = null,
     cursor = 0,
     streamActive = preview;
-  const partial = { meshes: [], objects: [], materials: new Map(), steps: [] };
+  const partial = {
+    meshes: [],
+    objects: [],
+    materials: new Map(),
+    textures: new Map(),
+    steps: [],
+  };
   async function drawProgress(frames) {
     if (!frames?.length || !preview || !streamActive) return;
     const latest = frames.at(-1);
@@ -1336,6 +1346,7 @@ async function start(args) {
       partial.meshes.push(...f.meshes);
       partial.objects.push(...f.objects);
       for (const m of f.materials) partial.materials.set(m.materialId, m);
+      for (const t of f.textures || []) partial.textures.set(t.textureId, t);
       cursor = f.step;
     }
     try {
@@ -1351,6 +1362,7 @@ async function start(args) {
         meshes: partial.meshes,
         objects: partial.objects,
         materials: [...partial.materials.values()],
+        textures: [...partial.textures.values()],
       };
       await adapter.load(snap);
       $("formal").disabled =

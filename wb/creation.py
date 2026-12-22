@@ -8,7 +8,7 @@ from collections import Counter
 from copy import deepcopy
 from time import monotonic
 
-from . import architecture, object_edit, static_building
+from . import architecture, object_edit, static_building, tongji_jiading
 from .common import Invalid, canonical, digest, fields, number, require, uid, vector
 from .composition import flow as composition
 from .composition.plan import GUIDE as COMPOSE_GUIDE
@@ -200,6 +200,24 @@ class CreationFlow:
             if study is not None:
                 return self.study.ensure(study)
             require(0 < len(safe_text(text).strip()) <= 4000, "请输入 1 至 4000 个字符")
+            if not target and tongji_jiading.match_prompt(text):
+                value, summary = tongji_jiading.build_tongji_jiading_scene(
+                    text,
+                    run=run,
+                    project_doc=pr.doc,
+                    stream_delay_s=0.25 if getattr(run, "frame", None) else 0.0,
+                )
+                run.stage = "提交与几何校验"
+                changes = value.diff(pr.doc["scene"], None)
+                with run.lock:
+                    run.check()
+                    candidate = pr.offer(run.base, value, None, run.id, source)
+                    pr.candidate.evidence["campus"] = summary
+                    run.log("scene_check", evidence=pr.candidate.evidence, changes=changes)
+                    run.conclusion = dict(
+                        state="candidate", id=candidate, changes=len(changes)
+                    )
+                    return candidate
             if target:
                 value, hard = self.edit(text, target)
             else:

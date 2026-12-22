@@ -29,6 +29,7 @@ from .parametric.plan import EXAMPLES
 from .progressive import BuildStream
 from .project import Project
 from .scene import Scene, project, table
+from .tongji_jiading import match_prompt as match_tongji_prompt
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -180,8 +181,13 @@ class Workbench:
         return self._answer if plan.get("kind") == "recovery" else self._answer or True
 
     def _start(self, args):
+        local_campus = (
+            not args.get("target")
+            and args.get("study") is None
+            and match_tongji_prompt(args.get("text", ""))
+        )
         require(
-            self._model.ready and self._cfg["send"],
+            local_campus or (self._model.ready and self._cfg["send"]),
             "请先在配置中允许发送并检测 DeepSeek",
         )
         require(

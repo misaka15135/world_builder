@@ -7,3 +7,4 @@ pywin32>=310; sys_platform=="win32"
 filelock>=3.17
 beautifulsoup4>=4.13,<5
 certifi
+Pillow>=10

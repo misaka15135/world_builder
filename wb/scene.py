@@ -641,6 +641,10 @@ def project(value, header, candidate=None, select=True):
         if kind == "compose":
             eye = size * [0.5, -0.14, 0.33]
             center = size * [0.5, 0.60, 0.28]
+    if custom_cam := cfg.get("camera"):
+        eye = np.asarray(custom_cam["eye"], dtype=float)
+        center = np.asarray(custom_cam["target"], dtype=float)
+        fov = float(custom_cam.get("fovY", fov))
     return dict(
         format="Preview-1",
         projectId=header["projectId"],
@@ -656,8 +660,8 @@ def project(value, header, candidate=None, select=True):
         **(
             {"lighting": "reading"}
             if hall
-            else {"lighting": "night"}
-            if cfg.get("lighting") == "night"
+            else {"lighting": cfg["lighting"]}
+            if cfg.get("lighting") in ("night", "campus_day")
             else {}
         ),
         camera=dict(

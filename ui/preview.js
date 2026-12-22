@@ -494,9 +494,11 @@ export class PreviewPort {
     const scene = new T.Scene();
     scene.environment = this.env.texture;
     const night = s.lighting === "night";
-    scene.environmentIntensity = night ? 0.18 : 0.6;
+    const campusDay = s.lighting === "campus_day";
+    scene.environmentIntensity = night ? 0.16 : campusDay ? 0.55 : 0.6;
     this.host.parentElement.classList.toggle("night", night);
-    if (night) scene.background = new T.Color(0x0a1026);
+    if (night) scene.background = new T.Color(0x091024);
+    else if (campusDay) scene.background = new T.Color(0xd0e4f6);
     const c = s.camera;
     check(
       valid(c.eye, 3) &&
@@ -521,6 +523,8 @@ export class PreviewPort {
       }
       map.colorSpace = T.SRGBColorSpace;
       map.flipY = false;
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+      map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
       tex.set(t.textureId, keep(map));
     }
     const mats = new Map(
@@ -546,7 +550,8 @@ export class PreviewPort {
         );
         if (valid(m.emissive, 3)) {
           mat.emissive.fromArray(m.emissive);
-          mat.emissiveIntensity = night ? 1.65 : 0.24;
+          if (night && mat.map) mat.emissiveMap = mat.map;
+          mat.emissiveIntensity = night ? (mat.map ? 1.35 : 1.65) : 0.24;
         }
         if (m.materialId === "opal") mat.emissive.setRGB(2, 1.1, 0.5);
         const hi = keep(mat.clone());
@@ -609,12 +614,16 @@ export class PreviewPort {
     scene.add(
       night
         ? new T.HemisphereLight(0x8898ff, 0xce57ff, 0.5)
-        : new T.HemisphereLight(0xfffaff, 0xdbc5ac, 0.78),
+        : campusDay
+          ? new T.HemisphereLight(0xd9ecff, 0x9aa88c, 0.72)
+          : new T.HemisphereLight(0xfffaff, 0xdbc5ac, 0.78),
     );
     const sun = keep(
       night
         ? new T.DirectionalLight(0x87bfff, 1.35)
-        : new T.DirectionalLight(0xffefd1, 2.1),
+        : campusDay
+          ? new T.DirectionalLight(0xfff2d8, 2.45)
+          : new T.DirectionalLight(0xffefd1, 2.1),
     );
     sun.position
       .copy(center)
@@ -630,7 +639,7 @@ export class PreviewPort {
       near: 0.01,
       far: span * 4,
     });
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(s.buildId ? 1024 : 2048, s.buildId ? 1024 : 2048);
     sun.shadow.normalBias = 0.001 * span;
     sun.shadow.bias = -0.00015;
     scene.add(sun, sun.target);
@@ -651,6 +660,9 @@ export class PreviewPort {
     this.snapshot = s;
     if (!retain) this.reset();
     this.scene = scene;
+    if (campusDay) {
+      scene.fog = new T.FogExp2(0xd6e6f5, 0.00021);
+    }
     if (night) {
       scene.fog = new T.FogExp2(0x221842, 0.47 / span);
       if (
