@@ -1144,6 +1144,35 @@ async function render(candidate = true) {
       : s.candidate?.target || null;
   tree();
   select(selected);
+  const campusPresets = s.snap && preview ? s.settings?.campusPresets : null;
+  $("campusBar").hidden = !campusPresets;
+  if (campusPresets) {
+    const activeFocus = s.settings?.focus || "campus";
+    const activeMood = s.settings?.campusMood || (s.snap.lighting === "night" ? "night" : "day");
+    $("campusViews").innerHTML = Object.entries(campusPresets)
+      .map(
+        ([k, v]) =>
+          `<button data-view="${esc(k)}" class="${k === activeFocus ? "active" : ""}">${esc(v.label)}</button>`,
+      )
+      .join("");
+    for (const btn of $("campusViews").querySelectorAll("button")) {
+      btn.onclick = () => {
+        const p = campusPresets[btn.dataset.view];
+        if (!p || !adapter) return;
+        for (const b of $("campusViews").querySelectorAll("button"))
+          b.classList.toggle("active", b === btn);
+        adapter.port.flyTo(p.eye, p.target, p.fovY, 850);
+      };
+    }
+    for (const btn of $("campusMoods").querySelectorAll("button")) {
+      btn.classList.toggle("active", btn.dataset.mood === activeMood);
+      btn.onclick = () => {
+        if (!adapter) return;
+        adapter.port.setMood(btn.dataset.mood);
+      };
+    }
+    $("orbit").setAttribute("aria-pressed", "false");
+  }
   $("street").hidden = !(
     s.snap &&
     preview &&
@@ -1172,6 +1201,13 @@ async function render(candidate = true) {
         ? "右键环视　WASD 移动　空格上升 Ctrl 下降　Shift 加速　Esc 退出"
         : "左键旋转　右键平移　滚轮缩放";
     };
+    adapter.port.onMood = (mood) => {
+      for (const b of $("campusMoods").querySelectorAll("button"))
+        b.classList.toggle("active", b.dataset.mood === mood);
+    };
+    adapter.port.onAutoOrbit = (on) => {
+      $("orbit").setAttribute("aria-pressed", String(on));
+    };
     adapter.port.groups = sceneGroups;
     await adapter.load(s.snap);
     if (revision === epoch) adapter.highlight(selected);
@@ -1180,6 +1216,7 @@ async function render(candidate = true) {
   }
 }
 bind("fly", () => adapter?.port.fly(!adapter.port.flying));
+bind("orbit", () => adapter?.port.setAutoOrbit(!adapter.port.autoOrbit));
 bind("undoEdit", async () => {
   await api("undoEdit", { id: state.candidate.id });
   await render();

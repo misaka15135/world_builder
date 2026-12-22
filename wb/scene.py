@@ -661,9 +661,10 @@ def project(value, header, candidate=None, select=True):
             {"lighting": "reading"}
             if hall
             else {"lighting": cfg["lighting"]}
-            if cfg.get("lighting") in ("night", "campus_day")
+            if cfg.get("lighting") in ("night", "campus_day", "campus_sunset")
             else {}
         ),
+        **({"campusMood": cfg["campusMood"]} if cfg.get("campusMood") else {}),
         camera=dict(
             eye=eye.tolist(),
             target=center.tolist(),

@@ -278,6 +278,63 @@ canvas {
 #modes {
   left: 20px;
 }
+#campusBar {
+  left: 50%;
+  top: 62px;
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  backdrop-filter: blur(10px);
+  background: #ffffffea;
+  max-width: calc(100% - 40px);
+  overflow-x: auto;
+  z-index: 4;
+}
+#campusBar[hidden] {
+  display: none;
+}
+#campusBar .seg {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+#campusBar .sep {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+#campusBar button {
+  padding: 5px 9px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+#campusBar button.active,
+#campusBar button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--mint);
+  font-weight: 600;
+}
+#stage.night #campusBar {
+  background: #10192fe0;
+  color: #e5eefc;
+  box-shadow:
+    0 4px 16px #00000055,
+    0 0 0 1px #ffffff1c;
+}
+#stage.night #campusBar .sep {
+  background: #ffffff24;
+}
+#stage.night #campusBar button:hover {
+  background: #ffffff16;
+}
+#stage.night #campusBar button.active,
+#stage.night #campusBar button[aria-pressed="true"] {
+  background: #178d82;
+  color: #ffffff;
+}
 .floating button {
   padding: 6px 11px;
 }

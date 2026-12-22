@@ -37,7 +37,8 @@ _TRIGGER_RE = re.compile(
     r"学校|校园|大学|宿舍楼|学生宿舍|教学楼|tongji|jiading",
     re.I,
 )
-_NIGHT_RE = re.compile(r"夜|晚|黄昏|灯光|霓虹|璀璨|night|evening|dusk", re.I)
+_NIGHT_RE = re.compile(r"夜|晚|灯光|霓虹|璀璨|星夜|night|evening", re.I)
+_SUNSET_RE = re.compile(r"日落|夕阳|黄昏|落日|晚霞|金色|sunset|golden|dusk", re.I)
 _DORM_RE = re.compile(r"宿舍|友园|朋园|公寓|食堂|生活区|dorm", re.I)
 _LIB_RE = re.compile(r"图书馆|济海|湖|教学楼|连廊|安楼|博楼|仰望星空|library", re.I)
 _RESEARCH_RE = re.compile(r"风洞|汽车|工科|智信|开物|宁远|通达|德才|实验|科研|wind", re.I)
@@ -50,7 +51,9 @@ def match_prompt(text: str) -> bool:
 
 def parse_intent(text: str) -> dict:
     """Derive camera focus and lighting mood from natural language with zero token cost."""
-    night = bool(_NIGHT_RE.search(text))
+    sunset = bool(_SUNSET_RE.search(text))
+    night = bool(_NIGHT_RE.search(text)) and not sunset
+    mood = "sunset" if sunset else ("night" if night else "day")
     if _DORM_RE.search(text) and not re.search(r"全景|全校|整个|校园全景", text):
         focus = "dormitory"
     elif _LIB_RE.search(text) and not re.search(r"全校|整个", text):
@@ -59,7 +62,7 @@ def parse_intent(text: str) -> dict:
         focus = "research"
     else:
         focus = "campus"
-    return {"focus": focus, "night": night}
+    return {"focus": focus, "night": night, "mood": mood}
 
 
 @lru_cache(maxsize=1)
@@ -331,44 +334,50 @@ def build_textures(night: bool) -> tuple[dict[str, Texture], list[dict]]:
         dr.line([0, j, S, j], fill=(165, 185, 205), width=2)
     add_mat("solar_panel", img, metallic=0.48, roughness=0.18)
 
-    # 11. Campus Lush Organic Grass (自然柔和上海生态草坪，无生硬网格感)
+    # 11. Campus Lush Organic Grass (无缝多尺度生态草坪，消除平铺感)
     rng_g = np.random.default_rng(111)
     g_arr = np.empty((S, S, 3), dtype=np.float32)
-    g_arr[:, :, 0] = 88 if not night else 42
-    g_arr[:, :, 1] = 124 if not night else 62
-    g_arr[:, :, 2] = 66 if not night else 38
-    # Multi-scale organic mottled turf patches (seamless wrap via periodic sine + fine grain)
+    g_arr[:, :, 0] = 84 if not night else 38
+    g_arr[:, :, 1] = 118 if not night else 56
+    g_arr[:, :, 2] = 62 if not night else 36
     yy, xx = np.mgrid[0:S, 0:S]
+    ang_x = xx * math.tau / S
+    ang_y = yy * math.tau / S
     wave = (
-        np.sin(xx * math.tau / S * 2.0 + 0.5) * np.cos(yy * math.tau / S * 2.0) * 6.5
-        + np.sin((xx + yy) * math.tau / S * 3.0) * 3.5
+        np.sin(ang_x + 0.4) * np.cos(ang_y - 0.3) * 5.0
+        + np.sin(2.0 * ang_x - ang_y + 1.1) * 3.8
+        + np.cos(ang_x + 3.0 * ang_y + 2.2) * 2.6
+        + np.sin(4.0 * ang_x + 2.0 * ang_y) * 1.8
     )
-    g_arr[:, :, 0] += wave * 0.7
-    g_arr[:, :, 1] += wave * 1.0
-    g_arr[:, :, 2] += wave * 0.45
-    g_arr += rng_g.normal(0.0, 5.5, (S, S, 1))
+    g_arr[:, :, 0] += wave * 0.72
+    g_arr[:, :, 1] += wave * 1.05
+    g_arr[:, :, 2] += wave * 0.48
+    g_arr += rng_g.normal(0.0, 5.8, (S, S, 1))
+    # Subtle warm dry-blade & deep-clover micro-variation
+    g_arr[:, :, 0] += rng_g.normal(0.0, 2.2, (S, S))
+    g_arr[:, :, 1] += rng_g.normal(0.0, 2.5, (S, S))
     img = Image.fromarray(np.clip(g_arr, 0, 255).astype(np.uint8))
-    add_mat("campus_grass", img, metallic=0.0, roughness=0.90)
+    add_mat("campus_grass", img, metallic=0.0, roughness=0.92)
 
     # Surrounding muted park/suburban meadow apron
     add_mat(
         "apron_ground",
         None,
-        (0.32, 0.42, 0.27, 1.0) if not night else (0.08, 0.11, 0.12, 1.0),
+        (0.30, 0.39, 0.25, 1.0) if not night else (0.07, 0.10, 0.12, 1.0),
         metallic=0.0,
-        roughness=0.94,
+        roughness=0.95,
     )
 
-    # 12. JiHai / Tongzhou River Water Surface (济海碧波倒影感)
-    arr = _noise_img(S, S, (24, 92, 114) if not night else (12, 34, 62), 7, 112)
+    # 12. JiHai / Tongzhou River Water Surface (供物理水面着色器叠加动态法线波纹与天空倒影)
+    arr = _noise_img(S, S, (22, 82, 102) if not night else (11, 28, 52), 5, 112)
     img = Image.fromarray(arr)
     dr = ImageDraw.Draw(img)
     rng_w = random.Random(112)
-    for _ in range(180):
-        wx, wy = rng_w.randint(0, S - 40), rng_w.randint(0, S - 4)
-        wlen = rng_w.randint(18, 56)
-        dr.line([wx, wy, wx + wlen, wy], fill=(56, 134, 156) if not night else (26, 68, 108), width=2)
-    add_mat("jihai_water", img, metallic=0.34, roughness=0.08)
+    for _ in range(140):
+        wx, wy = rng_w.randint(0, S - 48), rng_w.randint(0, S - 4)
+        wlen = rng_w.randint(20, 60)
+        dr.line([wx, wy, wx + wlen, wy], fill=(42, 114, 136) if not night else (20, 54, 88), width=2)
+    add_mat("jihai_water", img, metallic=0.22, roughness=0.06)
 
     # 13. Campus Asphalt Roads (写实柏油道路)
     arr = _noise_img(S, S, (66, 70, 76), 9, 113)
@@ -1047,37 +1056,57 @@ def _build_campus_building(poly: Polygon, h: float, cat: str, z_base: float = 1.
 # ---------------------------------------------------------------------------
 
 
-def _compute_camera(data: dict, focus: str) -> dict:
-    """Return a cinematic architectural camera preset tailored to the user's prompt."""
+def _all_camera_presets(data: dict) -> dict:
+    """Build all 5 curated architectural presentation camera presets from real GIS centers."""
     blds = {b["name"]: b["center"] for b in data["buildings"]}
     lib = next((c for n, c in blds.items() if "图书馆" in n), [660.0, 1040.0])
     dorm = next((c for n, c in blds.items() if "友园7号楼" in n), [1250.0, 920.0])
     wind = next((c for n, c in blds.items() if "风洞" in n), [600.0, 1435.0])
     stone = data.get("nameStone") or [704.0, 586.0]
 
-    if focus == "dormitory":
-        # Dramatic low aerial view over Youyuan Dormitory Group, looking toward Library & JiHai!
-        target = [dorm[0] - 40.0, dorm[1] + 135.0, 16.0]
-        eye = [dorm[0] + 290.0, dorm[1] - 185.0, 165.0]
-        street = [[dorm[0] - 65.0, dorm[1] + 70.0, 1.7], [dorm[0] + 20.0, dorm[1] + 150.0, 12.0]]
-    elif focus == "library":
-        # Iconic across-JiHai lake view looking up at the 67.3m Glass Curtain Wall Library!
-        target = [lib[0] + 15.0, lib[1] - 10.0, 28.0]
-        eye = [lib[0] + 195.0, lib[1] - 255.0, 118.0]
-        street = [[lib[0] + 65.0, lib[1] - 140.0, 1.7], [lib[0], lib[1], 32.0]]
-    elif focus == "research":
-        # Northwest engineering cluster: Wind Tunnel + Zhixin / Kaiwu / Ningyuan / Tongda!
-        target = [wind[0] + 10.0, wind[1] - 105.0, 18.0]
-        eye = [wind[0] + 240.0, wind[1] - 430.0, 190.0]
-        street = [[wind[0] + 80.0, wind[1] - 210.0, 1.7], [wind[0], wind[1], 18.0]]
-    else:
-        # Grand Golden Panorama of the entire Tongji University Jiading Campus!
-        # Sweeping from South Gate & JiHai Lake across 67.3m Library, A-H Teaching, Youyuan Dorms, Track & Wind Tunnel
-        target = [lib[0] + 215.0, lib[1] + 15.0, 20.0]
-        eye = [stone[0] + 210.0, stone[1] - 435.0, 415.0]
-        street = [[lib[0] + 55.0, lib[1] - 125.0, 1.7], [lib[0], lib[1], 28.0]]
+    return {
+        "campus": {
+            "label": "全景航拍",
+            "eye": [stone[0] + 215.0, stone[1] - 430.0, 395.0],
+            "target": [lib[0] + 210.0, lib[1] + 20.0, 22.0],
+            "fovY": 0.76,
+            "street": [[lib[0] + 55.0, lib[1] - 125.0, 1.7], [lib[0], lib[1], 28.0]],
+        },
+        "library": {
+            "label": "图书馆与济海",
+            "eye": [lib[0] + 190.0, lib[1] - 245.0, 108.0],
+            "target": [lib[0] + 12.0, lib[1] - 8.0, 28.0],
+            "fovY": 0.75,
+            "street": [[lib[0] + 65.0, lib[1] - 140.0, 1.7], [lib[0], lib[1], 32.0]],
+        },
+        "dormitory": {
+            "label": "友园宿舍",
+            "eye": [dorm[0] + 275.0, dorm[1] - 175.0, 152.0],
+            "target": [dorm[0] - 35.0, dorm[1] + 135.0, 16.0],
+            "fovY": 0.76,
+            "street": [[dorm[0] - 65.0, dorm[1] + 70.0, 1.7], [dorm[0] + 20.0, dorm[1] + 150.0, 12.0]],
+        },
+        "research": {
+            "label": "风洞与工科",
+            "eye": [wind[0] + 235.0, wind[1] - 415.0, 178.0],
+            "target": [wind[0] + 10.0, wind[1] - 95.0, 18.0],
+            "fovY": 0.76,
+            "street": [[wind[0] + 80.0, wind[1] - 210.0, 1.7], [wind[0], wind[1], 18.0]],
+        },
+        "street": {
+            "label": "滨湖街景",
+            "eye": [lib[0] + 65.0, lib[1] - 140.0, 4.2],
+            "target": [lib[0], lib[1], 32.0],
+            "fovY": 0.84,
+            "street": [[lib[0] + 65.0, lib[1] - 140.0, 1.7], [lib[0], lib[1], 32.0]],
+        },
+    }
 
-    return {"eye": eye, "target": target, "fovY": 0.78, "street": street}
+
+def _compute_camera(data: dict, focus: str) -> dict:
+    """Return a cinematic architectural camera preset tailored to the user's prompt."""
+    presets = _all_camera_presets(data)
+    return presets.get(focus, presets["campus"])
 
 
 def build_tongji_jiading_scene(
@@ -1093,9 +1122,12 @@ def build_tongji_jiading_scene(
     """
     data = load_dataset()
     intent = parse_intent(prompt)
-    night = intent["night"]
+    mood = intent["mood"]
+    night = mood == "night"
     focus = intent["focus"]
-    cam = _compute_camera(data, focus)
+    presets = _all_camera_presets(data)
+    cam = presets.get(focus, presets["campus"])
+    lighting_key = "night" if mood == "night" else ("campus_sunset" if mood == "sunset" else "campus_day")
     size_m = [data["sizeM"][0], data["sizeM"][1], 95.0]
 
     textures, materials = build_textures(night)
@@ -1196,7 +1228,8 @@ def build_tongji_jiading_scene(
                     meshes=f_meshes,
                     textures=f_tex,
                     materials=f_mats,
-                    lighting="night" if night else "campus_day",
+                    lighting=lighting_key,
+                    campusMood=mood,
                     camera=dict(
                         eye=cam["eye"],
                         target=cam["target"],
@@ -1229,7 +1262,7 @@ def build_tongji_jiading_scene(
     # Ground sits strictly in z = [0.42, 1.55] with carved water basins (0.05m clearance avoids seam float touch)
     ground_poly = campus_poly.difference(water_union.buffer(0.05)).buffer(0)
     mb_ground = MeshBuilder()
-    mb_ground.add_extruded_poly("campus_lawn", ground_poly, 0.42, 1.55, side_slot=0, tile_u=48, tile_v=8, top_tile=48)
+    mb_ground.add_extruded_poly("campus_lawn", ground_poly, 0.42, 1.55, side_slot=0, tile_u=84, tile_v=8, top_tile=84)
     register_mesh(
         "floor_campus", "嘉定校区生态草地", "floor", "site",
         mb_ground.build(), ["campus_grass"], "tongji_gis.ground", {"size": size_m},
@@ -1536,13 +1569,18 @@ def build_tongji_jiading_scene(
             counts=kind_counts,
             campusStats=meta_counts,
             focus=focus,
+            campusMood=mood,
+            campusPresets={
+                k: dict(label=v["label"], eye=v["eye"], target=v["target"], fovY=v["fovY"])
+                for k, v in presets.items()
+            },
             camera=dict(eye=cam["eye"], target=cam["target"], fovY=cam["fovY"]),
             parametric=dict(
                 version="Urban-1",
                 settlement=dict(camera=cam["street"]),
                 plan=dict(size=size_m),
             ),
-            lighting="night" if night else "campus_day",
+            lighting=lighting_key,
         ),
     )
 
@@ -1551,7 +1589,7 @@ def build_tongji_jiading_scene(
         campus="同济大学嘉定校区（上海市嘉定区曹安公路4800号）",
         source=data["source"],
         focus=focus,
-        lighting="night" if night else "day",
+        lighting=mood,
         counts=meta_counts,
     )
     return scene, summary

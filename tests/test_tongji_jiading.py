@@ -17,27 +17,41 @@ def test_prompt_matching_and_intent():
     assert not match_prompt("设计一个 8x6x5 米研究室")
     assert not match_prompt("中世纪海港城堡")
 
-    assert parse_intent("同济大学") == {"focus": "campus", "night": False}
-    assert parse_intent("同济大学友园宿舍楼") == {"focus": "dormitory", "night": False}
-    assert parse_intent("同济嘉定图书馆与济海") == {"focus": "library", "night": False}
-    assert parse_intent("同济大学风洞中心") == {"focus": "research", "night": False}
-    assert parse_intent("同济大学嘉定校区夜景") == {"focus": "campus", "night": True}
+    assert parse_intent("同济大学") == {"focus": "campus", "night": False, "mood": "day"}
+    assert parse_intent("同济大学友园宿舍楼") == {"focus": "dormitory", "night": False, "mood": "day"}
+    assert parse_intent("同济嘉定图书馆与济海") == {"focus": "library", "night": False, "mood": "day"}
+    assert parse_intent("同济大学风洞中心") == {"focus": "research", "night": False, "mood": "day"}
+    assert parse_intent("同济大学嘉定校区夜景") == {"focus": "campus", "night": True, "mood": "night"}
+    assert parse_intent("同济大学嘉定校区黄金日落") == {"focus": "campus", "night": False, "mood": "sunset"}
 
 
 def test_day_and_night_scenes_pass_scene_check_and_preview(tmp_path):
-    for prompt, expected_light in (("同济大学", "campus_day"), ("同济大学夜景", "night")):
+    for prompt, expected_light, expected_mood in (
+        ("同济大学", "campus_day", "day"),
+        ("同济大学黄金日落", "campus_sunset", "sunset"),
+        ("同济大学夜景", "night", "night"),
+    ):
         scene, summary = build_tongji_jiading_scene(prompt)
         ev = SceneCheck().run(scene)
         assert ev["collision"] == "pass"
         assert summary["counts"]["buildings"] >= 80
         assert summary["counts"]["trees"] >= 500
         assert scene.data["settings"]["lighting"] == expected_light
+        assert scene.data["settings"]["campusMood"] == expected_mood
+        assert set(scene.data["settings"]["campusPresets"]) == {
+            "campus",
+            "library",
+            "dormitory",
+            "research",
+            "street",
+        }
 
-        pr = Project(tmp_path / expected_light, True)
+        pr = Project(tmp_path / expected_mood, True)
         cid = pr.offer(pr.base, scene)
         pr.accept(cid, pr.base)
         snap = project(pr.value, pr.doc)
         assert snap["lighting"] == expected_light
+        assert snap["campusMood"] == expected_mood
         assert len(snap["textures"]) >= 16
 
 
