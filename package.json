@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "esbuild ui/main.js --bundle --minify --legal-comments=inline --outfile=ui/app.bundle.js"
+  },
+  "dependencies": {
+    "lucide": "0.468.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.11",
+    "gltf-validator": "^2.0.0-dev.3.10",
+    "prettier": "^3.10.3"
+  }
+}

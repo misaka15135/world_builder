@@ -180,12 +180,24 @@ article .revision th{font:400 17px/1.7 var(--kai)}
  article :is(th,td){padding:1.45pt 4pt;border:.5pt solid #000;color:#000;white-space:normal}
  article .revision table{font:11pt/15.6pt var(--history)}
  article .revision :is(td,th){padding:0 4.8pt;vertical-align:top}
- article .revision th{font:400 12pt/31.2pt var(--kai)}
+ article .revision th{font:400 11pt/18pt var(--kai)}
  article .revision td{font:inherit}
+ [data-doc="outline"] article .revision td{font-size:10pt;line-height:12.6pt;padding:0 3pt}
  [data-doc="req"] article .revision :is(th,td){font:400 12pt/15.6pt var(--song)}
  [data-doc="detailed"] article .revision th{font:400 12pt/17.6pt var(--kai);padding:4pt 4.8pt}
- [data-doc="detailed"] article .revision td{padding:4pt 4.8pt;line-height:15pt}
+ [data-doc="detailed"] article .revision td{padding:1pt 3pt;line-height:13pt}
  [data-doc="detailed"] article .revision .date{line-height:12.6pt}
+ [data-doc="analysis"] article .revision td,[data-doc="detailed"] article .revision td{font-size:10pt;line-height:12pt;padding:0 3pt}
+ [data-doc="detailed"] article .table.revision{margin-bottom:14pt}
+ [data-doc="req"] article .revision td{font-size:10.5pt;line-height:13pt}
+ [data-doc="outline"] article .revision td{font-size:9.8pt;line-height:11.6pt}
+ article .sheet:has(.revision) :is(p:not(.history),li){font-size:10.5pt;line-height:14pt;margin-top:1pt;margin-bottom:1pt}
+ article .sheet:has(.revision) .table.revision{margin-bottom:8pt}
+ article .sheet:has(.revision) .table.revision td{font-size:8.8pt;line-height:9.4pt;padding:0 1pt}
+ article .sheet:has(.revision) .revision td.date{font-size:8.5pt;white-space:nowrap}
+ [data-doc="analysis"] article .revision td,[data-doc="detailed"] article .revision td{line-height:11.2pt}
+ article .sheet:has(.revision) .table.revision td:first-child{font-size:7.8pt;white-space:nowrap;letter-spacing:-.3pt}
+ article .sheet:has(.revision) :is(h2,h3,h4){margin-top:5pt;margin-bottom:2pt}
  tr,img,figure{break-inside:avoid}
  thead{display:table-header-group}
  figure{margin:4pt 0;text-align:center}

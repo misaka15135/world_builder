@@ -168,12 +168,24 @@ article .revision th{font:400 17px/1.7 var(--kai)}
  article :is(th,td){padding:1.45pt 4pt;border:.5pt solid #000;color:#000;white-space:normal}
  article .revision table{font:11pt/15.6pt var(--history)}
  article .revision :is(td,th){padding:0 4.8pt;vertical-align:top}
- article .revision th{font:400 12pt/31.2pt var(--kai)}
+ article .revision th{font:400 11pt/18pt var(--kai)}
  article .revision td{font:inherit}
+ [data-doc="outline"] article .revision td{font-size:10pt;line-height:12.6pt;padding:0 3pt}
  [data-doc="req"] article .revision :is(th,td){font:400 12pt/15.6pt var(--song)}
  [data-doc="detailed"] article .revision th{font:400 12pt/17.6pt var(--kai);padding:4pt 4.8pt}
- [data-doc="detailed"] article .revision td{padding:4pt 4.8pt;line-height:15pt}
+ [data-doc="detailed"] article .revision td{padding:1pt 3pt;line-height:13pt}
  [data-doc="detailed"] article .revision .date{line-height:12.6pt}
+ [data-doc="analysis"] article .revision td,[data-doc="detailed"] article .revision td{font-size:10pt;line-height:12pt;padding:0 3pt}
+ [data-doc="detailed"] article .table.revision{margin-bottom:14pt}
+ [data-doc="req"] article .revision td{font-size:10.5pt;line-height:13pt}
+ [data-doc="outline"] article .revision td{font-size:9.8pt;line-height:11.6pt}
+ article .sheet:has(.revision) :is(p:not(.history),li){font-size:10.5pt;line-height:14pt;margin-top:1pt;margin-bottom:1pt}
+ article .sheet:has(.revision) .table.revision{margin-bottom:8pt}
+ article .sheet:has(.revision) .table.revision td{font-size:8.8pt;line-height:9.4pt;padding:0 1pt}
+ article .sheet:has(.revision) .revision td.date{font-size:8.5pt;white-space:nowrap}
+ [data-doc="analysis"] article .revision td,[data-doc="detailed"] article .revision td{line-height:11.2pt}
+ article .sheet:has(.revision) .table.revision td:first-child{font-size:7.8pt;white-space:nowrap;letter-spacing:-.3pt}
+ article .sheet:has(.revision) :is(h2,h3,h4){margin-top:5pt;margin-bottom:2pt}
  tr,img,figure{break-inside:avoid}
  thead{display:table-header-group}
  figure{margin:4pt 0;text-align:center}
@@ -190,7 +202,7 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 </style></head>
 <body data-doc="req"><button id="menu" aria-controls="sidebar" aria-expanded="false">目录</button>
 <aside id="sidebar"><header><a href="#">World Builder</a><small>需求规约</small>
-<input type="search" placeholder="筛选目录或用例号" aria-label="筛选目录"></header><nav><a class="l2" href="#wbh1">1 介绍</a><a class="l2" href="#wbh2">2 整体描述</a><a class="l3" href="#wbh3">2.1 项目特点</a><a class="l3" href="#wbh4">2.2 项目特色</a><a class="l3" href="#wbh5">2.3 运行环境</a><a class="l2" href="#wbh6">3 需求调研</a><a class="l3" href="#wbh7">3.1 调研内容</a><a class="l3" href="#wbh8">3.2 调研结果</a><a class="l2" href="#wbh9">4 系统与其他系统的接口</a><a class="l3" href="#wbh10">4.1 模型服务（IF01）</a><a class="l3" href="#wbh11">4.2 本地知识与网页检索（IF02）</a><a class="l3" href="#wbh12">4.3 Blender 建模（IF03）</a><a class="l3" href="#wbh13">4.4 Unity 交付（IF04）</a><a class="l3" href="#wbh14">4.5 图形预览接口（IF05）</a><a class="l2" href="#wbh15">5 主要的功能需求描述</a><a class="l3" href="#wbh16">5.1 工作台与项目子系统</a><a class="l4" href="#wbh17">5.1.1 配置与检测用例（UC01）</a><a class="l4" href="#wbh18">5.1.2 新建与打开项目用例（UC02）</a><a class="l4" href="#wbh19">5.1.3 预览与选择对象用例（UC03）</a><a class="l4" href="#wbh20">5.1.4 接受或放弃候选用例（UC04）</a><a class="l3" href="#wbh21">5.2 知识与技能子系统</a><a class="l4" href="#wbh22">5.2.1 管理与检索资料用例（UC05）</a><a class="l4" href="#wbh23">5.2.2 获取与验证技能用例（UC06）</a><a class="l3" href="#wbh24">5.3 智能创作子系统</a><a class="l4" href="#wbh25">5.3.1 生成场景用例（UC07）</a><a class="l4" href="#wbh26">5.3.2 修改单个对象用例（UC08）</a><a class="l3" href="#wbh27">5.4 建模与交付子系统</a><a class="l4" href="#wbh28">5.4.1 创建与复用资产用例（UC09）</a><a class="l4" href="#wbh29">5.4.2 导出 Unity GLB用例（UC10）</a><a class="l2" href="#wbh30">6 非功能需求描述</a><a class="l3" href="#wbh31">6.1 安全性需求</a><a class="l3" href="#wbh32">6.2 性能需求</a><a class="l3" href="#wbh33">6.3 可靠性需求</a><a class="l3" href="#wbh34">6.4 可用性需求</a><a class="l3" href="#wbh35">6.5 可扩展性需求</a><a class="l2" href="#wbh36">7 其他需求</a><a class="l3" href="#wbh37">7.1 数据与交付范围</a><a class="l3" href="#wbh38">7.2 完整的文档体系</a><a class="l3" href="#wbh39">7.3 用户反馈与更新迭代</a></nav></aside>
+<input type="search" placeholder="筛选目录或用例号" aria-label="筛选目录"></header><nav><a class="l2" href="#wbh1">1 介绍</a><a class="l2" href="#wbh2">2 整体描述</a><a class="l3" href="#wbh3">2.1 项目特点</a><a class="l3" href="#wbh4">2.2 项目特色</a><a class="l3" href="#wbh5">2.3 运行环境</a><a class="l2" href="#wbh6">3 需求调研</a><a class="l3" href="#wbh7">3.1 调研内容</a><a class="l3" href="#wbh8">3.2 调研结果</a><a class="l2" href="#wbh9">4 系统与其他系统的接口</a><a class="l3" href="#wbh10">4.1 模型服务（IF01）</a><a class="l3" href="#wbh11">4.2 本地知识与网页检索（IF02）</a><a class="l3" href="#wbh12">4.3 Blender 建模（IF03）</a><a class="l3" href="#wbh13">4.4 Unity 交付（IF04）</a><a class="l3" href="#wbh14">4.5 图形预览接口（IF05）</a><a class="l2" href="#wbh15">5 主要的功能需求描述</a><a class="l3" href="#wbh16">5.1 工作台与项目子系统</a><a class="l4" href="#wbh17">5.1.1 配置与检测用例（UC01）</a><a class="l4" href="#wbh18">5.1.2 新建与打开项目用例（UC02）</a><a class="l4" href="#wbh19">5.1.3 预览与选择对象用例（UC03）</a><a class="l4" href="#wbh20">5.1.4 接受或放弃候选用例（UC04）</a><a class="l3" href="#wbh21">5.2 知识与技能子系统</a><a class="l4" href="#wbh22">5.2.1 管理与检索资料用例（UC05）</a><a class="l4" href="#wbh23">5.2.2 获取与验证技能用例（UC06）</a><a class="l3" href="#wbh24">5.3 智能创作子系统</a><a class="l4" href="#wbh25">5.3.1 生成场景用例（UC07）</a><a class="l4" href="#wbh26">5.3.2 修改单个对象用例（UC08）</a><a class="l3" href="#wbh27">5.4 建模与交付子系统</a><a class="l4" href="#wbh28">5.4.1 创建与复用资产用例（UC09）</a><a class="l4" href="#wbh29">5.4.2 导出 Unity GLB用例（UC10）</a><a class="l2" href="#wbh30">6 非功能需求描述</a><a class="l3" href="#wbh31">6.1 安全性需求</a><a class="l3" href="#wbh32">6.2 性能需求</a><a class="l3" href="#wbh33">6.3 可靠性需求</a><a class="l3" href="#wbh34">6.4 可用性需求</a><a class="l3" href="#wbh35">6.5 可扩展性需求</a><a class="l2" href="#wbh36">7 其他需求</a><a class="l3" href="#wbh37">7.1 数据与交付范围</a><a class="l3" href="#wbh38">7.2 完整的文档体系</a><a class="l3" href="#wbh39">7.3 用户反馈与更新迭代</a><a class="l3" href="#wbh40">7.4 UC07 参数化场景扩展</a><a class="l3" href="#wbh41">7.5 UC07 自主规划与组合建模</a><a class="l3" href="#wbh42">7.6 UC07、UC08 建筑生成及分层修改</a><a class="l3" href="#wbh43">7.7 UC03、UC07、UC08 地形、递归设计与候选续改</a><a class="l3" href="#wbh44">7.8 UC03、UC08 构件定位与局部修改</a><a class="l3" href="#wbh45">7.9 UC03、UC07、UC08 自主修复与构建预览</a><a class="l3" href="#wbh46">7.10 UC03、UC07 城镇规划与画面复查</a><a class="l3" href="#wbh47">7.11 UC03、UC07 地形城镇与直接看图复查</a><a class="l3" href="#wbh48">7.12 UC03、UC07 连续地形城镇与多轮对比</a><a class="l3" href="#wbh49">7.13 UC07、UC08 整栋室内自主设计</a><a class="l3" href="#wbh50">7.14 UC03、UC07 高密度山地城市</a><a class="l3" href="#wbh51">7.15 UC07、UC08 静态建筑原位重建</a><a class="l2" href="#wbh52">整场方案编辑与复核（C2.13）</a><a class="l2" href="#wbh53">Site-1 城市场地生成（C2.13）</a><a class="l2" href="#wbh54">户外组合场地（C2.13）</a><a class="l2" href="#wbh55">城市建筑技能与分区委派（C2.13）</a><a class="l2" href="#wbh56">组合建筑分区与复查（C2.13）</a><a class="l2" href="#wbh57">C2.13 家具表面追加物品 Surface-1</a><a class="l2" href="#wbh58">C2.13 组与街区的分级修改 GroupEdit-1</a><a class="l2" href="#wbh59">C2.13 传统聚落与跨区设施 Settlement-1</a><a class="l2" href="#wbh60">C2.14 建筑参数预检</a><a class="l2" href="#wbh61">C2.15 组合方案与分室绑定</a></nav></aside>
 <main><article><section class="sheet"><h1>World Builder 需求规约</h1>
 <p class="history"><strong>修订历史:</strong></p>
 <div class="table revision" data-cols="9"><table>
@@ -230,12 +242,177 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 <td>—</td>
 <td>—</td>
 </tr>
+<tr>
+<td class="date">2026-<wbr>12-19</td>
+<td>—</td>
+<td>C2.1</td>
+<td>扩展整场生成范围</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-19</td>
+<td>—</td>
+<td>C2.2</td>
+<td>自主场景组合</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-19</td>
+<td>—</td>
+<td>C2.3</td>
+<td>建筑内部与局部修改</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-19</td>
+<td>—</td>
+<td>C2.4</td>
+<td>递归设计与跨区协作</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-19</td>
+<td>—</td>
+<td>C2.5</td>
+<td>构件层级与审核</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-20</td>
+<td>—</td>
+<td>C2.6</td>
+<td>自主修复与预览</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-20</td>
+<td>—</td>
+<td>C2.7</td>
+<td>城镇与渲染复查</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-20</td>
+<td>—</td>
+<td>C2.8</td>
+<td>地形与画面评价</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-21</td>
+<td>—</td>
+<td>C2.9</td>
+<td>连续地形与立交</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-21</td>
+<td>—</td>
+<td>C2.10</td>
+<td>室内逐层规划</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-21</td>
+<td>—</td>
+<td>C2.11</td>
+<td>山地城市增密</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-21</td>
+<td>—</td>
+<td>C2.12</td>
+<td>静态建筑原位重建</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-22</td>
+<td>—</td>
+<td>C2.13</td>
+<td>方案编辑、地形与分区、风格继承、分级修改和传统聚落</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-22</td>
+<td>—</td>
+<td>C2.14</td>
+<td>建筑参数预检与局部反馈</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-22</td>
+<td>—</td>
+<td>C2.15</td>
+<td>组合方案可行性与分室绑定</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
 </tbody>
 </table></div>
 <h2 id="wbh1">1 介绍</h2>
 <p><strong>Iteration1</strong>　创作者用文字说明研究室的尺寸、家具和照明需求。系统生成可预览的场景，创作者选择一盏灯提出修改，核对其余物件是否保持原样。接受后可以在本机重开项目，向 Unity 交付一份静态模型。</p>
 <p><strong>Iteration2</strong>　当库中缺少黄铜环灯的风格规则，而内置工具可制作其细肋和材质时，系统应检索证据、用 Blender 试做样件并登记可复用技能。多智能体按空间与构件分层合作。创作者能够追查一盏灯由谁设计、依据什么资料、占用多少空间，以及它为何通过检查。</p>
-<p>两次迭代表示需求的递进关系。课程验收以 Iteration2 所含全部要求为准。</p>
+<p>C2.3 支持室内外自主规划、Blender 建筑构造及分层修改，保留研究室和两类专用布局。</p>
 </section><section class="sheet"><h2 id="wbh2">2 整体描述</h2>
 <h3 id="wbh3">2.1 项目特点</h3>
 <p><strong>Iteration1</strong>　工作台面向具备基本三维操作经验的地图创作者。一个本地项目维护一个当前场景和至多一份候选。用户配置一次模型连接即可复用内置角色和工具。预览、选择、决定和资料管理在同一工作台完成。</p>
@@ -246,7 +423,7 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 </section><section class="sheet"><figure class="uml" style="--custom-height:157mm"><a class="plate" href="./image/analysis/MAS.svg"><img src="./image/analysis/MAS.svg" alt="图 MAS　A 至 F 的任务分配与成果回传" width="529" height="779" loading="lazy"></a><figcaption>图 MAS　A 至 F 的任务分配与成果回传<span class="source">　<a href="./image/analysis/plantuml/MAS.puml">图源</a></span></figcaption></figure>
 <p>A 主控组织目标，B 给出地形或地面条件，C 给出内容和风格，D 规划空间。E0 负责研究室，E1 分别负责灯组和书架，E2 负责独立设计的单灯。F 审查全场，不可替用户接受。已有场地和布局可直接复用。</p>
 <h3 id="wbh5">2.3 运行环境</h3>
-<p>系统运行于 Windows 11 本地工作台。DeepSeek 官方 API 提供角色推理，Blender 在后台承担精细建模。网页检索须单独授权。Unity 仅用于导入验证。</p>
+<p>系统运行于 Windows 11 本地工作台。DeepSeek 官方 API 提供角色推理，本地程序构建参数化网格，Blender 在后台承担环灯试样建模。网页检索须单独授权。Unity 仅用于导入验证。</p>
 </section><section class="sheet"><h2 id="wbh6">3 需求调研</h2>
 <h3 id="wbh7">3.1 调研内容</h3>
 <p><strong>Iteration1</strong>　沿用项目原有的 14 题问卷统计示例，共 120 份示例记录。工坊参与后的追问题按跳题规则以 84 人为基数。下列图表反映调研设计和示例分布，未进行新增实地调查。</p>
@@ -273,7 +450,7 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 </section><section class="sheet"><h2 id="wbh9">4 系统与其他系统的接口</h2>
 <h3 id="wbh10">4.1 模型服务（IF01）</h3>
 <p>工作台通过 DeepSeek 官方 API 发送指定角色的任务、最小场景摘要及允许使用的资料片段。模型返回结构化建议、来源编号、候选参数和可得用量。凭据保存在本机凭据库，仅向配置的服务传递。连接检测应能辨别鉴权失败、通信失败及回复不符合约定三种情况。</p>
-<p>每次创作最多发起 20 次模型请求，共享一次网页搜索机会，最多读取三个结果页。工作台显示当前阶段、实际调用次数和可得用量。未返回的用量标为未知。外部调用有超时和次数上限，失败时说明停止点，由用户决定是否重新发起。课程版不承诺实时金额或严格费用封顶。</p>
+<p>每次创作共享一次网页搜索机会，最多读取三个结果页。工作台显示当前阶段、实际调用次数和可得用量。未返回的用量标为未知。单次外部调用有超时，失败时说明停止点，由用户决定是否重新发起。课程版不承诺实时金额或严格费用封顶。</p>
 <h3 id="wbh11">4.2 本地知识与网页检索（IF02）</h3>
 <p>工作台支持内置资料、用户导入的 UTF-8 文本及 Markdown。按对象类型和所需特征检索片段。项目允许联网且本地依据不足时，系统自动生成公开关键词，调用内置搜索能力，读取相关公开网页，无需用户逐页提供网址或额外配置搜索密钥。</p>
 <div class="table" data-cols="3"><table>
@@ -422,19 +599,19 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 <p class="noindent"><strong>后置条件</strong>　产生一份通过校验的场景候选，正式场景保持原值。</p>
 <p class="lead"><strong>基本事件流</strong></p>
 <ol>
-<li>创作者描述房间尺寸、物件、风格和必须留空的通道。只提交文字即可启动。</li>
+<li>创作者描述室内或城镇的范围、物件数量、风格和空间要求。只提交文字即可启动。</li>
 <li>A 归纳硬性要求和偏好。用户确认关键条件及替换范围。B 与 C 可分别准备地形及内容，D 据此固定边界、通道和挂点。</li>
 <li>E 按任务书选择复用、参数构建或继续委派。子任务只在获准范围内工作，缺少技能时调用 UC06，制作构件时调用 UC09。</li>
 <li>子任务交回引用、实测值和遗留问题。上级逐层核对，系统检查数量、占用与净高，F 复核要求覆盖情况。</li>
 <li>工作台显示一份候选、差异及证据。用户可按 UC03 查看，按 UC04 接受或放弃。执行中可随时停止后续派发。</li>
 </ol>
 <p class="noindent"><strong>分支事件流</strong>　已有场地直接供 D 使用。现有资产足够时 E 可结束分解，返回引用和测量。</p>
-<p class="noindent"><strong>异常事件流</strong>　冲突交用户选择。可修正的错误只退回责任任务一次。超限、取消或仍有阻塞时终止，不接纳迟到回执。</p>
+<p class="noindent"><strong>异常事件流</strong>　错误先退回责任分支多轮修正。局部无法修复时提供可行选项。取消或硬校验失败不发布候选。</p>
 </section><section class="sheet"><a id="uc08"></a>
 <h4 id="wbh26">5.3.2 修改单个对象用例（UC08）</h4>
 <p class="noindent"><strong>用例名称</strong>　UC08　修改单个对象</p>
 <p class="noindent"><strong>参与者</strong>　创作者、DeepSeek</p>
-<p class="noindent"><strong>前置条件</strong>　已在正式场景中选定一个可独立修改的对象，已知基础版本且无待确认候选。</p>
+<p class="noindent"><strong>前置条件</strong>　已在正式场景或当前候选中选定独立对象。存在候选时仅能基于该候选续改。</p>
 <p class="noindent"><strong>后置条件</strong>　仅目标发生变化，用户决定前不提交。</p>
 <p class="lead"><strong>基本事件流</strong></p>
 <ol>
@@ -484,7 +661,7 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 </section><section class="sheet"><h2 id="wbh30">6 非功能需求描述</h2>
 <h3 id="wbh31">6.1 安全性需求</h3>
 <p><strong>N05　敏感信息。</strong>　以测试密钥检查项目、导出、临时回执与普通日志，应无明文命中。禁用网页检索时，对检索服务与资料站点的请求数必须为零。模型调用和网页检索的授权互相独立。</p>
-<p><strong>N06　执行边界。</strong>　只允许运行内置工具及有效参数。拒绝未登记动作、脚本文本、越界路径和非有限数。单次创作共享 20 次模型调用上限，含失败与重试。E 从深度 0 到 2，含根最多 8 个实例，全树同一深度最多并行 2 个。取消后不得继续派发。</p>
+<p><strong>N06　执行边界。</strong>　只允许运行内置工具及有效参数。拒绝未登记动作、脚本文本、越界路径和非有限数。模型调用次数包含失败与重试。对象写入 E 深度 0–2、最多 8 个，局部设计可至深度 6，合计最多 96 个实例，全树同一深度最多并行 2 个。取消后不得继续派发。</p>
 <h3 id="wbh32">6.2 性能需求</h3>
 <p><strong>N07　交互性能。</strong>　在分析规约规定的负载和设备上，选择高亮的第 95 百分位耗时不超过 200 ms，属性显示不超过 500 ms。连续漫游 30 s 的平均帧率不低于 24 FPS。模型与建模等待时间单独记录。</p>
 <h3 id="wbh33">6.3 可靠性需求</h3>
@@ -498,11 +675,173 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 <p><strong>N09　独立预览。</strong>　替换渲染器只需实现同一预览接口。离线载入正式与候选快照、选择同名灯、切换前后并回放过期事件。正式源文件的内容摘要须保持不变。模型输入和导出过程均不得依赖渲染帧。</p>
 <h2 id="wbh36">7 其他需求</h2>
 <h3 id="wbh37">7.1 数据与交付范围</h3>
-<p>WIR-C2 使用右手系，X 东、Y 北、Z 上，长度为米，角度为弧度。保留版本、工具和资源来源。课程版交付单室或单栋小场景，限 Unity 静态 GLB，不要求多平台适配、版本树、手动建模或通用插件。</p>
+<p>WIR-C2 使用右手系，X 东、Y 北、Z 上，长度为米，角度为弧度。保留版本、工具和资源来源。课程版交付一份正式室内或室外场景，限 Unity 静态 GLB，不要求多平台适配、版本树、手动建模或通用插件。</p>
 <h3 id="wbh38">7.2 完整的文档体系</h3>
 <p>交付需求、分析、概要与详细设计，保留图源、<a href="tool_list.md">工具清单</a>及可独立加载的预览样例。格式变化须同步修订接口、示例及测试。</p>
 <h3 id="wbh39">7.3 用户反馈与更新迭代</h3>
 <p>演示记录应附输入、项目基准、引用、修正回执、文件读回与 Unity 导入结论。真实联网与离线回放分别标注。问题按用例编号、失败阶段与受影响对象登记，修订后复测。</p>
+</section><section class="sheet"><h3 id="wbh40">7.4 UC07 参数化场景扩展</h3>
+<p>创作者从“生成整场”提交自然语言，可以直接输入，也可修改示例。专用方案覆盖常规房间、双层阅览厅和滨水城镇。其他题材见 7.5。构建前显示场景类型、尺寸、主要数量、风格及替换范围。超出能力时指出冲突，禁止静默缩减数量。只有接受候选才写入正式场景。</p>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>参数</th>
+<th>双层阅览厅</th>
+<th>运河城</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>场地范围（米）</td>
+<td>宽 12–18，深 18–25，高 8–12</td>
+<td>宽 256–640，深 192–360，垂直范围 48</td>
+</tr>
+<tr>
+<td>数量</td>
+<td>0–24 组书架、0–6 张长桌、0–9 盏吊灯。每桌最多 6 座、3 盏阅读灯</td>
+<td>按场宽分 6–10 列，最多 400 栋商住楼、5 座桥、40 艘船和 24 个摊位</td>
+</tr>
+<tr>
+<td>可选内容</td>
+<td>地毯、浑仪及四套配色</td>
+<td>钟楼、0–2 座穹顶礼堂、2–4 层楼或混合楼高、四套配色</td>
+</tr>
+</tbody>
+</table></div>
+<p>精细度通过实际网格检查。阅览厅须表现书脊、灯罩、椅背和回廊栏杆，城镇须表现窗扇、屋顶、桥梁和码头。保留可选对象、材质分区与原型共享。UC08 的局部编辑能力见 7.7 节。</p>
+<p>本扩展面向两类可调布局。建筑内部房间、施工测量精度、任意地形、物理模拟和导航不在交付范围内。</p>
+</section><section class="sheet"><h3 id="wbh41">7.5 UC07 自主规划与组合建模</h3>
+<p>用户可直接描述新的室内或室外场景。系统应从文字提取场地、数量、尺寸、方位、挂接面、净空与关键细节，补全未指定项并显示确认方案。场景名称和原型名称可自由提出。新增题材不要求预先编写整场脚本。示例按钮只填入文字。</p>
+<p>确认后，MAS 须选择场地处理和配色，为各类原型规划位置及朝向，拆分建模任务，选择并组合工具。成品应能区分主要构件、次级结构和饰面。支持检查某一实例的设计说明、工具及初始配方。通用构件可按 UC08 修改材质及局部构造。带建筑配方的实例支持 7.6 节的结构修改。</p>
+<div class="table" data-cols="2"><table>
+<thead>
+<tr>
+<th><span style="white-space:nowrap">约束项目</span></th>
+<th>Compose-1 交付范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>场地</td>
+<td>矩形场地，可选地形，默认按构件及布局扩展。明确要求固定时保留边界。室内南面开敞，其余三面与顶棚自动构建</td>
+</tr>
+<tr>
+<td>构件</td>
+<td>1–12 类，每类 1–200 件，总计至多 600 件。落地或室内悬吊</td>
+</tr>
+<tr>
+<td>空间</td>
+<td>指定方位、中央、两侧或自由放置，可保留自南侧正中向北的矩形通道</td>
+</tr>
+<tr>
+<td>交付</td>
+<td>WIR-C2 保存正式层级、网格、材质与配方。静态 GLB 从正式修订派生</td>
+</tr>
+</tbody>
+</table></div>
+<p>取消、工具不受支持、超出预算、无法放置或检查失败时须保留正式版本。不得改用相似场景或减少确认数量。精细度指外廓与可见结构细节。任意地形、动力学、工程公差和可制造性不在本次范围内。</p>
+</section><section class="sheet"><h3 id="wbh42">7.6 UC07、UC08 建筑生成及分层修改</h3>
+<p>用户可以提出带有楼层、真实门窗洞口、线脚和特定屋顶的建筑群，先生成外观，随后选中单栋建筑，用文字补建内部或调整楼层用途。建筑原型与普通构件可同时出现在一份场景中。创建和修改建筑须完成 Blender 检测，已有正式网格的预览和导出不依赖 Blender。</p>
+<div class="table" data-cols="2"><table>
+<thead>
+<tr>
+<th><span style="white-space:nowrap">操作</span></th>
+<th>预期行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>整场生成</td>
+<td>MAS 决定各类建筑的位置、朝向与构造。E 选择开间、门窗、线脚、楼板、楼梯和房间陈设</td>
+</tr>
+<tr>
+<td>生成内部</td>
+<td>在选中实例的既有外廓内布置楼层、梯井及陈设，保留外壳和屋顶，其他建筑保持原样</td>
+</tr>
+<tr>
+<td>修改一层</td>
+<td>显示目标与变化字段，锁定无需变化的楼层。未授权时不得改写其他实例、公共资源或空间约束</td>
+</tr>
+<tr>
+<td>检查结果</td>
+<td>允许完整查看和逐层查看。墙体遮挡洞口、踏步净高不足、实体穿插等情况应触发局部修正或阻止提交</td>
+</tr>
+<tr>
+<td>接受或放弃</td>
+<td>接受后重新打开同一项目可继续编辑。放弃、失败或中止保持原正式版本</td>
+</tr>
+</tbody>
+</table></div>
+<p>Architecture-1 按分配空间构造矩形建筑，支持 1–16 层。尺寸还须满足层高、开间和梯段空间。开放式楼层采用预设用途与可组合陈设。任意历史网格的室内反推、施工设计及通行安全认证不在范围内。</p>
+</section><section class="sheet"><h3 id="wbh43">7.7 UC03、UC07、UC08 地形、递归设计与候选续改</h3>
+<p><strong>场景规划。</strong> 用户描述室外地形、水系和交通时，B 应先确定高程、岸线与可建台地，D 在台地之间规划连续道路和桥面。跨区 E 统一构建同一条线路的引道与桥梁，建筑不得侵占岸线、坡地或路线。Landscape-1 支持一条可选直河、两侧起伏地形和至多四条横向道路。暂不支持曲线路网和水文模拟。</p>
+<p><strong>递归建模。</strong> E 应结合尺寸、用途、重复数量和用户强调程度选择外观、按层设计或分室委派。地标应有能表达用途的外立面。上级指定边界和主题，下级可继续委派更小的功能区。上级核对各区的覆盖与连接后装配，缺少必要回执不得通过。普通构件也允许按局部轴递归细分。</p>
+<p><strong>查看与修改。</strong> 用户可以自由移动相机，选中正式或当前候选中的独立对象并输入修改要求。建筑支持定位房间、更换陈设、重分一层、更新立面及平面移动旋转。通用实例支持材质槽、平面移动、转向与等比缩放，Shape-1 还支持单实例构造重设。公共线路的几何接口只读。</p>
+<p><strong>提交。</strong> 单次修改只写一个所有者，允许其授权范围内的后代随之变化。续改失败保留原候选，成功后允许撤回最近一次续改。只有接受才更新正式 WIR-C2。导出始终读取正式修订。</p>
+</section><section class="sheet"><h3 id="wbh44">7.8 UC03、UC08 构件定位与局部修改</h3>
+<p><strong>操作。</strong> 用户可以从正式场景或正在查看的候选进入建筑。整体结构与各楼层并列。前者可展开外立面、屋顶和楼梯，楼梯可继续展开至踏步、围栏等。楼层可查看楼板和已有房间。房间可查看陈设和关联外窗。用户可以逐级选取、聚焦、返回上级或恢复完整对象。仅显示有真实几何的节点。</p>
+<p><strong>修改。</strong> 选择后用户只需描述要求，系统负责解析构件路径。旧提示中的房间标识仍可识别。无法唯一确定目标时不得猜测。对父节点的整体操作可以覆盖其后代。跨出子树的同建筑联动须由各责任 E 独立审核，向用户汇总后一次确认。拒绝、冲突和取消不得留下部分修改。组外对象和共享资源保持不变。</p>
+<p><strong>示例。</strong> 选中二楼藏书室，输入“把书架排列得更整齐，增加各自的细节”。系统应区分陈设类型与排列要求，生成等距行列和装饰细节。仅重复原陈设类型不算完成。</p>
+<p><strong>自由视角。</strong> 画布获得焦点时，空格上升，左右 Ctrl 均可下降。保留 E 升、Q 降和水平移动。切入文字输入后不得移动相机。</p>
+<p><strong>边界。</strong> 建筑构件依赖可复现的建模配方。普通多分区网格支持分区换材质。独立实例组支持平面平移、旋转和按类别修改静态成员。公共线路接口和场地约束仍受保护。</p>
+</section><section class="sheet"><h3 id="wbh45">7.9 UC03、UC07、UC08 自主修复与构建预览</h3>
+<p><strong>构建目标。</strong> 系统应尽力产出可以继续修改的候选。通用场景中，一个原型失败时，应保留其他已完成的分支，先校正可确定的参数错误，再让责任代理按诊断重新提交。重复失败时上级可提供协调建议。拒绝迟到、越权或重复写入。</p>
+<p><strong>空间与细节。</strong> 单件长宽高以分配空间为准，允许扩大估算场地。明确固定的边界不足时，应说明可行尺寸并让用户决定。开洞、通行、干涉、数值精度和资源预算继续检查。底层构建可选精细器物，建筑层可选壁柱、遮阳翼、灯带等立面构造。</p>
+<p><strong>恢复选择。</strong> 单项多轮失败时展示当前问题，允许仅重试该项或选用已通过局部编译的替代物。采用占位时应明示细节缺失。本地校验通过但 F 复核未通过或未完成时，用户可以选择重新复核或保留带提示的候选。未通过的审核不得记为成功。正式版本仍须由用户接受才能改变。</p>
+<p><strong>构建中预览。</strong> 工作台应按交付批次刷新真实场景，展示已交付实例与当前任务。允许观察，禁止把阶段预览当作可保存或导出的项目。</p>
+<p><strong>局部编辑。</strong> 选中已分室房间时，应能以自然语言追加家具并自动寻找空位。若静态建筑缺少内部配方，须先说明原外观锁定和可编辑的室内范围，再由用户决定是否替换选中实例。</p>
+</section><section class="sheet"><h3 id="wbh46">7.10 UC03、UC07 城镇规划与画面复查</h3>
+<p><strong>规划。</strong> 系统应允许用户自然语言描述城镇规模、时段、用途、重点建筑和沿街物件。可扩展背景的平地城镇由 MAS 设计分区、路网和街坊。明确要求的建筑须独立计数和定位。普通背景不得抵扣指定数量。用户可在构建前检查清单、方向、尺寸及背景填充策略。</p>
+<p><strong>建模。</strong> 每个分区可选择体量组合、立面节奏、檐顶、色彩和灯窗分布。相同用途的重点楼可分别设计。贯通道路的路口、路缘、人行横道和沿街设施应在同一空间内协调。工作台提供昼夜预览与沿主路的街道视角。</p>
+<p><strong>自主复查。</strong> 系统应从实际生成的网格渲染俯视图和斜视图，提取覆盖、遮挡、亮度和楼型指标，向上级 E 反馈。至少复测一轮可执行的调整，在通过空间检查的方案中择优。保留各轮结果及选择依据，未通过硬检查的方案不得替代已通过的结果。</p>
+<p><strong>能力边界。</strong> Urban-1 服务于平地外观街区。正交路网不提供交通仿真。涉及河岸、丘陵或明确室内设计的需求沿用相应的组合流程。GLB 导出保留静态网格及发光因子，屏幕光晕不作为跨平台一致性承诺。</p>
+</section><section class="sheet"><h3 id="wbh47">7.11 UC03、UC07 地形城镇与直接看图复查</h3>
+<p><strong>地形与跨区设施。</strong> 对允许补充背景的城镇，用户可以用自然语言提出河流走向、山坡方位、街道曲度、桥梁类型及地标约束。系统应让地形、交通和分区设计共享同一空间。沿岸道路应避开水面，平桥和高架应能跨河，平交和分层跨越应明确区分。用户排除高架时不得自行加建。可建地块允许倾斜和不规则边界。</p>
+<p><strong>画面质量。</strong> 系统须提供独立的渲染图发送开关，默认关闭。开启后，质量代理直接读取候选网格的俯视、斜视和透视画面，给出有方位证据的合理性与美感评价。检查结果应能触发改线、重新分地和构件调整。每轮重建后检查硬约束并重新渲染。后轮不合格时保留已通过的较优结果。</p>
+<p><strong>用户控制。</strong> 确认时显示复查方式。未授权或图像复查不可用时应如实标注本地测量。用户可查看采用轮、分项得分和改进意见。未接受的方案不写入正式版本。该范围扩展第 7.10 节的平地能力，不提供交通仿真、流域模拟或道路工程验算。</p>
+</section><section class="sheet"><h3 id="wbh48">7.12 UC03、UC07 连续地形城镇与多轮对比</h3>
+<p><strong>地形和建筑。</strong> 用户可以要求城市依山、沿坡或分层建设。系统应先形成跨地块连续的高程面，再布置道路和建筑。应能在同一座山坡上安放多个不同标高的建筑。普通建筑可随等高线调整朝向并退让陡坡。指定地标的数量和外廓应保持，地基切填应与建筑底面接合。</p>
+<p><strong>分层路网。</strong> 系统应区分地表道路、第一层高架和可选的上层纵线，生成跨层连接匝道。异高跨越不得形成虚假路口。路网节点、路面和街道相机应使用所在地的高程。用户要求无高架时仍应允许沿坡道路和平桥。</p>
+<p><strong>图像复查。</strong> 获得图像授权后，质量代理按视图给出空间和审美判断，指出具体区域及责任代理。系统应允许多次协调地形、交通和建筑分支修改。后轮与当前较优方案按相同相机比较，保留逐项评分和采用依据。不得以增加轮次、建筑密度或覆盖率直接代替美感评分。用户仍决定是否接受候选。</p>
+<p><strong>范围。</strong> 三层立交为静态场景模型。坡度限制服务于视觉连续性，不保证真实行车安全、排水、结构承载或施工可行性。</p>
+</section><section class="sheet"><h3 id="wbh49">7.13 UC07、UC08 整栋室内自主设计</h3>
+<p><strong>提出需求。</strong> 用户可指定建筑用途，也可让系统根据建筑名称、环境与可用空间确定定位。用户选择可编辑建筑后，可以要求逐层重设室内并保留外观。系统在改造前应说明覆盖范围并展示逐层用途。整栋重新划分会替换既有室内陈设，未确认时不得改写正式项目。</p>
+<p><strong>规划与建模。</strong> E 应结合层数、净高、进深、宽度、入口和楼梯位置安排功能分区、房间与配套家具。禁止以空层、复制同一套家具后更名或更换材质代替不同的楼层设计。空间或实体预算不足时应先调整自动阵列密度，保留逐层功能和实际陈设。</p>
+<p><strong>交付。</strong> 可按楼层查看功能、门洞、家具及装饰。未授权改变的外壳、屋顶和其他实例应保持原样。支持宽深均至少 8 米、1 至 16 层的矩形可编辑建筑。静态建筑表现不包含疏散、照明仿真或施工安全认证。</p>
+</section><section class="sheet"><h3 id="wbh50">7.14 UC03、UC07 高密度山地城市</h3>
+<p><strong>规划。</strong> 用户可描述地形、密度、地标方位与尺度、滨水开放空间和分层交通。系统应保留明确的低密度意图和禁建要求。高密度场景应先为水体、路桥、岸带及指定对象留地，再沿街坊边界分地，允许不同面宽、进深、方位和楼高。复杂立交应根据可用转向空间增加分支。</p>
+<p><strong>复查。</strong> 在获得图像授权后，Q 结合俯视、两个斜向视角和测量值提出调整。可要求调整道路、重划宅地、加宽绿带、降低地标附近背景楼或联合重设多个片区的外观。修改后的候选必须重新建模、检查和比较。若地标被明显遮挡且其他评价未提高，系统应防止单次偏好导致方案退步。</p>
+<p><strong>交付。</strong> 工作台应报告实际投影覆盖与目标、地标最低可见率、绿带中线绿地占比和选用轮次。应披露桥头缺口、样本机位和未达目标。评分属于本次模型判断，不能用于交通或施工验收。</p>
+</section><section class="sheet"><h3 id="wbh51">7.15 UC07、UC08 静态建筑原位重建</h3>
+<p>用户选择独立静态建筑并要求增加内部时，系统应识别建筑类别，测量实际宽、深和高度，说明外壳重建范围并征得确认。选中分区、墙板、街道设施或仅要求移动、改色时，不应扩大到整栋重建。</p>
+<p><strong>占地约束</strong>　系统以原朝向的世界坐标矩形包围盒为界，固定底面中心、高程、方位和高度。默认继承原屋顶、翼楼、立面及分区材质。在实心主楼内部开腔，不能安全容纳时停止。室内通过分层查看，门窗不贯通旧外墙。禁止修改其他实例、共享资产和公共约束。</p>
+<p><strong>室内交付</strong>　对于宽深均至少 8 米的适用建筑，按可用净区逐层规划空间、交通和家具。应生成可检查的候选，接受前保留正式场景。无法满足原外廓、碰撞或净空要求时说明原因。</p>
+<h2 id="wbh52">整场方案编辑与复核（C2.13）</h2>
+<p>用户可在确认要求窗口展开编辑区，修改场地、风格及当前类型支持的参数，复制或删除清单项，也可输入修改说明请 A 重拟。尺寸以米计，右手坐标 X 向东、Y 向北、Z 向上。高级 JSON 编辑以输入内容为准。空清单可由 A 补全。重拟沿用原场景类别及其参数约束。</p>
+<p>提交修改后，当前生成流程重新校验草案并刷新摘要。校验失败保留输入，用户可修正或取消。每轮确认绑定任务编号与一次性 choiceId。仅在最终确认后将有效方案交给 B 及后续角色。修订后的结构化方案取代旧描述，未写入字段的意图可能丢失。草案不写入正式场景，候选经接受后才更新 WIR-C2，平台文件由导出适配器派生。</p>
+<h2 id="wbh53">Site-1 城市场地生成（C2.13）</h2>
+<p>整场城市确认后，支持 Site-1 的模型由 B 先选平原、丘陵、山地或海岸，指定轴向、水系及地表。系统按本轮 48 位种子生成控制点，随后安排分区和道路。道路、用地和场景网格共享水域边界，地表按道路坡度及建筑净高调整。WIR-C2 保存实际参数与网格，平台导出使用该网格。坐标为右手 X 东 Y 北 Z 上，尺寸和高程单位米，山峰平面位置及岸线偏移以百分数表示。</p>
+<p>复现需保持种子、B 选择、需求和场地尺寸一致，最终整地还受道路及建筑影响。海岸沿一个场地边界展开。旧协议和专用参数化场景保持原流程。</p>
+<h2 id="wbh54">户外组合场地（C2.13）</h2>
+<p>无水道、道路及净空通道且宽深均至少 30 米的自然场景使用 Site-1。B 选择地貌后，D 按相同参数规划布局，系统对自由分布的植被和岩石按种子离散采样。相接的支撑网格共同整平，原型底面随地表升降并满足场高。E 接收原型落点高程，重新布局时重新计算地表网格。WIR-C2 保存 site.upland、实际实例变换和封闭网格。米制右手坐标，X 东 Y 北 Z 上。离散网格最高为每轴 112 格，密集对象可能形成连片平台。</p>
+<p>含河道和跨区道路的组合场地使用 Bank-1 随机岸坡，保留 B 指定的直线河道和可建平地。海港城市的海岸与河流共享禁建区，海岸沿单侧边界，暂不模拟潮汐、入海口或水流。</p>
+<h2 id="wbh55">城市建筑技能与分区委派（C2.13）</h2>
+<p>在支持 Architecture-Guide-1 的城市生成中，用户确认后，C 提取检索词并选择已登记的建筑百科主题。只读取允许分享的项目段落。资料不足且已获项目联网授权时，最多读取三页英文百科，只向百科请求索引内的固定条目。未获授权、未命中或读取失败时允许设计推断，不得虚构依据。场景信息面板分层显示规则、禁用项和引用。引用编号必须与本轮证据一致。项目库只缓存已引用、几何和 F 复核通过且没有警告的规则。匹配需求、风格、层级、上级规则和资料版本才复用。</p>
+<p>场景技能指导材料和轮廓，分区技能指导用途和空间关系，建筑类型技能指导各区常规建筑及地标。高精度时，各区分别回交高度区间和地块倍率，D 再协调公共路网。各区外观、各区建筑组合及单体地标采用独立任务范围。Q 在启用视觉时核对场景规则，F 获取技能摘要和实测数据。规则只提供设计指导，不能执行脚本。</p>
+<p>Envelope-1 以包围盒百分比描述翼楼中心、宽深、高度与屋面。系统对各轴归一化后按地块米制尺寸建模，采用右手 X 东 Y 北 Z 上。支持双坡、四坡、露台、穹顶、尖顶及木构、拱廊、横带等立面细节。每区至多三种组合，每种最多八翼，区内按地块变化使用。适合现代高层时可沿用原有外观工具。城市建筑为静态外观，不含可通行室内。WIR-C2 保存 handbook、envelopes、实际网格及布局摘要，平台文件由适配器派生。</p>
+<h2 id="wbh56">组合建筑分区与复查（C2.13）</h2>
+<p>含 building 原型的组合场景接入 Architecture-Guide-1。确认后，C 根据项目可分享资料及授权检索结果生成场景、分区与各类建筑规则，提取用户指定的共用墙面、屋顶和线脚颜色。未统一指定的材料由各建筑 E 自主设计。高精度下，每个方位分区独立回交布局，D 协调跨区占地、净空与通道。每个建筑原型独立设计，重复实例共享该原型。分支失败时仅重试该分支，局部布局可退回矩阵提案，仍须通过全局校验。WIR-C2 的 handbook 记录分区提案和共用色板，建筑配方 guidanceRef 指向规则内容摘要。坐标为右手 X 东 Y 北 Z 上，落点以米计，布局中心和跨度采用场地百分比。</p>
+<p>城市 Envelope-1 支持四面开口的通风塔。启用视觉复查时，Q 可要求指定区 E 重做实际翼楼组合，其他区与地标保持独立。背景建筑按地块数分配合计约 220 万三角面的细节预算，单栋超出份额时减少立面重复构件，仍保留主要体量与屋面。整场展开超过 300 万三角面时拒绝交付。静态外观不模拟气流。仅几何校验和 F 复核通过且没有警告的引用规则可进入项目缓存。</p>
+<h2 id="wbh57">C2.13 家具表面追加物品 Surface-1</h2>
+<p>选中已绑定的书桌，可用一句话更改桌体颜色并追加多本书。每本书都有可独立选择的上下封面和书页。已有台灯、纸件与未授权的邻桌应保持原样。</p>
+<h2 id="wbh58">C2.13 组与街区的分级修改 GroupEdit-1</h2>
+<p>用户可直接选择街区并指定修改普通楼房或地标。确认时展示涉及的成员、属性、实际变化数和重建数。未授权的种类、属性和组外对象应保持不变。屋顶形状与屋面材质分别授权。接受后可以单独选中一栋楼继续调整。</p>
+<h2 id="wbh59">C2.13 传统聚落与跨区设施 Settlement-1</h2>
+<p>当用户描述传统城镇时，应让用户在 A 方案中核对时代、圆形城墙、河道、住宅密度和具名建筑。按确认结果建造符合题材的街巷、桥梁、围合结构和地标。传统街景不自动引入现代路灯、汽车、沥青和车道线。开放式聚落应能独立生成，不强制带城墙。</p>
+<h2 id="wbh60">C2.14 建筑参数预检</h2>
+<p>独立建筑代理应在设计前获得与外廓匹配的层数和开间范围。不得擅改确认尺寸或指定层数。</p>
+<h2 id="wbh61">C2.15 组合方案与分室绑定</h2>
+<p>组合方案在提交确认前应拒绝不可能建造的分层原型，提示重新选择工具。用户修改的不可行草案须允许更正。分室标识不得包含代理委派路径。</p>
 </section></article></main>
 <dialog aria-label="图形预览"><button>关闭</button><img alt="大图"></dialog>
 <script>

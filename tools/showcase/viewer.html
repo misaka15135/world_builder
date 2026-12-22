@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>World Builder · 场景预览</title>
+  <!--three-->
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #151916;
+      color: #f8f1df;
+      font:
+        14px "Segoe UI",
+        "Microsoft YaHei",
+        sans-serif;
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+    header,
+    footer,
+    nav,
+    section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    footer {
+      padding: 14px 24px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    b {
+      font-size: 15px;
+      letter-spacing: 0.14em;
+      font-weight: 600;
+    }
+    svg {
+      width: 29px;
+      color: #edc087;
+    }
+    nav {
+      gap: 4px;
+    }
+    button {
+      font: inherit;
+      background: none;
+      color: #dddcd6;
+      padding: 9px 15px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 0;
+    }
+    button:hover {
+      background: #333833;
+    }
+    button[aria-pressed="true"] {
+      background: #f3debc;
+      color: #271e14;
+    }
+    footer button {
+      padding: 6px 11px;
+    }
+    footer button[aria-pressed="true"] {
+      color: #f7d39c;
+      background: #39342b;
+    }
+    main {
+      min-height: 0;
+      min-width: 0;
+      position: relative;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    output {
+      position: absolute;
+      inset: 45% 0 auto;
+      text-align: center;
+      pointer-events: none;
+    }
+    small {
+      font-size: 12px;
+      color: #b2b8b2;
+      letter-spacing: 0.05em;
+    }
+    #stats {
+      font-variant-numeric: tabular-nums;
+      color: #bfcabe;
+    }
+    @media (max-width: 940px) {
+      header,
+      footer {
+        padding: 9px 13px;
+        gap: 7px;
+      }
+      small {
+        display: none;
+      }
+      nav {
+        gap: 0;
+      }
+      button,
+      footer button {
+        font-size: 13px;
+        padding: 8px;
+      }
+      footer {
+        justify-content: center;
+      }
+    }
+    @media (max-width: 580px) {
+      header {
+        justify-content: center;
+      }
+      header section {
+        display: none;
+      }
+      #stats {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <header>
+    <section>
+      <svg
+        viewBox="0 0 32 32"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+      >
+        <path
+          d="M16 1 30 9v14l-14 8L2 23V9zM2 9l14 8 14-8M16 17v14M9 5l14 8v9M9 22v-9l14-8"
+        /></svg
+      ><b>WORLD BUILDER</b>
+    </section>
+    <nav id="models" aria-label="场景"></nav>
+    <span id="stats"></span>
+  </header>
+  <main>
+    <canvas aria-label="可旋转和缩放的三维场景"></canvas
+    ><output>正在载入模型…</output>
+  </main>
+  <footer>
+    <nav id="views" aria-label="预设视角"></nav>
+    <small>左键旋转　右键平移　滚轮缩放　W A S D 移动</small>
+    <button id="reset">↺　复位</button>
+  </footer>
+  <script>
+    /*application*/
+  </script>
+</html>

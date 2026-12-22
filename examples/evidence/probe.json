@@ -1,0 +1,31 @@
+{
+  "measurement": {
+    "action_id": "bd1c52bb0d0047bab29ac4ef5368995a",
+    "measured_mm": 3532
+  },
+  "model": "deepseek-flash",
+  "records": [
+    {
+      "http": 200,
+      "seconds": 0.908,
+      "usage": {
+        "completion_tokens": 16,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 153,
+        "prompt_tokens": 153,
+        "total_tokens": 169
+      }
+    },
+    {
+      "http": 200,
+      "seconds": 0.387,
+      "usage": {
+        "completion_tokens": 37,
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 180,
+        "prompt_tokens": 180,
+        "total_tokens": 217
+      }
+    }
+  ]
+}

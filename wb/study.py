@@ -1,0 +1,163 @@
+from copy import deepcopy
+from time import monotonic
+
+from .common import canonical, digest, fields, require, uid
+from .geometry import RANGES, check_input
+from .library import now
+from .model import InvalidReviewReply
+
+SKILL = "brass_ring@1"
+
+
+def review(run, context):
+    spatial = "复核意图、确认参数与实测结果。在 arguments 中填写布尔值 pass 和字符串数组 issues，存在缺口则 pass 为 false 并逐项列举。保留空间是 minM 到 maxM 的三维净空体，净高为两者 Z 之差。spaces 是逐件网格与该空间的最大相交体积，超过 1e-12 立方米才判侵入。桥面、地板可以位于保留空间下方。若有 arrangement，它列出所有实例的总数和底面中心坐标范围，toolCounts 是单件的展开工具数量。"
+    if context.get("settings", {}).get("generator") == "Compose-1":
+        spatial += "plan.fixedSite 为 false 时，允许场地超过估算尺寸以容纳构件，保留明确要求的原型尺寸和净空。reserved 为空即无附加保留空间。如含 componentEdit，依据当前实例和改动测量判断目标，初始 plan 仅用于追溯。rows 表示按正交等距行列排布，spine 是书脊烫金，frame 是包边，sign 是标牌。建筑 measured.rooms 是各室中心陈设在建筑局部坐标中的实测包围盒，altar 对应 display_dais 展台。"
+    if context.get("settings", {}).get("generator") == "Urban-1":
+        spatial += " Urban-1 提供城市外观。plan.landmarks 为明确要求，普通背景建筑和沿街设施另计。landmarks 为重点建筑实测，landmarkItems 为独立指定物。普通路网 roads.x为南北路，roads.y为东西路。出现 relief 时按谷地局部坐标解释，along 顺河，across 横渡，fly 为高架线路的1起始序号，0 表示只有平桥。levels 是地面及独立高架层数，elevation 给出实测地形高差、依坡地基、匝道坡度与各层相对高差。三层立交的上层沿纵线敷设，fly仅表示第一条横向高架。水岸、丘陵与桥梁是跨区资产，不重复列入地标。视觉评价提出的审美建议不是硬性指标。view来源于实际网格像素测量，coverage 为优化目标非硬约束。bottomCenterM 是贴地底面中心。分区 center 是百分坐标的影响中心，非硬边界。街网预留由地块分割检查，若用户未要求额外净空则 spaces 为空。"
+    guide = (
+        spatial
+        if "spaces" in context.get("evidence", {})
+        else "复核提供的全部硬要求、引用和实测。在 arguments 中填写布尔值 pass 和字符串数组 issues。存在未满足项时 pass 为 false，issues 列出具体冲突。装饰肋及吊索是原创选择，无需资料证明。通道和南门为不可见保留空间，净高是下限，bottomM >= minimumM 即合格。投影重叠但满足净高的物体已记录在 checks，无需再列出，不属于冲突。请按本地实测结论核实缺失要求。drop_m 已量至灯具最低点，底部Z=挂点Z-drop_m，环水平，绝不再扣半径。旧配方可保留。"
+    )
+    if context.get("evidence", {}).get("settlement"):
+        guide += " Settlement-1 的跨区城墙、门洞、河流、桥梁、郊野均在地形网格内，按 settlement 的实测数据核验，不列入独立建筑。enclosure 是闭合环墙的段数、半径及陆门水门，river 由 terrain.waterM 与过河桥数验证。landmarkForms 是依序实际建造的各地标翼楼。"
+    if context.get("componentEdit", {}).get("group"):
+        guide += " 本次仅审核选中组。componentEdit.operations 记录各类成员的授权操作、实际变化数和重新建模数。历史规划及视图不反映本次修改，未变成员可能已符合要求。"
+    if context.get("componentEdit", {}).get("upgrade"):
+        guide += " 本次只审核选中实例的重建。原城市规划和视图为历史背景，当前以 componentEdit 为准。sizeM 是原定向包围盒实际尺寸，maxCornerErrorM 为世界坐标八角点最大偏差，容差0.00001米。retained.coreM 是主楼内可用尺寸，外观继承，室内按楼层查看，不要求穿透外墙。新网格已按米建模，实例缩放已相应换算。"
+    guide += (
+        ' 完整回复示例为 {"action":"check","arguments":{"pass":true,"issues":[]}}。'
+        "示例只用于说明格式，结论依据本次证据。"
+    )
+    for attempt in range(3):
+        try:
+            answer = run.ask("F", "check", guide, context)
+            break
+        except InvalidReviewReply as exc:
+            if attempt == 2:
+                raise InvalidReviewReply("F 复核回复格式异常，未登记候选") from exc
+            run.log("review_retry", reason=str(exc), attempt=attempt + 2)
+            guide += " 上次返回格式无效，请使用完整回复示例中的键名和字段类型。"
+    fields(answer, "pass issues")
+    require(
+        answer["pass"] is True and answer["issues"] == [],
+        "F 复核未通过 " + str(answer["issues"]),
+    )
+    return answer
+
+
+class SkillStudy:
+    def __init__(self, flow):
+        self.flow = flow
+        self.run = flow.run
+        self.lib = flow.lib
+        self.task = None
+
+    def ensure(self, p):
+        check_input("hanging_ring", p)
+        run = self.run
+        key = digest(canonical(p))
+        entry = deepcopy(self.lib.data["skills"].get(SKILL))
+        if entry:
+            require(
+                entry["enabled"] and entry["toolVersion"] == "1.0",
+                "黄铜环灯技能已停用或不兼容",
+            )
+            if key in entry["verified"]:
+                run.log("skill_hit", ref=SKILL, parameters=p)
+                return entry["verified"][key]["id"]
+        else:
+            run.once("新技能")
+            found = self.lib.search("黄铜环形吊灯", self.flow.web, shared=True)
+            require(
+                not found["missing"],
+                "缺少可发送的依据 "
+                + str(found["missing"])
+                + "。请导入并允许引用资料，或开启网页检索",
+            )
+            refs = {}
+            for hit in found["hits"]:
+                for feature in hit["features"]:
+                    refs.setdefault(feature, hit)
+            excerpts = {h["id"]: h["text"] for h in refs.values()}
+            rules = run.ask(
+                "C",
+                "draft_skill",
+                '使用给定引用编号，逐一确认片段支持该特征。返回 {"tool":"hanging_ring","citations":{"黄铜":"编号","环形":"编号","吊灯":"编号"}}。证据不符则用空字符串。',
+                dict(excerpts=excerpts, features={k: h["id"] for k, h in refs.items()}),
+            )
+            fields(rules, "tool citations")
+            require(
+                rules["tool"] == "hanging_ring"
+                and rules["citations"] == {k: h["id"] for k, h in refs.items()},
+                "技能工具或引用无效",
+            )
+            entry = dict(
+                id=SKILL,
+                version=1,
+                kind="hanging_lamp",
+                enabled=True,
+                toolVersion="1.0",
+                inputs=RANGES,
+                rules=rules,
+                sources=refs,
+                design="黄铜圆管环，三索，径向肋数为构造参数",
+                verified={},
+            )
+        require(self.flow.builder, "需要通过 Blender 检测才能试做")
+        if not self.task:
+            self.task = run.delegate(None, "隔离试做", {"sample"}, "trial")
+        last = None
+        for attempt in range(2):
+            run.check()
+            with run.slots[0]:
+                answer = run.ask(
+                    "E",
+                    "build",
+                    '只返回 {"tool":"hanging_ring","parameters":{...}}，准确复制要求的四个参数，禁止更改或补充。',
+                    dict(required=p, previous=last),
+                    self.task,
+                )
+                fields(answer, "tool parameters")
+                require(answer["tool"] == "hanging_ring", "非法试做工具")
+                params = answer["parameters"]
+                check_input("hanging_ring", params)
+                require(not last or params != last["parameters"], "拒绝重复失败输入")
+                action = uid()
+                start = monotonic()
+                try:
+                    sample, measured = self.flow.builder.build(
+                        "hanging_ring", params, run.active
+                    )
+                    require(params == p, "样件参数不符合本次目标")
+                    trial = dict(
+                        id=action,
+                        at=now(),
+                        parameters=params,
+                        measurements=measured,
+                        asset=sample.id,
+                        seconds=round(monotonic() - start, 3),
+                    )
+                    run.log("trial", **trial)
+                    review(
+                        run,
+                        dict(
+                            required=p,
+                            trial=trial,
+                            rule=entry["design"],
+                            citations=entry["rules"]["citations"],
+                        ),
+                    )
+                except ValueError as e:
+                    last = dict(id=action, parameters=params, error=str(e))
+                    run.log("trial_failed", **last)
+                    if attempt:
+                        raise
+                    run.once("试样修正")
+                    continue
+                entry["verified"][key] = trial
+                with run.lock:
+                    run.check()
+                    self.lib.record("skills", entry, active=run.active, sample=sample)
+                return action

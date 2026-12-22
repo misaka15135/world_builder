@@ -1,0 +1,901 @@
+"""C2 scene workflow. All actions use local, typed contracts."""
+
+import json
+import math
+import re
+import threading
+from collections import Counter
+from copy import deepcopy
+from time import monotonic
+
+from . import architecture, object_edit, static_building
+from .common import Invalid, canonical, digest, fields, number, require, uid, vector
+from .composition import flow as composition
+from .composition.plan import GUIDE as COMPOSE_GUIDE
+from .geometry import DEFAULT_RING, PALETTE, Asset, basic, check_input, material
+from .library import WebSearch
+from .model import safe_text
+from .parametric import flow as detailed
+from .parametric.plan import GUIDE, VERSION
+from .scene import Conflict, Scene, SceneCheck, empty_object, table, trs
+from .study import SKILL, SkillStudy, review
+from .tasks import Scheduler, parallel
+
+EXAMPLE = "设计 8 × 6 × 5 米研究室，南门正中留宽 2 米、深 4 米、净高 2.5 米的通道。三盏黄铜环灯，中心线半径 0.30 米、管半径 0.04 米、下垂 1.80 米、6 根肋。北墙两个书架，另放两张桌子、两把椅子。"
+PLAN = dict(
+    name="研究室",
+    size=[8, 6, 5],
+    aisle=[2, 4, 2.5],
+    lampCount=3,
+    ring=DEFAULT_RING,
+    fixedDrop=True,
+    furniture=[
+        dict(tool="shelf", name="书架", count=2, size=[2, 0.42, 2.3], color="walnut"),
+        dict(tool="desk", name="书桌", count=2, size=[1.5, 0.78, 0.78], color="oak"),
+        dict(tool="chair", name="椅子", count=2, size=[0.55, 0.55, 0.92], color="teal"),
+    ],
+    problem="",
+)
+COLORS = list(PALETTE)
+SLOTS = {
+    "shelf": ["ink", "clay", "sage", "linen", "teal"],
+    "desk": ["ink"],
+    "chair": ["walnut"],
+    "hanging_ring": ["bronze"],
+}
+
+
+def validate_plan(p, catalog):
+    fields(p, "name size aisle lampCount ring fixedDrop furniture problem")
+    require(p["problem"] == "", "要求冲突或超出能力 " + str(p["problem"]))
+    require(
+        isinstance(p["name"], str)
+        and vector(p["size"], 3, 1, 100)
+        and vector(p["aisle"], 3, 0, 100),
+        "房间或通道尺寸无效",
+    )
+    require(all(a <= b for a, b in zip(p["aisle"], p["size"])), "通道大于房间")
+    require(
+        type(p["lampCount"]) is int
+        and 0 <= p["lampCount"] <= 100
+        and type(p["fixedDrop"]) is bool,
+        "灯数或下垂限制无效",
+    )
+    check_input("hanging_ring", p["ring"])
+    require(isinstance(p["furniture"], list), "陈设清单无效")
+    for f in p["furniture"]:
+        fields(f, "tool name count size color")
+        require(
+            isinstance(f["name"], str)
+            and type(f["count"]) is int
+            and 1 <= f["count"] <= 100
+            and f["color"] in COLORS,
+            "陈设规格错误",
+        )
+        if f["tool"] in catalog:
+            require(
+                catalog[f["tool"]]["parameters"].get("size") == f["size"],
+                "命名资产尺寸固定",
+            )
+        else:
+            require(
+                f["tool"] in ("box", "desk", "chair", "shelf", "cylinder"), "未登记构件"
+            )
+            check_input(f["tool"], dict(size=f["size"]))
+
+
+def attach(o, a, slots, recipes, trial=None):
+    o.update(assetRef=a.id, materialSlots=slots)
+    if trial:
+        ref = "r" + digest(canonical([a.id, slots, trial]))[:16]
+        recipes[ref] = dict(
+            id=ref,
+            skillRef=SKILL,
+            tool=a.tool,
+            toolVersion=a.version,
+            parameters=a.parameters,
+            material=slots[0],
+            verificationRef=trial,
+            resultAssetRef=a.id,
+            segments=[96, 20],
+            chordErrorM=a.parameters["ring_radius_m"] * (1 - math.cos(math.pi / 96)),
+        )
+        o["geometry"] = dict(type="recipe", ref=ref)
+    elif a.tool in ("box", "cylinder"):
+        o["geometry"] = dict(
+            type="primitive", shape=a.tool, sizeM=a.parameters["size"], pivot="base"
+        )
+    else:
+        o["geometry"] = dict(type="instance" if a.tool != "hanging_ring" else "mesh")
+
+
+def templates(plan):
+    w, d, h = plan["size"]
+    count = plan["lampCount"]
+    result = {}
+    for j in range(count):
+        i = f"lamp_{j + 1:02}"
+        cols = min(count, max(3, math.ceil(math.sqrt(count))))
+        x = w / 2 if j == 0 else (j % cols + 0.5) * w / cols
+        if count == 3:
+            x = [w * 0.5625, w * 0.235, w * 0.8][j]
+        result[i] = dict(
+            name="黄铜环灯",
+            tool="hanging_ring",
+            p=plan["ring"],
+            color="brass",
+            pos=[x, round(d * (j // cols + 0.58) / math.ceil(count / cols), 3), 0],
+        )
+    seq = Counter()
+    for f in plan["furniture"]:
+        tool = f["tool"]
+        for j in range(f["count"]):
+            seq[tool] += 1
+            k = tool + "_" + str(seq[tool]).zfill(2)
+            x = w * (j + 0.5) / f["count"]
+            y = {
+                "shelf": d - f["size"][1] / 2,
+                "desk": d * 0.47,
+                "chair": d * 0.31,
+            }.get(tool, d * 0.72)
+            result[k] = dict(
+                name=f["name"],
+                tool=tool,
+                p=dict(size=f["size"]),
+                color=f["color"],
+                pos=[x, y, 0],
+            )
+    return result
+
+
+class CreationFlow:
+    def __init__(
+        self, project, lib, model, builder, confirm=lambda plan: True, web=False
+    ):
+        self.project = project
+        self.lib = lib
+        self.run = Scheduler(model, project.base)
+        self.builder = builder
+        self.web = WebSearch(lambda: web and lib.data["web"] and self.run.active())
+        self.study = SkillStudy(self)
+        self.confirm = confirm
+        self.catalog = {
+            k: v
+            for k, v in lib.data["assets"].items()
+            if not v["tool"].startswith(("showcase.", "compose."))
+        }
+        self.assets = dict(project.value.assets) if project.value else {}
+        self.cache_lock = threading.RLock()
+        self.owners = {}
+
+    def cancel(self):
+        self.run.cancel()
+
+    def execute(self, text, target=None, study=None, source=None, component=None):
+        self.component = component
+        self.component_evidence = None
+        run = self.run
+        pr = self.project
+        with pr.guard:
+            require(
+                not pr.running
+                and pr.base == run.base
+                and (
+                    not pr.candidate
+                    and source is None
+                    or pr.candidate
+                    and source == pr.candidate.id
+                    and target
+                    and study is None
+                ),
+                "已有活动任务、候选或基准失效",
+            )
+            self.source = pr.candidate.value if source else None
+            if self.source:
+                self.assets = dict(self.source.assets)
+                run.log("refine", candidate=source, target=target)
+            pr.running = run.id
+        try:
+            run.check()
+            if study is not None:
+                return self.study.ensure(study)
+            require(0 < len(safe_text(text).strip()) <= 4000, "请输入 1 至 4000 个字符")
+            if target:
+                value, hard = self.edit(text, target)
+            else:
+                value, hard = self.generate(text)
+            try:
+                evidence = SceneCheck().run(value)
+            except Conflict as e:
+                if (
+                    not target
+                    and value.data["settings"].get("generator") == composition.VERSION
+                ):
+                    value, evidence = composition.rearrange(run, value, e, text)
+                else:
+                    value = self.repair(value, e, target, hard)
+                    evidence = SceneCheck().run(value)
+            changes = value.diff(
+                self.source.data if self.source else pr.doc["scene"], target
+            )
+            run.log("scene_check", evidence=evidence, changes=changes)
+            if value.data["settings"].get("generator") in (
+                VERSION,
+                "Showcase-1",
+                "Urban-1",
+                composition.VERSION,
+            ):
+                context = detailed.compact_review(value, evidence, changes, target)
+                context.update(intent=text, target=target)
+            else:
+                context = dict(
+                    intent=text,
+                    target=target,
+                    changes=changes,
+                    evidence=evidence,
+                    objects={
+                        o["id"]: [o["name"], o["kind"], o["materialSlots"][:1]]
+                        for o in value.data["objects"]
+                    },
+                    recipes={
+                        o["id"]: value.assets[o["assetRef"]].parameters
+                        for o in value.data["objects"]
+                        if o["kind"] == "hanging_lamp"
+                    },
+                    reserved=value.data["constraints"],
+                    settings=value.data["settings"],
+                )
+            if self.component_evidence:
+                context["componentEdit"] = self.component_evidence
+            if run.warnings:
+                context["confirmedAlternatives"] = list(run.warnings)
+            while True:
+                try:
+                    review(run, context)
+                    break
+                except Invalid as exc:
+                    run.check()
+                    if not run.choose or str(exc).startswith(
+                        ("拒绝", "动作未获授权", "鉴权", "访问被拒")
+                    ):
+                        raise
+                    decision = run.alternative(
+                        "本地几何已通过，F 复核有待解决的问题",
+                        str(exc)[:420],
+                        dict(
+                            retry="保留已构建的结果，重新复核",
+                            draft="保留为带提示的候选，稍后继续修改",
+                        ),
+                    )
+                    if decision == "draft":
+                        run.warnings.append("F 未通过或未完成：" + str(exc)[:360])
+                        break
+            with run.lock:
+                run.check()
+                candidate = pr.offer(run.base, value, target, run.id, source)
+                if not target and getattr(run.model, "architecture_guides", False):
+                    from .urban.handbook import remember
+
+                    try:
+                        remember(self, value)
+                    except OSError:
+                        run.warnings.append("项目技能缓存写入失败，方案仍保存在候选中")
+                if run.warnings:
+                    pr.candidate.evidence["warnings"] = list(run.warnings)
+                run.conclusion = dict(
+                    state="candidate", id=candidate, changes=len(changes)
+                )
+                return candidate
+        except Exception as exc:
+            run.conclusion = dict(
+                state="failed" if run.active() else "cancelled",
+                stage=run.stage,
+                error=str(exc)[:500],
+            )
+            raise
+        finally:
+            with pr.guard:
+                pr.running = None
+
+    def resolve(self, tool, p, slots):
+        with self.cache_lock:
+            for a in self.assets.values():
+                if isinstance(a, Asset) and (a.tool, a.parameters, a.version) == (
+                    tool,
+                    p,
+                    "1.0",
+                ):
+                    self.run.log("reuse", asset=a.id)
+                    trial = None
+                    if tool == "hanging_ring" and self.project.value:
+                        trial = next(
+                            (
+                                r["verificationRef"]
+                                for r in self.project.value.data["recipes"]
+                                if r["resultAssetRef"] == a.id
+                            ),
+                            None,
+                        )
+                    return a, trial
+            for item in self.catalog.values():
+                if (item["tool"], item["parameters"], item["version"]) == (
+                    tool,
+                    p,
+                    "1.0",
+                ):
+                    a = self.lib.load_asset(item)
+                    self.assets[a.id] = a
+                    self.run.log("named", asset=a.id)
+                    return a, None
+            start = monotonic()
+            trial = None
+            if tool == "hanging_ring":
+                trial = self.study.ensure(p)
+                a, info = self.builder.build(tool, p, self.run.active)
+                self.run.log("blender", measurements=info, parameters=p)
+            else:
+                a = Asset(basic(tool, p), tool, p)
+            self.run.check()
+            self.assets[a.id] = a
+            self.run.log(
+                "build",
+                tool=tool,
+                version=a.version,
+                parameters=p,
+                asset=a.id,
+                seconds=round(monotonic() - start, 3),
+            )
+            return a, trial
+
+    def generate(self, text):
+        from .urban import plan as urban
+
+        if urban.eligible(text):
+            from .urban.flow import generate
+
+            return generate(self, text)
+        run = self.run
+
+        def plan_check(r):
+            if r.get("kind") == "compose":
+                from .composition.plan import validate
+
+                r.setdefault("problem", "")
+                for it in r.get("items", []):
+                    require(isinstance(it, dict), "原型须为对象")
+                    if it.get("problem") == "":
+                        it.pop("problem")
+
+                # Do not turn an explicitly approximate site into a hard boundary
+                # or invent a height restriction from a two-axis outdoor size.
+                if r.get("fixedSite") is True and not re.search(
+                    r"固定|不得|不超过|禁止|严格|限制|上限|边界|不可|不能|exact|fixed|within",
+                    text,
+                    re.I,
+                ):
+                    if re.search(
+                        r"(?:约|大概|大致|近似|about|approx)\s*\d|\d\s*(?:米|m)?左右",
+                        text,
+                        re.I,
+                    ):
+                        r["fixedSite"] = False
+                        run.log(
+                            "site_policy", reason="用户指定近似尺寸，按实际占用分配场地"
+                        )
+                try:
+                    validate({"problem": "", **r})
+                except Invalid as exc:
+                    if (
+                        not run.choose
+                        or not r.get("fixedSite")
+                        or "超出固定场地" not in str(exc)
+                    ):
+                        raise
+                    from .composition.plan import size_site
+
+                    relaxed = dict(r, problem="", fixedSite=False)
+                    fitted = size_site(relaxed, validate(relaxed))
+                    run.alternative(
+                        "原型超出固定场地",
+                        str(exc),
+                        dict(
+                            expand="保留原型，采用可扩展场地，起始尺寸 "
+                            + " × ".join(map(str, fitted["size"]))
+                            + " m"
+                        ),
+                    )
+                    r = fitted
+                if r.get("landscape"):
+                    transferred = [
+                        o
+                        for o in r["items"]
+                        if re.search(
+                            r"(^|_)road(s)?(_|$)|大道|主干道|道路",
+                            o["id"] + " " + o["name"],
+                        )
+                        and max(o["size"][:2]) >= min(r["size"][:2]) * 0.8
+                        and o["size"][2] < 1
+                    ]
+                    if transferred and len(transferred) < len(r["items"]):
+                        run.log(
+                            "transfer",
+                            owner="D",
+                            items=[o["id"] for o in transferred],
+                            reason="连续道路由跨区任务统一建模",
+                        )
+                        r["items"] = [o for o in r["items"] if o not in transferred]
+                for obj in r["items"]:
+                    require(
+                        not (
+                            obj["size"][:2] == r["size"][:2]
+                            and obj["size"][2] < 0.3
+                            and len(r["items"]) > 1
+                        ),
+                        "场地铺装由 B 实现，请移除独立的整场地面原型",
+                    )
+            return r
+
+        p = composition.propose(
+            run,
+            "A",
+            "propose",
+            COMPOSE_GUIDE
+            + architecture.PLAN_GUIDE
+            + GUIDE
+            + f"""归纳室内场景。严格按照示例字段，按用户需要替换内容，示例不是额外要求。{json.dumps(PLAN, ensure_ascii=False)}
+size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0,0,0]。fixedDrop 只在用户明确指定下垂时为 true。灯仅支持黄铜环形吊灯，未要求可为 0，仍保留默认 ring 参数。如需 namedLamps 中的灯，ring 必须取对应参数，填写 lampCount。家具 tool 可选 shelf, desk, chair, box, cylinder 或命名资产编号。颜色取 {COLORS}。数量准确。其他简单物品可用 box 表达。矛盾或不能满足的硬要求写入 problem。""",
+            dict(
+                intent=text,
+                namedLamps=[
+                    dict(id=k, name=a["name"], ring=a["parameters"])
+                    for k, a in self.catalog.items()
+                    if a["tool"] == "hanging_ring"
+                ],
+                assets=[
+                    dict(id=k, name=a["name"], size=a["parameters"]["size"])
+                    for k, a in self.catalog.items()
+                    if "size" in a["parameters"]
+                ],
+            ),
+            plan_check,
+            recovery_title="A · 重新规划场景",
+        )
+        if p.get("kind") == "compose":
+            return composition.generate(self, text, p)
+        if "kind" in p:
+            return detailed.generate(self, text, p)
+        validate_plan(p, self.catalog)
+        ring_matches = [
+            (key, a)
+            for key, a in self.catalog.items()
+            if a["tool"] == "hanging_ring" and (a["name"] in text or key in text)
+        ]
+        if ring_matches:
+            require(len(ring_matches) == 1, "多个命名灯具同时匹配，请指定唯一编号")
+            key, ring = ring_matches[0]
+            require(
+                p["lampCount"] and p["ring"] == ring["parameters"], "命名灯具规格冲突"
+            )
+            p["lampAsset"] = key
+        from .review import review
+
+        def check(draft):
+            asset = draft.pop("lampAsset", None)
+            validate_plan(draft, self.catalog)
+            if asset:
+                require(
+                    asset == p.get("lampAsset") and draft["ring"] == p["ring"],
+                    "命名灯具规格冲突",
+                )
+                draft["lampAsset"] = asset
+            return draft
+
+        p, text = review(self, text, p, dict, check)
+        w, d, h = p["size"]
+        aw, ad, ah = p["aisle"]
+
+        def prepare(role):
+            if role == "B":
+                ans = run.ask(
+                    "B",
+                    "propose",
+                    '室内平地，返回 {"groundM":0,"extent":[宽,深]}，确认水平支撑。',
+                    dict(size=p["size"]),
+                )
+                require(ans == dict(groundM=0, extent=[w, d]), "地面基准与确认值不符")
+            else:
+                ans = run.ask(
+                    "C",
+                    "propose",
+                    '为房间选择协调的地板和墙面色，只返回 {"floor":"oak","wall":"linen"}，值取给定色表。',
+                    dict(intent=text, plan=p, colors=COLORS),
+                )
+                fields(ans, "floor wall")
+                require(all(k in COLORS for k in ans.values()), "风格颜色未登记")
+            return ans
+
+        ground, colors = parallel(prepare, "BC")
+        specs = templates(p)
+        if "lampAsset" in p:
+            named = self.catalog[p["lampAsset"]]
+            for spec in specs.values():
+                if spec["tool"] == "hanging_ring":
+                    spec["name"] = named["name"]
+                    spec["color"] = named["slots"][0]
+        example = {i: [round(x, 4) for x in s["pos"]] for i, s in specs.items()}
+        layout = run.ask(
+            "D",
+            "propose",
+            "返回 "
+            + json.dumps(dict(positions=example))
+            + " 格式。逐一核对并优化建议位置，值为 [x,y,绕Z旋转弧度]，灯为顶面挂点，其余是底面中心。西南原点、北墙 y=深，书架及桌椅正面朝南，椅子面向桌子。保留原本合理布局，检查边界，家具间留缝，通道上方满足净高可挂灯。",
+            dict(intent=text, plan=p, ground=ground, style=colors),
+        )
+        fields(layout, "positions")
+        pos = layout["positions"]
+        require(
+            pos.keys() == specs.keys() and all(vector(v) for v in pos.values()),
+            "布局编号或坐标无效",
+        )
+        layout_id = digest(canonical(layout))
+        run.log("layout", ref=layout_id, positions=pos)
+        root = empty_object("lab", p["name"], "room", None, [0, 0, 0])
+        ceiling = empty_object("ceiling", "顶面挂点", "ceiling", "lab", [0, 0, h])
+        ceiling["anchors"] = {}
+        objects = [
+            root,
+            ceiling,
+            empty_object("lights", "照明", "group", "lab", [0, 0, 0]),
+            empty_object("furniture", "陈设", "group", "lab", [0, 0, 0]),
+        ]
+        rel = []
+        for k, name, xyz, size, color in [
+            ("floor", "地面", [w / 2, d / 2, -0.12], [w, d, 0.12], colors["floor"]),
+            ("north", "北墙", [w / 2, d + 0.06, 0], [w, 0.12, h], colors["wall"]),
+            ("west", "西墙", [-0.06, d / 2, 0], [0.12, d, h], colors["wall"]),
+        ]:
+            o = empty_object(k, name, "floor" if k == "floor" else "wall", "lab", xyz)
+            a, _ = self.resolve("box", dict(size=size), [color])
+            attach(o, a, [color], {})
+            objects.append(o)
+        for i, s in specs.items():
+            if s["tool"] == "hanging_ring":
+                anchor = "hook_" + i[5:]
+                ceiling["anchors"][anchor] = [*pos[i][:2], 0]
+                rel.append(
+                    dict(
+                        id="mount_" + i,
+                        type="mounted_on",
+                        objectId=i,
+                        hostId="ceiling",
+                        anchor=anchor,
+                    )
+                )
+        constraints = []
+        if min(p["aisle"]) > 0:
+            constraints = [
+                dict(
+                    id="aisle",
+                    type="keep_clear",
+                    frame="lab",
+                    minM=[(w - aw) / 2, 0, 0],
+                    maxM=[(w + aw) / 2, ad, ah],
+                    required=True,
+                    requirementId="route",
+                )
+            ]
+        groups = {
+            k: [i for i, s in specs.items() if (s["tool"] == "hanging_ring") == lamp]
+            for k, lamp in [("照明", True), ("陈设", False)]
+        }
+        groups = {k: v for k, v in groups.items() if v}
+        recipes = {}
+
+        def build(task):
+            ids = sorted(task.scope)
+            children = {}
+            if task.depth == 0:
+                children = groups
+            if task.depth == 1 and task.goal == "照明" and len(ids) > 1:
+                children = {"单灯": ids[:1]}
+            with run.slots[task.depth]:
+                context = dict(
+                    groups=children,
+                    objects={k: specs[k] for k in ids if k in specs},
+                    layout={i: pos[i] for i in ids if i in pos},
+                    size=p["size"],
+                    constraints=constraints,
+                )
+                if children:
+                    action = run.ask(
+                        "E",
+                        "delegate",
+                        '给各独立分组委派设计。只返回 {"groups":["分组名"]}，列出给定 groups 的全部键，每个恰好一次。',
+                        context,
+                        task,
+                    )
+                    fields(action, "groups")
+                    require(
+                        sorted(action["groups"]) == sorted(children), "无效委派目标"
+                    )
+                else:
+                    action = run.ask(
+                        "E",
+                        "build",
+                        '按任务书确认所需构建规格。只返回 {"tools":{"对象编号":"tool值"}}，逐一列出 objects 中的所有对象，保持已确认工具。',
+                        context,
+                        task,
+                    )
+                    require(
+                        action
+                        == {"tools": {i: specs[i]["tool"] for i in ids if i in specs}},
+                        "构建动作越界或工具不符",
+                    )
+            jobs = [
+                run.delegate(task, name, children[name], layout_id)
+                for name in sorted(children)
+            ]
+            merged = []
+            for result in parallel(build, jobs):
+                merged.extend(result)
+            token = task.brief()
+            own = []
+            with run.slots[task.depth]:
+                for i in token["write_scope"]:
+                    run.check()
+                    if i not in specs:
+                        continue
+                    self.owners[i] = task
+                    s = specs[i]
+                    tool = s["tool"]
+                    lamp = tool == "hanging_ring"
+                    slots = [s["color"], *SLOTS.get(tool, [])]
+                    if lamp and "lampAsset" in p:
+                        item = self.catalog[p["lampAsset"]]
+                        a = self.lib.load_asset(item)
+                        self.assets[a.id] = a
+                        slots = item["slots"]
+                        kind = item["kind"]
+                        trial = None
+                        run.log("named", asset=a.id)
+                    elif tool in self.catalog:
+                        item = self.catalog[tool]
+                        a = self.lib.load_asset(item)
+                        self.assets[a.id] = a
+                        slots = item["slots"]
+                        trial = None
+                        kind = item["kind"]
+                    else:
+                        kind = "hanging_lamp" if lamp else tool
+                        a, trial = self.resolve(tool, s["p"], slots)
+                    o = empty_object(
+                        i, s["name"], kind, "lights" if lamp else "furniture", [0, 0, 0]
+                    )
+                    o["transform"] = trs([*pos[i][:2], h if lamp else 0], pos[i][2])
+                    if lamp and not trial:
+                        for r in recipes.values():
+                            if r["resultAssetRef"] == a.id:
+                                trial = r["verificationRef"]
+                    attach(o, a, slots, recipes, trial)
+                    own.append(o)
+            actual = {o["id"]: o["assetRef"] for o in own}
+            if task.depth == 0:
+                actual.update({o["id"]: o["assetRef"] for o in objects})
+            run.deliver(task, token, actual, uid())
+            require(
+                {o["id"] for o in merged + own} == task.scope.intersection(specs),
+                "子树未完整交付",
+            )
+            return merged + own
+
+        task = run.delegate(
+            None, p["name"], set(specs) | {o["id"] for o in objects}, layout_id
+        )
+        generated = build(task)
+        objects.extend(generated)
+        counts = Counter(o["kind"] for o in generated)
+        require(counts["hanging_lamp"] == p["lampCount"], "灯具数量不符")
+        data = dict(
+            rootId="lab",
+            settings=dict(
+                sizeM=p["size"],
+                counts=dict(counts),
+                aisleM=p["aisle"],
+                layoutRef=layout_id,
+                requirements=sorted(counts),
+                exclusions=[],
+                shell="开放南面和东面",
+            ),
+            objects=objects,
+            relations=rel,
+            constraints=constraints,
+            styles=[dict(id="interior", parentId=None, colors=colors)],
+            recipes=list(recipes.values()),
+            materials=[
+                material(k)
+                for k in sorted({k for o in objects for k in o["materialSlots"]})
+            ],
+        )
+        return Scene(data, self.assets), p["fixedDrop"]
+
+    def edit(self, text, target):
+        old = self.source or self.project.formal()[1]
+        data = deepcopy(old.data)
+        require(target in table(data["objects"]), "未找到目标对象")
+        o = table(data["objects"])[target]
+        if o["kind"] == "group" and not self.component:
+            return object_edit.group(self, text, data, o)
+        require(o["assetRef"] and o["kind"] not in ("wall", "floor"), "请选择独立对象")
+        a = self.assets[o["assetRef"]]
+        if o["geometry"].get("architecture"):
+            from . import component_edit
+
+            path = component_edit.selected_path(
+                o["geometry"]["architecture"], text, getattr(self, "component", None)
+            )
+            if path:
+                return component_edit.edit(self, text, data, o, path)
+            return architecture.edit(self, text, data, o)
+        if self.component:
+            return object_edit.finish_part(self, text, data, o, a, self.component)
+        lamp = o["kind"] == "hanging_lamp"
+        rich = a.tool.startswith(("showcase.", "compose."))
+        if (
+            rich
+            and static_building.wants_interior(text)
+            and static_building.building(o, data["settings"].get("generator"), text)
+        ):
+            return object_edit.upgrade(self, text, data, o, a)
+        if rich:
+            return object_edit.edit(self, text, data, o, a)
+        choices = COLORS
+        base = dict(
+            tool=a.tool,
+            parameters=a.parameters,
+            color=o["materialSlots"][0],
+            position=o["transform"]["translationM"],
+            fixedDrop=True,
+            problem="",
+        )
+        plan = self.run.ask(
+            "A",
+            "propose",
+            "只修改所选对象。按 current 的完整字段给出改后值，保留未指定属性。灯挂点不可移动，环半径指中心线。fixedDrop 表示下垂不可调整。不能满足或越权的请求填入 problem。",
+            dict(intent=text, target=target, current=base, colors=choices),
+        )
+        fields(plan, "tool parameters color position fixedDrop problem")
+        require(
+            plan["problem"] == ""
+            and plan["tool"] == a.tool
+            and plan["color"] in choices
+            and vector(plan["position"])
+            and type(plan["fixedDrop"]) is bool,
+            "修改范围或参数无效 " + str(plan["problem"]),
+        )
+        require(not lamp or plan["position"] == base["position"], "挂点只读")
+        require(lamp or plan["position"][2] == base["position"][2], "不允许脱离支撑面")
+        check_input(a.tool, plan["parameters"])
+        require(
+            any(plan[k] != base[k] for k in ("position", "color", "parameters")),
+            "无实际变化",
+        )
+        require(
+            self.confirm(dict(target=target, before=base, after=plan)), "修改已取消"
+        )
+        task = self.run.delegate(
+            None, "修改 " + target, [target], data["settings"]["layoutRef"]
+        )
+        self.owners[target] = task
+        ans = self.run.ask(
+            "E",
+            "build",
+            '仅返回 {"object_id":"所选编号","tool":"原工具","parameters":{...}}，逐项复制已确认的 after 参数。',
+            dict(
+                target=target, after=plan, original=base, read_only=data["constraints"]
+            ),
+            task,
+        )
+        require(
+            ans == dict(object_id=target, tool=a.tool, parameters=plan["parameters"]),
+            "目标或参数越界",
+        )
+        slots = [plan["color"], *o["materialSlots"][1:]]
+        o["transform"]["translationM"] = plan["position"]
+        if plan["parameters"] != a.parameters or slots != o["materialSlots"]:
+            new, trial = self.resolve(a.tool, plan["parameters"], slots)
+            if lamp and trial is None:
+                trial = next(
+                    (
+                        r["verificationRef"]
+                        for r in data["recipes"]
+                        if r["resultAssetRef"] == new.id
+                    ),
+                    None,
+                )
+            recipes = table(data["recipes"])
+            attach(o, new, slots, recipes, trial)
+            data["recipes"] = list(recipes.values())
+        if plan["color"] not in table(data["materials"]):
+            data["materials"].append(material(plan["color"]))
+        self.run.deliver(task, task.brief(), {target: o["assetRef"]}, uid())
+        return Scene(data, self.assets), plan["fixedDrop"]
+
+    def repair(self, value, error, target, hard):
+        run = self.run
+        detail = error.detail
+        run.log("failure", diagnostic=detail)
+        ids = detail["objects"]
+        k = target or next((i for i in ids if i in self.owners), None)
+        if not k or k not in ids or k not in self.owners:
+            raise error
+        data = value.data
+        o = table(data["objects"])[k]
+        lamp = o["kind"] == "hanging_lamp"
+        if lamp and (hard or detail["code"] != "CLEARANCE_CONFLICT"):
+            raise error
+        task = self.owners[k]
+        run.once("场景修正")
+        with run.lock:
+            run.check()
+            task.state = "active"
+            task.version += 1
+        require(k in task.scope - task.delegated, "修正目标无写权")
+        a = value.assets[o["assetRef"]]
+        context = dict(
+            target=k,
+            failure=detail,
+            current=a.parameters,
+            positions={
+                obj["id"]: obj["transform"]["translationM"] for obj in data["objects"]
+            },
+            constraints=data["constraints"],
+            room=data["settings"]["sizeM"],
+        )
+        if lamp:
+            ans = run.ask(
+                "E",
+                "build",
+                '仅返回 {"drop_m":新下垂米数}，缩短至符合净高，优先 1.8 米。',
+                context,
+                task,
+            )
+            fields(ans, "drop_m")
+            require(
+                number(ans["drop_m"], 0.25, 10)
+                and ans["drop_m"] < a.parameters["drop_m"],
+                "修正无效",
+            )
+            new, trial = self.resolve(
+                a.tool, {**a.parameters, **ans}, o["materialSlots"]
+            )
+            recipes = table(data["recipes"])
+            attach(o, new, o["materialSlots"], recipes, trial)
+            data["recipes"] = list(recipes.values())
+        else:
+            ans = run.ask(
+                "E",
+                "propose",
+                '只允许移动目标底面中心，保持地面 z=0。返回 {"position":[x,y,0]}。',
+                context,
+                task,
+            )
+            fields(ans, "position")
+            require(
+                vector(ans["position"])
+                and ans["position"][2] == 0
+                and ans["position"] != o["transform"]["translationM"],
+                "修正无效",
+            )
+            o["transform"]["translationM"] = ans["position"]
+        run.deliver(
+            task,
+            task.brief(),
+            {
+                obj["id"]: dict(asset=obj["assetRef"], transform=obj["transform"])
+                for obj in data["objects"]
+                if obj["id"] in task.scope - task.delegated
+            },
+            uid(),
+        )
+        run.log("revise", task=task.id, changed=k, parameters=ans)
+        return value

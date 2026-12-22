@@ -1,0 +1,430 @@
+"""Single instance edits. Protected public interfaces remain fixed."""
+
+from math import atan2, radians
+
+from .common import fields, number, require, uid, vector
+from .composition import flow as composition
+from .parametric.kit import COLORS, surface
+from .scene import Scene, table, trs
+
+GUIDE = """只改指定实例。返回 current 完整字段，保留 tool、parameters、fixedDrop 和未指定属性。color为主材质，secondary为其他材质完整有序列表。position是局部绝对坐标，z不变。turnDeg为绕Z轴的相对角度（逆时针为正），resize是等比倍数0.25到4。仅canMove时可移动旋转缩放。仅当canRemodel为真且用户要求重新设计构造细节时置remodel=true，由E单独重建，其他属性不动。不能满足时写明problem。"""
+
+
+def edit(flow, text, data, o, a):
+    run = flow.run
+    target = o["id"]
+    movable = o["kind"] not in ("ceiling", "river", "hillside", "road", "bridge")
+    from . import group_edit
+
+    source = data["settings"].get("parametric", {})
+    form = (
+        group_edit.source(source, o, a)
+        if o["kind"] in ("item_tower", "item_landmark")
+        else None
+    )
+    exterior_guide = (
+        """
+选中了一栋具有翼楼配方的建筑。当修改建筑外观时仅返回 {"exterior":["shape"]}，只列用户要求改变的属性。shape 仅屋顶造型，roof 仅屋顶材质，main 墙色，trim 饰线颜色，window 窗色，detail 立面构造，bays 开间数，heightFactor 普通楼房高度倍数。未要求的字段严禁加入。若只要求整体变换则沿用 current 格式。
+"""
+        if form
+        else ""
+    )
+    key = o["kind"].removeprefix("item_")
+    ops = o["geometry"].get("program", source.get("programs", {}).get(key))
+    tr = o["transform"]
+    base = dict(
+        tool=a.tool,
+        parameters=a.parameters,
+        color=o["materialSlots"][0],
+        secondary=o["materialSlots"][1:],
+        position=tr["translationM"],
+        turnDeg=0,
+        resize=1,
+        remodel=False,
+        fixedDrop=True,
+        problem="",
+    )
+
+    def check(p):
+        if form and set(p) == {"exterior"}:
+            return group_edit.scope(
+                dict(kinds={o["kind"]: p["exterior"]}, problem=""), {o["kind"]: [o]}
+            )
+        if set(p) == {"current"}:
+            p = p["current"]
+        require(isinstance(p, dict), "修改需要对象参数")
+        p = {**base, **p}
+        fields(p, " ".join(base))
+        require(p["problem"] == "", "无法修改 " + str(p["problem"])[:240])
+        require(
+            p["parameters"] == a.parameters
+            and p["tool"] == a.tool
+            and p["fixedDrop"] is True
+            and number(p["turnDeg"], -360, 360)
+            and number(p["resize"], 0.25, 4)
+            and vector(p["position"])
+            and p["position"][2] == base["position"][2]
+            and isinstance(p["secondary"], list)
+            and len(p["secondary"]) == len(base["secondary"])
+            and all(
+                isinstance(c, str) and c in COLORS
+                for c in [p["color"], *p["secondary"]]
+            )
+            and (
+                movable
+                or all(p[k] == base[k] for k in ("position", "turnDeg", "resize"))
+            )
+            and type(p["remodel"]) is bool
+            and (
+                not p["remodel"]
+                or isinstance(ops, list)
+                and all(p[k] == base[k] for k in p if k != "remodel")
+            ),
+            "参数越界，公共路线只允许换材质，重建构造须单独执行",
+        )
+        require(p != base, "无实际变化")
+        return p
+
+    plan = composition.propose(
+        run,
+        "A",
+        "propose",
+        GUIDE + exterior_guide,
+        dict(
+            intent=text,
+            target=target,
+            current=base,
+            exteriorForm=form,
+            colors=list(COLORS),
+            name=o["name"],
+            canMove=movable,
+            canRemodel=isinstance(ops, list),
+            transform=tr,
+            sizeM=data["settings"]["sizeM"],
+        ),
+        check,
+    )
+    if "kinds" in plan:
+        return group_edit.edit(flow, text, data, o, {o["kind"]: [o]}, plan["kinds"])
+    dirty = [k for k in base if plan[k] != base[k]]
+    require(
+        flow.confirm(
+            dict(
+                target=target,
+                name=o["name"],
+                before={k: base[k] for k in dirty},
+                after={k: plan[k] for k in dirty},
+                scope="仅修改当前实例，保留同源实例",
+            )
+        ),
+        "修改已取消",
+    )
+    task = run.delegate(
+        None, "局部调整 " + target, [target], data["settings"]["layoutRef"]
+    )
+    if plan["remodel"]:
+        spec = next(it for it in source["plan"]["items"] if it["id"] == key)
+        specs = {key: dict(spec, count=1)}
+        program, shapes = composition.propose(
+            run,
+            "E",
+            "build",
+            composition.BUILD
+            + " 只修改这个实例，保留关键特征和外廓，按 intent 修改原程序。",
+            dict(
+                intent=text, specs=specs, previousProgram=ops, required=spec["features"]
+            ),
+            lambda r: composition.compile_group(r, specs, run.check),
+            task,
+        )
+        new, slots = shapes[key]
+        require(new.id != a.id, "重建未产生实际变化")
+        flow.assets[new.id] = new
+        o.update(assetRef=new.id, geometry=dict(type="instance", program=program[key]))
+    else:
+        answer = run.ask(
+            "E",
+            "build",
+            '复核单对象范围，只返回 {"object_id":"所选编号","tool":"原工具","parameters":{...}}，逐项复制 after.parameters。',
+            dict(
+                target=target, after=plan, original=base, read_only=data["constraints"]
+            ),
+            task,
+        )
+        require(
+            answer == dict(object_id=target, tool=a.tool, parameters=a.parameters),
+            "目标或参数越界",
+        )
+        slots = [plan["color"], *plan["secondary"]]
+        tr["translationM"] = plan["position"]
+        if plan["turnDeg"]:
+            yaw = 2 * atan2(*tr["rotationXyzw"][2:]) + radians(plan["turnDeg"])
+            tr["rotationXyzw"] = trs(plan["position"], yaw)["rotationXyzw"]
+        tr["scale"] = [v * plan["resize"] for v in tr["scale"]]
+    o["materialSlots"] = slots
+    known = table(data["materials"])
+    data["materials"].extend(surface(c) for c in sorted(set(slots) - known.keys()))
+    run.deliver(task, task.brief(), {target: o["assetRef"]}, uid())
+    return Scene(data, flow.assets), True
+
+
+def group(flow, text, data, obj):
+    """Separate parent poses from scoped instance edits."""
+    import numpy as np
+
+    from . import group_edit
+    from .scene import matrix
+
+    run = flow.run
+    target = obj["id"]
+    children = [o for o in data["objects"] if o["parentId"] == target]
+    require(
+        target.startswith("group_")
+        and obj["parentId"] == data["rootId"]
+        and children
+        and all(c["kind"].startswith("item_") and c["assetRef"] for c in children),
+        "只能移动独立原型组",
+    )
+    tr = obj["transform"]
+    groups = group_edit.families(children)
+    centre = np.mean([c["transform"]["translationM"] for c in children], axis=0)
+    centre[2] = 0
+
+    def check(r):
+        if "kinds" in r:
+            return group_edit.scope(r, groups)
+        fields(r, "moveM turnDeg problem")
+        require(
+            r["problem"] == ""
+            and vector(r["moveM"], 2)
+            and number(r["turnDeg"], -360, 360)
+            and (any(r["moveM"]) or r["turnDeg"] % 360),
+            "请指定这组实例的平面位移或转角",
+        )
+        return r
+
+    plan = composition.propose(
+        run,
+        "A",
+        "propose",
+        group_edit.SCOPE,
+        dict(
+            intent=text,
+            target=target,
+            name=obj["name"],
+            count=len(children),
+            families={
+                k: dict(count=len(rows), example=rows[0]["name"])
+                for k, rows in groups.items()
+            },
+            transform=tr,
+        ),
+        check,
+    )
+    if "kinds" in plan:
+        return group_edit.edit(flow, text, data, obj, groups, plan["kinds"])
+    task = run.delegate(
+        None, "原型组变换 " + target, [target], data["settings"]["layoutRef"]
+    )
+    approval = run.ask(
+        "E",
+        "propose",
+        '审核本组移动范围，返回 {"approved":true}。不得改变组外实例。',
+        dict(intent=text, after=plan, descendants=[c["id"] for c in children]),
+        task,
+    )
+    require(approval == {"approved": True}, "负责该组的 E 未通过变换")
+    require(
+        flow.confirm(
+            dict(
+                target=target,
+                after=plan,
+                scope=f"组内 {len(children)} 个实例随组变换，保持局部坐标",
+            )
+        ),
+        "修改已取消",
+    )
+    yaw = 2 * atan2(*tr["rotationXyzw"][2:]) + radians(plan["turnDeg"])
+    after = trs([0, 0, 0], yaw)
+    after["translationM"] = (
+        matrix(tr)[:3, :] @ np.r_[centre, 1]
+        - matrix(after)[:3, :3] @ centre
+        + [*plan["moveM"], 0]
+    ).tolist()
+    obj["transform"] = after
+    run.deliver(task, task.brief(), {target: after}, uid())
+    flow.component_evidence = dict(
+        group=target, descendants=len(children), transform=after
+    )
+    return Scene(data, flow.assets), True
+
+
+def finish_part(flow, text, data, obj, asset, path):
+    from .components import mesh_tree, within
+
+    tree = mesh_tree(asset.mesh)
+    nodes = table(tree["nodes"])
+    require(path in nodes, "所选部件已变化")
+    spans = [str(start) for k, (start, _) in tree["spans"].items() if within(k, path)]
+    target = obj["id"]
+    task = flow.run.delegate(
+        None, "部件饰面 " + nodes[path]["name"], [target], data["settings"]["layoutRef"]
+    )
+    colors = obj["geometry"].setdefault("partColors", {})
+    current = {
+        str(p["first"]): colors.get(str(p["first"]), obj["materialSlots"][p["slot"]])
+        for p in asset.mesh["parts"]
+        if str(p["first"]) in spans
+    }
+
+    def check(r):
+        fields(r, "color problem")
+        require(
+            r["problem"] == "" and isinstance(r["color"], str) and r["color"] in COLORS,
+            "此类网格部件支持独立修改材质",
+        )
+        require(any(k != r["color"] for k in current.values()), "材质没有变化")
+        return r["color"]
+
+    color = composition.propose(
+        flow.run,
+        "E",
+        "build",
+        '仅修改所选部件的材质，返回 {"color":"brass","problem":""}，从 colors 选择。不能满足时填写 problem。',
+        dict(
+            intent=text,
+            part=nodes[path],
+            before=sorted(set(current.values())),
+            colors=list(COLORS),
+        ),
+        check,
+        task,
+    )
+    require(
+        flow.confirm(
+            dict(
+                target=target,
+                scope=nodes[path]["name"],
+                before=sorted(set(current.values())),
+                after=color,
+            )
+        ),
+        "修改已取消",
+    )
+    colors.update(dict.fromkeys(spans, color))
+    if color not in table(data["materials"]):
+        data["materials"].append(surface(color))
+    flow.component_evidence = dict(
+        path=path, material=color, spans=len(spans), geometryUnchanged=True
+    )
+    flow.run.deliver(task, task.brief(), {target: asset.id}, uid())
+    return Scene(data, flow.assets), True
+
+
+def upgrade(flow, text, data, obj, asset):
+    """Convert one static building envelope only after explicit scope confirmation."""
+    from . import architecture, inherited, static_building
+
+    size, metric, before = static_building.envelope(data, obj, asset)
+    meta, layers = inherited.carve(data, obj, asset, metric)
+    plan = data["settings"].get("parametric", {}).get("plan", {})
+    meta["style"] = str(plan.get("style", ""))[:400]
+    require(
+        not any(v["parentId"] == obj["id"] for v in data["objects"]),
+        "请选中没有下挂实例的独立建筑",
+    )
+    require(
+        min(size[:2]) >= 4 and size[2] >= 3.08,
+        "原外廓不足以容纳内部，至少需要 4 × 4 × 3.08 米",
+    )
+    run = flow.run
+    target = obj["id"]
+    require(flow.builder is not None, "请先检测 Blender，以便重建设计")
+
+    def check(r):
+        fields(r, "brief")
+        require(
+            isinstance(r["brief"], str) and 1 <= len(r["brief"]) <= 800,
+            "请给出内部与外观的设计说明",
+        )
+        return r["brief"]
+
+    brief = composition.propose(
+        run,
+        "A",
+        "propose",
+        '已测量选中的静态建筑，屋顶、翼楼、立面、原材质锁定，在主楼内设计与当地建筑风格和用途一致的室内。按 sizeM 的实际米制空间设计，1至16层，平顶预留0.28米，每层至少2.8米，不要超过可用层高。仅返回 {"brief":"用途、层数和继承当地特色的室内设计说明"}。必须保留原位置、朝向和外廓尺寸。简述用途、建议层数与风格，逐层布局交给 E。只可承诺真实门窗、楼板、直梯、分室及家具，不承诺电梯、管井、旧网格或穹顶。',
+        dict(
+            intent=text,
+            selected=obj["name"],
+            sizeM=meta["coreM"],
+            exterior=meta,
+            materials=obj["materialSlots"],
+        ),
+        check,
+    )
+    require(
+        flow.confirm(
+            dict(
+                target=target,
+                before="静态外观网格",
+                after=brief,
+                scope=f"保留这一实例的外观，在主楼内 {meta['coreM']} 米的空间建造可编辑楼层。按楼层查看，室内门窗不贯通原外墙。",
+                sizeM=size,
+            )
+        ),
+        "修改已取消",
+    )
+    task = run.delegate(
+        None, "静态建筑转为分层建筑", [target], data["settings"]["layoutRef"]
+    )
+    item = dict(
+        id=target,
+        name=obj["name"],
+        count=1,
+        size=meta["coreM"],
+        detail=brief + "。室内配色参考原材料 " + ", ".join(meta["materials"]),
+        requireInterior=True,
+    )
+    recipe, (new, slots) = architecture.design(
+        flow,
+        text + "。" + brief + "。场景风格：" + meta["style"],
+        item,
+        task,
+        composition.propose,
+        owner=target,
+    )
+    require(recipe["plan"]["rooms"], "内部设计未交付")
+    new, slots = inherited.join(new, slots, recipe, meta, layers)
+    obj["transform"] = metric
+    obj.update(
+        assetRef=new.id,
+        materialSlots=slots,
+        geometry=dict(type="instance", architecture=recipe),
+    )
+    known = table(data["materials"])
+    data["materials"].extend(surface(c) for c in slots if c not in known)
+    _, _, after = static_building.envelope(data, obj, new)
+    error = static_building.verify(before, after)
+    flow.assets[new.id] = new
+    run.deliver(task, task.brief(), {target: new.id}, uid())
+    flow.component_evidence = dict(
+        upgrade=target,
+        retained=meta,
+        maxCornerErrorM=error,
+        bottomCenterM=before[::2].mean(axis=0).tolist(),
+        purpose=recipe.get("purpose"),
+        rooms={
+            k: [r["name"] for r in rooms] for k, rooms in recipe["subdivision"].items()
+        },
+        measured={
+            k: v
+            for k, v in recipe["evidence"].items()
+            if k not in ("rooms", "layers", "counts")
+        },
+        scope="按已确认方案从外观网格转换为可编辑建筑，保留占地包围盒。",
+        sizeM=size,
+        counts=recipe["evidence"]["counts"],
+    )
+    run.log("static_rebuild", target=target, sizeM=size, maxCornerErrorM=error)
+    return Scene(data, flow.assets), True

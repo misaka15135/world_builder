@@ -1,0 +1,1698 @@
+"""Architecture-1. Metric facade, void and storey construction with immutable envelopes."""
+
+import re
+from collections import Counter
+from math import ceil
+
+import numpy as np
+
+from . import components, interiors, subdesign
+from .common import Invalid, canonical, digest, fields, require, vector
+from .geometry import validate_mesh
+from .parametric.kit import COLORS, Mesh
+from .scene import candidate_pairs, solids
+
+VERSION = "Architecture-1"
+SHELL_BUDGET = 4800
+INTERIOR_BUDGET = 4800
+
+
+class CellBudgetExceeded(Invalid):
+    """The current recipe cannot fit in the bounded Blender job."""
+
+    def __init__(self, limit, layer, tool):
+        self.layer = layer
+        super().__init__(f"单栋实体超过 {limit}，在 {layer} 生成 {tool} 时达到上限")
+
+
+EXAMPLE = "用 Blender 精细建模一座中世纪城堡建筑群，固定场地 76×66×24 米，石板广场。只做外观，所有建筑都要有真实门窗洞口、石质线脚。北部正中一座 20×16×16 米的四层主堡，石灰岩和城垛，南向主入口。东西两侧共四座 8×8×14 米的三层方形哨塔，城垛顶。南侧两座 14×10×10 米的两层红色坡屋顶兵营。保留南侧中央宽 6 米深 36 米净高 4 米的通道。"
+INTERIOR = "只为选中的主堡生成四层内部，保持外立面、门窗和屋顶不变。加上木楼板、东侧贯通各层的楼梯、栏杆。一层宴会厅，二层图书室，三层议事厅，四层卧室。其他建筑不变。"
+ADJUST = "只把选中主堡的第三层改为图书室，其他楼层、楼梯、外观和其他建筑不变。"
+PLAN_GUIDE = """全场地面、石板广场、道路铺装由 B 提供，严禁为整场铺地创建独立原型。若用户要求建筑、城堡、楼房、塔楼、门窗开洞或多层内部，使用 compose。每类需要精细建筑建模的原型只能填 features={"building":1}，门窗、屋顶、层数和内外细节写入detail。按单栋外包尺寸建造矩形建筑，外廓按可分配空间确定，不限制单栋最大边长，精细室内建议宽深至少6米，1至16层，每层至少2.8米，坡顶另需预留屋顶空间。整体按用户指定尺度。建筑可与普通原型同场。"""
+GUIDE = (
+    """你是建筑师 E，选择 Blender 工具和参数。只给出 {"levels":3,"bays":5,"sides":3,"door":true,"windows":true,"trim":"classic","roof":"battlement","wall":"limestone","accent":"stone","roofColor":"tile","floor":"oak","stairs":"east","rooms":[]}。levels 为1至16的整层数，按高度安排层数。高塔优先采用多层立面，非重点建筑不必生成内部，仅外观预算4800个实体，有内部时共享9600个实体，优先保留层数和功能。bays 为正背面每层开间数(1,3,5,7,9)，正中底层门占一个开间。sides 为每侧1至8开间。每开间至少1.45米，最大化细节。door、windows 分别选择真实入口及窗洞。trim 线脚 none/simple/classic，roof 选 flat/hip 坡顶/battlement 城垛。wall、accent、roofColor、floor 是材质。stairs 是楼梯位置 east/west。只做外观时 rooms=[]，有内部时 rooms 按楼层从低到高列出用途，每层一个英文值，hall 大厅、banquet 宴会、library 图书室、council 议事、bedroom 卧室、empty 空房。内部自动组合楼板、楼梯、栏杆与对应陈设。所有字段都要提供。材质仅可选 """
+    + ", ".join(COLORS)
+)
+KEYS = (
+    "levels bays sides door windows trim roof wall accent roofColor floor stairs rooms"
+)
+INSIDE = {"stairs", "rooms", "floor"}
+ROOMS = ("hall", "banquet", "library", "council", "bedroom", "empty")
+
+
+def roof_caps(size):
+    w, d, h = size
+    return {"flat": 0.28, "battlement": 1.12, "hip": min(h * 0.24, min(w, d) * 0.31)}
+
+
+def capacity(size):
+    """Discrete limits for one envelope, using the same metric tests as validate."""
+    w, d, h = size
+    return dict(
+        maxLevels={
+            roof: max((n for n in range(1, 17) if (h - cap) / n >= 2.8), default=0)
+            for roof, cap in roof_caps(size).items()
+        },
+        bays=[n for n in range(1, 10, 2) if (w - 0.52) / n >= 1.45],
+        sides=[n for n in range(1, 9) if (d - 1.16) / n >= 1.45],
+    )
+
+
+def validate(p, size):
+    fields(p, KEYS)
+    require(
+        vector(size, 3, 0.001, 1_000_000),
+        "建筑外廓超出 WIR 坐标范围",
+    )
+    for name, limit in (("levels", 16), ("bays", 9), ("sides", 8)):
+        require(
+            type(p[name]) is int and 1 <= p[name] <= limit, "建筑整数参数无效 " + name
+        )
+    require(p["bays"] % 2 == 1, "正面开间须为奇数")
+    require(
+        all(type(p[k]) is bool for k in ("door", "windows")), "门窗开关必须为布尔值"
+    )
+    require(
+        p["trim"] in ("none", "simple", "classic")
+        and p["roof"] in ("flat", "hip", "battlement")
+        and p["stairs"] in ("east", "west"),
+        "线脚、屋顶或梯位无效",
+    )
+    require(
+        all(
+            isinstance(p[k], str) and p[k] in COLORS
+            for k in ("wall", "accent", "roofColor", "floor")
+        ),
+        "建筑材质未登记",
+    )
+    rooms = p["rooms"]
+    require(
+        isinstance(rooms, list)
+        and (
+            not rooms
+            or (
+                len(rooms) == p["levels"]
+                and all(r in ROOMS for r in rooms)
+                and p["door"]
+            )
+        ),
+        "内部须有入口及逐层用途",
+    )
+    w, d, h = size
+    if rooms:
+        require(w >= 4 and d >= 4, "带楼梯的内部需要足够的楼板与梯井空间")
+    bounds = capacity(size)
+    roof = p["roof"]
+    pitch = (h - roof_caps(size)[roof]) / p["levels"]
+    require(
+        pitch >= 2.8,
+        f"层高不足2.8米，当前每层{pitch:.3f}米。各屋顶最多层数 {bounds['maxLevels']}，0 表示不可用。保留明确层数并优先调整屋顶。",
+    )
+    require(
+        p["bays"] in bounds["bays"] and p["sides"] in bounds["sides"],
+        f"开间过密，可选 bays={bounds['bays']}，sides={bounds['sides']}",
+    )
+    return pitch
+
+
+class Construction:
+    def __init__(
+        self,
+        p,
+        size,
+        clearance=0,
+        fittings=None,
+        subdivision=None,
+        facade="plain",
+        overrides=None,
+        elevation="plain",
+        repeat_limits=None,
+    ):
+        self.pitch = validate(p, size)
+        self.repeat_limits = {} if repeat_limits is None else repeat_limits
+        require(
+            isinstance(self.repeat_limits, dict)
+            and all(
+                k in {f"level{i}" for i in range(1, len(p["rooms"]) + 1)}
+                and type(v) is int
+                and 1 <= v <= 16
+                for k, v in self.repeat_limits.items()
+            ),
+            "楼层陈设上限无效",
+        )
+        self.cell_limit = SHELL_BUDGET + (INTERIOR_BUDGET if p["rooms"] else 0)
+        self.elevation = elevation
+        self.subdivision = subdivision or {}
+        self.overrides = overrides or {}
+        self.index = components.Index()
+        self.motif = facade
+        self.fittings = fittings or [[] for _ in p["rooms"]]
+        self.clearance = clearance
+        self.p = p
+        self.size = size
+        self.cells = []
+        self.room_parts = {}
+        self.rays = []
+        self.layer = "shell"
+        self.w, self.d = (size[0] - 0.52) / 2, (size[1] - 0.52) / 2
+        self.x, self.y = self.w - 0.32, self.d - 0.32
+        self.counts = Counter()
+        self.tools = set()
+
+    def box(self, tool, color, x, y, z, a, b, c, bevel=0.012, taper=1):
+        if len(self.cells) >= self.cell_limit:
+            raise CellBudgetExceeded(self.cell_limit, self.layer, tool)
+        require(min(a, b, c) > 0.001, "构件过薄 " + tool)
+        self.cells.append(
+            [
+                self.layer,
+                tool,
+                color,
+                *[
+                    round(v, 6)
+                    for v in (x, y, z, a, b, c, min(bevel, min(a, b, c) / 6), taper)
+                ],
+            ]
+        )
+        self.index.cell(self.layer, tool)
+        self.tools.add(tool)
+
+    def facade(self, side):
+        p = self.p
+        mat, rim = p["wall"], p["accent"]
+        length, span, n = (
+            (self.y, self.w, p["sides"]) if side % 2 else (self.w, self.d, p["bays"])
+        )
+        pitch = self.pitch
+        step = 2 * length / n
+
+        def point(u, v, z):
+            return [(u, -v, z), (v, u, z), (-u, v, z), (-v, -u, z)][side]
+
+        def panel(tool, col, u, v, z, width, depth, height, edge=0.012):
+            self.box(
+                tool,
+                col,
+                *point(u, span + v, z),
+                *((depth, width) if side % 2 else (width, depth)),
+                height,
+                edge,
+            )
+
+        face = "structure/facade/" + ("south", "east", "north", "west")[side]
+        self.index.front = face
+        for j in range(p["levels"]):
+            z = j * pitch
+            for i in range(n):
+                u = -length + (i + 0.5) * step
+                door = p["door"] and i == n // 2 and j == 0 and side == 0
+                kind = "door" if door else "window" if p["windows"] else "bay"
+                front = face + f"/level{j + 1}"
+                self.index.group(front, f"{j + 1}F", face, "facadeLevel")
+                self.index.front = self.index.numbered(front, kind)
+                if kind == "window":
+                    self.index.links[self.index.front] = (
+                        self.index.front,
+                        f"level{j + 1}",
+                        side,
+                        u,
+                    )
+                # The clear band between bays stays outside apertures and cornices.
+                aperture = self.index.front
+                if (
+                    self.elevation != "plain"
+                    and i > 0
+                    and step >= 2.95
+                    and not (
+                        side == 0
+                        and j == p["levels"] - 1
+                        and self.motif != "plain"
+                        and i in (n // 2, n // 2 + 1)
+                    )
+                    and not (
+                        door or (side == 0 and j == 0 and p["door"] and i == n // 2 + 1)
+                    )
+                ):
+                    self.index.front = self.index.group(
+                        front + "/articulation", "立面装饰"
+                    )
+                    left = u - step / 2
+                    if self.elevation == "pilasters":
+                        panel(
+                            "pilaster",
+                            rim,
+                            left,
+                            0.063,
+                            z + pitch / 2,
+                            0.255,
+                            0.126,
+                            pitch - 0.94,
+                        )
+                        for t in (-1, 1):
+                            panel(
+                                "capital",
+                                rim,
+                                left,
+                                0.095,
+                                z + pitch / 2 + t * (pitch / 2 - 0.39),
+                                0.38,
+                                0.19,
+                                0.16,
+                            )
+                    elif self.elevation == "fins":
+                        for t in (-1, 1):
+                            panel(
+                                "fin",
+                                "steel",
+                                left + t * 0.10,
+                                0.119,
+                                z + pitch / 2,
+                                0.055,
+                                0.238,
+                                pitch - 0.48,
+                            )
+                    elif self.elevation == "illuminated":
+                        panel(
+                            "channel",
+                            rim,
+                            left,
+                            0.064,
+                            z + pitch / 2,
+                            0.21,
+                            0.128,
+                            pitch - 0.46,
+                        )
+                        panel(
+                            "strip_light",
+                            "opal",
+                            left,
+                            0.146,
+                            z + pitch / 2,
+                            0.066,
+                            0.036,
+                            pitch - 0.54,
+                        )
+                    self.index.front = aperture
+                if not door and not p["windows"]:
+                    panel("wall", mat, u, -0.16, z + pitch / 2, step, 0.32, pitch)
+                    continue
+                width = min(step * 0.62, 2.8 if door else 1.4)
+                low = 0 if door else min(1.12, 0.32 * pitch)
+                high = min(pitch - 0.38, 3.5 if door else low + 2.65)
+                mid = z + (low + high) / 2
+                tool = "door" if door else "window"
+                self.counts[tool] += 1
+                self.tools.add(tool)
+                # Entire wall thickness is omitted at the aperture.
+                for s in (-1, 1):
+                    panel(
+                        "jamb",
+                        mat,
+                        u + s * (step + width) / 4,
+                        -0.16,
+                        z + pitch / 2,
+                        (step - width) / 2,
+                        0.32,
+                        pitch,
+                    )
+                if low:
+                    panel("wall", mat, u, -0.16, z + low / 2, width, 0.32, low)
+                panel(
+                    "wall",
+                    mat,
+                    u,
+                    -0.16,
+                    z + (high + pitch) / 2,
+                    width,
+                    0.32,
+                    pitch - high,
+                )
+                for fraction in (-0.23, 0.23):
+                    self.rays.append(
+                        [
+                            tool,
+                            point(
+                                u + fraction * width,
+                                span + 0.3,
+                                z + low + 0.32 * (high - low),
+                            ),
+                            point(
+                                u + fraction * width,
+                                span - 0.34,
+                                z + low + 0.32 * (high - low),
+                            ),
+                        ]
+                    )
+                if not door:
+                    panel(
+                        "mullion",
+                        "bronze",
+                        u,
+                        -0.11,
+                        mid,
+                        0.055,
+                        0.08,
+                        high - low,
+                        0.007,
+                    )
+                    for s in (-1, 1):
+                        panel(
+                            "mullion",
+                            "bronze",
+                            u + s * (width + 0.055) / 4,
+                            -0.11,
+                            mid + 0.12 * (high - low),
+                            (width - 0.055) / 2,
+                            0.08,
+                            0.055,
+                            0.007,
+                        )
+                if p["trim"] == "none":
+                    continue
+                for s in (-1, 1):
+                    panel(
+                        "trim",
+                        rim,
+                        u + s * (width / 2 + 0.069),
+                        0.067,
+                        mid,
+                        0.138,
+                        0.134,
+                        high - low,
+                        0.018,
+                    )
+                panel(
+                    "lintel",
+                    rim,
+                    u,
+                    0.084,
+                    z + high + 0.075,
+                    width + 0.34,
+                    0.168,
+                    0.15,
+                    0.021,
+                )
+                if low:
+                    panel(
+                        "sill",
+                        rim,
+                        u,
+                        0.1,
+                        z + low - 0.07,
+                        width + 0.34,
+                        0.2,
+                        0.14,
+                        0.018,
+                    )
+                if p["trim"] == "classic":
+                    panel(
+                        "keystone", rim, u, 0.194, z + high + 0.075, 0.21, 0.052, 0.15
+                    )
+                    panel(
+                        "moulding",
+                        rim,
+                        u,
+                        0.098,
+                        z + high + 0.185,
+                        width + 0.42,
+                        0.196,
+                        0.07,
+                    )
+                    if not door:
+                        for s in (-1, 1):
+                            panel(
+                                "corbel",
+                                rim,
+                                u + s * width * 0.36,
+                                0.064,
+                                z + low - 0.245,
+                                0.13,
+                                0.128,
+                                0.21,
+                            )
+            self.index.front = face
+            if p["trim"] != "none":
+                for dz, thick, depth in [(0.062, 0.124, 0.16), (0.148, 0.048, 0.21)]:
+                    if not j and not side and p["door"]:
+                        width = min(step * 0.62, 2.8) + 0.32
+                        for s in (-1, 1):
+                            panel(
+                                "course",
+                                rim if dz < 0.1 else mat,
+                                s * (length + width / 2) / 2,
+                                depth / 2,
+                                z + dz,
+                                length - width / 2,
+                                depth,
+                                thick,
+                            )
+                    else:
+                        panel(
+                            "course",
+                            rim if dz < 0.1 else mat,
+                            0,
+                            depth / 2,
+                            z + dz,
+                            2 * length,
+                            depth,
+                            thick,
+                        )
+        if side == 0:
+            subdesign.heraldry(self, panel, step, self.motif)
+        if p["roof"] == "battlement":
+            count = max(4, round(length * 1.5))
+            for i in range(count):
+                panel(
+                    "merlon",
+                    mat,
+                    -length + (i + 0.5) * 2 * length / count,
+                    -0.16,
+                    self.pitch * p["levels"] + 0.7,
+                    length / count,
+                    0.32,
+                    0.84,
+                    0.025,
+                )
+
+    def furniture(self, j, z):
+        p = self.p
+        room = p["rooms"][j]
+        if room == "empty":
+            return
+        sign = 1 if p["stairs"] == "east" else -1
+        x = -sign * self.x * 0.46
+        depth = min(4, self.y * 1.15)
+        box = self.box
+        if room == "library":
+            racks = max(1, int(self.y * 1.55))
+            racks = min(racks, self.repeat_limits.get(self.layer, racks))
+            for q in range(racks):
+                y = (q - (racks - 1) / 2) * 1.16
+                self.index.item("rack")
+                xx = -sign * (self.x - 0.19 - self.clearance)
+                box("case", "walnut", xx - sign * 0.15, y, z + 1.04, 0.06, 1.15, 2.08)
+                for s in (-1, 1):
+                    box(
+                        "case",
+                        "walnut",
+                        xx + sign * 0.03,
+                        y + s * 0.55,
+                        z + 1.04,
+                        0.30,
+                        0.05,
+                        2.08,
+                    )
+                for k in range(6):
+                    box(
+                        "shelf",
+                        "oak",
+                        xx + sign * 0.03,
+                        y,
+                        z + 0.04 + k * 0.4,
+                        0.30,
+                        1.05,
+                        0.08,
+                    )
+                    if k < 5:
+                        for m in range(7):
+                            h = 0.225 + 0.022 * ((q + k + m) % 4)
+                            box(
+                                "books",
+                                ("wine", "pine", "honey", "navy", "clay")[
+                                    (m + k + q) % 5
+                                ],
+                                xx + sign * 0.033,
+                                y + (m - 3) * 0.142,
+                                z + 0.08 + k * 0.4 + h / 2,
+                                0.226,
+                                0.137,
+                                h,
+                                0.006,
+                            )
+            return
+        if room == "bedroom":
+            self.index.item("bed")
+            box("bed", "walnut", x, 0, z + 0.22, 1.46, 2.08, 0.44)
+            box("linen", "linen", x, 0, z + 0.54, 1.4, 2, 0.2, 0.033)
+            box("blanket", "wine", x, -0.26, z + 0.675, 1.4, 1.48, 0.07)
+            box("pillow", "ivory", x, 0.74, z + 0.71, 1.02, 0.37, 0.14, 0.022)
+            return
+        if room == "hall":
+            box("carpet", "wine", x, 0, z + 0.009, 1.4, depth, 0.018, 0.002)
+            return
+        self.index.item("table")
+        length = depth if room == "banquet" else min(depth, 2.2)
+        main_table = self.index.unit
+        box("table", "oak", x, 0, z + 0.77, 0.96, length, 0.1)
+        for s in (-1, 1):
+            self.index.unit = main_table
+            for v in (-1, 1):
+                box(
+                    "table",
+                    "walnut",
+                    x + s * 0.38,
+                    v * (length / 2 - 0.12),
+                    z + 0.36,
+                    0.105,
+                    0.105,
+                    0.72,
+                )
+            for q in range(int(length / 0.65)):
+                y = (q - (int(length / 0.65) - 1) / 2) * 0.65
+                self.index.item("stool")
+                cx = x + s * 0.79
+                box("stool", "walnut", cx, y, z + 0.21, 0.23, 0.23, 0.42)
+                box("stool", "wine", cx, y, z + 0.465, 0.4, 0.4, 0.09)
+        self.index.unit = main_table
+        for k in (-1, 0, 1):
+            box("tableware", "brass", x, k * length * 0.32, z + 0.86, 0.21, 0.21, 0.08)
+
+    def finish(self, j, z):
+        sign = 1 if self.p["stairs"] == "east" else -1
+        x, y = self.x, self.y
+        top = z + self.pitch - 0.16
+        box = self.box
+        tools = self.fittings[j]
+        a, b = x * 0.69, x * 0.54
+        if "beams" in tools:
+            for xx in (-a, b):
+                for yy in (-0.68 * y, 0, 0.68 * y):
+                    box("plinth", "stone", sign * xx, yy, z + 0.12, 0.55, 0.55, 0.24)
+                    box(
+                        "pier",
+                        "walnut",
+                        sign * xx,
+                        yy,
+                        (top + z - 0.16) / 2,
+                        0.29,
+                        0.29,
+                        top - z - 0.64,
+                        0.021,
+                    )
+                    box("capital", "brass", sign * xx, yy, top - 0.32, 0.48, 0.48, 0.16)
+                box("beam", "walnut", sign * xx, 0, top - 0.12, 0.36, 2 * y, 0.24)
+            for i in range(7):
+                box(
+                    "joist",
+                    "walnut",
+                    sign * (b - a) / 2,
+                    (i - 3) * y * 0.30,
+                    top - 0.11,
+                    a + b - 0.36,
+                    0.22,
+                    0.22,
+                )
+        if "lamps" in tools:
+            for yy in (-0.6 * y, 0.6 * y):
+                self.index.item("pendant")
+                t = top - (0.22 if "beams" in tools else 0)
+                box("chain", "bronze", 0, yy, t - 0.17, 0.045, 0.045, 0.34)
+                box("pendant", "brass", 0, yy, t - 0.39, 0.68, 0.68, 0.10, 0.016)
+                box("opal", "opal", 0, yy, t - 0.55, 0.44, 0.44, 0.22, 0.032)
+                box("finial", "bronze", 0, yy, t - 0.70, 0.53, 0.53, 0.08)
+        self.index.unit = None
+        if "runner" in tools:
+            box("runner", "wine", 0, 0, z + 0.012, 2.20, 1.88 * y, 0.024, 0.003)
+            for s in (-1, 1):
+                box(
+                    "border",
+                    "honey",
+                    s * 1.16,
+                    0,
+                    z + 0.012,
+                    0.12,
+                    1.88 * y,
+                    0.024,
+                    0.003,
+                )
+                box(
+                    "border",
+                    "navy",
+                    s * 1.28,
+                    0,
+                    z + 0.012,
+                    0.12,
+                    1.88 * y,
+                    0.024,
+                    0.003,
+                )
+        if "desks" in tools:
+            for yy in (-0.57 * y, 0, 0.57 * y):
+                self.index.item("desk")
+                xx = sign * x * 0.325
+                box("desk", "oak", xx, yy, z + 0.8, 1.22, 1.82, 0.12)
+                for s in (-1, 1):
+                    for t in (-1, 1):
+                        box(
+                            "leg",
+                            "walnut",
+                            xx + s * 0.51,
+                            yy + t * 0.78,
+                            z + 0.37,
+                            0.11,
+                            0.11,
+                            0.74,
+                        )
+                box("folio", "paper", xx, yy, z + 0.90, 0.48, 0.68, 0.08)
+                box("cover", "pine", xx, yy, z + 0.955, 0.52, 0.70, 0.03)
+                self.index.item("chair")
+                box("seat", "walnut", xx - sign * 0.97, yy, z + 0.26, 0.48, 0.52, 0.52)
+        self.index.unit = None
+        if "banners" in tools:
+            for yy in (-0.68 * y, 0, 0.68 * y):
+                xx = sign * (b - 0.37)
+                box("banner", "wine", xx, yy, top - 1.12, 0.16, 0.78, 1.28)
+                box("crest", "gold", xx - sign * 0.10, yy, top - 1.04, 0.04, 0.30, 0.45)
+                box("bracket", "brass", xx, yy, top - 0.36, 0.12, 0.96, 0.24)
+        if "chests" in tools:
+            for yy in (-0.50 * y, 0.50 * y):
+                self.index.item("chest")
+                xx = -sign * x * 0.435
+                box("chest", "walnut", xx, yy, z + 0.34, 1.5, 0.76, 0.68)
+                box("lid", "oak", xx, yy, z + 0.75, 1.53, 0.79, 0.14)
+                for s in (-1, 1):
+                    box(
+                        "strap",
+                        "bronze",
+                        xx + s * 0.55,
+                        yy,
+                        z + 0.84,
+                        0.068,
+                        0.79,
+                        0.04,
+                        0.005,
+                    )
+
+    def interior(self):
+        p = self.p
+        t = self.pitch
+        sign = 1 if p["stairs"] == "east" else -1
+        n = ceil(t / 0.185)
+        run = min(self.y * 2 - 1.76, n * 0.295)
+        dx, dy = self.x, self.y
+        sx = sign * (dx - 0.76 - self.clearance)
+        step = run / n
+        for j in range(p["levels"]):
+            self.layer = "level" + str(j + 1)
+            self.index.floor = self.index.group(
+                self.layer, f"{j + 1}F · 第{j + 1}层", kind="level"
+            )
+            z = j * t
+            if not j:
+                self.box("slab", p["floor"], 0, 0, z + 0.08, dx * 2, dy * 2, 0.16)
+            else:
+                strip = 1.52 + self.clearance
+                self.box(
+                    "slab",
+                    p["floor"],
+                    -sign * strip / 2,
+                    0,
+                    z + 0.08,
+                    2 * dx - strip,
+                    dy * 2,
+                    0.16,
+                )
+                if self.clearance:
+                    self.box(
+                        "slab",
+                        p["floor"],
+                        sign * (dx - self.clearance / 2),
+                        0,
+                        z + 0.08,
+                        self.clearance,
+                        dy * 2,
+                        0.16,
+                    )
+                for s in (-1, 1):
+                    self.box(
+                        "landing",
+                        p["floor"],
+                        sx,
+                        s * (dy + run / 2) / 2,
+                        z + 0.08,
+                        1.52,
+                        dy - run / 2,
+                        0.16,
+                    )
+                for i in range(n + 1):
+                    self.box(
+                        "baluster",
+                        "walnut",
+                        sign * (dx - 1.60 - self.clearance),
+                        run * (i / n - 0.5),
+                        z + 0.60,
+                        0.055,
+                        0.055,
+                        0.88,
+                        0.006,
+                    )
+                self.box(
+                    "rail",
+                    "brass",
+                    sign * (dx - 1.60 - self.clearance),
+                    0,
+                    z + 1.08,
+                    0.09,
+                    run + 0.09,
+                    0.08,
+                )
+            if j + 1 < p["levels"]:
+                rise = t / n
+                for i in range(n):
+                    y = -run / 2 + (i + 0.5) * step
+                    top = z + 0.16 + rise * (i + 1)
+                    thickness = rise if i == 0 else rise * 1.75
+                    self.box(
+                        "stair",
+                        p["floor"],
+                        sx,
+                        y,
+                        top - thickness / 2,
+                        1.52,
+                        step,
+                        thickness,
+                        0.008,
+                    )
+                    post = sx - sign * 0.68
+                    self.box(
+                        "post", "walnut", post, y, top + 0.42, 0.065, 0.065, 0.84, 0.008
+                    )
+                    self.box(
+                        "handrail",
+                        "brass",
+                        post,
+                        y,
+                        top + 0.885,
+                        0.085,
+                        step,
+                        0.09,
+                        0.01,
+                    )
+                    self.rays.append(
+                        ["headroom", (sx, y, top + 0.004), (sx, y, top + 2.05)]
+                    )
+                self.counts["flights"] += 1
+            if rooms := self.subdivision.get(self.layer):
+                if rooms[0].get("purpose"):
+                    self.index.nodes[self.layer]["name"] = (
+                        f"{j + 1}F · {rooms[0]['purpose']}"
+                    )
+                subdesign.furnish(self, rooms, z + 0.16)
+                continue
+            self.index.start_room(
+                dict(
+                    id=self.layer + "/open",
+                    name={
+                        "library": "图书室",
+                        "hall": "大厅",
+                        "bedroom": "卧室",
+                        "banquet": "宴会厅",
+                        "council": "议事厅",
+                        "empty": "空房",
+                    }[p["rooms"][j]],
+                )
+            )
+            self.furniture(j, z + 0.16)
+            self.index.unit = None
+            self.finish(j, z + 0.16)
+        self.counts["levels"] = len(p["rooms"])
+        self.going = step
+
+    def make(self):
+        p = self.p
+        for s in range(4):
+            self.facade(s)
+        z = self.pitch * p["levels"]
+        w, d, h = self.size
+        self.layer = "roof"
+        self.box("cornice", p["accent"], 0, 0, z + 0.06, w - 0.18, d - 0.18, 0.12)
+        self.box("cornice", p["accent"], 0, 0, z + 0.20, w, d, 0.16, 0.02)
+        if p["roof"] == "hip":
+            self.box(
+                "hip",
+                p["roofColor"],
+                0,
+                0,
+                (z + 0.28 + h) / 2,
+                w - 0.1,
+                d - 0.1,
+                h - z - 0.28,
+                0.025,
+                0.16,
+            )
+        if p["rooms"]:
+            self.interior()
+        self.index.seal(self)
+        components.apply_overrides(self)
+        return self
+
+
+def realize(c, builder, active):
+    """Validate the result, including internal overlap before combining material slots."""
+    require(builder is not None, "建筑工具需要在配置中检测 Blender")
+    result = builder.architecture(c, active)
+    require(
+        len(result["instances"]) == len(c.cells) and result["probes"] == len(c.rays),
+        "Blender 构件或复核射线不完整",
+    )
+    proto = {}
+    for i, v, f in result["prototypes"]:
+        m = Mesh()
+        m.add("template", np.array(v), f)
+        proto[i] = m.blocks["template"][0]
+    full = Mesh()
+    boxes = {}
+    layer_records = {}
+    for i, (idx, cell) in enumerate(zip(result["instances"], c.cells)):
+        layer, tool, col, x, y, z, *_ = cell
+        v, f, n = proto[idx]
+        xyz = np.round(v + [x, y, z], 6)
+        # Rounding a centre and a height separately can put a jamb half a
+        # micrometre below its floor. Restore the declared contact planes.
+        for axis, extent in enumerate(c.size):
+            low = 0 if axis == 2 else -extent / 2
+            high = low + extent
+            for plane in (low, high):
+                values = xyz[:, axis]
+                values[np.abs(values - plane) <= 3e-6] = plane
+        boxes[i] = (xyz.min(0), xyz.max(0))
+        full.blocks[layer + "/" + col].append((xyz, f, n))
+        layer_records.setdefault(layer, []).append(
+            [tool, col, digest(xyz.tobytes() + f.tobytes())]
+        )
+    conflicts = []
+    for i, j in candidate_pairs(boxes):
+        a, b = boxes[i], boxes[j]
+        if min(np.minimum(a[1], b[1]) - np.maximum(a[0], b[0])) > 3e-6:
+            conflicts.append([c.cells[i][1], c.cells[j][1], c.cells[i][3:6]])
+    require(not conflicts, "建筑实体穿插 " + str(conflicts[:2]))
+    require(not result["hits"], "开洞或楼梯净空遮挡 " + str(result["hits"][:2]))
+    asset, labels = full.pack("architecture", "compose")
+    slots = list(dict.fromkeys(k.split("/")[1] for k in labels))
+    for part in asset.mesh["parts"]:
+        part["slot"] = slots.index(part["name"].split("/")[1])
+    xyz = validate_mesh(asset.mesh, len(slots))
+    solids(asset.mesh, xyz)
+    size = np.ptp(xyz, axis=0)
+    require(
+        np.allclose(size, c.size, rtol=0, atol=0.00001)
+        and abs(xyz[:, 2].min()) < 0.00001,
+        "建筑外廓或支撑高程错误",
+    )
+    if c.counts["flights"]:
+        require(c.going >= 0.20, "楼梯踏面不足 0.20 m，请增加进深或调整层数")
+    report = dict(
+        version=VERSION,
+        blender=result["version"],
+        counts=dict(c.counts),
+        cells=len(boxes),
+        triangles=len(asset.mesh["indices"]) // 3,
+        probes=result["probes"],
+        rooms={
+            k: dict(
+                minM=np.min([boxes[i][0] for i in indices], axis=0).tolist(),
+                maxM=np.max([boxes[i][1] for i in indices], axis=0).tolist(),
+                tools=sorted({c.cells[i][1] for i in indices}),
+            )
+            for k, indices in c.room_parts.items()
+            if indices
+        },
+        blocked=0,
+        overlaps=0,
+        pitchM=round(c.pitch, 6),
+        tools=sorted(c.tools),
+        layers={k: digest(canonical(v)) for k, v in layer_records.items()},
+    )
+    asset.parameters = dict(size=c.size, version=VERSION)
+    if levels := interiors.audit(c):
+        report["interiorLevels"] = levels
+    from .geometry import Asset
+
+    return Asset(asset.mesh, asset.tool, asset.parameters), slots, report
+
+
+def split_layers(mesh):
+    # Packed groups own disjoint contiguous vertex ranges. Rebase only offsets.
+    from collections import defaultdict
+
+    result = defaultdict(list)
+    for group in mesh["parts"]:
+        i = group["first"]
+        indices = mesh["indices"][i : i + group["count"]]
+        start, end = min(indices), max(indices) + 1
+        name = group["name"]
+        result[name.split("/")[0]].append(
+            (
+                name,
+                mesh["positions"][3 * start : 3 * end],
+                mesh["normals"][3 * start : 3 * end],
+                [j - start for j in indices],
+            )
+        )
+    return result
+
+
+def preserve(old, new, slots, locked):
+    from .geometry import Asset
+
+    saved = split_layers(old.mesh)
+    current = split_layers(new.mesh)
+    require(set(locked) <= saved.keys() & current.keys(), "缺少锁定楼层")
+    mesh = dict(positions=[], normals=[], indices=[], parts=[])
+    for layer, parts in current.items():
+        for tag, verts, norms, indices in saved[layer] if layer in locked else parts:
+            color = tag.split("/")[1]
+            require(color in slots, "锁定材质未保留")
+            mesh["parts"].append(
+                dict(
+                    first=len(mesh["indices"]),
+                    count=len(indices),
+                    slot=slots.index(color),
+                    name=tag,
+                )
+            )
+            base = len(mesh["positions"]) // 3
+            mesh["positions"].extend(verts)
+            mesh["normals"].extend(norms)
+            mesh["indices"].extend(base + j for j in indices)
+    merged = split_layers(mesh)
+    require(all(merged[k] == saved[k] for k in locked), "锁定分区网格发生变化")
+    return Asset(mesh, new.tool, new.parameters)
+
+
+def check_envelope_echo(reply, size):
+    """Accept a read-only measurement echoed by E, never a resize."""
+    for key in ("size", "sizeM"):
+        if key in reply:
+            echoed = reply.pop(key)
+            require(
+                vector(echoed, 3, 0.001, 1_000_000) and echoed == size,
+                "不可改变已测外廓，返回建筑配方时省略 size 和 sizeM",
+            )
+
+
+def design(
+    flow,
+    text,
+    item,
+    task,
+    propose,
+    prior=None,
+    requested=None,
+    original=None,
+    owner=None,
+    room_edit=None,
+    facade_edit=None,
+    replan=None,
+    elevation_edit=None,
+    programme=None,
+    guidance=None,
+):
+    run = flow.run
+    size = item["size"]
+    whole_interior = item.get("requireInterior") and min(size[:2]) >= 8
+
+    def build(reply):
+        require(isinstance(reply, dict), "建筑提案须为对象")
+        p = dict(reply)
+        if guidance:
+            p.update(guidance["sharedMaterials"])
+        if item.get("requireInterior"):
+            check_envelope_echo(p, size)
+        fittings = p.pop("fittings", [])
+        raw = p.pop("strategy", None)
+        fallback = dict(importance="standard", facade="plain", delegate=[])
+        if requested is not None:
+            require(p == requested, "修改超出 A 确认的字段，严格使用 approved")
+        if (
+            whole_interior
+            and not p.get("rooms")
+            and type(p.get("levels")) is int
+            and 1 <= p["levels"] <= 16
+        ):
+            p.update(rooms=["hall"] * p["levels"], door=True)
+        pitch = validate(p, size)
+        program = programme
+        if (
+            not prior
+            and p["rooms"]
+            and (
+                whole_interior
+                or interiors.requested(
+                    text + " " + str(item.get("detail", "")), p, size
+                )
+            )
+        ):
+            program = interiors.programme(run, propose, task, text, item, p, pitch)
+            p["rooms"] = [v["theme"] for v in program["floors"]]
+        if item.get("requireInterior"):
+            require(p["rooms"], "改造方案必须提供逐层内部")
+        if prior:
+            old = prior.get("strategy", fallback)
+            if prior["plan"]["rooms"] or not p["rooms"]:
+                raw = dict(
+                    old, delegate=[i for i in old["delegate"] if i <= len(p["rooms"])]
+                )
+            else:
+                raw = dict(old, delegate=(raw or fallback).get("delegate", []))
+            if facade_edit:
+                raw["facade"] = facade_edit
+            if elevation_edit:
+                raw["elevation"] = elevation_edit
+            if replan:
+                raw["delegate"] = sorted(set(raw["delegate"] + [replan]))
+        if program:
+            raw = dict(raw or fallback, delegate=list(range(1, p["levels"] + 1)))
+        decision = subdesign.strategy(fallback if raw is None else raw, p, size)
+        if program:
+            fittings = [[] for _ in p["rooms"]]
+        elif p["rooms"] and size[0] >= 16 and size[1] >= 12 and pitch >= 3.2:
+            require(
+                isinstance(fittings, list) and len(fittings) == len(p["rooms"]),
+                "fittings 必须每层一组",
+            )
+            for i, group in enumerate(fittings):
+                require(
+                    isinstance(group, list)
+                    and all(
+                        t in ("beams", "lamps", "runner", "desks", "banners", "chests")
+                        for t in group
+                    ),
+                    "陈设工具未登记",
+                )
+                if (
+                    prior
+                    and i < len(prior["plan"]["rooms"])
+                    and p["rooms"][i] == prior["plan"]["rooms"][i]
+                ):
+                    fittings[i] = prior.get("fittings", [[] for _ in p["rooms"]])[i]
+                else:
+                    require(
+                        not (
+                            "chests" in group
+                            and p["rooms"][i] in ("banquet", "council")
+                        ),
+                        "长桌旁不能布置储物箱",
+                    )
+                    require("banners" not in group or "beams" in group, "挂旗需要梁柱")
+        else:
+            fittings = [[] for _ in p["rooms"]]
+        floors = (
+            interiors.layout(
+                run, propose, task, owner or item["id"], text, item, p, program
+            )
+            if program
+            else subdesign.layout(
+                run,
+                propose,
+                task,
+                owner or item["id"],
+                text,
+                item,
+                p,
+                decision["delegate"],
+                prior,
+                pitch,
+                replan,
+            )
+        )
+        changed_level = "level" + str(replan) if replan else None
+        if room_edit:
+            changed_level = room_edit["id"].split("/")[0]
+
+            def revise(r):
+                if r["id"] != room_edit["id"]:
+                    return r
+                result = {**r, **room_edit}
+                if r["fixture"] != result["fixture"]:
+                    result.pop("suite", None)
+                    result.pop("arrangement", None)
+                return result
+
+            floors = {
+                **floors,
+                changed_level: [revise(r) for r in floors[changed_level]],
+            }
+        # Repartitioning retires the old paths on that floor. Keep edits on
+        # unchanged floors and the envelope instead of rebinding by ordinal.
+        retained = dict(prior.get("overrides", {})) if prior else {}
+        if prior:
+            old_floors = prior.get("subdivision", {})
+            reset = {k for k, v in old_floors.items() if v != floors.get(k)}
+            if room_edit:
+                reset.discard(changed_level)
+                reset.add(room_edit["id"])
+            if replan:
+                reset.add(changed_level)
+            if program:
+                reset.update(floors)
+            retained = {
+                k: v
+                for k, v in retained.items()
+                if not any(components.within(k, root) for root in reset)
+            }
+        initial = prior.get("clearanceM", 0) if prior else 0
+        old_rooms = prior["plan"]["rooms"] if prior else []
+        limits = {}
+        adjustable = set()
+        for j, theme in enumerate(p["rooms"], 1):
+            key = f"level{j}"
+            if (
+                not program
+                and j <= len(old_rooms)
+                and old_rooms[j - 1] == theme
+                and j != replan
+            ):
+                if key in prior.get("repeatLimits", {}):
+                    limits[key] = prior["repeatLimits"][key]
+                continue
+            if any(components.within(path, key) for path in retained):
+                continue
+            if (
+                program
+                or (theme == "library" and key not in floors)
+                or any(
+                    room["fixture"] in ("archive", "desk")
+                    for room in floors.get(key, [])
+                )
+            ):
+                adjustable.add(key)
+
+        def construct(gap):
+            def compile_rooms(caps):
+                return Construction(
+                    p,
+                    size,
+                    gap,
+                    fittings,
+                    floors,
+                    decision["facade"],
+                    retained,
+                    decision.get("elevation", "plain"),
+                    dict(caps),
+                ).make()
+
+            while True:
+                run.check()
+                run.stage = f"E · {item['name']} · 核算整栋构件"
+                try:
+                    result = compile_rooms(limits)
+                    if program:
+                        result = interiors.redistribute(
+                            compile_rooms,
+                            result,
+                            floors,
+                            limits,
+                            run,
+                            CellBudgetExceeded,
+                        )
+                    counts = Counter(v[0] for v in result.cells)
+                    run.log(
+                        "building_budget",
+                        task=task.id,
+                        object=item["id"],
+                        cells=len(result.cells),
+                        capacity=result.cell_limit,
+                        layers=dict(counts),
+                        repeatLimits=dict(limits),
+                    )
+                    return result
+                except CellBudgetExceeded as exc:
+                    # Keep every room and its first functional furnishing. Only
+                    # reduce automatic repetitions on newly designed floors.
+                    current = min((limits.get(k, 17) for k in adjustable), default=1)
+                    if current > 1 and exc.layer.startswith("level"):
+                        cap = next(
+                            n for n in (16, 9, 7, 6, 5, 4, 3, 2, 1) if n < current
+                        )
+                        limits.update(dict.fromkeys(sorted(adjustable), cap))
+                        run.log(
+                            "geometry_repair",
+                            task=task.id,
+                            object=item["id"],
+                            diagnostic=str(exc),
+                            levels=sorted(adjustable),
+                            change=f"保留楼层、房间和立面，每间自动重复陈设最多 {cap} 组",
+                        )
+                        continue
+                    if prior:
+                        raise
+                    # Retain storeys, envelope and signature treatment. Reduce the
+                    # repeated fenestration first, never alter an existing instance.
+                    if p["sides"] > 2 and p["sides"] >= p["bays"] - 1:
+                        p["sides"] -= 1
+                    elif p["bays"] > 3:
+                        p["bays"] -= 2
+                    elif p["trim"] == "classic":
+                        p["trim"] = "simple"
+                    elif p["sides"] > 1:
+                        p["sides"] -= 1
+                    else:
+                        raise
+                    run.log(
+                        "geometry_repair",
+                        task=task.id,
+                        object=item["id"],
+                        diagnostic=str(exc),
+                        change=f"保留层数和外廓，调整重复开间 {p['bays']} × {p['sides']}，线脚 {p['trim']}",
+                    )
+
+        for gap in dict.fromkeys([initial, 0.30]):
+            run.check()
+            try:
+                c = construct(gap)
+                run.stage = (
+                    f"E · {item['name']} · Blender 建模与校验（{len(c.cells)} 个实体）"
+                )
+                asset, slots, evidence = realize(c, flow.builder, run.active)
+                if program:
+                    measurements = evidence.get("interiorLevels", {})
+                    require(
+                        len(measurements) == p["levels"]
+                        and all(
+                            v["unique"] and v["groups"] for v in measurements.values()
+                        ),
+                        "楼层实测布局重复或家具缺失，请重新分配房间比例和主家具",
+                    )
+                break
+            except Invalid as exc:
+                if gap or "开洞或楼梯净空遮挡" not in str(exc) or not p["rooms"]:
+                    raise
+                run.log(
+                    "geometry_repair",
+                    task=task.id,
+                    object=item["id"],
+                    diagnostic=str(exc)[:300],
+                    change="梯井、书柜向内退 0.30 m，重新生成并复测",
+                )
+        require(
+            evidence["triangles"] * item["count"] <= 2400000, "建筑原型超出实例预算"
+        )
+        recipe = dict(
+            version=VERSION,
+            plan=p,
+            sizeM=size,
+            fittings=fittings,
+            clearanceM=gap,
+            strategy=decision,
+            subdivision=floors,
+            subdivisionVersion="Subdivision-1",
+            componentVersion=components.VERSION,
+            overrides=c.overrides,
+            evidence=evidence,
+        )
+        if guidance:
+            recipe["guidanceRef"] = digest(canonical(guidance["building"]))
+        if limits:
+            recipe["repeatLimits"] = limits
+        if program:
+            recipe["interiorVersion"] = interiors.VERSION
+            recipe["purpose"] = program["purpose"]
+        elif prior and prior.get("interiorVersion") and floors:
+            recipe.update(
+                interiorVersion=prior["interiorVersion"], purpose=prior["purpose"]
+            )
+        if prior:
+            before = prior["plan"]
+            delta = {k for k in p if p[k] != before[k]}
+            locked = []
+            if delta <= INSIDE:
+                locked = ["shell", "roof"]
+            if facade_edit or elevation_edit:
+                locked = ["roof"]
+                if facade_edit:
+                    delta.add("facade")
+                if elevation_edit:
+                    delta.add("elevation")
+                require(
+                    evidence["layers"]["shell"] != prior["evidence"]["layers"]["shell"],
+                    "开间不足以应用所选立面构造，请更换立面标志",
+                )
+            if (
+                not program
+                and (delta <= {"rooms", "facade", "elevation"} or room_edit or replan)
+                and before["rooms"]
+            ):
+                locked.extend(
+                    "level" + str(j + 1)
+                    for j, (a, b) in enumerate(zip(before["rooms"], p["rooms"]))
+                    if a == b and "level" + str(j + 1) != changed_level
+                )
+            if locked:
+                asset = preserve(original, asset, slots, locked)
+                evidence["triangles"] = len(asset.mesh["indices"]) // 3
+                for layer in locked:
+                    evidence["layers"][layer] = prior["evidence"]["layers"][layer]
+            run.log(
+                "layer_check", target=item["id"], unchanged=locked, fields=sorted(delta)
+            )
+        run.stage = f"E · {item['name']} · 绑定构件与楼层"
+        asset = components.attach(c, asset)
+        run.log("geometry_check", task=task.id, object=item["id"], **evidence)
+        return recipe, (asset, slots)
+
+    if programme:
+        return build(requested)
+    ctx = dict(intent=text, building=item)
+    guide = GUIDE + subdesign.STRATEGY
+    if requested is None:
+        ctx["capacity"] = capacity(size)
+        guide += " 先按 capacity 选择可行参数。maxLevels 按 roof 给出层数上限，0 表示不可选。bays 与 sides 各从对应列表选一个整数。用户指定层数不可减少。不要输出 capacity。"
+    if guidance:
+        ctx["guidance"] = guidance
+        guide += " 依据场景及建筑类型技能，结合本区和落点独立选择屋面、开间、材质和立面策略。禁止输出技能字段，以确认的尺寸和用户明确要求为准。"
+    if requested is not None:
+        ctx.update(approved=requested)
+        guide += "。本次仅实现 approved 中的完整建筑，严格逐项返回 approved，不能调整其余属性。"
+    if whole_interior:
+        guide += " 本次必须重建带内部的建筑，外廓由系统锁定，禁止返回 size 或 sizeM。door=true，rooms=[] 为占位，下一步由你根据净区逐层分室并布置家具，本轮无需 fittings。高塔优先平顶和16层，建议 bays=5、sides=3、simple 线脚，保留足够室内预算。原材质名仅为风格参考。"
+    elif size[0] >= 16 and size[1] >= 12:
+        guide += ' 若 rooms 非空，除完整配方外必须增加 fittings 字段，按每层用途自主选择组合工具，例 [["beams","lamps","runner","banners"],["beams","desks","lamps","runner"]]。长度等于rooms长度。可选 beams梁柱、lamps吊灯、runner地毯、desks书桌椅、banners挂旗(需beams)、chests储物箱(宴会、议事禁用)。选择丰富且协调的细节，不要添加其他关键字。'
+    return propose(run, "E", "build", guide, ctx, build, task)
+
+
+def combined_edit(text):
+    """Recognize explicit requests for both scopes, respecting preservation clauses."""
+    if re.search(
+        r"(保留|保持|不改|不动|无需|不要|不必|不需|不重新).{0,12}(立面|外观|内部|室内)|(立面|外观|内部|室内).{0,5}(不变|不动|不改)",
+        text,
+    ):
+        return False
+    return bool(
+        re.search(
+            r"(设计|改造|改建|重做|修改|美化|更新|打造|深化|增加|添加)[^，。；,;]{0,12}(立面|外观)",
+            text,
+        )
+        and re.search(
+            r"(设计|改造|补齐|补充|新增|添加|增加|生成|布置|打造|完善|建造|加上).{0,14}(内部|室内)",
+            text,
+        )
+    )
+
+
+def edit(flow, text, data, obj):
+    from .common import uid
+    from .composition.flow import propose
+    from .parametric.kit import surface
+    from .scene import Scene, table
+
+    prior = obj["geometry"]["architecture"]
+    target = obj["id"]
+    current = prior["plan"]
+    combined = combined_edit(text)
+    from math import atan2, radians
+
+    from .common import number
+    from .scene import trs
+
+    def change(r):
+        if set(r) == {"patch"}:
+            r = dict(r, problem="")
+        fields(r, "patch problem")
+        require(r["problem"] == "", "建筑修改无法满足 " + str(r["problem"])[:240])
+        require(isinstance(r["patch"], dict), "修改必须为对象")
+        patch = dict(r["patch"])
+        room = patch.pop("room", None)
+        facade = patch.pop("facade", None)
+        elevation = patch.pop("elevation", None)
+        skin = facade is not None or elevation is not None
+        replan = patch.pop("replanLevel", None)
+        pose = patch.pop("pose", None)
+        if pose is not None:
+            fields(pose, "moveM turnDeg")
+            require(
+                vector(pose["moveM"], 2)
+                and number(pose["turnDeg"], -360, 360)
+                and (any(pose["moveM"]) or pose["turnDeg"] % 360)
+                and not (patch or room or skin or replan),
+                "只允许本次平面移动或旋转",
+            )
+        if replan is not None:
+            require(
+                type(replan) is int
+                and 1 <= replan <= len(current["rooms"])
+                and not (patch or room or skin or pose),
+                "仅可重分一个已有内部的楼层",
+            )
+        if room is not None:
+            fields(room, "id name fixture color")
+            subdesign.validate_leaf(room)
+            require(
+                not patch
+                and not skin
+                and any(
+                    v["id"] == room["id"] and any(v[k] != room[k] for k in room)
+                    for rows in prior.get("subdivision", {}).values()
+                    for v in rows
+                ),
+                "请从当前房间清单定位唯一目标，并将修改限定在房间内",
+            )
+        if skin:
+            require(
+                patch.keys() <= INSIDE
+                and (facade is None or facade in subdesign.FACES)
+                and (
+                    elevation is None
+                    or elevation in ("plain", "pilasters", "fins", "illuminated")
+                ),
+                "立面仅可与 rooms、stairs、floor 联动，核对 facade 和 elevation 的可选值",
+            )
+            old = prior.get("strategy", {})
+            if facade == old.get("facade", "plain"):
+                facade = None
+            if elevation == old.get("elevation", "plain"):
+                elevation = None
+        require(
+            isinstance(patch, dict) and patch.keys() <= current.keys(),
+            "只允许修改所选建筑的配方",
+        )
+        after = {**current, **patch}
+        if combined:
+            require(
+                (facade or elevation)
+                and patch.get("rooms")
+                and isinstance(patch["rooms"], list)
+                and len(patch["rooms"]) == current["levels"],
+                f"patch.rooms 必须恰好 {current['levels']} 项，并从可选项中选择与原有标志或构造不同的新立面",
+            )
+        validate(after, prior["sizeM"])
+        require(
+            current != after or room or facade or elevation or pose or replan,
+            "无实际变化",
+        )
+        return after, room, facade, pose, replan, elevation
+
+    run = flow.run
+    strategy = prior.get("strategy", {})
+    options = dict(
+        floors=current["levels"],
+        newFacades=[
+            v for v in subdesign.FACES if v not in ("plain", strategy.get("facade"))
+        ],
+        newElevations=[
+            v
+            for v in ("fins", "illuminated", "pilasters")
+            if v != strategy.get("elevation")
+        ],
+    )
+    combined_guide = (
+        "你是建筑改造规划师 A。arguments 只包含 patch 和 problem，成功时 problem 为空字符串。"
+        "本次同时更新外立面和室内，patch 必须含 rooms，另从 newFacades 选新标志 facade 或从 newElevations 选新构造 elevation，允许两者都选。"
+        "不能复制旧标志和旧构造。crown 王冠、book 书卷、gear 齿轮、shield 盾徽、cross 医疗、scales 秤，fins 遮阳竖翼、pilasters 壁柱、illuminated 灯带。"
+        f"保留现有 {current['levels']} 层，rooms 数组必须从一层到顶层逐层填写，恰好 {current['levels']} 个字符串，允许重复。"
+        "每层按功能从 hall 大厅、banquet 宴会、library 图书室、council 议事、bedroom 卧室、empty 空房中选择一个英文值。"
+        "按需求可选 stairs(east/west)、floor(楼板材质)。禁止修改其他字段。"
+    )
+    program = None
+    task = None
+    item = dict(id=target, name=obj["name"], count=1, size=prior["sizeM"])
+    if interiors.requested(text, current, prior["sizeM"], existing=True):
+        require(flow.builder is not None, "请先检测 Blender")
+
+        def scope(reply):
+            fields(reply, "purpose facade elevation")
+            require(
+                isinstance(reply["purpose"], str)
+                and 0 < len(reply["purpose"].strip()) <= 100,
+                "请简述建筑定位",
+            )
+            f, e = reply["facade"], reply["elevation"]
+            require(
+                isinstance(f, str)
+                and isinstance(e, str)
+                and (not f or f in options["newFacades"])
+                and (not e or e in options["newElevations"])
+                and bool(f or e) == combined,
+                "外立面修改超出要求或未提供新立面",
+            )
+            return reply["purpose"], f or None, e or None
+
+        purpose, facade, elevation = propose(
+            run,
+            "A",
+            "propose",
+            '只确定整栋内部的用途和立面权限，楼层规划由 E 完成。只返回 {"purpose":"建筑用途","facade":"","elevation":""}。'
+            "外立面只在 changeExterior=true 时从 newFacades 或 newElevations 选择一种或两种，其他情况两项必须为空字符串。",
+            dict(
+                intent=text,
+                name=obj["name"],
+                sizeM=item["size"],
+                changeExterior=combined,
+                existingPurpose=prior.get("purpose"),
+                **options,
+            ),
+            scope,
+        )
+        item["detail"] = purpose
+        task = run.delegate(
+            None,
+            "整栋功能规划 · " + obj["name"],
+            [target],
+            data["settings"]["layoutRef"],
+        )
+        program = interiors.programme(
+            run, propose, task, text, item, current, validate(current, item["size"])
+        )
+        require(
+            current["door"] or combined, "当前建筑没有入口，请同时授权重设外立面和入口"
+        )
+        after = dict(current, rooms=[v["theme"] for v in program["floors"]], door=True)
+        validate(after, item["size"])
+        room = pose = replan = None
+    else:
+        after, room, facade, pose, replan, elevation = propose(
+            run,
+            "A",
+            "propose",
+            combined_guide
+            if combined
+            else GUIDE
+            + """
+你现在负责上层修改统合，不生成整栋。只返回 {"patch":{"rooms":["hall","library"]},"problem":""}，patch 只写要修改的字段。仅修改内部时保留外壳字段，rooms 为改后的完整楼层列表，保持其他楼层和所有未要求的属性。若要求指定梯位或楼板材质同时填 stairs 或 floor。其他建筑只读。只移动或旋转时仅给 patch.pose={"moveM":[东向位移米,北向位移米],"turnDeg":逆时针角度}。单独重新划分一个已有内部楼层时仅给 patch.replanLevel=层号。若要求设计外立面，同时在 patch 选择与当前不同的标志 facade 或构造 elevation，可与完整 rooms、stairs、floor 同时提交。elevation 选 plain 素面、pilasters 壁柱、fins 遮阳翼、illuminated 灯带。facade，取 plain 素面、book 书卷、crown 王冠、gear 齿轮、cross 医疗、shield 盾徽或 scales 秤。单独改一个已分室房间时只填写 patch.room，复制现有的 id name fixture color 四字段再改指定项，fixture 只可 desk 书桌、archive 书架、bed 床、altar 中央展台、empty 无家具。不得改变边界。不能满足时写明 problem。""",
+            dict(
+                intent=text,
+                **(options if combined else {}),
+                current=current,
+                subdivision=prior.get("subdivision", {}),
+                strategy=prior.get("strategy"),
+                transform=obj["transform"],
+                sizeM=prior["sizeM"],
+                target=target,
+            ),
+            change,
+        )
+    if prior.get("retained"):
+        require(
+            not (
+                facade
+                or elevation
+                or any(
+                    current[k] != after[k]
+                    for k in current
+                    if k not in ("levels", "rooms", "stairs", "floor")
+                )
+            ),
+            "原建筑外观已锁定，请仅调整内部",
+        )
+    if pose:
+        require(
+            flow.confirm(
+                dict(
+                    target=target,
+                    before=obj["transform"],
+                    after=pose,
+                    scope="只改变所选建筑平面位置和朝向",
+                )
+            ),
+            "修改已取消",
+        )
+        t = run.delegate(
+            None, "移动建筑 " + target, [target], data["settings"]["layoutRef"]
+        )
+        answer = run.ask(
+            "E",
+            "propose",
+            "复核目标及移动要求，仅返回与 approved 完全一致的 moveM 和 turnDeg。",
+            dict(approved=pose, target=target),
+            t,
+        )
+        require(answer == pose, "移动超出确认范围")
+        tr = obj["transform"]
+        yaw = 2 * atan2(*tr["rotationXyzw"][2:]) + radians(pose["turnDeg"])
+        xyz = [x + dx for x, dx in zip(tr["translationM"], [*pose["moveM"], 0])]
+        tr.update(translationM=xyz, rotationXyzw=trs(xyz, yaw)["rotationXyzw"])
+        run.deliver(t, t.brief(), {target: obj["assetRef"]}, uid())
+        return Scene(data, flow.assets), True
+    require(flow.builder is not None, "请先检测 Blender")
+    dirty = [k for k in after if after[k] != current[k]]
+    before = {k: current[k] for k in dirty}
+    if room:
+        before = next(
+            r
+            for rows in prior["subdivision"].values()
+            for r in rows
+            if r["id"] == room["id"]
+        )
+    proposed = {k: after[k] for k in dirty}
+    if program:
+        proposed["purpose"] = program["purpose"]
+        proposed["rooms"] = [v["name"] for v in program["floors"]]
+    for key, value in (("facade", facade), ("elevation", elevation)):
+        if value:
+            before[key] = prior.get("strategy", {}).get(key, "plain")
+            proposed[key] = value
+    if replan:
+        before = prior.get("subdivision", {}).get(
+            "level" + str(replan), current["rooms"][replan - 1]
+        )
+    require(
+        flow.confirm(
+            dict(
+                target=target,
+                before=before,
+                after=room
+                or (dict(replanLevel=replan, intent=text) if replan else proposed),
+                scope=(
+                    "重新划分整栋内部并替换原有室内陈设，保留坐标、外廓和屋顶"
+                    if program
+                    else "只重建选中建筑，保留坐标和外廓"
+                ),
+            )
+        ),
+        "修改已取消",
+    )
+    task = task or run.delegate(
+        None, "建筑局部重建 " + target, [target], data["settings"]["layoutRef"]
+    )
+    recipe, (asset, slots) = design(
+        flow,
+        text,
+        item,
+        task,
+        propose,
+        prior,
+        after,
+        flow.assets[obj["assetRef"]],
+        room_edit=room,
+        facade_edit=facade,
+        elevation_edit=elevation,
+        replan=replan,
+        programme=program,
+    )
+    from .inherited import carry
+
+    asset, slots = carry(obj, flow.assets[obj["assetRef"]], recipe, asset, slots)
+    require(
+        asset.id != obj["assetRef"] or slots != obj["materialSlots"],
+        "配方没有产生几何或材质变化",
+    )
+    obj.update(
+        assetRef=asset.id,
+        materialSlots=slots,
+        geometry=dict(type="instance", architecture=recipe),
+    )
+    flow.assets[asset.id] = asset
+    existing = table(data["materials"])
+    data["materials"].extend(surface(c) for c in slots if c not in existing)
+    run.deliver(task, task.brief(), {target: asset.id}, uid())
+    return Scene(data, flow.assets), True

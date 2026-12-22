@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src 'none'">
+<title>World Builder</title><style>/*CSS*/</style></head>
+<body>
+<header>
+  <strong><svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><path fill="#13766d" d="M1 9 15 17V33L1 25Z"/><path fill="#23a496" d="M17 17 31 9V25L17 33Z"/><path fill="#63c9aa" d="M2 7 16 0 30 7 16 15Z"/><path fill="white" d="M8 12 16 8 24 12 24 20 21 22 21 14 16 11 11 14 11 22 8 20Z"/></svg>World Builder</strong>
+  <button id="projects"><i data-lucide="folder-open"></i><b id="name">项目</b><i data-lucide="chevron-down"></i></button>
+  <span class="spacer"></span>
+  <button id="knowledge"><i data-lucide="book-open"></i>知识与技能</button>
+  <button id="assets"><i data-lucide="boxes"></i>资产库</button>
+  <button id="config"><i data-lucide="settings-2"></i>配置</button>
+  <button id="export" class="primary"><i data-lucide="download"></i>导出 GLB</button>
+</header>
+<main>
+<aside id="left">
+  <h3><i data-lucide="layers"></i>场景层级<span class="spacer"></span><small id="total"></small></h3>
+  <div class="filter"><i data-lucide="search"></i><input id="find" placeholder="搜索名称或编号" aria-label="搜索对象"></div>
+  <div id="tree"></div>
+  <button id="log"><i data-lucide="activity"></i>任务记录</button>
+</aside>
+<section id="stage">
+  <div id="viewport"></div>
+  <div id="modes" class="floating"><button id="formal">正式</button><button id="candidate">候选</button></div>
+  <div id="cam" class="floating"><button id="street" hidden>街道视角</button><button id="fly" aria-pressed="false" title="右键拖动环视，WASD 移动，空格上升，Ctrl 下降，Shift 加速，Esc 退出">自由视角</button><button id="focus" title="聚焦选中对象"><i data-lucide="focus"></i></button><button id="reset" title="重置视角"><i data-lucide="rotate-ccw"></i></button><button id="power" title="关闭或重试预览"><i data-lucide="monitor"></i></button></div>
+  <div id="empty" hidden></div>
+  <div id="bar">
+      <div class="hint" id="navHelp">左键旋转　右键平移　滚轮缩放</div>
+    <div id="busy" hidden><span id="liveStatus" hidden></span><b id="stageText"></b><button id="stop">停止</button></div>
+    <div id="decision" hidden><div id="changes"></div><button id="undoEdit" hidden>撤回上次修改</button><button id="evidence">差异与检查</button><button id="reject">放弃</button><button class="primary" id="accept">接受并保存</button></div>
+    <div id="compose">
+      <div class="row"><select id="mode"><option value="generate">生成整场</option><option value="edit">修改选中对象</option></select><small id="scope"></small><span class="spacer"></span><button id="urban">立交山城</button><button id="landscape">丘陵大学城</button><button id="fortress">城堡群</button><button id="inside">机械展馆</button><button id="outside">科研基地</button><button id="example">填入示例</button><button id="hall">阅览厅</button><button id="town">运河城</button></div>
+      <div class="row"><textarea rows="2" id="text" aria-label="创作描述"></textarea><button id="submit" class="primary" title="提交文字要求"><i data-lucide="arrow-up"></i></button></div>
+    </div>
+  </div>
+</section>
+<aside id="right"><h3><i data-lucide="sliders-horizontal"></i>属性</h3><div id="props"></div></aside>
+</main>
+<footer><button id="connection"></button><span id="build"></span><span class="spacer"></span><span id="version"></span><span>WIR-C2</span><span>米　Z ↑</span></footer>
+<dialog id="modal"><div class="row"><h2></h2><span class="spacer"></span><button id="close" aria-label="关闭">×</button></div><div id="content"></div></dialog>
+<div id="notice" role="status" hidden></div>
+<script>/*JS*/</script></body></html>

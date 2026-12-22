@@ -14,7 +14,7 @@ async function make(b,path){
   const full=resolve(path)
   const dest=full.replace(/\.html$/,'.pdf')
   if(dest===full)throw Error('Expected HTML path')
-  const detailed=full.endsWith('/detailed_design_spec.html')
+  const detailed=basename(full)==='detailed_design_spec.html'
   const margin={top:detailed?'30.3mm':'25.4mm',bottom:'25.4mm',left:'29.6333mm',right:'29.6333mm'}
   const p=await b.newPage({viewport:{width:569,height:930}})
   const errors=[]

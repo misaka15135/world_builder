@@ -1,0 +1,35 @@
+{
+  "吊灯": {
+    "id": "c90921f2e774985b30",
+    "features": [
+      "吊灯"
+    ],
+    "url": "https://en.wikipedia.org/wiki/Chandelier",
+    "at": "2026-12-19T01:56:49.669668+00:00",
+    "title": "Chandelier - Wikipedia",
+    "paragraph": 1,
+    "license": "Wikipedia CC BY-SA，限必要摘录"
+  },
+  "环形": {
+    "id": "09e3367ecf8bd23c1e",
+    "features": [
+      "环形"
+    ],
+    "url": "https://en.wikipedia.org/wiki/Chandelier",
+    "at": "2026-12-19T01:56:49.670096+00:00",
+    "title": "Chandelier - Wikipedia",
+    "paragraph": 6,
+    "license": "Wikipedia CC BY-SA，限必要摘录"
+  },
+  "黄铜": {
+    "id": "a00b34f34320e900a2",
+    "features": [
+      "黄铜"
+    ],
+    "url": "https://en.wikipedia.org/wiki/Chandelier",
+    "at": "2026-12-19T01:56:49.669808+00:00",
+    "title": "Chandelier - Wikipedia",
+    "paragraph": 2,
+    "license": "Wikipedia CC BY-SA，限必要摘录"
+  }
+}

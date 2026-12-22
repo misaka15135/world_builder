@@ -1,0 +1,42 @@
+{
+  "differences": [],
+  "nodes": {
+    "ceiling": 0,
+    "chair_01": 1,
+    "chair_02": 2,
+    "desk_01": 3,
+    "desk_02": 4,
+    "floor": 5,
+    "furniture": 6,
+    "lab": 7,
+    "lamp_01": 8,
+    "lamp_02": 9,
+    "lamp_03": 10,
+    "lights": 11,
+    "north": 12,
+    "shelf_01": 13,
+    "shelf_02": 14,
+    "west": 15
+  },
+  "path": "../export/lab-r2.glb",
+  "scope": "静态网格与 PBR，米，右手 Y 向上",
+  "sha256": "03d613c1a5c59566f903ad24fe3cdf9a0be75f7fdca49383b5269dfc6fb9ecce",
+  "source": {
+    "commitId": "ed939c4f9dec4fc7889163fcdd3e1f4d",
+    "contentHash": "4274aa77b86e9776b9b234171ef4512d5dff4080ee55ba2cae67dfef1e832e20",
+    "projectId": "deb2f29d51a1421c8f1ac976e37e84ad",
+    "revision": 2
+  },
+  "unity": "许可证错误 198，导入与重开未测",
+  "verified": true,
+  "beforeAccept": {
+    "lab1.glb": "4001595ce7d196de5b7ec9ef249c5c03af4c661a4bf9f0715eccab3a74bd91cd",
+    "pending.glb": "4001595ce7d196de5b7ec9ef249c5c03af4c661a4bf9f0715eccab3a74bd91cd"
+  },
+  "validator": {
+    "version": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0,
+    "infos": 0
+  }
+}

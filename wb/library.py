@@ -1,0 +1,319 @@
+"""Project-local knowledge, evidence and immutable named assets."""
+
+import http.client
+import ipaddress
+import re
+import socket
+import sqlite3
+import threading
+from datetime import datetime, timezone
+from urllib.parse import urljoin, urlsplit
+
+from bs4 import BeautifulSoup
+
+from .common import AXES, UNITS, atomic, canonical, decode, digest, inside, require, uid
+from .geometry import PALETTE, Asset, validate_mesh
+from .model import safe_text
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+FEATURES = {
+    "黄铜": r"黄铜|\bbrass\b",
+    "环形": r"环形|环灯|圆环|轮形|\b(?:circular|wheel|hoop|ring|annular)\b",
+    "吊灯": r"吊灯|吊挂|悬挂|环灯|\b(?:chandeliers?|hanging lamps?|pendant)\b",
+}
+# Search an allowlisted public subject index. Only fixed article slugs leave the process.
+ARCHITECTURE = tuple(
+    """Vernacular_architecture Gothic_architecture Romanesque_architecture Renaissance_architecture Baroque_architecture Art_Nouveau Art_Deco Brutalist_architecture Modern_architecture Islamic_architecture Moorish_architecture Ottoman_architecture Byzantine_architecture Ancient_Egyptian_architecture Ancient_Greek_architecture Ancient_Roman_architecture Japanese_architecture Chinese_architecture Architecture_of_India Architecture_of_Bhutan Tibetan_architecture Architecture_of_Indonesia Architecture_of_the_Inca_Empire Sudano-Sahelian_architecture Adobe Timber_framing Stilt_house Longhouse Hanok Pagoda Cathedral Castle City_wall Bazaar Market_square Urban_planning Garden_city_movement Canal Harbor""".split()
+)
+INDEX = {
+    "Chandelier": ["吊灯", "黄铜", "环形"],
+    "Wheel_chandelier": ["环形", "吊灯"],
+    "Brass": ["黄铜"],
+}
+BUILTIN = "书架由侧板、背板及数层搁板组成。常用材质有橡木、胡桃木。\n\n桌与椅必须留出通行空间。"
+
+
+def terms(query):
+    hits = [k for k, v in FEATURES.items() if re.search(v, query, re.I)]
+    return hits or query.strip().split()
+
+
+def matches(text, k):
+    return bool(re.search(FEATURES.get(k, re.escape(k)), text, re.I))
+
+
+class WebSearch:
+    def __init__(self, allowed):
+        self.allowed = allowed
+        self.pages = 0
+        self.started = False
+
+    def read(self, url):
+        for _ in range(3):
+            parsed = urlsplit(url)
+            host = parsed.netloc
+            require(
+                self.allowed()
+                and parsed.scheme == "https"
+                and host == "en.wikipedia.org"
+                and parsed.path in {"/wiki/" + k for k in (*INDEX, *ARCHITECTURE)}
+                and not parsed.query,
+                "网页目标或授权无效",
+            )
+            addresses = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+            ips = [ipaddress.ip_address(a[4][0]) for a in addresses]
+            # A synthetic benchmarking address is never a valid destination.
+            # On a fake-IP resolver, obtain a separate public A record over TLS.
+            if ips and any(
+                addr in ipaddress.ip_network("198.18.0.0/15") for addr in ips
+            ):
+                require(self.allowed(), "网页授权已撤回")
+                dns = http.client.HTTPSConnection("8.8.8.8", timeout=5)
+                try:
+                    dns.request(
+                        "GET",
+                        "/resolve?name=en.wikipedia.org&type=A",
+                        headers={"Accept": "application/dns-json"},
+                    )
+                    reply = decode(dns.getresponse().read(16000))
+                    ips = [
+                        ipaddress.ip_address(a["data"])
+                        for a in reply.get("Answer", [])
+                        if a["type"] == 1
+                    ]
+                finally:
+                    dns.close()
+            require(ips and all(a.is_global for a in ips), "拒绝非公开地址")
+            c = http.client.HTTPSConnection(host, timeout=10)
+            # Pin the checked public address while retaining hostname certificate checks.
+            ip = str(ips[0])
+            c._create_connection = lambda addr, *a, ip=ip, **kw: (
+                socket.create_connection((ip, 443), timeout=10)
+            )
+            try:
+                require(self.allowed(), "网页授权已撤回")
+                c.request(
+                    "GET",
+                    parsed.path,
+                    headers={
+                        "User-Agent": "WorldBuilderC2/1.0 (local educational workbench)"
+                    },
+                )
+                response = c.getresponse()
+                if response.status in (301, 302, 303, 307, 308):
+                    url = urljoin(url, response.getheader("Location"))
+                    continue
+                require(
+                    response.status == 200
+                    and response.headers.get_content_type() == "text/html",
+                    "无法读取公开正文",
+                )
+                raw = response.read(2500001)
+                require(len(raw) <= 2500000 and self.allowed(), "网页过大或授权已撤回")
+                dom = BeautifulSoup(raw, "html.parser")
+                for e in dom.select("script,style,noscript,sup,nav,aside"):
+                    e.decompose()
+                return (
+                    url,
+                    dom.title.get_text(strip=True),
+                    [p.get_text(" ", strip=True) for p in dom.select("p")],
+                )
+            finally:
+                c.close()
+        raise ValueError("重定向过多")
+
+    def search(self, missing):
+        require(not self.started and self.allowed(), "本次检索未获授权或轮次已用完")
+        self.started = True
+        seen = set()
+        for slug, tags in INDEX.items():
+            if not missing.intersection(tags) or not self.allowed() or self.pages >= 3:
+                continue
+            self.pages += 1
+            try:
+                url, title, paras = self.read("https://en.wikipedia.org/wiki/" + slug)
+            except (OSError, ValueError, http.client.HTTPException):
+                continue
+            if url in seen:
+                continue
+            seen.add(url)
+            for n, para in enumerate(paras, 1):
+                for sentence in re.split(r"(?<=[.!?])\s+", para):
+                    hit = [t for t in missing if matches(sentence, t)]
+                    if not hit:
+                        continue
+                    excerpt = sentence[:400]
+                    hit = [t for t in hit if matches(excerpt, t)]
+                    if hit:
+                        yield dict(
+                            title=title,
+                            url=url,
+                            paragraph=n,
+                            text=excerpt,
+                            features=hit,
+                            at=now(),
+                            license="Wikipedia CC BY-SA，限必要摘录",
+                        )
+                        missing.difference_update(hit)
+                if not missing:
+                    return
+
+
+class Library:
+    def __init__(self, project):
+        self.root = inside(project.file.root, "library")
+        self.root.mkdir(exist_ok=True)
+        self.file = inside(self.root, "records.json")
+        self.lock = threading.RLock()
+        if self.file.exists():
+            self.data = decode(self.file.read_bytes())
+            require(self.data["version"] == "C2", "项目库版本不符")
+        else:
+            self.data = dict(
+                version="C2",
+                units=UNITS,
+                axes=AXES,
+                web=False,
+                sources={},
+                skills={},
+                assets={},
+            )
+        self.index = sqlite3.connect(":memory:", check_same_thread=False)
+        self.reindex()
+
+    def save(self):
+        atomic(self.file, canonical(self.data))
+
+    def reindex(self):
+        db = self.index
+        db.execute("CREATE TABLE IF NOT EXISTS chunks (id TEXT, body TEXT)")
+        db.execute("DELETE FROM chunks")
+        self.chunks = {}
+        docs = {
+            "内置构件": dict(body=BUILTIN, share=True, version="C2"),
+            **self.data["sources"],
+        }
+        for title, doc in docs.items():
+            for n, paragraph in enumerate(re.split(r"\n\s*\n|\n(?=#)", doc["body"]), 1):
+                for offset in range(0, len(paragraph), 450):
+                    text = paragraph[offset : offset + 450].strip()
+                    if not text:
+                        continue
+                    ref = digest(canonical([title, doc["version"], n, offset, text]))[
+                        :18
+                    ]
+                    self.chunks[ref] = dict(
+                        id=ref,
+                        title=title,
+                        paragraph=n,
+                        offset=offset,
+                        text=text,
+                        share=doc["share"],
+                        version=doc["version"],
+                    )
+                    db.execute("INSERT INTO chunks VALUES (?,?)", (ref, text))
+        db.commit()
+
+    def source(self, title, text=None, share=False):
+        require(title and title != "内置构件", "资料名称不合法")
+        with self.lock:
+            if text is None:
+                self.data["sources"].pop(title)
+            else:
+                require(0 < len(text.strip()) <= 1000000, "资料为空或超过一百万字符")
+                self.data["sources"][safe_text(title)] = dict(
+                    body=safe_text(text),
+                    share=share,
+                    version=digest(text.encode())[:12],
+                    at=now(),
+                )
+            self.save()
+            self.reindex()
+
+    def search(self, query, web=None, shared=False):
+        missing = set(terms(query))
+        require(missing, "请输入特征")
+        found = []
+        seen = set()
+        with self.lock:
+            for ref, body in self.index.execute(
+                "SELECT id,body FROM chunks ORDER BY rowid"
+            ):
+                c = self.chunks[ref]
+                if body in seen or shared and not c["share"]:
+                    continue
+                tags = [k for k in terms(query) if matches(body, k)]
+                if not tags:
+                    continue
+                seen.add(body)
+                found.append(dict(c, features=tags))
+                missing.difference_update(tags)
+        if missing and web and web.allowed():
+            for c in web.search(missing):
+                found.append(dict(c, id=digest(canonical(c))[:18], share=True))
+        return dict(hits=found, missing=sorted(missing))
+
+    def record(self, key, item, asset=None, active=lambda: True, sample=None):
+        with self.lock:
+            require(active(), "任务取消")
+            if sample:
+                path = inside(self.root, "samples/" + sample.id + ".json")
+                if not path.exists():
+                    atomic(path, sample.data, replace=False)
+                require(digest(path.read_bytes()) == sample.id, "样件证据损坏")
+            if asset:
+                from .parametric.kit import COLORS
+
+                palette = (
+                    COLORS
+                    if asset.tool.startswith(("showcase.", "compose."))
+                    else PALETTE
+                )
+                require(all(k in palette for k in item["slots"]), "未知材质")
+                validate_mesh(asset.mesh, len(item["slots"]))
+                path = inside(self.root, asset.id + ".json")
+                if not path.exists():
+                    atomic(path, asset.data, replace=False)
+                require(digest(path.read_bytes()) == asset.id, "库资产损坏")
+            require(active(), "任务取消")
+            old = self.data[key].get(item["id"])
+            self.data[key][item["id"]] = item
+            try:
+                self.save()
+            except Exception:
+                if old is None:
+                    del self.data[key][item["id"]]
+                else:
+                    self.data[key][item["id"]] = old
+                raise
+
+    def register(self, name, a, slots, kind):
+        require(name.strip() and len(name) < 100, "请填写资产名称")
+        item = dict(
+            id=uid(),
+            name=safe_text(name.strip()),
+            assetRef=a.id,
+            tool=a.tool,
+            version=a.version,
+            parameters=a.parameters,
+            slots=slots,
+            kind=kind,
+            origin="原型局部原点"
+            if a.tool.startswith(("showcase.", "compose."))
+            else "挂点"
+            if kind == "hanging_lamp"
+            else "底面中心",
+            scope="局部固定网格",
+        )
+        self.record("assets", item, a)
+        return item
+
+    def load_asset(self, item):
+        k = item["assetRef"]
+        data = inside(self.root, k + ".json").read_bytes()
+        require(digest(data) == k, "资产库摘要不符")
+        return Asset(decode(data), item["tool"], item["parameters"], item["version"])

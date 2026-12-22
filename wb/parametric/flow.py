@@ -1,0 +1,391 @@
+"""Bounded design and task-scoped realization of Parametric-1 layouts."""
+
+from collections import defaultdict
+
+from wb.common import canonical, digest, fields, require, uid
+from wb.tasks import parallel
+
+from . import layout, reading
+from .plan import FINISHES, VERSION, normalize, quantities, summary
+
+
+def configure(w, p, finish):
+    scale = [a / b for a, b in zip(p["size"], w.size)]
+    w.objects[0]["name"] = p["name"]
+    w.name = p["name"]
+    w.size = list(p["size"])
+    if p["kind"] == "town":
+        w.description = f"双岸街区，静态建筑外观，运河宽 {28 * scale[1]:.3f} m"
+    for o in w.objects:
+        if o["parentId"] == "world":
+            o["transform"]["scale"] = scale.copy()
+    for c in w.constraints:
+        for key in ("minM", "maxM"):
+            c[key] = [x * s for x, s in zip(c[key], scale)]
+    for o, key, colors in w.specs.values():
+        if o["kind"] == "house":
+            if finish == "terracotta":
+                colors.update(tile="tile", clay="rust")
+            if finish in ("ivory", "slate"):
+                colors.update(tile="slate", clay="navy")
+            if finish == "ivory":
+                colors["cream"] = "ivory"
+        elif p["kind"] == "hall":
+            if finish == "burgundy":
+                colors.update(teal="wine")
+            if finish == "light":
+                colors.update(walnut="oak", burr="maple", teal="ivory")
+            if finish == "navy":
+                colors.update(walnut="mahogany", teal="navy", wine="cobalt")
+    for k, n in quantities(p).items():
+        require(w.count[k] == n, f"{k} 布局容量不足")
+    return w
+
+
+def arrange(p, style, design):
+    excluded = {"kind", "name", "size", "finish", "problem"}
+    args = {k: v for k, v in p.items() if k not in excluded}
+    if p["kind"] == "hall":
+        fields(design, "start")
+        require(design["start"] in ("north", "south"), "落座方向无效")
+        w = reading.make(**args, back=design["start"] == "north")
+    else:
+        fields(design, "seed")
+        require(
+            type(design["seed"]) is int and 0 <= design["seed"] <= 999999,
+            "布局种子无效",
+        )
+        w = layout.make(**args, seed=design["seed"])
+    return configure(w, p, style)
+
+
+def groups_for(w, kind):
+    groups = defaultdict(list)
+    for i, (o, key, _) in w.specs.items():
+        if kind == "hall":
+            zone = {
+                "hall": "建筑",
+                "gallery": "建筑",
+                "stacks": "陈设",
+                "study": "陈设",
+                "light": "灯具",
+                "decor": "陈设",
+            }[o["parentId"]]
+        else:
+            zone = (
+                "沿街建筑"
+                if o["kind"] == "house"
+                else "滨水设施"
+                if o["parentId"] in ("land", "docks") or key in ("tree", "bench")
+                else "公共空间"
+            )
+        groups[zone].append(i)
+    return groups
+
+
+def generate(flow, text, raw):
+    run = flow.run
+    p = normalize(raw)
+    from wb.review import review
+
+    p, text = review(flow, text, p, summary, normalize)
+    kind = p["kind"]
+
+    def prepare(role):
+        if role == "B":
+            site = dict(extent=p["size"], groundM=0 if kind == "hall" else 2.2)
+            result = run.ask(
+                "B",
+                "propose",
+                "校核场地。arguments 必须精确等于 "
+                + canonical(site).decode()
+                + "，只含 extent 和 groundM 两项。",
+                dict(size=p["size"], groundM=site["groundM"]),
+            )
+            require(result == site, "场地范围或高程不符")
+            return site
+        result = run.ask(
+            "C",
+            "propose",
+            '返回 {"finish":"风格代码"}。已指定则保持，否则根据意图从 choices 键中选择，默认 classic。',
+            dict(intent=text, requested=p["finish"], choices=FINISHES[kind]),
+        )
+        fields(result, "finish")
+        require(
+            result["finish"] in list(FINISHES[kind])
+            and p["finish"] in ("auto", result["finish"]),
+            "风格与确认值不符",
+        )
+        return result["finish"]
+
+    site, finish = parallel(prepare, "BC")
+    guide = (
+        '安排桌椅优先从哪端开始布置，返回 {"start":"south"} 或 {"start":"north"}。默认 south。'
+        if kind == "hall"
+        else '选择决定楼型、楼高、外墙和植被组合的整数种子，范围 0 至 999999。仅返回 {"seed":8254} 格式。'
+    )
+    design = run.ask(
+        "D", "propose", guide, dict(intent=text, site=site, plan=p, finish=finish)
+    )
+    run.check()
+    w = arrange(p, finish, design)
+    objects = {o["id"]: o for o in w.objects}
+    groups = groups_for(w, kind)
+    recipe = dict(version=VERSION, plan=p, site=site, finish=finish, design=design)
+    placement = {
+        k: [key, o["transform"], colors] for k, (o, key, colors) in w.specs.items()
+    }
+    ref = digest(canonical([recipe, placement, w.constraints]))
+    run.log("layout", ref=ref, recipe=recipe, counts=dict(w.count))
+    root = run.delegate(None, p["name"], objects, ref)
+    tools = {k: sorted({w.specs[i][1] for i in ids}) for k, ids in groups.items()}
+    action = run.ask(
+        "E",
+        "delegate",
+        '将所有分区分别委派，返回 {"groups":["分区名"]}，只列出 zones 全部键各一次。',
+        dict(zones=tools, counts=dict(w.count)),
+        root,
+    )
+    fields(action, "groups")
+    require(
+        isinstance(action["groups"], list)
+        and sorted(action["groups"]) == sorted(groups),
+        "委派分区不完整",
+    )
+    jobs = [run.delegate(root, k, groups[k], ref) for k in sorted(groups)]
+
+    def build(task):
+        with run.slots[task.depth]:
+            keys = tools[task.goal]
+            ans = run.ask(
+                "E",
+                "build",
+                '选择构建本区所需的全部原型。只返回 {"tools":["原型编号"]}，原样列出 prototypes 的所有值各一次。重复实例共享网格。',
+                dict(prototypes=keys, finish=finish, site=site),
+                task,
+            )
+            fields(ans, "tools")
+            require(
+                isinstance(ans["tools"], list) and sorted(ans["tools"]) == keys,
+                "原型选择越界或缺失",
+            )
+            token = task.brief()
+            assets = w.construct(task.scope, run.check)
+            if run.frame:
+                run.frame.publish(w, task.scope, assets, task.goal, kind == "hall")
+            actual = {i: objects[i]["assetRef"] for i in token["write_scope"]}
+            run.deliver(task, token, actual, uid())
+            return assets
+
+    for assets in parallel(build, jobs):
+        w.assets.update(assets)
+    token = root.brief()
+    run.deliver(root, token, {i: None for i in token["write_scope"]}, uid())
+    value = w.scene()
+    cfg = value.data["settings"]
+    cfg.update(layoutRef=ref, generator=VERSION, parametric=recipe)
+    if kind == "hall":
+        c = w.constraints[0]
+        cfg["aisleM"] = [b - a for a, b in zip(c["minM"], c["maxM"])]
+    return value, True
+
+
+def compact_review(value, evidence, changes, target):
+    """Keep full diagnostics locally. Send aggregate measurements to F."""
+    objs = value.data["objects"]
+    compact = {
+        k: v for k, v in evidence.items() if k not in ("bounds", "checks", "mounts")
+    }
+    compact.update(
+        measuredObjects=len(evidence["bounds"]),
+        checks=[c for c in evidence["checks"] if c["rule"] == "count"],
+        spaces=[
+            dict(
+                id=r["id"],
+                minM=r["minM"],
+                maxM=r["maxM"],
+                heightM=round(r["maxM"][2] - r["minM"][2], 6),
+                maxPartIntrusionM3=max(
+                    (
+                        c["maxPartIntrusionM3"]
+                        for c in evidence["checks"]
+                        if c["rule"] == r["id"]
+                    ),
+                    default=0.0,
+                ),
+            )
+            for r in value.data["constraints"]
+        ],
+        mountCount=len(evidence["mounts"]),
+        clearance="pass",
+        nodes=len(objs),
+        changed=len(changes),
+        meshCount=len(value.subset()),
+        triangles=sum(
+            len(value.assets[o["assetRef"]].mesh["indices"]) // 3
+            for o in objs
+            if o["assetRef"]
+        ),
+    )
+    cfg = value.data["settings"]
+    if cfg.get("generator") == "Urban-1":
+        src = cfg["parametric"]
+        visual = src["visual"]
+        cfg = {
+            **cfg,
+            "parametric": {
+                k: src[k]
+                for k in (
+                    "version",
+                    "plan",
+                    "landmarks",
+                    "districts",
+                    "styles",
+                    "street",
+                    "roads",
+                    "triangles",
+                )
+            },
+        }
+        compact["view"] = visual["rounds"][visual["selected"] - 1]["measurements"]
+        compact["junctions"] = src["graph"]["junctions"]
+        if book := src.get("handbook"):
+            compact["architecture"] = dict(
+                guides=[
+                    r["guide"]
+                    for r in book["guides"].values()
+                    if r["level"] in ("场景", "分区")
+                ],
+                variants=[len(rows) for rows in src["envelopes"]],
+                built=sum(v[0] == "Envelope-1" for v in src["forms"].values()),
+            )
+        if town := src.get("settlement"):
+            compact["settlement"] = dict(
+                terrain=town["terrain"],
+                enclosure=town.get("enclosure"),
+                bridges=len(town["bridges"]),
+                countryside=town["countryside"],
+                roadCount=len(town["roads"]),
+                buildingCount=compact["view"]["buildings"],
+                materials=sorted({key for o in objs for key in o["materialSlots"]}),
+                landmarkForms=src["envelopes"][len(src["districts"]) :],
+            )
+        if net := src.get("relief"):
+            g = src["graph"]
+            compact["relief"] = dict(
+                terrain=net["terrain"],
+                levels=g.get("levels"),
+                elevation=net.get("metrics"),
+                slopePatches=len(net["hills"]),
+                blocks=g["blocks"],
+                gradeSeparated=g["gradeSeparated"],
+                riverCrossings=g["riverCrossings"],
+                ramps=g["ramps"],
+                rampGrades=[a["grade"] for a in net["ramps"]],
+                groundConnected=True,
+                curveSamples=[len(a["pointsM"]) for a in net["roads"]],
+                linkStyle=src["linkStyle"],
+            )
+        if "quality" in visual["rounds"][0]:
+            compact["visualAssessment"] = visual["rounds"][visual["selected"] - 1][
+                "quality"
+            ]
+        compact["landmarkItems"] = [
+            dict(
+                name=o["name"],
+                sizeM=o["transform"]["scale"],
+                bottomCenterM=o["transform"]["translationM"],
+            )
+            for o in objs
+            if o["kind"].startswith("item_focus_")
+        ]
+    if cfg.get("generator") == "Compose-1":
+        source = cfg["parametric"]
+        cfg = {
+            **cfg,
+            "parametric": {
+                k: source.get(k)
+                for k in ("version", "plan", "site", "palette", "network")
+            },
+        }
+        if book := source.get("handbook"):
+            compact["designRules"] = dict(
+                sharedMaterials=book.get("sharedMaterials", {}),
+                scene=[
+                    v["guide"]["rules"]
+                    for v in book["guides"].values()
+                    if v["level"] == "场景"
+                ],
+            )
+        compact["parts"] = {
+            k: dict(
+                toolCounts={
+                    t: sum(op[8][1] if len(op) == 9 else 1 for op in ops if op[0] == t)
+                    for t in sorted({op[0] for op in ops})
+                },
+                operations=len(ops),
+                materials=sorted({op[1] for op in ops}),
+            )
+            for k, ops in source["programs"].items()
+            if isinstance(ops, list)
+        }
+        compact["buildings"] = {}
+        for o in objs:
+            recipe = o["geometry"].get("architecture")
+            if recipe and (not target or o["id"] == target):
+                compact["buildings"].setdefault(
+                    o["kind"],
+                    dict(
+                        plan=recipe["plan"],
+                        strategy=recipe.get("strategy"),
+                        rooms={
+                            k: [r["name"] for r in group]
+                            for k, group in recipe.get("subdivision", {}).items()
+                        },
+                        measured={
+                            k: v
+                            for k, v in recipe["evidence"].items()
+                            if k != "layers"
+                            and (
+                                k != "rooms"
+                                or (target and not recipe.get("interiorVersion"))
+                            )
+                        },
+                    ),
+                )
+        compact["arrangement"] = {}
+        for k in source["programs"]:
+            points = [
+                o["transform"]["translationM"] for o in objs if o["kind"] == "item_" + k
+            ]
+            if points:
+                compact["arrangement"][k] = dict(
+                    count=len(points),
+                    minCenterM=[min(axis) for axis in zip(*points)],
+                    maxCenterM=[max(axis) for axis in zip(*points)],
+                )
+    targets = []
+    for o in objs:
+        if o["id"] != target:
+            continue
+        geometry = o["geometry"]
+        if recipe := geometry.get("architecture"):
+            # Measurements are already in compact.buildings; omit layer hashes
+            # and repeated tool lists so deep room edits remain reviewable.
+            geometry = dict(
+                geometry,
+                architecture={
+                    k: v
+                    for k, v in recipe.items()
+                    if k not in ("evidence", "overrides", "fittings")
+                    and not (k == "subdivision" and recipe.get("interiorVersion"))
+                },
+            )
+        targets.append(dict(o, geometry=geometry))
+    return dict(
+        evidence=compact,
+        settings=cfg,
+        reserved=value.data["constraints"],
+        targetObjects=targets,
+        notes="已对所有实例完成本地边界、引用、相交及保留空间检查。counts 为各类实测对象数，rug 为地毯分片，数量为零时可省略。plan 是初始生成参数，单对象修改以本次目标为准。",
+    )

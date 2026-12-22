@@ -1,0 +1,263 @@
+{
+  "samples": [
+    {
+      "id": "item_5",
+      "propertiesMs": 5.599999964237213,
+      "redrawMs": 33.19999998807907
+    },
+    {
+      "id": "item_6",
+      "propertiesMs": 4.200000047683716,
+      "redrawMs": 33.5
+    },
+    {
+      "id": "item_7",
+      "propertiesMs": 4.600000023841858,
+      "redrawMs": 33.10000002384186
+    },
+    {
+      "id": "item_8",
+      "propertiesMs": 4.5,
+      "redrawMs": 34.10000002384186
+    },
+    {
+      "id": "item_9",
+      "propertiesMs": 4.699999988079071,
+      "redrawMs": 32.69999998807907
+    },
+    {
+      "id": "item_10",
+      "propertiesMs": 5.199999988079071,
+      "redrawMs": 33.5
+    },
+    {
+      "id": "item_11",
+      "propertiesMs": 5.599999964237213,
+      "redrawMs": 33.59999996423721
+    },
+    {
+      "id": "item_12",
+      "propertiesMs": 5,
+      "redrawMs": 32.80000001192093
+    },
+    {
+      "id": "item_13",
+      "propertiesMs": 5.699999988079071,
+      "redrawMs": 33.09999996423721
+    },
+    {
+      "id": "item_14",
+      "propertiesMs": 5.5,
+      "redrawMs": 33.5
+    },
+    {
+      "id": "item_15",
+      "propertiesMs": 5.699999988079071,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_16",
+      "propertiesMs": 6.800000011920929,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_17",
+      "propertiesMs": 6.300000011920929,
+      "redrawMs": 33.19999998807907
+    },
+    {
+      "id": "item_18",
+      "propertiesMs": 6,
+      "redrawMs": 33.200000047683716
+    },
+    {
+      "id": "item_19",
+      "propertiesMs": 6.199999988079071,
+      "redrawMs": 33.39999997615814
+    },
+    {
+      "id": "item_20",
+      "propertiesMs": 5.5,
+      "redrawMs": 33.39999997615814
+    },
+    {
+      "id": "item_21",
+      "propertiesMs": 5.5,
+      "redrawMs": 33.40000003576279
+    },
+    {
+      "id": "item_22",
+      "propertiesMs": 5.5,
+      "redrawMs": 33.19999998807907
+    },
+    {
+      "id": "item_23",
+      "propertiesMs": 5.5,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_24",
+      "propertiesMs": 5.5,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_25",
+      "propertiesMs": 5.199999988079071,
+      "redrawMs": 33.39999997615814
+    },
+    {
+      "id": "item_26",
+      "propertiesMs": 5.399999976158142,
+      "redrawMs": 33.39999997615814
+    },
+    {
+      "id": "item_27",
+      "propertiesMs": 6.400000035762787,
+      "redrawMs": 33.10000002384186
+    },
+    {
+      "id": "item_28",
+      "propertiesMs": 5.699999988079071,
+      "redrawMs": 33.39999997615814
+    },
+    {
+      "id": "item_29",
+      "propertiesMs": 5.399999976158142,
+      "redrawMs": 33.19999998807907
+    },
+    {
+      "id": "item_30",
+      "propertiesMs": 6.5,
+      "redrawMs": 33.40000003576279
+    },
+    {
+      "id": "item_31",
+      "propertiesMs": 6.199999988079071,
+      "redrawMs": 33.299999952316284
+    },
+    {
+      "id": "item_32",
+      "propertiesMs": 5.700000047683716,
+      "redrawMs": 33.40000003576279
+    },
+    {
+      "id": "item_33",
+      "propertiesMs": 6.300000011920929,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_34",
+      "propertiesMs": 6.099999964237213,
+      "redrawMs": 33.299999952316284
+    },
+    {
+      "id": "item_35",
+      "propertiesMs": 5.800000011920929,
+      "redrawMs": 33.40000003576279
+    },
+    {
+      "id": "item_36",
+      "propertiesMs": 6.699999988079071,
+      "redrawMs": 34
+    },
+    {
+      "id": "item_37",
+      "propertiesMs": 6.399999976158142,
+      "redrawMs": 32.69999998807907
+    },
+    {
+      "id": "item_38",
+      "propertiesMs": 6.199999988079071,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_39",
+      "propertiesMs": 6.200000047683716,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_40",
+      "propertiesMs": 5.199999988079071,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_41",
+      "propertiesMs": 5.800000011920929,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_42",
+      "propertiesMs": 5.5,
+      "redrawMs": 33.200000047683716
+    },
+    {
+      "id": "item_43",
+      "propertiesMs": 6,
+      "redrawMs": 33.39999997615814
+    },
+    {
+      "id": "item_44",
+      "propertiesMs": 5.600000023841858,
+      "redrawMs": 34
+    },
+    {
+      "id": "item_45",
+      "propertiesMs": 4.899999976158142,
+      "redrawMs": 32.60000002384186
+    },
+    {
+      "id": "item_46",
+      "propertiesMs": 4.299999952316284,
+      "redrawMs": 33.19999998807907
+    },
+    {
+      "id": "item_47",
+      "propertiesMs": 4.300000011920929,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_48",
+      "propertiesMs": 3.799999952316284,
+      "redrawMs": 33.59999996423721
+    },
+    {
+      "id": "item_49",
+      "propertiesMs": 4.300000011920929,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_50",
+      "propertiesMs": 4.899999976158142,
+      "redrawMs": 33.39999997615814
+    },
+    {
+      "id": "item_51",
+      "propertiesMs": 3.800000011920929,
+      "redrawMs": 33.10000002384186
+    },
+    {
+      "id": "item_52",
+      "propertiesMs": 4.100000023841858,
+      "redrawMs": 33.39999997615814
+    },
+    {
+      "id": "item_53",
+      "propertiesMs": 4.200000047683716,
+      "redrawMs": 33.30000001192093
+    },
+    {
+      "id": "item_54",
+      "propertiesMs": 4.5,
+      "redrawMs": 33.40000003576279
+    }
+  ],
+  "resolution": [
+    1920,
+    1080
+  ],
+  "meshes": 4,
+  "instances": 101,
+  "triangles": 200580,
+  "p95propertiesMs": 6.5,
+  "p95redrawMs": 34
+}

@@ -121,3 +121,191 @@ node spec/tools/docs/print.cjs
 ```
 
 上述命令会更新同名 HTML 和 PDF。两个脚本均可追加 req、analysis、outline 或 detailed，仅构建指定文档。用 `<!-- page -->` 分隔打印页组，图片上方的 `<!-- fig:120 -->` 指定最大图高为 120 mm。跨平台重建后应检查修订表、标题、图题、分页和图中文字。
+
+## 8　C2.1 参数化回归
+
+使用项目开发环境，从仓库根目录运行。第一次运行先安装 requirements-dev.txt 和 npm 依赖。两个界面测试分别使用模拟结构化回执和正式 WIR，均无需在线模型。
+
+```powershell
+npm.cmd run build
+.venv/Scripts/python -m pytest -q
+.venv/Scripts/python -m tools.ui_parametric
+.venv/Scripts/python -m tools.window_check
+```
+
+以下第一条命令调用 DeepSeek 官方服务并产生费用。需先在工作台配置凭据，指定未使用的输出目录。用例先检测连接，再使用内置测试描述自动核对确认值、接受、重开和导出。不会改动个人工作项目。其余命令在本地完成。
+
+```powershell
+.venv/Scripts/python -m tools.live_parametric build/mas-check
+node tools/validate.cjs build/mas-check/Aster/Aster.glb build/mas-check/Porto/Porto.glb
+node tools/showcase/viewer.cjs build/mas-check
+```
+
+输入及能力范围见[参数化场景设计](design/06-parametric.md)，结果见[实测记录](../examples/parametric/README.md)。
+
+## 9　C2.2 自主建模回归
+
+在项目根目录使用 PowerShell。live_composition 读取已配置的 Windows 凭据，调用 DeepSeek 并产生费用，要求新输出目录。可追加 --only inside 或 --only outside。使用临时项目自动确认计划、接受、重开并导出。
+
+```powershell
+.venv/Scripts/python -m pytest -q
+.venv/Scripts/python -m tools.ui_parametric
+.venv/Scripts/python -m tools.live_composition .lab/live-new
+node tools/validate.cjs .lab/live-new/inside/inside.glb .lab/live-new/outside/outside.glb
+node tools/showcase/viewer.cjs examples/composed
+./tools/package.ps1
+```
+
+[设计](design/07-composition.md) · [实际用量与输出](../examples/composed/README.md)
+
+## 10　C2.3 建筑回归
+
+安装 Blender 4.5，完成凭据配置。以下第一条命令会向 DeepSeek 发送真实请求并计费。使用空目录启动，若运行中断，重新指定该目录会从已接受修订继续。第二条只读已交付样例并生成 comparison.json，不发起模型请求。
+
+```powershell
+.venv/Scripts/python -m tools.live_architecture .lab/new-fort --blender 'D:/WB-Lab/tools/blender-4.5.18-windows-x64/blender.exe'
+.venv/Scripts/python -m tools.check_architecture
+node tools/validate.cjs examples/architecture/castle-1.glb examples/architecture/castle-2.glb examples/architecture/castle-3.glb
+.venv/Scripts/python -m pytest -q
+./tools/package.ps1
+```
+
+受控脚本与工作台同包，Blender 需另行安装。参见[建筑回归](../examples/architecture/README.md)。
+
+## C2.4　递归 E 与地形验收
+
+使用项目开发环境，在根目录运行。在线测试读取已配置的 DeepSeek 凭据，向服务发送测试提示和相关设计数据，另需 Blender 4.5。首次使用新的输出目录。第二条命令在该测试项目上进行单室修改。
+
+```powershell
+.venv/Scripts/python -X utf8 -m tools.live_landscape .lab/landscape-test
+.venv/Scripts/python -X utf8 -m tools.live_landscape .lab/landscape-test --edit
+.venv/Scripts/python -X utf8 -m pytest tests/test_nested.py -q
+.venv/Scripts/python -X utf8 -m tools.ui_parametric
+```
+
+[设计边界](design/09-recursion.md)及[实测样例](../examples/landscape/README.md)。
+
+## C2.5 构件级建模与审核
+
+| 入口 | 工作产品和能力限制 |
+|---|---|
+| wb.components | Components-1 语义节点和 Mesh-1 索引段。旧网格须能按原配方匹配 |
+| wb.component_edit | 建筑局部米制右手 Z 向上。材质、倒角、三轴缩放、位移、分室和陈设细化。同建筑最多四个邻接联动项 |
+| wb.object_edit | 原型组平面刚体变换，普通实例分区材质覆盖。共享资源保持不变 |
+| tools.live_components | 旧大学城副本上的房间修改，输出 WIR-C2、GLB 和调用记录 |
+| tools.live_related | 构件示例副本上的两个责任范围审核，只生成候选和记录 |
+| tools.ui_parametric | 实际浏览器界面验证，包括自由升降、踏步、房间、书架与外窗跳转 |
+
+详见[构件设计](design/10-components.md)和[实测记录](../examples/components/README.md)。
+
+## C2.6　恢复、预览和模型实测
+
+| 工具或模块 | 用途和约束 |
+|---|---|
+| wb.composition.recovery、salvage | 在 Shape-1 局部框内修整阵列，编译替代件。保留原型范围，替换内容需人工确认 |
+| wb.composition.fine | Detail-1 的铜灯、阅读灯、软包椅、柱廊和钟楼组件，随原型外廓缩放 |
+| wb.furnishing | Placement-1 的房间空位搜索，单位米，右手 Z 向上，支持 7 种新增陈设 |
+| wb.progressive | Preview-1 内存增量，按场地或原型更新。构建中无正式修订 |
+| tools.ui_recovery | Chromium 实际界面与模拟故障回执，检查局部替代、预览、F 异议和拒绝回滚 |
+| tools.live_recovery | 真实 DeepSeek、建筑使用 Blender。输出 WIR-C2、GLB 2.0 和 report.json，校验重开和导出，至少两批预览 |
+
+在仓库根目录使用以下命令。后面三条会使用已配置的模型凭据并产生平台调用费用，自动确认初始方案并接受测试候选，仅允许使用不存在的新目录。三份现有结果可在[实测目录](../examples/recovery/README.md)离线查看。
+
+```powershell
+.venv/Scripts/python -m pytest tests/test_recovery.py -q
+.venv/Scripts/python -m tools.ui_recovery
+.venv/Scripts/python -m tools.ui_parametric
+.venv/Scripts/python -X utf8 -m tools.live_recovery room .lab/live-room
+.venv/Scripts/python -X utf8 -m tools.live_recovery school .lab/live-school
+.venv/Scripts/python -X utf8 -m tools.live_recovery cyber .lab/live-cyber
+```
+
+## C2.7　城市实测及渲染验证
+
+Urban-1、Render-1、Preview-1 共用 WIR-C2 米制右手坐标，X 东、Y 北、Z 上。城市工作流包含片区与道路规划、重点楼和背景建筑的外观组合、街道设施、两视角渲染和自动择优。详见[城市专题](design/12-urban.md)。当前仅支持正交路网和静态外观。
+
+```powershell
+.venv/Scripts/python -m pytest tests/test_urban.py -q
+.venv/Scripts/python -m tools.ui_urban
+node tools/validate.cjs examples/urban/夜城/scene.glb examples/urban/小镇/scene.glb
+.venv/Scripts/python -X utf8 -m tools.live_recovery cyber .lab/new-city
+.venv/Scripts/python -X utf8 -m tools.live_recovery oldtown .lab/new-village
+```
+
+前两项使用离线模拟和实际工作台界面。第三项独立验证 GLB。最后两项调用已配置的 DeepSeek，产生调用费用，使用不存在的新目录。脚本自动确认初始规划并接受实测候选，保留各轮俯视图、斜视图、报告、WIR 与 GLB。离线示例位于 [examples/urban](../examples/urban/README.md)。
+
+## C2.8　Relief-1、Render-2 和 Quality-1
+
+- 地形求解依赖 Shapely 2.1 以上的 2.x 版本，使用 GEOS 限定三角剖分、曲线求交、偏移和定向包围矩形。坐标为右手 X 东 Y 北 Z 上，米制，弧度。单谷线、最多一条高架，不提供工程验算。
+- 离线运行 `.venv/Scripts/python -m pytest tests/test_relief.py tests/test_urban.py -q` 检查跨层连通性、指定物、图像授权与排序。工作台回归使用 `.venv/Scripts/python -m tools.ui_urban`。
+- 联网实测需配置 Windows 凭据。运行 `.venv/Scripts/python -X utf8 -m tools.live_recovery valley .lab/valley-live` 或 `.venv/Scripts/python -X utf8 -m tools.live_recovery ridge .lab/ridge-live`，选择未使用的输出目录。两个专项命令会直接启用 DeepSeek 图片发送并计费，要求至少两轮直接看图。写入 WIR-C2、派生 GLB 2.0、PNG 和 JSON 回执。详见[地形与质量](design/13-terrain-quality.md)。
+
+## C2.9 山地实测
+
+在仓库根目录使用未占用的输出目录。下列联网工具使用已配置的模型，主动启用图片外发，发送需求、场景数据和本轮模型渲染图，可能产生费用。离线复查请打开[已有证据](../examples/highland/README.md)。
+
+```powershell
+.venv/Scripts/python -X utf8 -m tools.live_recovery stack .lab/live-stack
+.venv/Scripts/python -X utf8 -m tools.live_recovery slope .lab/live-slope
+node tools/validate.cjs .lab/live-stack/scene.glb .lab/live-slope/scene.glb
+```
+
+交付物为 WIR-C2 及静态 GLB、逐轮图像和报告。WIR 以米、右手 X 东 Y 北 Z 上表达。GLB 校验只覆盖文件规范，地形与比较规则见[设计说明](design/14-highland.md)。
+
+## Interior-1 自主室内实测
+
+在仓库根目录运行。首个参数为含目标建筑的 WIR-C2 目录，第二个参数为未占用的输出目录，第三个参数为目标实例 ID。工具复制场景及引用资产，自动确认只含用途与完整楼层表的修改，使用本机 DeepSeek 凭据产生实际费用，不发送渲染图。源项目保持不变。
+
+```powershell
+.venv/Scripts/python -X utf8 -m tools.live_interiors .lab/Tower-16F .lab/interior-run item_mega_tower_0001
+.venv/Scripts/python -m pytest -q tests/test_interiors.py
+```
+
+输出为 WIR-C2 和 report.json。逐层信息采用局部右手坐标 X 东、Y 北、Z 上，长度为米。能力限制见[室内设计](design/15-interiors.md)。
+
+## C2.11 高密山城
+
+两条生成命令使用未占用目录并启用外发授权，向已配置的在线模型发送需求和渲染图，按服务商规则计费。第三条命令仅在本地检查现有交付样例，核对每组三张图片与调用记录、评分合计、优选轮次和 WIR 布局摘要。
+
+```powershell
+.venv/Scripts/python -X utf8 -m tools.live_recovery stack .lab/night211
+.venv/Scripts/python -X utf8 -m tools.live_recovery dense .lab/day211
+.venv/Scripts/python -X utf8 -m tools.audit_density examples/density/山脊夜都 examples/density/双岸山城
+```
+
+District-1 采用 WIR-C2 的米制右手坐标，X 东、Y 北、Z 上。Render-4 固定三个视角，无法代表任意位置的观察效果。见[设计与限制](design/16-density.md)。
+
+## C2.12 静态建筑测量与验证
+
+- `wb.static_building` 负责建筑识别、整栋意图判断、父链测量及八角点偏差复核。适用范围见[设计文档](design/17-static-building.md)。
+- `tools.live_static` 在新目录验证指定 WIR-C2 实例。使用已授权的 DeepSeek 与本机 Blender，连接检测和设计调用均可能计费。仅在副本接受候选。度量使用右手坐标，X 东、Y 北、Z 上，米、弧度。
+
+## 城市建筑技能与分区委派（C2.13）
+
+在支持 Architecture-Guide-1 的城市生成中，用户确认后，C 提取检索词并选择已登记的建筑百科主题。只读取允许分享的项目段落。资料不足且已获项目联网授权时，最多读取三页英文百科，只向百科请求索引内的固定条目。未获授权、未命中或读取失败时允许设计推断，不得虚构依据。场景信息面板分层显示规则、禁用项和引用。引用编号必须与本轮证据一致。项目库只缓存已引用、几何和 F 复核通过且没有警告的规则。匹配需求、风格、层级、上级规则和资料版本才复用。
+
+场景技能指导材料和轮廓，分区技能指导用途和空间关系，建筑类型技能指导各区常规建筑及地标。高精度时，各区分别回交高度区间和地块倍率，D 再协调公共路网。各区外观、各区建筑组合及单体地标采用独立任务范围。Q 在启用视觉时核对场景规则，F 获取技能摘要和实测数据。规则只提供设计指导，不能执行脚本。
+
+Envelope-1 以包围盒百分比描述翼楼中心、宽深、高度与屋面。系统对各轴归一化后按地块米制尺寸建模，采用右手 X 东 Y 北 Z 上。支持双坡、四坡、露台、穹顶、尖顶及木构、拱廊、横带等立面细节。每区至多三种组合，每种最多八翼，区内按地块变化使用。适合现代高层时可沿用原有外观工具。城市建筑为静态外观，不含可通行室内。WIR-C2 保存 handbook、envelopes、实际网格及布局摘要，平台文件由适配器派生。
+
+## 组合建筑分区与复查（C2.13）
+
+含 building 原型的组合场景接入 Architecture-Guide-1。确认后，C 根据项目可分享资料及授权检索结果生成场景、分区与各类建筑规则，提取用户指定的共用墙面、屋顶和线脚颜色。未统一指定的材料由各建筑 E 自主设计。高精度下，每个方位分区独立回交布局，D 协调跨区占地、净空与通道。每个建筑原型独立设计，重复实例共享该原型。分支失败时仅重试该分支，局部布局可退回矩阵提案，仍须通过全局校验。WIR-C2 的 handbook 记录分区提案和共用色板，建筑配方 guidanceRef 指向规则内容摘要。坐标为右手 X 东 Y 北 Z 上，落点以米计，布局中心和跨度采用场地百分比。
+
+城市 Envelope-1 支持四面开口的通风塔。启用视觉复查时，Q 可要求指定区 E 重做实际翼楼组合，其他区与地标保持独立。背景建筑按地块数分配合计约 220 万三角面的细节预算，单栋超出份额时减少立面重复构件，仍保留主要体量与屋面。整场展开超过 300 万三角面时拒绝交付。静态外观不模拟气流。仅几何校验和 F 复核通过且没有警告的引用规则可进入项目缓存。
+
+## C2.12 单栋外观继承 Retained-1
+
+wb.inherited.carve 以米测量并切出主楼内接空间。join 合并内装和原外观，carry 在后续编辑时保留外层。仅适用无贴图的实心主楼，按楼层查看，不保证内外通行。
+
+## C2.13 家具表面追加物品 Surface-1
+
+wb.tabletop.place 在建筑局部米制坐标中搜索家具表面净空并构造 book、lamp 或 tray。verify 在变换后复核承托边界与贴合，不模拟重力。
+
+## C2.13 组与街区的分级修改 GroupEdit-1
+
+wb.group_edit 负责直属成员授权、按类别委派、外观配方复用和候选回执。wb.urban.observer 按实例分区饰面渲染，避免共享网格缓存掩盖局部换色。Mesh-1 保存实际几何，平台模型由 WIR-C2 派生。
+
+## C2.13 传统聚落与跨区设施 Settlement-1
+
+wb.urban.civic 提供确认约束、步行路网预留、地标选址、桥梁、城防和郊野建模。wb.urban.envelope 支持翼楼外观和可选几何徽记。使用 WIR-C2 右手 X 东、Y 北、Z 上，米与弧度。仅生成静态外观。tests/test_civic.py 覆盖有河、无河、环墙、开放聚落、海岸及场景检查。

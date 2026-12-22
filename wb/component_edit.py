@@ -1,0 +1,456 @@
+"""Scoped Components-1 edits. Only the owner can publish a replacement instance."""
+
+import re
+from copy import deepcopy
+
+import numpy as np
+
+from . import components as parts
+from . import subdesign
+from .common import canonical, digest, fields, number, require, uid, vector
+from .parametric.kit import COLORS, surface
+from .scene import Scene, candidate_pairs, table
+
+GUIDE = """根据用户意图修改选中构件，应用已绑定实际路径，不要返回任何目标编号。只返回 {"change":{"layout":"rows","detail":true},"related":[],"problem":""}。示例只用于房间要求整齐排布和丰富细节时。
+change 只写需改字段。任何层级可用 color(材质)、moveM(相对建筑坐标三维米数)、scale(三轴倍数，底面中心枢轴)、bevelM(倒角0.002至0.06米)。父级覆盖后代。不得移出外廓、悬空或穿插。若明确只改选中节点下某一项，可填 child，从 children 的 id 原样复制。
+已分室房间还可用 name、fixture(archive书架、desk桌椅、bed床、fireplace壁炉、altar展台、empty空房)、layout(rows整齐等距、paired双列、default原布局)、detail(true精细书脊包边或桌灯，false简洁)。只改布局与细节时不能改用途和名称。楼层可用 rooms 数组重新分室，1–4项，每项含 name fixture color weight(1至10)。不要混用楼层和房间字段。
+分室房间追加独立陈设（不替换其他物品）时用 change.add 数组，每件 {"kind":"lamp","color":"brass","side":"west"}，kind 选 bench 长凳、lamp 落地灯、desk 书桌、chair 椅子、rack 书架、bed 床、fireplace 壁炉。side 选 north/south/east/west/center/free，程序自动找空位，一次最多8件。
+书桌等有独立桌面的家具组追加物品用 change.surface 数组，每件 {"kind":"book","color":"wine"}，kind 可选 book 书、lamp 台灯、tray 托盘。几本书给3件不同颜色的书。可同时给 change.color 更改家具主体，褐色可用 walnut。直接针对家具组，不要选桌面子件。不能省略用户要求的新增物品。
+related 默认为空。只有用户要求联动或解决必要接口冲突时，才在 related 添加 {"path":"邻接节点id","change":{"color":"oak"}}，必须来自 neighbors，交所属 E 单独审核。不要把内部路由或授权问题交给用户。仅不可能满足的物理条件写入 problem。"""
+REVIEW = """你是此次修改的责任 E。jointPlan 是完整联动方案，每个节点会分别审核一次。本次仅裁决 scope 内的 change，其他节点由各自的责任 E 处理。依据用户要求、实际作用域和构件变化审核方案，判断是否必要、是否误改其他范围。仅返回 {"approved":true,"reason":"简短理由"}。审核相关外部节点时须确认用户要求的联动或连接需要，否则拒绝。几何穿插由本地独立复测。"""
+
+
+def selected_path(recipe, text, explicit=None):
+    if explicit:
+        return explicit
+    rooms = [r for group in recipe.get("subdivision", {}).values() for r in group]
+    match = re.search(r"level\d+(?:/room\d+)+", text)
+    if match:
+        key = match.group()
+        if any(r["id"] == key for r in rooms):
+            return key
+        # Resolve stale textual hints only if the user supplied an unambiguous name.
+        matches = [
+            r["id"]
+            for r in rooms
+            if r["name"] in text and r["id"].split("/")[0] == key.split("/")[0]
+        ]
+        require(len(matches) == 1, "房间已重新划分，请在场景层级中选择当前房间")
+        return matches[0]
+    # Free-form building prompts can refer to a unique existing archive by name.
+    matches = [r["id"] for r in rooms if r["name"] in text]
+    if len(matches) == 1 and any(
+        word in text
+        for word in ("书架", "排列", "布局", "整齐", "细节", "台灯", "壁炉")
+    ):
+        return matches[0]
+
+
+def room_at(recipe, path):
+    return next(
+        (
+            r
+            for rooms in recipe.get("subdivision", {}).values()
+            for r in rooms
+            if r["id"] == path
+        ),
+        None,
+    )
+
+
+def partition(recipe, path, rows):
+    require(
+        re.fullmatch(r"level(?:[1-9]|1[0-6])", path)
+        and int(path[5:]) <= len(recipe["plan"]["rooms"]),
+        "仅支持已建内部的楼层",
+    )
+    require(isinstance(rows, list) and 1 <= len(rows) <= 4, "楼层可分1至4间")
+    for row in rows:
+        fields(row, "name fixture color weight")
+        subdesign.validate_leaf(row)
+        require(number(row["weight"], 1, 10), "房间宽度权重无效")
+    x, y, _ = recipe["sizeM"]
+    half = (x - 1.16) / 2
+    west = recipe["plan"]["stairs"] == "west"
+    left, right = -half + 0.10 + 2.06 * west, half - 0.10 - 2.06 * (not west)
+    require(y >= 7 and right - left >= 2.4 * len(rows), "房间宽度不足，请减少房间数量")
+    extra = (right - left - 2.4 * len(rows)) / sum(r["weight"] for r in rows)
+    rooms = []
+    for i, r in enumerate(rows, 1):
+        end = right if i == len(rows) else round(left + 2.4 + extra * r["weight"], 6)
+        rooms.append(
+            dict(
+                id=path + f"/room{i}",
+                boundsM=[left, -(y - 1.16) / 2 + 1.65, end, (y - 1.16) / 2 - 0.15],
+                name=r["name"],
+                fixture=r["fixture"],
+                color=r["color"],
+            )
+        )
+        left = end
+    recipe.setdefault("subdivision", {})[path] = rooms
+    strategy = recipe.setdefault(
+        "strategy", dict(importance="standard", facade="plain", delegate=[])
+    )
+    strategy["delegate"] = sorted(set(strategy["delegate"] + [int(path[5:])]))
+
+
+def apply(recipe, path, change):
+    require(isinstance(change, dict) and change, "请提供产生实际变化的构造参数")
+    patch = dict(change)
+    room = room_at(recipe, path)
+    overrides = recipe.setdefault("overrides", {})
+    if "rooms" in patch:
+        require(len(patch) == 1, "请仅提交楼层分室方案")
+        partition(recipe, path, patch["rooms"])
+        for k in list(overrides):
+            if parts.within(k, path):
+                del overrides[k]
+        return
+    if room:
+        if "add" in patch:
+            from .furnishing import extend
+
+            extend(room, patch.pop("add"))
+        if (
+            patch.get("fixture", room["fixture"]) != room["fixture"]
+            or patch.get("layout", room.get("layout", "default"))
+            != room.get("layout", "default")
+            or patch.get("detail", room.get("detail", False))
+            != room.get("detail", False)
+        ):
+            # A regenerated furnishing set may reuse ordinals for different objects.
+            for k in list(overrides):
+                if (
+                    k != path
+                    and parts.within(k, path)
+                    and not parts.within(k, path + "/fittings")
+                ):
+                    del overrides[k]
+        for k in ("fixture", "layout", "detail", "name", "color"):
+            if k in patch:
+                room[k] = patch.pop(k)
+        if "suite" in room and (
+            "layout" in change or "detail" in change or "fixture" in change
+        ):
+            room.pop("suite")
+            room.pop("arrangement", None)
+        subdesign.validate_leaf(room)
+        require(
+            room.get("layout", "default") in ("rows", "paired", "default")
+            and type(room.get("detail", False)) is bool,
+            "房间布局或细节参数无效",
+        )
+        require(
+            room["fixture"] in ("archive", "desk")
+            or not ({"layout", "detail"} & change.keys()),
+            "布局和细节仅用于书架或书桌",
+        )
+        if room["fixture"] not in ("archive", "desk"):
+            room.pop("layout", None)
+            room.pop("detail", None)
+    require(
+        patch.keys() <= {"moveM", "scale", "color", "bevelM", "surface"},
+        "请使用可用的材质、变换、倒角或家具表面追加操作",
+    )
+    if not patch:
+        return
+    local = overrides.setdefault(path, {})
+    for k, v in patch.items():
+        if k == "surface":
+            require(isinstance(v, list) and 1 <= len(v) <= 8, "一次追加1至8件桌面物品")
+            for item in v:
+                require(isinstance(item, dict), "桌面物品须填写种类与材质")
+                fields(item, "kind color")
+                require(
+                    item["kind"] in ("book", "lamp", "tray")
+                    and isinstance(item["color"], str)
+                    and item["color"] in COLORS,
+                    "桌面物品种类或材质不可用",
+                )
+            v = local.get(k, []) + v
+            require(len(v) <= 24, "每件家具最多追加24件物品")
+        if k == "color":
+            require(isinstance(v, str) and v in COLORS, "材质不在可选列表")
+        if k == "bevelM":
+            require(number(v, 0.002, 0.06), "倒角超限")
+        if k == "moveM":
+            require(vector(v, 3, -64, 64), "位移无效")
+            v = [a + b for a, b in zip(local.get(k, [0] * 3), v)]
+        if k == "scale":
+            require(vector(v, 3, 0.25, 4), "缩放无效")
+            v = [a * b for a, b in zip(local.get(k, [1] * 3), v)]
+            require(vector(v, 3, 0.1, 8), "累计缩放超限")
+        local[k] = v
+
+
+def preflight(c):
+    boxes = {}
+    size = np.array(c.size)
+    for path, v in zip(c.index.paths, c.cells):
+        p = np.array(v[3:6])
+        d = np.array(v[6:9]) / 2
+        lo, hi = boxes[path] = p - d, p + d
+        require(
+            (lo >= -size * [0.5, 0.5, 0] - 2e-6).all()
+            and (hi <= size * [0.5, 0.5, 1] + 2e-6).all(),
+            "超出建筑外廓 " + path,
+        )
+    # Check transformed furnishings against their owning room, even if they
+    # would jump a partition without intersecting its final solid.
+    for level, rooms in c.subdivision.items():
+        z = (int(level[5:]) - 1) * c.pitch
+        for room in rooms:
+            key = room["id"]
+            a, b, d, e = room["boundsM"]
+            bases = {}
+            for i in c.index.members(key):
+                path = c.index.paths[i]
+                unit = path[len(key) + 1 :].split("/")[0]
+                if unit == "fittings":
+                    continue
+                lo, hi = boxes[path]
+                require(
+                    (lo >= np.array([a, b, z + 0.16]) - 2e-6).all()
+                    and (hi <= np.array([d, e, z + c.pitch]) + 2e-6).all(),
+                    "家具超出房间，请在房间内调整 " + path,
+                )
+                bases[unit] = min(bases.get(unit, float("inf")), lo[2])
+            for unit, bottom in bases.items():
+                if unit.startswith(("desk", "chair", "rack", "bed", "fireplace")):
+                    require(
+                        abs(bottom - z - 0.16) < 2e-6, "家具底面须与楼板对齐 " + unit
+                    )
+    for i, j in candidate_pairs(boxes):
+        a, b = boxes[i], boxes[j]
+        require(
+            min(np.minimum(a[1], b[1]) - np.maximum(a[0], b[0])) <= 3e-6,
+            "构件穿插 " + i + " 与 " + j + "，调整尺寸或位置",
+        )
+    return boxes
+
+
+def neighbors(nodes, path):
+    n = nodes[path]
+    near = [
+        k for k, row in nodes.items() if k != path and row["parentId"] == n["parentId"]
+    ]
+    near.extend(n.get("windows", []))
+    return near[:36]
+
+
+def edit(flow, text, data, obj, path):
+    from . import architecture
+    from .composition.flow import propose
+
+    target = obj["id"]
+    prior = obj["geometry"]["architecture"]
+    run = flow.run
+    require(flow.builder is not None, "请在配置中检测 Blender，以重建所选构件")
+    require(path != "retained", "原建筑外观已锁定，请选择室内构件")
+    old = parts.restore(prior)
+    nodes = old.index.nodes
+    require(path in nodes, "所选构件已变化，请在层级中重新选择")
+    original = flow.assets[obj["assetRef"]]
+    actual = parts.binding(old, original.mesh)
+    require(
+        not original.mesh.get("components") or actual == original.mesh["components"],
+        "旧构件与当前网格不一致，请重新打开项目",
+    )
+    room = room_at(prior, path)
+    near = neighbors(nodes, path)
+    children = [n for n in nodes.values() if n["parentId"] == path][:50]
+    sample = [old.cells[i] for i in old.index.members(path)]
+    ctx = dict(
+        intent=text,
+        selected=nodes[path],
+        room=room,
+        children=children,
+        neighbors=[nodes[k] for k in near],
+        colors=list(COLORS),
+        materials=sorted({c[2] for c in sample}),
+        sizeM=prior["sizeM"],
+        sampleCells=sample[:3],
+        count=len(sample),
+    )
+    task = run.delegate(
+        None,
+        "构件编辑 · " + nodes[path]["name"],
+        [target],
+        data["settings"]["layoutRef"],
+    )
+
+    def plan(r):
+        r.setdefault("related", [])
+        r.setdefault("problem", "")
+        if "change" not in r and set(r) <= {
+            "color",
+            "moveM",
+            "scale",
+            "bevelM",
+            "surface",
+            "add",
+            "rooms",
+            "layout",
+            "detail",
+            "fixture",
+            "related",
+            "problem",
+        }:
+            r = dict(related=r.pop("related"), problem=r.pop("problem"), change=r)
+        fields(r, "change related problem")
+        require(r["problem"] == "", "修改条件冲突 " + str(r["problem"])[:160])
+        require(
+            isinstance(r["change"], dict)
+            and isinstance(r["related"], list)
+            and len(r["related"]) <= 4,
+            "构件指令无效",
+        )
+        change = dict(r["change"])
+        selected = change.pop("child", path)
+        require(
+            selected == path or selected in [n["id"] for n in children],
+            "请只处理选中子树",
+        )
+        # Preserve an explicit shelf arrangement even if the model echoed only the old fixture.
+        if (
+            room
+            and selected == path
+            and room["fixture"] == "archive"
+            and "书架" in text
+        ):
+            if "整齐" in text and "不要整齐" not in text:
+                change.setdefault("layout", "rows")
+            if any(
+                s in text
+                for s in ("丰富细节", "各自的细节", "增加细节", "更多细节", "加些细节")
+            ):
+                change.setdefault("detail", True)
+        changes = {selected: change}
+        for other in r["related"]:
+            fields(other, "path change")
+            k = other["path"]
+            require(
+                isinstance(k, str) and k in near and k not in changes,
+                "关联对象必须来自限定的邻接列表",
+            )
+            changes[k] = other["change"]
+        recipe = deepcopy(prior)
+        for k, patch in changes.items():
+            apply(recipe, k, patch)
+        c = parts.restore(recipe)
+        changed = parts.difference(old, c)
+        require(
+            changed and any(parts.within(k, selected) for k in changed),
+            "没有产生几何变化，请改用布局、细节、材质或尺寸",
+        )
+        require(
+            all(any(parts.within(k, root) for root in changes) for k in changed),
+            "实际变更超出计划，重新限定子树",
+        )
+        preflight(c)
+        return recipe, c, changes, changed
+
+    recipe, c, changes, changed = propose(run, "A", "propose", GUIDE, ctx, plan)
+    reviews = []
+    for i, (k, patch) in enumerate(changes.items()):
+        owner = run.part(
+            task, target, "owner" + str(i), "责任审核 · " + nodes[k]["name"]
+        )
+        subset = sorted(p for p in changed if parts.within(p, k))
+        require(subset, "关联节点没有变化")
+        review = run.ask(
+            "E",
+            "propose",
+            REVIEW,
+            dict(
+                intent=text,
+                selected=path,
+                jointPlan=changes,
+                scope=k,
+                scopeName=nodes[k]["name"],
+                related=bool(i),
+                change=patch,
+                count=len(subset),
+                sample=subset[:5],
+                collision="pass",
+            ),
+            owner,
+        )
+        fields(review, "approved reason")
+        require(
+            review["approved"] is True and isinstance(review["reason"], str),
+            "责任 E 未通过该变更 " + str(review["reason"])[:160],
+        )
+        reviews.append(dict(path=k, reason=review["reason"][:160], external=bool(i)))
+        run.deliver(
+            owner,
+            owner.brief(),
+            {next(iter(owner.scope)): digest(canonical([patch, subset]))},
+            uid(),
+        )
+    require(
+        flow.confirm(
+            dict(
+                target=target,
+                component=nodes[path]["name"],
+                scope=path,
+                after=changes,
+                affected=len(changed),
+                reviews=reviews,
+            )
+        ),
+        "修改已取消",
+    )
+    asset, slots, evidence = architecture.realize(c, flow.builder, run.active)
+    touched = {
+        v[0]
+        for source in (old, c)
+        for p, v in zip(source.index.paths, source.cells)
+        if any(parts.within(p, k) for k in changes)
+    }
+    locked = sorted(set(prior["evidence"]["layers"]) - touched)
+    if locked:
+        asset = architecture.preserve(original, asset, slots, locked)
+        for layer in locked:
+            evidence["layers"][layer] = prior["evidence"]["layers"][layer]
+    asset = parts.attach(c, asset)
+    from .inherited import carry
+
+    asset, slots = carry(obj, original, recipe, asset, slots)
+    require(
+        asset.id != original.id or slots != obj["materialSlots"],
+        "已达到当前构造可用的细节上限",
+    )
+    recipe.update(componentVersion=parts.VERSION, evidence=evidence)
+    obj.update(
+        assetRef=asset.id,
+        materialSlots=slots,
+        geometry=dict(type="instance", architecture=recipe),
+    )
+    flow.assets[asset.id] = asset
+    known = table(data["materials"])
+    data["materials"].extend(surface(v) for v in slots if v not in known)
+    details = dict(
+        path=path,
+        operations=changes,
+        changedCells=len(changed),
+        lockedLayers=locked,
+        outsidePlanChanged=0,
+        reviewed=reviews,
+        counts=dict(c.counts),
+        blocked=evidence["blocked"],
+        overlaps=evidence["overlaps"],
+    )
+    if room:
+        details["room"] = room_at(recipe, path)
+        details["tools"] = evidence["rooms"].get(path, {}).get("tools", [])
+        details["furnitureCentersM"] = [
+            row[3:6]
+            for k, row in zip(c.index.paths, c.cells)
+            if parts.within(k, path) and (k.endswith("/shelf1") or k.endswith("/desk1"))
+        ][:24]
+    flow.component_evidence = details
+    run.log("component_check", **details)
+    run.deliver(task, task.brief(), {target: asset.id}, uid())
+    return Scene(data, flow.assets), True

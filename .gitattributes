@@ -1,0 +1,7 @@
+# WIR project files carry hashes and must round-trip byte for byte.
+examples/** -text
+showcases/** -text
+*.pdf binary
+*.glb binary
+*.png binary
+*.woff2 binary

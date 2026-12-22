@@ -1,0 +1,671 @@
+"""WIR-C2 spatial validation and immutable projection."""
+
+import base64
+import hashlib
+import json
+from collections import deque
+from dataclasses import dataclass
+from functools import lru_cache
+
+import manifold3d as mf
+import numpy as np
+
+from .common import (
+    AXES,
+    UNITS,
+    Invalid,
+    canonical,
+    digest,
+    number,
+    require,
+    uid,
+    vector,
+)
+from .geometry import check_input, measurements, validate_mesh
+
+COLLECTIONS = "objects styles materials recipes relations constraints".split()
+
+
+def table(records):
+    result = {v["id"]: v for v in records}
+    require(
+        len(result) == len(records) and all(isinstance(k, str) and k for k in result),
+        "重复或无效编号",
+    )
+    return result
+
+
+def trs(xyz, yaw=0):
+    return dict(
+        translationM=xyz,
+        rotationXyzw=[0, 0, float(np.sin(yaw / 2)), float(np.cos(yaw / 2))],
+        scale=[1, 1, 1],
+    )
+
+
+def empty_object(k, name, kind, parent, position):
+    return dict(
+        id=k,
+        name=name,
+        kind=kind,
+        parentId=parent,
+        transform=trs(position),
+        geometry=dict(type="group"),
+        assetRef=None,
+        materialSlots=[],
+        styleRef="interior",
+        requirementIds=[kind],
+    )
+
+
+def matrix(t):
+    p, q, s = t["translationM"], t["rotationXyzw"], t["scale"]
+    require(
+        vector(p)
+        and vector(q, 4)
+        and vector(s, 3, 1e-8)
+        and abs(np.dot(q, q) - 1) < 1e-7,
+        "TRS 变换无效",
+    )
+    x, y, z, w = q
+    m = np.eye(4)
+    m[:3, 3] = p
+    m[:3, :3] = np.array(
+        [
+            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+        ]
+    ) @ np.diag(s)
+    return m
+
+
+def world(scene):
+    objs = table(scene["objects"])
+    root = scene["rootId"]
+    require(
+        [i for i, o in objs.items() if o["parentId"] is None] == [root],
+        "场景必须有唯一根",
+    )
+    result = {}
+    for ident in objs:
+        chain = []
+        k = ident
+        while k is not None and k not in result:
+            require(k in objs and k not in chain, f"{ident} 父链无效 {k}")
+            chain.append(k)
+            k = objs[k]["parentId"]
+        m = result.get(k, np.eye(4))
+        for i in reversed(chain):
+            m = m @ matrix(objs[i]["transform"])
+            require(
+                np.isfinite(m).all() and np.linalg.det(m[:3, :3]) > 0, f"{i} 变换不可逆"
+            )
+            result[i] = m
+    return result
+
+
+def points(m, xyz):
+    return np.asarray(xyz) @ m[:3, :3].T + m[:3, 3]
+
+
+def overlap(a, b):
+    return (np.minimum(a[1], b[1]) - np.maximum(a[0], b[0]) > 1e-7).all()
+
+
+def candidate_pairs(bounds):
+    """Sweep east; return potential intersections in original object order."""
+    order = {k: i for i, k in enumerate(bounds)}
+    active = []
+    pairs = []
+    for k in sorted(bounds, key=lambda i: bounds[i][0][0]):
+        lo, hi = bounds[k]
+        if hi[0] - lo[0] <= 1e-7:
+            continue
+        active = [i for i in active if bounds[i][1][0] - lo[0] > 1e-7]
+        for i in active:
+            a, b = bounds[i]
+            if (
+                min(b[1], hi[1]) - max(a[1], lo[1]) > 1e-7
+                and min(b[2], hi[2]) - max(a[2], lo[2]) > 1e-7
+            ):
+                pairs.append((i, k) if order[i] < order[k] else (k, i))
+        active.append(k)
+    yield from sorted(pairs, key=lambda pair: (order[pair[0]], order[pair[1]]))
+
+
+def solids(mesh, xyz):
+    # Each labelled component is a closed solid. Weld split normal seams.
+    parts = []
+    for p in mesh["parts"]:
+        indices = mesh["indices"][p["first"] : p["first"] + p["count"]]
+        v, i = np.unique(xyz[indices], axis=0, return_inverse=True)
+        solid = mf.Manifold(
+            mf.Mesh64(
+                np.ascontiguousarray(v, dtype="d"),
+                np.ascontiguousarray(i.reshape(-1, 3), dtype="uint64"),
+            )
+        )
+        require(
+            solid.status() == mf.Error.NoError and solid.volume() > 0,
+            "构件未闭合或面向错误 " + p["name"],
+        )
+        parts.append(solid)
+    return parts
+
+
+class Conflict(Invalid):
+    def __init__(self, code, ids, **info):
+        self.detail = dict(code=code, objects=ids, **info)
+        super().__init__(str(self.detail))
+
+
+@dataclass
+class Scene:
+    data: dict
+    assets: dict
+    # Ephemeral confirmation receipts. Never obtained from a WIR document.
+    group_writes: dict | None = None
+
+    def subset(self):
+        mats = table(self.data["materials"])
+        used = {o["assetRef"] for o in self.data["objects"] if o["assetRef"]}
+        used.update(
+            m["baseColorTextureId"]
+            for m in mats.values()
+            if m.get("baseColorTextureId")
+        )
+        used.update(r["resultAssetRef"] for r in self.data["recipes"])
+        return {k: self.assets[k] for k in sorted(used)}
+
+    def diff(self, old, target=None):
+        a, b = table(old["objects"]) if old else {}, table(self.data["objects"])
+        changed = sorted(i for i in a.keys() | b.keys() if a.get(i) != b.get(i))
+        if target:
+            if self.group_writes:
+                require(
+                    a.keys() == b.keys()
+                    and target in a
+                    and target.startswith("group_")
+                    and a[target]["kind"] == "group"
+                    and a[target]["parentId"] == old["rootId"]
+                    and set(changed) == self.group_writes.keys(),
+                    "组内实际变化与确认清单不一致",
+                )
+                for key in changed:
+                    left, right = a[key], b[key]
+                    require(
+                        left["parentId"] == target
+                        and left["kind"].startswith("item_")
+                        and left["assetRef"]
+                        and digest(canonical(right)) == self.group_writes[key],
+                        "修改越过所选组或成员回执失效",
+                    )
+                    require(
+                        dict(
+                            left,
+                            materialSlots=right["materialSlots"],
+                            geometry=right["geometry"],
+                            assetRef=right["assetRef"],
+                            transform=dict(
+                                left["transform"],
+                                scale=[
+                                    *left["transform"]["scale"][:2],
+                                    right["transform"]["scale"][2],
+                                ],
+                            ),
+                        )
+                        == right,
+                        "组成员身份、位置、朝向和占地不可变",
+                    )
+            require(
+                a.keys() == b.keys()
+                and target in a
+                and (self.group_writes or changed in ([], [target])),
+                "修改超出单对象范围",
+            )
+            kids = [x for x in a.values() if x["parentId"] == target]
+            if kids and not self.group_writes:
+                require(
+                    target.startswith("group_")
+                    and a[target]["parentId"] == old["rootId"]
+                    and a[target]["kind"] == "group"
+                    and all(
+                        o["kind"].startswith("item_") and o["assetRef"] for o in kids
+                    )
+                    and dict(a[target], transform=b[target]["transform"]) == b[target]
+                    and b[target]["transform"]["translationM"][2]
+                    == a[target]["transform"]["translationM"][2]
+                    and b[target]["transform"]["rotationXyzw"][:2] == [0, 0]
+                    and b[target]["transform"]["scale"]
+                    == a[target]["transform"]["scale"],
+                    "父组仅允许平面刚体变换",
+                )
+            for key in ("rootId", "settings", "relations", "constraints", "styles"):
+                require(self.data[key] == old[key], "公共约束或风格不可变")
+            for key in ("materials", "recipes"):
+                before, after = table(old[key]), table(self.data[key])
+                require(
+                    all(after.get(k) == v for k, v in before.items()),
+                    "不能改写共享材质或配方",
+                )
+            for k in ("id", "parentId", "kind", "requirementIds", "anchors"):
+                require(
+                    a[target].get(k) == b[target].get(k), "目标身份或公共接口不可变"
+                )
+        require(changed, "无实际变化")
+        return changed
+
+
+# Only repeatable pairwise collision passes are memoized. This cache contains
+# no geometry or verdict supplied by the project. Each new process starts cold.
+_clear_city_geometry = deque(maxlen=6)
+
+
+def city_geometry_key(objs, assets, local):
+    hasher = hashlib.sha256()
+    refs = set()
+    for key, o in objs.items():
+        ref = o["assetRef"]
+        if ref:
+            hasher.update(json.dumps([key, ref, o["kind"]]).encode())
+            hasher.update(local[key].astype("<f8").tobytes())
+            if ref not in refs:
+                # Hash the in-memory mesh, even if its declared asset id is stale.
+                hasher.update(
+                    hashlib.sha256(
+                        json.dumps(
+                            assets[ref].mesh, allow_nan=False, separators=(",", ":")
+                        ).encode()
+                    ).digest()
+                )
+                refs.add(ref)
+    return hasher.digest()
+
+
+class SceneCheck:
+    def run(self, value):
+        scene, assets = value.data, value.assets
+        objs, styles, mats, recipes, relations, constraints = [
+            table(scene[k]) for k in COLLECTIONS
+        ]
+        transforms = world(scene)
+        frame = scene["rootId"]
+        local = {i: np.linalg.inv(transforms[frame]) @ m for i, m in transforms.items()}
+        cfg = scene["settings"]
+        extent = cfg["sizeM"]
+        plan = cfg.get("parametric", {}).get("plan", {})
+        if plan.get("terrain"):
+            from .composition.landscape import reserved
+
+            corridors = list(reserved(plan))
+        require(vector(extent, 3, 0.01), "房间尺寸无效")
+        for k in styles:
+            seen = set()
+            while k is not None:
+                require(k in styles and k not in seen, "风格父链无效")
+                seen.add(k)
+                k = styles[k].get("parentId")
+        for k, m in mats.items():
+            require(
+                vector(m["baseColor"], 4, 0, 1)
+                and ("emissive" not in m or vector(m["emissive"], 3, 0, 1))
+                and all(number(m[f], 0, 1) for f in ["metallic", "roughness"]),
+                f"{k} 材质无效",
+            )
+            if tex := m.get("baseColorTextureId"):
+                require(
+                    tex in assets
+                    and assets[tex].record()["mediaType"]
+                    in ("image/png", "image/jpeg"),
+                    f"{k} 缺失贴图 {tex}",
+                )
+        for k, r in recipes.items():
+            require(
+                r["resultAssetRef"] in assets and r["material"] in mats,
+                f"{k} 配方引用无效",
+            )
+            if r["tool"] == "hanging_ring" and r["toolVersion"] == "1.0":
+                check_input(r["tool"], r["parameters"])
+                measurements(
+                    assets[r["resultAssetRef"]].mesh, r["tool"], r["parameters"]
+                )
+        evidence = []
+        bounds = {}
+        vertices = {}
+        meshes = {}
+        for i, o in objs.items():
+            g = o["geometry"]
+            ref = o["assetRef"]
+            require(not o["styleRef"] or o["styleRef"] in styles, f"{i} 风格引用错误")
+            if g["type"] == "group":
+                require(ref is None and not o["materialSlots"], f"{i} 组不能携带网格")
+                continue
+            require(
+                g["type"] in ("primitive", "instance", "mesh", "recipe")
+                and ref in assets,
+                f"{i} 未知几何或缺失 {ref}",
+            )
+            if g["type"] == "recipe":
+                r = recipes.get(g["ref"])
+                require(
+                    r
+                    and r["resultAssetRef"] == ref
+                    and r["material"] == o["materialSlots"][0],
+                    f"{i} 配方结果不符",
+                )
+            mesh = assets[ref].mesh
+            colors = g.get("partColors", {})
+            require(
+                isinstance(colors, dict)
+                and (
+                    not colors
+                    or not g.get("architecture")
+                    and colors.keys() <= {str(p["first"]) for p in mesh["parts"]}
+                    and all(
+                        k in mats and not mats[k].get("baseColorTextureId")
+                        for k in colors.values()
+                    )
+                ),
+                i + " 构件饰面引用无效",
+            )
+            slots = o["materialSlots"]
+            require(
+                all(
+                    k in mats
+                    and (not mats[k].get("baseColorTextureId") or "uv0" in mesh)
+                    for k in slots
+                ),
+                f"{i} 材质或 UV 无效",
+            )
+            token = (ref, len(slots))
+            if token not in meshes:
+                meshes[token] = validate_mesh(mesh, len(slots))
+                if not mesh.get("thin"):
+                    solids(mesh, meshes[token])
+            v = points(local[i], meshes[token])
+            vertices[i] = v
+            lo, hi = bounds[i] = (v.min(0), v.max(0))
+            if o["kind"] not in ("floor", "wall", "ceiling") and (
+                (
+                    lo
+                    < [
+                        -1e-6,
+                        -1e-6,
+                        -1.200001
+                        if o["kind"] == "river" and plan.get("terrain")
+                        else -1e-6,
+                    ]
+                ).any()
+                or (hi > np.array(extent) + 1e-6).any()
+            ):
+                raise Conflict(
+                    "OUTSIDE_ROOM",
+                    [i],
+                    minM=lo.tolist(),
+                    maxM=hi.tolist(),
+                    sizeM=extent,
+                )
+            if plan.get("terrain") and o["kind"].startswith("item_"):
+                require(
+                    not any(
+                        lo[0] < x1 - 1e-6
+                        and hi[0] > x0 + 1e-6
+                        and lo[1] < y1 - 1e-6
+                        and hi[1] > y0 + 1e-6
+                        for x0, y0, _, x1, y1, _ in corridors
+                    ),
+                    i + " 侵占坡地、河岸或公共路线",
+                )
+        for kind, count in cfg["counts"].items():
+            actual = sum(o["kind"] == kind for o in objs.values())
+            require(
+                type(count) is int and count == actual,
+                f"{kind} 数量要求 {count}，实际 {actual}",
+            )
+            evidence.append(
+                dict(rule="count", kind=kind, actual=actual, required=count)
+            )
+        mounted = set()
+        for k, r in relations.items():
+            i, h = r["objectId"], r["hostId"]
+            require(
+                i in objs
+                and h in objs
+                and i != h
+                and r["type"] in ("mounted_on", "supported_by"),
+                k + " 关系无效",
+            )
+            anchor = objs[h].get("anchors", {}).get(r["anchor"])
+            require(
+                vector(anchor)
+                and np.linalg.norm(points(transforms[h], anchor) - transforms[i][:3, 3])
+                < 1e-6,
+                k + " 挂点或支撑点错误",
+            )
+            mounted.add(i)
+        require(
+            all(i in mounted for i, o in objs.items() if o["kind"] == "hanging_lamp"),
+            "吊灯缺少挂点",
+        )
+
+        @lru_cache(None)
+        def parts(i):
+            mesh = assets[objs[i]["assetRef"]].mesh
+            require(not mesh.get("thin"), "薄面干涉无法判定")
+            items = solids(mesh, vertices[i])
+            if objs[i]["kind"] == "floor" and len(mesh["indices"]) > 10000:
+                # Disjoint components of large terrain solids have very different
+                # bounds. Retain any shell with cavities as a single solid.
+                result = []
+                for item in items:
+                    components = item.decompose()
+                    result.extend(
+                        components
+                        if components and all(c.volume() > 0 for c in components)
+                        else [item]
+                    )
+                return result
+            return items
+
+        for k, r in constraints.items():
+            lo, hi = np.array(r["minM"]), np.array(r["maxM"])
+            require(
+                r["type"] == "keep_clear"
+                and r["frame"] == frame
+                and r["required"] is True
+                and (hi > lo).all()
+                and (lo >= 0).all()
+                and (hi <= extent).all(),
+                k + " 保留空间无效",
+            )
+            space = mf.Manifold.cube(tuple(hi - lo)).translate(tuple(lo))
+            for i, (a, b) in bounds.items():
+                if b[2] <= lo[2] + 1e-7 or not overlap(
+                    (a[:2], b[:2]), (lo[:2], hi[:2])
+                ):
+                    continue
+                measured = round(float(a[2]), 6)
+                volume = 0.0
+                if overlap((a, b), (lo, hi)):
+                    volume = max((s ^ space).volume() for s in parts(i))
+                if volume > 1e-12:
+                    raise Conflict(
+                        "CLEARANCE_CONFLICT",
+                        [i, k],
+                        measured_m=measured,
+                        required_m=float(hi[2]),
+                        intrusion_m=round(float(hi[2] - a[2]), 6),
+                    )
+                evidence.append(
+                    dict(
+                        rule=k,
+                        object=i,
+                        frame=frame,
+                        minimumM=float(hi[2]),
+                        bottomM=measured,
+                        maxPartIntrusionM3=volume,
+                        basis="mesh",
+                    )
+                )
+
+        @lru_cache(None)
+        def part_bounds(i):
+            return np.asarray([part.bounding_box() for part in parts(i)])
+
+        def intersects(i, j):
+            # Large terrain/bridge meshes contain many distant closed components.
+            # Only disjoint component bounds are pruned; keep exact volume tests.
+            a, b = part_bounds(i), part_bounds(j)
+            if len(a) > len(b):
+                i, j, a, b = j, i, b, a
+            for k, row in enumerate(a):
+                mask = ((row[:3] < b[:, 3:]) & (b[:, :3] < row[3:])).all(axis=1)
+                for n in np.flatnonzero(mask):
+                    if (parts(i)[k] ^ parts(j)[n]).volume() > 1e-12:
+                        return True
+            return False
+
+        key = (
+            city_geometry_key(objs, assets, local)
+            if cfg.get("generator") == "Urban-1" and len(bounds) > 100
+            else None
+        )
+        if key is None or key not in tuple(_clear_city_geometry):
+            for i, j in candidate_pairs(bounds):
+                if overlap(bounds[i], bounds[j]) and intersects(i, j):
+                    raise Conflict("COLLISION", [i, j])
+            if key is not None:
+                _clear_city_geometry.append(key)
+        return dict(
+            frame=frame,
+            units=UNITS,
+            bounds={k: np.round(v, 6).tolist() for k, v in bounds.items()},
+            checks=evidence,
+            collision="pass",
+            mounts=sorted(mounted),
+        )
+
+
+def project(value, header, candidate=None, select=True):
+    s = value.data
+    matrices = world(s)
+    objects = []
+    meshes = {}
+    textures = {}
+    for o in s["objects"]:
+        if ref := o["assetRef"]:
+            colors = o["geometry"].get("partColors", {})
+            slots = list(o["materialSlots"])
+            source = value.assets[ref].mesh
+            if colors:
+                ref = ref + "@" + o["id"]
+            if ref not in meshes:
+                mesh = meshes[ref] = dict(source, meshId=ref)
+                if colors:
+                    mesh["parts"] = [dict(p) for p in source["parts"]]
+                    for part in mesh["parts"]:
+                        if key := colors.get(str(part["first"])):
+                            if key not in slots:
+                                slots.append(key)
+                            part["slot"] = slots.index(key)
+                recipe = o["geometry"].get("architecture")
+                if recipe and "components" not in mesh:
+                    from . import components
+
+                    try:
+                        tree = components.binding(components.restore(recipe), mesh)
+                        components.validate(tree, len(mesh["indices"]))
+                        mesh["components"] = tree
+                    except (Invalid, KeyError, TypeError, IndexError):
+                        mesh["componentDiagnostic"] = (
+                            "旧网格与配方无法逐件对应，仅支持整体查看"
+                        )
+                elif (
+                    not recipe
+                    and len(mesh["parts"]) > 1
+                    and o["kind"] not in ("wall", "floor")
+                ):
+                    from .components import mesh_tree
+
+                    mesh["components"] = mesh_tree(mesh)
+            objects.append(
+                dict(
+                    objectId=o["id"],
+                    meshId=ref,
+                    materialIds=slots,
+                    worldMatrix=matrices[o["id"]].flatten("F").tolist(),
+                    selectable=select and o["kind"] not in ("wall", "floor"),
+                )
+            )
+    materials = []
+    for m in s["materials"]:
+        if tex := m.get("baseColorTextureId"):
+            a = value.assets[tex]
+            textures[tex] = dict(
+                textureId=tex,
+                mimeType=a.record()["mediaType"],
+                dataBase64=base64.b64encode(a.data).decode(),
+            )
+        materials.append(dict(m, materialId=m["id"]))
+    xyz = np.vstack(
+        [
+            points(
+                matrices[i["objectId"]],
+                np.reshape(meshes[i["meshId"]]["positions"], (-1, 3)),
+            )
+            for i in objects
+        ]
+    )
+    center = (xyz.min(0) + xyz.max(0)) / 2
+    radius = max(0.1, np.linalg.norm(np.ptp(xyz, axis=0)) * 0.5)
+    center[2] -= radius * 0.052
+    eye = center + np.array([0.9, -1.86, 1.02]) * radius
+    cfg = s.get("settings", {})
+    kind = cfg.get("parametric", {}).get("plan", {}).get("kind")
+    fov = 0.87
+    hall = (
+        (kind == "compose" and cfg["parametric"]["plan"]["environment"] == "indoor")
+        or kind == "hall"
+        or (cfg.get("generator") == "Showcase-1" and "case" in cfg["counts"])
+    )
+    if kind == "urban":
+        eye = center + np.array([0.67, -1.47, 0.94]) * radius
+        center[2] = cfg["sizeM"][2] * 0.21
+        fov = 0.88
+    if hall:
+        size = np.asarray(cfg["sizeM"])
+        eye = size * [0.5, 0.091, 0.15]
+        center = size * [0.5, 0.70, 0.36]
+        fov = 1.12
+        if kind == "compose":
+            eye = size * [0.5, -0.14, 0.33]
+            center = size * [0.5, 0.60, 0.28]
+    return dict(
+        format="Preview-1",
+        projectId=header["projectId"],
+        revision=header["revision"],
+        candidateId=candidate,
+        snapshotId=uid(),
+        units=UNITS,
+        axes=AXES,
+        objects=objects,
+        meshes=list(meshes.values()),
+        materials=materials,
+        textures=list(textures.values()),
+        **(
+            {"lighting": "reading"}
+            if hall
+            else {"lighting": "night"}
+            if cfg.get("lighting") == "night"
+            else {}
+        ),
+        camera=dict(
+            eye=eye.tolist(),
+            target=center.tolist(),
+            up=[0, 0, 1],
+            near=0.01,
+            far=float(radius * 100),
+            fovY=fov,
+        ),
+    )

@@ -1,0 +1,123 @@
+{
+  "blender": "4.5.18 LTS",
+  "axes": "RH Z-up",
+  "objects": {
+    "lamp_01": {
+      "parent": "lights",
+      "boundsM": [
+        [
+          4.06,
+          3.04,
+          3.2
+        ],
+        [
+          4.94,
+          3.92,
+          5.0
+        ]
+      ],
+      "materials": [
+        "brass",
+        "bronze"
+      ]
+    },
+    "lamp_02": {
+      "parent": "lights",
+      "boundsM": [
+        [
+          1.54,
+          3.14,
+          3.2
+        ],
+        [
+          2.22,
+          3.82,
+          5.0
+        ]
+      ],
+      "materials": [
+        "brass",
+        "bronze"
+      ]
+    },
+    "lamp_03": {
+      "parent": "lights",
+      "boundsM": [
+        [
+          6.06,
+          3.14,
+          3.2
+        ],
+        [
+          6.74,
+          3.82,
+          5.0
+        ]
+      ],
+      "materials": [
+        "brass",
+        "bronze"
+      ]
+    },
+    "shelf_01": {
+      "parent": "furniture",
+      "boundsM": [
+        [
+          1.0,
+          5.58,
+          0.0
+        ],
+        [
+          3.0,
+          6.0,
+          2.3
+        ]
+      ],
+      "materials": [
+        "clay",
+        "ink",
+        "linen",
+        "sage",
+        "teal",
+        "walnut"
+      ]
+    },
+    "desk_01": {
+      "parent": "furniture",
+      "boundsM": [
+        [
+          1.25,
+          2.43,
+          0.0
+        ],
+        [
+          2.75,
+          3.21,
+          0.78
+        ]
+      ],
+      "materials": [
+        "ink",
+        "oak"
+      ]
+    },
+    "floor": {
+      "parent": "lab",
+      "boundsM": [
+        [
+          0.0,
+          0.0,
+          -0.12
+        ],
+        [
+          8.0,
+          6.0,
+          0.0
+        ]
+      ],
+      "materials": [
+        "oak"
+      ]
+    }
+  }
+}

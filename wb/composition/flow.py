@@ -1,0 +1,840 @@
+"""Compose-1. Agents design a scene graph and bounded, data-only shape programs."""
+
+import json
+from collections import Counter
+from copy import deepcopy
+
+import numpy as np
+
+from wb import architecture
+from wb.common import Invalid, canonical, digest, fields, require, uid
+from wb.geometry import validate_mesh
+from wb.parametric.kit import COLORS, World
+from wb.scene import solids
+from wb.tasks import parallel
+
+from . import landscape, recovery, upland
+from .geometry import PARTS, PRIMITIVES, assemble, check_ops
+from .plan import LAYOUT, VERSION, fit_layout, size_site, summary, validate
+from .site import SURFACES, WALLS, add_site
+
+PALETTE = ", ".join(COLORS)
+BUILD = f"""你是专业三维建模师。为 specs 每个原型分别发明细致、可辨认的多部件构造，不照抄范例，形体贴合用户设计。本次仅设计一个原型。只返回 {{"parts":["box walnut 50 50 5 100 100 10","cylinder brass 50 50 55 60 60 90","pipe gold 10 20 50 5 5 80 x 4 25"]}} 格式。parts 是一组字符串，不要输出对象名、额外字段或解释，不要再嵌套。
+每条字符串为 "工具 材质 中心x 中心y 中心z 宽 深 高"，必须是8个空格分隔的词。局部设计框0–100（百分比，不用米），x向右、y向后、z向上，前脸y=0，底z=0，顶z=100。部件尺寸0.2到100。全部部件一起缩放到单件外廓。刻画支撑、边缘、层次、机械细节，注意不要遮住正面。必须按 features 中的每一种工具和最少份数实现关键部件，阵列每份计一次。优先用对应工具，一件组件的重复部分用阵列，严禁重复粘贴。保证各构件相连并有合理支承。每个原创原型10–14条，最多22条。精细组件已含多个实体，可独立调用，优先调用与功能相符的组件，如 reading_lamp 绿罩灯、armchair 软包座椅、colonnade 柱廊、lantern 铜灯、clock_tower 四面钟楼。
+先按原型宽深高换算实际比例。正面圆件需让宽×原型宽≈高×原型高，深度较小，放到外壳前脸。相邻齿轮错开中心。斜板高度包含整个升高量，通常取25–55，顶面不能被遮住。天线盘含支架，三个尺度都要足够大。避免共面重叠。
+重复部件请在行末另加三个词，例如 "x 4 20" 表示沿x正向共4份步距20，也支持y、z，末中心不得超过100。或 "orbit 8 0" 把偏心部件绕(50,50)竖轴环排8份。必须从第1份的位置起算。份数2–32，单原型总展开≤160部件，≤9万三角面。
+工具表 {json.dumps(PRIMITIVES, ensure_ascii=False)}。另可用多材质成品组件 {list(PARTS)}，保留其原色，仍填写材质字段。材质仅用 {PALETTE}。只使用列表内的名称，不能提交代码。"""
+
+
+def propose(
+    run,
+    role,
+    action,
+    guide,
+    ctx,
+    check,
+    task=None,
+    *,
+    alternative=None,
+    recovery_title=None,
+    default=None,
+):
+    """Offer a locally checked plan only after automatic correction is exhausted."""
+    while True:
+        try:
+            return _propose(
+                run, role, action, guide, ctx, check, task, alternative=alternative
+            )
+        except Invalid as exc:
+            run.check()
+            if not (run.choose and recovery_title and recovery.recoverable(exc)):
+                raise
+            options = {}
+            if default:
+                description, reply = default
+                try:
+                    result = check(deepcopy(reply))
+                except Invalid:
+                    run.check()
+                else:
+                    options["use_plan"] = description
+            options["retry"] = "保留其他进度，重新委派本项"
+            if run.alternative(recovery_title, str(exc)[:360], options) == "use_plan":
+                run.warnings.append(recovery_title + " · " + description)
+                return result
+            ctx = dict(
+                ctx, correction="上轮失败，请重新设计并核对字段。" + str(exc)[:280]
+            )
+
+
+def _propose(run, role, action, guide, ctx, check, task=None, *, alternative=None):
+    """Ask for a new plan, retaining unrelated completed branches and write scopes."""
+    base = ctx
+    attempts = 5 if action == "build" else 4
+    failures = []
+    for attempt in range(attempts):
+        run.check()
+        with run.lock:
+            before = set(run.tasks)
+        reply = None
+        try:
+            reply = run.ask(role, action, guide, ctx, task)
+            require(isinstance(reply, dict), "返回值须为对象")
+            try:
+                result = check(deepcopy(reply))
+            except (KeyError, TypeError, IndexError) as exc:
+                raise Invalid("请核对提案的字段与类型 " + str(exc)[:90]) from exc
+            if failures:
+                run.log(
+                    "repair_pass",
+                    role=role,
+                    task=task.id if task else role,
+                    round=attempt + 1,
+                )
+            return result
+        except Invalid as exc:
+            run.check()
+            run.release(task, before)
+            if not recovery.recoverable(exc):
+                raise
+            reason = str(exc)[:280]
+            failures.append(reason)
+            run.log(
+                "design_rejected",
+                role=role,
+                task=task.id if task else role,
+                reason=reason,
+                round=attempt + 1,
+            )
+            with run.lock:
+                run.repairs += 1
+                exhausted = run.repairs > run.retry_limit
+            if (
+                exhausted
+                or attempt + 1 == attempts
+                or ("通信失败" in reason and attempt >= 1)
+            ):
+                if alternative is not None:
+                    result = alternative(exc)
+                    run.log(
+                        "plan_fallback",
+                        role=role,
+                        task=task.id if task else role,
+                        reason=reason,
+                    )
+                    return result
+                raise
+            hint = recovery.reason_hint(exc)
+            if attempt == 1 and task and task.parent and "通信失败" not in reason:
+                parent = run.tasks[task.parent]
+                try:
+                    advice = run.ask(
+                        "E",
+                        "propose",
+                        '你是上级 E，协调失败分支。仅回复 {"advice":"可执行修正建议"}，不改变其他分支和硬要求。',
+                        dict(
+                            goal=task.goal,
+                            reasons=failures,
+                            specs=base.get("specs"),
+                            assignment=base.get("building") or base.get("assigned"),
+                            suggestion=hint,
+                        ),
+                        parent,
+                    )
+                    if isinstance(advice, dict) and isinstance(
+                        advice.get("advice"), str
+                    ):
+                        hint = advice["advice"][:420]
+                        run.log(
+                            "coordinate", parent=parent.id, task=task.id, advice=hint
+                        )
+                except Invalid as err:
+                    if not recovery.recoverable(err):
+                        raise
+            ctx = dict(
+                base,
+                previous=reply if len(str(reply)) < 6000 else None,
+                correction="按原协议提交完整修正。" + reason + "。" + hint,
+                failedAttempts=failures[-2:],
+            )
+            if "CONTEXT_LIMIT" in reason:
+                ctx.pop("previous", None)
+
+
+def group_check(reply, specs):
+    fields(reply, "groups")
+    groups = reply["groups"]
+    require(isinstance(groups, list) and 1 <= len(groups) <= 6, "任务分区数必须为1至6")
+    keys = []
+    for group in groups:
+        fields(group, "name ids")
+        require(
+            isinstance(group["name"], str)
+            and 0 < len(group["name"]) <= 50
+            and isinstance(group["ids"], list)
+            and 1 <= len(group["ids"]) <= 3
+            and all(isinstance(k, str) for k in group["ids"]),
+            "每组只能有1至3类原型",
+        )
+        keys.extend(group["ids"])
+    require(sorted(keys) == sorted(specs), "分区必须无重叠且覆盖全部原型")
+    return groups
+
+
+def instruction(line):
+    if isinstance(line, list):
+        return line
+    require(isinstance(line, str) and len(line) <= 140, "每条构件指令必须是短字符串")
+    tokens = line.split()
+    require(len(tokens) in (8, 11), "字段数应为8或11 " + line)
+    try:
+        op = tokens[:2] + [float(x) for x in tokens[2:8]]
+        if len(tokens) == 11:
+            op.append([tokens[8], int(tokens[9]), float(tokens[10])])
+        return op
+    except ValueError:
+        raise Invalid("构件数字无效 " + line) from None
+
+
+def compile_group(reply, specs, check):
+    if isinstance(reply.get("meta"), dict):
+        reply = {k: v for k, v in reply.items() if k != "meta"}
+    if set(reply) == {"parts"} and len(specs) == 1:
+        reply = {"programs": {next(iter(specs)): reply["parts"]}}
+    fields(reply, "programs")
+    programs = reply["programs"]
+    require(
+        isinstance(programs, dict) and programs.keys() == specs.keys(),
+        "程序必须逐一覆盖且只覆盖分配的原型编号",
+    )
+    result = {}
+    for k, item in specs.items():
+        check()
+        require(isinstance(programs[k], list), "每份配方需为数组")
+        ops = [instruction(line) for line in programs[k]]
+        try:
+            count = check_ops(ops)
+            usage = Counter()
+            for op in ops:
+                usage[op[0]] += op[8][1] if len(op) == 9 else 1
+            missing = Counter(item["features"]) - usage
+            require(not missing, "缺少指定关键工具及数量 " + str(dict(missing)))
+
+            require(count * item["count"] <= 2400000, "实例展开超出240万三角面")
+
+            a, slots = assemble(ops, item["size"], item["features"]).pack(
+                "shape_" + k, "compose"
+            )
+            xyz = validate_mesh(a.mesh, len(slots))
+            require(
+                np.allclose(np.ptp(xyz, axis=0), item["size"], atol=0.000002, rtol=0),
+                "外廓尺寸不符",
+            )
+            solids(a.mesh, xyz)
+            result[k] = (a, slots)
+        except Invalid as exc:
+            raise Invalid(k + " " + str(exc)) from exc
+    return {
+        k: [instruction(line) for line in lines] for k, lines in programs.items()
+    }, result
+
+
+SPLIT = """
+根据体量和重要度决定是否委派。一般原型直接交付 parts。大型或用户要求单独细化的复杂构件也可改为只返回
+{"axis":"z","cut":40,"children":["底座与支撑","上方机械结构"]}。
+沿指定局部轴从负向正切成两段，cut 取25至75，描述中明确分配所需工具。子 E 在各自的局部框中建模或继续委派。
+全部子项合并后仍须满足原型的特征数量与22条上限。"""
+
+
+def shape_tree(run, task, owner, guide, context, specs):
+    """Recursive Shape-1 partitions. Only the parent commits the composed asset."""
+
+    def node(parent, anchor, brief, ctx, limit, root=False):
+        can_split = parent.depth < 6 and limit >= 6
+        attempt = 0
+
+        def check(reply):
+            nonlocal attempt
+            attempt += 1
+            if "children" in reply:
+                fields(reply, "axis cut children")
+                axis, cut, goals = reply["axis"], reply["cut"], reply["children"]
+                require(
+                    can_split
+                    and axis in ("x", "y", "z")
+                    and type(cut) is int
+                    and 25 <= cut <= 75
+                    and isinstance(goals, list)
+                    and len(goals) == 2
+                    and all(isinstance(g, str) and 0 < len(g) <= 120 for g in goals)
+                    and goals[0] != goals[1],
+                    "构件切分或预算无效",
+                )
+                dim = "xyz".index(axis)
+                lines = []
+                for i, (lo, hi) in enumerate(((0, cut), (cut, 100))):
+                    t = run.part(parent, anchor, f"split{attempt}_{i}", goals[i])
+                    scope = next(iter(t.scope))
+                    local = dict(
+                        assignment=goals[i],
+                        parentGoal=parent.goal,
+                        axis=axis,
+                        interval=[lo, hi],
+                        style=context.get("style"),
+                        sizeM=list(ctx["sizeM"]),
+                    )
+                    local["sizeM"][dim] *= (hi - lo) / 100
+                    sub = node(
+                        t,
+                        scope,
+                        BUILD + " 只构造 assignment 的局部设计框。不得使用 orbit。",
+                        local,
+                        limit // 2,
+                    )
+                    run.deliver(t, t.brief(), {scope: digest(canonical(sub))}, uid())
+                    for op in sub:
+                        mapped = op[:8]
+                        mapped[2 + dim] = lo + op[2 + dim] * (hi - lo) / 100
+                        mapped[5 + dim] *= (hi - lo) / 100
+                        if len(op) == 9:
+                            a, n, gap = op[8]
+                            mapped.append(
+                                [a, n, gap * (hi - lo) / 100 if a == axis else gap]
+                            )
+                        lines.append(mapped)
+                reply = dict(parts=lines)
+            if root:
+                try:
+                    return compile_group(reply, specs, run.check)
+                except Invalid as exc:
+                    raw = reply.get(
+                        "parts",
+                        reply.get("programs", {}).get(next(iter(specs)))
+                        if isinstance(reply.get("programs", {}), dict)
+                        else None,
+                    )
+                    if not raw or set(reply) - {"parts", "programs", "meta"}:
+                        raise
+                    if "programs" in reply and set(reply["programs"]) != set(specs):
+                        raise
+                    features = next(iter(specs.values()))["features"]
+                    if (
+                        len(features) == 1
+                        and next(iter(features)) in PARTS
+                        and "缺少指定关键工具" in str(exc)
+                    ):
+                        name, n = next(iter(features.items()))
+                        op = [name, "oak", 50 / n, 50, 50, 99 / n, 100, 100]
+                        if n > 1:
+                            op.append(["x", n, 100 / n])
+                        result = compile_group(dict(parts=[op]), specs, run.check)
+                        run.log(
+                            "local_repair",
+                            task=parent.id,
+                            reason=str(exc)[:160],
+                            change="按已确认的份数实例化精细组件 " + name,
+                        )
+                        return result
+                    revised = recovery.operations(raw, instruction)
+                    result = compile_group(dict(parts=revised), specs, run.check)
+                    run.log(
+                        "local_repair",
+                        task=parent.id,
+                        reason=str(exc)[:160],
+                        change="保持外廓，重排阵列并复测",
+                    )
+                    return result
+            fields(reply, "parts")
+            require(
+                isinstance(reply["parts"], list) and 1 <= len(reply["parts"]) <= limit,
+                "子件指令超限",
+            )
+            ops = recovery.operations(reply["parts"], instruction, nested=True)
+            check_ops(ops)
+            for op in ops:
+                axis, n, step = op[8] if len(op) == 9 else ("x", 1, 0)
+                require(
+                    axis != "orbit"
+                    and all(
+                        p - s / 2 >= -1e-7
+                        and p + s / 2 + (step * (n - 1) if axis == k else 0)
+                        <= 100.0000001
+                        for k, p, s in zip("xyz", op[2:5], op[5:8])
+                    ),
+                    "子件不得越过局部框或使用环形阵列",
+                )
+            return ops
+
+        return propose(
+            run,
+            "E",
+            "build",
+            brief
+            + (SPLIT if can_split else " 本项只可直接构造。")
+            + f" 本任务最多{limit}条，子件的阵列和外沿也必须完全位于0–100内。",
+            ctx,
+            check,
+            parent,
+        )
+
+    return node(
+        task,
+        owner,
+        guide,
+        dict(context, sizeM=next(iter(specs.values()))["size"]),
+        22,
+        True,
+    )
+
+
+def rearrange(run, value, error, text):
+    """Return a failed spatial connection to D; retain the E-produced assets."""
+    from wb.scene import Scene, SceneCheck, table, trs
+
+    cfg = value.data["settings"]["parametric"]
+    plan = cfg["plan"]
+    specs = validate(plan)
+    reason = error.detail
+    if not any(k.startswith("item_") for k in reason["objects"]):
+        raise error
+    run.log("return_layout", diagnostic=reason)
+
+    def check(reply):
+        _, positions = fit_layout(dict(plan, fixedSite=True), specs, reply, run.check)
+        data = deepcopy(value.data)
+        objects = table(data["objects"])
+        assets = value.assets
+        if "upland" in cfg["site"]:
+            grid = upland.grade(plan, cfg["site"]["upland"], specs, positions)
+            color = cfg["site"]["surface"]
+            floor = next(obj for obj in objects.values() if obj["kind"] == "floor")
+            asset, _ = upland.mesh(
+                grid, color if color in ("grass", "sand") else cfg["palette"]["floor"]
+            ).pack("ground", "compose")
+            assets = dict(assets)
+            assets.pop(floor["assetRef"])
+            assets[asset.id] = asset
+            floor["assetRef"] = asset.id
+        for k, rows in positions.items():
+            for index, pos in enumerate(rows, 1):
+                objects[f"item_{k}_{index:04}"]["transform"] = trs(pos[:3], pos[3])
+        settings = data["settings"]
+        settings["parametric"]["design"] = reply
+        settings["layoutRef"] = digest(
+            canonical([plan, cfg["site"], cfg["palette"], reply, positions])
+        )
+        updated = Scene(data, assets)
+        evidence = SceneCheck().run(updated)
+        run.log(
+            "layout_repaired",
+            ref=settings["layoutRef"],
+            retainedMeshes=len(value.assets),
+        )
+        return updated, evidence
+
+    return propose(
+        run,
+        "D",
+        "propose",
+        LAYOUT + " 根据实际碰撞调整相应分区位置。保留场地与所有原型。",
+        dict(intent=text, plan=plan, prior=cfg["design"], collision=reason),
+        check,
+        recovery_title="D · 重新布置冲突区域",
+    )
+
+
+def environment(run, p, text):
+    indoor = p["environment"] == "indoor"
+
+    def prepare(role):
+        if role == "B":
+            if getattr(
+                run.model, "terrain_protocol", None
+            ) == "Site-1" and upland.applies(p, text):
+                import secrets
+
+                seed = secrets.randbits(48)
+                return propose(
+                    run,
+                    role,
+                    "propose",
+                    upland.site.GUIDE + " 本场为陆地，river=false，不选择海岸。",
+                    dict(intent=text, size=p["size"]),
+                    lambda reply: upland.select(reply, p, text, seed),
+                    recovery_title="B · 生成陆地",
+                )
+            if p.get("landscape") and not upland.flat_site(p, text):
+                return propose(
+                    run,
+                    role,
+                    "propose",
+                    landscape.SITE,
+                    dict(intent=text, size=p["size"]),
+                    lambda r: landscape.directional_site(
+                        run, p, landscape.validate_site(r, p), text
+                    ),
+                    recovery_title="B · 地形规划",
+                    default=landscape.basic_site(p, text),
+                )
+
+            def site(r):
+                fields(r, "surface wall")
+                require(
+                    r["surface"] in SURFACES
+                    and r["wall"] in (WALLS[:-1] if indoor else ("none",)),
+                    "场地构造不适用",
+                )
+                return r
+
+            return propose(
+                run,
+                role,
+                "propose",
+                f'设计场地，返回 {{"surface":"tiles","wall":"panels"}}。surface 可取 {SURFACES}，wall 室内取 {WALLS[:-1]} 室外必须为 none。地面高程0。',
+                dict(intent=text, environment=p["environment"], size=p["size"]),
+                site,
+                alternative=lambda exc: site(
+                    dict(
+                        surface="tiles" if indoor else "concrete",
+                        wall="plain" if indoor else "none",
+                    )
+                ),
+            )
+
+        def palette(r):
+            fields(r, "base floor wall trim")
+            require(
+                all(isinstance(v, str) and v in COLORS for v in r.values()),
+                "色板未登记",
+            )
+            return r
+
+        return propose(
+            run,
+            role,
+            "propose",
+            '设计协调的主色、铺地、墙体和装饰色。返回 {"base":"walnut","floor":"oak","wall":"cream","trim":"brass"} 格式。室外floor为地表。仅使用 '
+            + PALETTE,
+            dict(style=p["style"], intent=text),
+            palette,
+            alternative=lambda exc: palette(
+                dict(
+                    base="stone",
+                    floor="oak" if indoor else "paving",
+                    wall="cream",
+                    trim="bronze",
+                )
+            ),
+        )
+
+    return parallel(prepare, "BC")
+
+
+def generate(flow, text, p):
+    p = {"problem": "", "fixedSite": False, **p}
+    specs = validate(p)
+    if any("building" in it["features"] for it in specs.values()):
+        require(
+            flow.builder is not None or flow.run.choose,
+            "请先在配置中检测 Blender，再创建高细节建筑",
+        )
+    initial_size = p["size"]
+    p = size_site(p, specs)
+    from wb.review import review
+
+    def check(draft):
+        return size_site(draft, validate(draft))
+
+    p, text = review(flow, text, p, summary, check)
+    specs = validate(p)
+    run = flow.run
+    from . import guidance
+
+    book = guidance.prepare(flow, p, text, specs)
+    site, palette = environment(run, p, text)
+    guide_ctx = dict(sceneGuide=book.scene, zoningGuide=book.zoning) if book else {}
+
+    if "terrain" in site:
+        if getattr(run.model, "terrain_protocol", None) == "Site-1":
+            import secrets
+
+            site = landscape.seed_banks(site, secrets.randbits(48))
+        p = dict(
+            p,
+            groundCover=site["surface"],
+            terrain=site["terrain"],
+            routes=landscape.connect(run, p, site, text, propose),
+        )
+
+    regional = guidance.districts(book, p, site, specs, propose)
+    if regional:
+        guide_ctx["regionalProposals"] = regional
+        book.data["regionalProposals"] = regional
+
+    def layout(reply):
+        fitted, positions = fit_layout(p, specs, reply, run.check)
+        return reply, fitted, positions
+
+    def layout_recovery(exc):
+        default = recovery.zones(specs)
+        try:
+            result = layout(default)
+        except Invalid:
+            if not p.get("fixedSite") or not run.choose:
+                raise
+            fitted, positions = fit_layout(
+                dict(p, fixedSite=False), specs, default, run.check
+            )
+            run.alternative(
+                "场地无法容纳全部原型",
+                str(exc),
+                dict(
+                    expand="保持原型尺寸并扩大场地至 "
+                    + " × ".join(map(str, fitted["size"]))
+                    + " m"
+                ),
+            )
+            return default, fitted, positions
+        run.log("local_repair", reason=str(exc), change="按实际占用调整矩阵布局")
+        return result
+
+    design, fitted, positions = propose(
+        run,
+        "D",
+        "propose",
+        LAYOUT
+        + (
+            " 优先保留各区已验证的 regionalProposals，协调跨区冲突及公共通道。"
+            if regional
+            else ""
+        ),
+        dict(intent=text, plan=p, site=site, palette=palette, **guide_ctx),
+        layout,
+        alternative=layout_recovery,
+    )
+    if fitted["size"] != initial_size:
+        run.log("site_expanded", initialM=initial_size, finalM=fitted["size"])
+    p = fitted
+    grid = (
+        upland.grade(p, site["upland"], specs, positions) if "upland" in site else None
+    )
+    ref = digest(canonical([p, site, palette, design, positions]))
+    run.log("layout", ref=ref, design=design, positions=positions)
+    w = World(
+        p["name"],
+        p["size"],
+        "室内 · 南面开放"
+        if p["environment"] == "indoor"
+        else "室外 · 随机地形"
+        if grid is not None
+        else "室外 · 河岸与坡地"
+        if p.get("terrain")
+        else "室外 · 平地",
+    )
+    w.namespace = "compose"
+    add_site(w, p, site, palette, grid)
+    route_ids = landscape.reserve(w, p) if p.get("terrain") else {}
+    by_key = {}
+    for k, item in specs.items():
+        parent = w.group("group_" + k, item["name"])
+        # Reserve identities before delegation. Geometry only exists after E returns.
+        w.define("shape_" + k, None)
+        by_key[k] = [
+            w.put(
+                "shape_" + k,
+                pos[:3],
+                parent,
+                yaw=pos[3],
+                kind="item_" + k,
+                name=item["name"],
+            )
+            for pos in positions[k]
+        ]
+    objs = {o["id"]: o for o in w.objects}
+    root = run.delegate(None, p["name"], objs, ref)
+    network = landscape.build(run, root, w, p, text, propose, route_ids)
+    if run.frame:
+        site_ids = {
+            i for i, (_, key, _) in w.specs.items() if not key.startswith("shape_")
+        }
+        w.assets.update(w.construct(site_ids, run.check))
+        run.frame.publish(
+            w, site_ids, w.assets, "场地与道路", p["environment"] == "indoor"
+        )
+
+    def stage(k, pair):
+        if run.frame:
+            w.ready["shape_" + k] = pair
+            assets = w.construct(by_key[k], run.check)
+            run.frame.publish(
+                w, by_key[k], assets, specs[k]["name"], p["environment"] == "indoor"
+            )
+
+    def local_groups(exc):
+        ids = list(specs)
+        result = [
+            dict(name=f"分组 {1 + i // 2}", ids=ids[i : i + 2])
+            for i in range(0, len(ids), 2)
+        ]
+        run.log("local_repair", reason=str(exc), change="上级按原型成对分工")
+        return group_check(dict(groups=result), specs)
+
+    groups = (
+        guidance.jobs(specs, network)
+        if regional
+        else propose(
+            run,
+            "E",
+            "delegate",
+            '将 specs 原型按功能组织为1到6个独立建模任务，每组1至3种原型，一般每组2种。仅返回 {"groups":[{"name":"任务名","ids":["原型id"]}]}。每个原型id恰好出现一次。不要使用实例编号。',
+            dict(specs=specs, style=p["style"], **guide_ctx),
+            lambda r: group_check(r, specs),
+            root,
+            alternative=local_groups,
+        )
+    )
+    jobs = []
+    for g in groups:
+        task = run.delegate(
+            root, g["name"], [i for k in g["ids"] for i in by_key[k]], ref
+        )
+        jobs.append((task, {k: specs[k] for k in g["ids"]}))
+
+    def construct_one(task, k, item):
+        part = {k: item}
+        if "building" in item["features"]:
+            require(flow.builder is not None, "Blender 未检测，精细建筑暂不可用")
+            owner = by_key[k][0]
+            scope = task
+            before = set(run.tasks)
+            if regional:
+                scope = run.part(task, owner, "prototype", item["name"] + " · 独立建造")
+                owner = next(iter(scope.scope))
+            try:
+                result = architecture.design(
+                    flow,
+                    text,
+                    item,
+                    scope,
+                    propose,
+                    owner=owner,
+                    guidance=dict(
+                        scene=book.scene,
+                        sharedMaterials=book.data["sharedMaterials"],
+                        zoning=book.zoning,
+                        building=book.types[k],
+                        region=item["region"],
+                        baseM=positions[k][0][:3],
+                        surface=site["surface"],
+                    )
+                    if book
+                    else None,
+                )
+            except Exception:
+                if scope is not task:
+                    run.release(task, before)
+                raise
+            if scope is not task:
+                run.deliver(scope, scope.brief(), {owner: result[1][0].id}, uid())
+            return result
+        target = ", ".join(f"{t} 至少{n}份" for t, n in item["features"].items())
+        patch, shapes = shape_tree(
+            run,
+            task,
+            by_key[k][0],
+            BUILD
+            + "\n本轮唯一任务："
+            + item["name"]
+            + "。先安排必备工具，再设计装饰："
+            + target
+            + "。确保工具名在指令首词。只返回 parts 字符串数组作为 arguments 的唯一字段。",
+            dict(
+                theme=p["name"],
+                **(dict(sceneGuide=book.scene) if book else {}),
+                style=p["style"],
+                palette=palette,
+                specs=part,
+                required=item["features"],
+                **(
+                    dict(
+                        terrain=site["upland"],
+                        baseHeightsM=[pos[2] for pos in positions[k]],
+                    )
+                    if grid is not None
+                    else {}
+                ),
+            ),
+            part,
+        )
+        return patch[k], shapes[k]
+
+    def build(job):
+        from .salvage import substitute
+
+        task, local = job
+        with run.slots[task.depth]:
+            token = task.brief()
+            program, compiled = {}, {}
+            for k, item in local.items():
+                while True:
+                    run.check()
+                    try:
+                        answer = construct_one(task, k, item)
+                    except Invalid as exc:
+                        answer = substitute(flow, item, compile_group, exc)
+                    if answer is not None:
+                        break
+                program[k], compiled[k] = answer
+                stage(k, compiled[k])
+            result = {i: compiled[k][0].id for k in local for i in by_key[k]}
+            run.deliver(task, token, result, uid())
+            return program, compiled
+
+    programs = {}
+    for prog, compiled in parallel(build, jobs):
+        programs.update(prog)
+        for k, pair in compiled.items():
+            w.ready["shape_" + k] = pair
+    total = sum(
+        len(w.ready["shape_" + k][0].mesh["indices"]) // 3 * obj["count"]
+        for k, obj in specs.items()
+    )
+    require(total <= 3000000, "模型展开超过300万三角面，请减少重复数量")
+    w.assets.update(w.construct(w.specs, run.check))
+    for k, recipe in programs.items():
+        if isinstance(recipe, dict):
+            for i in by_key[k]:
+                objs[i]["geometry"]["architecture"] = recipe
+    token = root.brief()
+    run.deliver(
+        root, token, {i: objs[i]["assetRef"] for i in token["write_scope"]}, uid()
+    )
+    v = w.scene()
+    cfg = v.data["settings"]
+    recipe = dict(
+        version=VERSION,
+        plan=p,
+        site=site,
+        palette=palette,
+        design=design,
+        groups=groups,
+        **(dict(handbook=book.data) if book else {}),
+        programs=programs,
+        network=network,
+        substitutions=[e for e in run.events if e["event"] == "substitution"],
+    )
+    cfg.update(generator=VERSION, parametric=recipe, layoutRef=ref, aisleM=p["aisle"])
+    for k, it in specs.items():
+        require(cfg["counts"]["item_" + k] == it["count"], "确认数量不符")
+    run.log(
+        "assembly",
+        tools={
+            k: ops["evidence"]["tools"]
+            if isinstance(ops, dict)
+            else [o[0] for o in ops]
+            for k, ops in programs.items()
+        },
+        triangles=total,
+        version=VERSION,
+    )
+    return v, True
