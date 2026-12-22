@@ -79,7 +79,14 @@ world_builder/
 
 ## 版本更新手册
 
-1. **确定范围**　从团队当前分支更新，新建工作分支。先读 [工程约定](AGENTS.md) 和 [设计索引](spec/design/README.md)。记录复现条件、预期、实测和不支持的边界，避免以提示词匹配替代能力修复。
+1. **确定范围**　从远端课程分支 `origin/simplification4class` 新建工作分支。先读 [工程约定](AGENTS.md) 和 [设计索引](spec/design/README.md)。记录复现条件、预期、实测和不支持的边界，避免以提示词匹配替代能力修复。
+
+   以下以 `codex/improve-export` 为例。请换成能说明自己任务的分支名。
+
+   ```powershell
+   git fetch origin
+   git switch -c codex/improve-export origin/simplification4class
+   ```
 2. **统一版本**　应用版本只在 [wb/__init__.py](wb/__init__.py) 的 `VERSION` 定义。下一次增量从 C2.16 开始。窗口标题、任务报告和打包脚本共用该值。同步更新本页当前版本、启动文件名、设计索引和四份规约修订表，历史记录保留原号。只有数据契约变化才调整 WIR、工具或适配器版本并补迁移测试。
 3. **验证代码**　更新依赖并构建前端。执行下列检查，核对失败用例。对生成逻辑另用已配置的 DeepSeek 实测至少一个历史失败案例和一个未见题材，记录原文、工具路线、失败阶段、实际渲染与重开结果。把“生成成功”和“题材达标”分开记录。
 
@@ -109,7 +116,22 @@ Compress-Archive -LiteralPath ".\dist\$name" -DestinationPath ".\dist\$name-win6
 Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
 ```
 
-6. **交接**　用 `git status --short` 和 `git diff --cached --stat` 核对提交范围。提交源码、测试、必要示例和文档。密钥、本机配置、个人项目、临时日志和便携包留在仓库外。推送工作分支后核对远端提交，向队员说明版本、验收结果、已知问题和包位置。
+6. **推送、提 PR 与交接**　用 `git status --short` 和 `git diff --cached --stat` 核对提交范围。提交源码、测试、必要示例和文档。密钥、本机配置、个人项目、临时日志和便携包留在仓库外。提交后首次推送工作分支。
+
+   ```powershell
+   git push -u origin codex/improve-export
+   ```
+
+   在 GitHub 原仓库选择 **Pull requests → New pull request**，按下表选择分支。
+
+   | 选项 | 怎么选 |
+   |---|---|
+   | `base`（合并目标） | 原仓库的 `simplification4class`。提交前检查 GitHub 的默认选择。 |
+   | `compare`（改动来源） | 自己推送的工作分支，例如 `codex/improve-export`。 |
+
+   如果只有原仓库的读权限，先 Fork 并克隆自己的 Fork。将原仓库添加为 `upstream`，用 `git fetch upstream` 获取最新分支，从 `upstream/simplification4class` 创建工作分支，再推送到自己的 Fork（`origin`）。创建 PR 时选择 **compare across forks**，`base` 仍选原仓库的 `simplification4class`，`compare` 选自己 Fork 的工作分支。
+
+   在 PR 中写明版本、改动范围、验收结果、已知问题和便携包位置（如有）。评审后继续向同一工作分支推送，GitHub 会更新原 PR。
 
 ## 待解决问题
 
