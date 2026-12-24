@@ -1125,10 +1125,18 @@ def design(
                     return r
                 result = {**r, **room_edit}
                 if r["fixture"] != result["fixture"]:
-                    require("entrySlots" not in r, "入口保留通道，改动请选中入口的具体家具")
+                    require(
+                        "entrySlots" not in r, "入口保留通道，改动请选中入口的具体家具"
+                    )
                     result.pop("suite", None)
                     result.pop("arrangement", None)
-                    for k in ("placement", "technology", "quantities", "anchors"):
+                    for k in (
+                        "placement",
+                        "technology",
+                        "quantities",
+                        "anchors",
+                        "relations",
+                    ):
                         result.pop(k, None)
                 return result
 

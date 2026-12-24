@@ -229,6 +229,7 @@ class CreationFlow:
                 "Showcase-1",
                 "Urban-1",
                 "Habitat-1",
+                "OpenLand-1",
                 composition.VERSION,
             ):
                 context = detailed.compact_review(value, evidence, changes, target)
@@ -369,6 +370,10 @@ class CreationFlow:
             from .intent import classify
 
             route = classify(run, text, composition.propose)
+            if route == "landscape":
+                from .open_land import generate
+
+                return generate(self, text)
             if route == "compose" and run.intent["special"] == "habitat":
                 from .composition.habitat import generate
 

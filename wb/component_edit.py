@@ -142,7 +142,7 @@ def apply(recipe, path, change):
         ):
             room.pop("suite")
             room.pop("arrangement", None)
-            for k in ("placement", "technology", "quantities", "anchors"):
+            for k in ("placement", "technology", "quantities", "anchors", "relations"):
                 room.pop(k, None)
         subdesign.validate_leaf(room)
         require(

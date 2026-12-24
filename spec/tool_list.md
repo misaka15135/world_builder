@@ -351,3 +351,7 @@ Interior-2 使用本地案例和 Shapely 平面连通检查。运行 .venv\Scrip
 ## C2.25 陈设位置、局部修改与街道时代
 
 室内位置和街景在应用层通过本地构件、Shapely 和场景对象核对。运行 `.venv\Scripts\python.exe -m pytest tests/test_furniture_brief.py tests/test_components.py tests/test_urban.py`。WIR-C2 建筑局部位置使用米，角度使用弧度。参见[验收方法](design/27-furniture-and-mobility.md)。
+
+## C2.26 室内关系与非建筑用地
+
+OpenLand-1 接收地貌、静态水系、用地、种子和地形参数，生成 WIR 地表。Urban-1 增加 item_land 和 openEvidence。Interior-2 增加 workbench 和可选同室关系。距离用米，方向按局部坐标和四分之一转。无跨楼层关系求解、树种鉴定和水文计算。参见[算法和验收边界](design/28-room-relations-and-open-land.md)。

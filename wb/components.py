@@ -16,6 +16,7 @@ NAMES = dict(
     dining="餐桌组合",
     meeting="会议桌椅",
     lab="实验台",
+    workbench="手工操作台",
     reception="接待台",
     screen="显示终端",
     garden="室内花园",

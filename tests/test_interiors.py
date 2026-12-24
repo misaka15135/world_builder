@@ -105,7 +105,11 @@ def test_furniture_groups_and_rebuild():
     assert all(row["unique"] for row in measured.values())
     assert {
         k for row in measured.values() for k in row["groups"]
-    } == interiors.KITS.keys() - {"reading", "divider"}  # Interior-1 fixtures
+    } == interiors.KITS.keys() - {
+        "reading",
+        "divider",
+        "workbench",
+    }  # Interior-1 fixtures
     assert c.index.nodes["level1"]["name"].endswith("用途0")
     recipe["subdivision"]["level3"] = deepcopy(recipe["subdivision"]["level2"])
     for r in recipe["subdivision"]["level3"]:

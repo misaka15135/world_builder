@@ -483,6 +483,12 @@ def allot(p, ds, data, *, phase=0, fine=1):
             raise LandmarkSpace(
                 f"{zone} 区无法容纳 {a['name']}，需减少道路，留出 {dx * 2 + 6:.1f} × {dy * 2 + 6:.1f} 米街坊"
             )
+    if p.get("openAreas") and not design.get("districtVersion"):
+        from wb.open_land import blocks
+
+        protected, usable = blocks(usable, p)
+        if protected:
+            design["openBlocksM"] = protected
     lots = []
     rotations = []
     if design.get("districtVersion"):

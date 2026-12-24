@@ -3,6 +3,7 @@
 import math
 import random
 
+from wb import open_land
 from wb.common import Invalid, canonical, digest, require, uid
 from wb.composition import landscape
 from wb.composition.flow import propose
@@ -208,6 +209,45 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
     groups = [w.group("group_district" + str(i), d["name"]) for i, d in enumerate(ds)]
     catalog = {}
     landmark = []
+    areas = source.get("openAreas", [])
+    banks = (net or settlement or {}).get("openBlocksM", [])
+    reserved = {} if banks else open_land.reserve(lots, p["size"], areas)
+    open_evidence = [
+        dict(
+            name=a["name"], use=a["use"], zone=a["zone"], plots=0, areaM2=0, centersM=[]
+        )
+        for a in areas
+    ]
+    for region, (x0, y0, x1, y1) in enumerate(banks):
+        x, y = (x0 + x1) / 2, (y0 + y1) / 2
+        width, depth = x1 - x0 - 0.8, y1 - y0 - 0.8
+        z = (
+            terraces.foundation(surface, x, y, width, depth, 0, p["size"][2] - 4)
+            if surface
+            else 0
+        )
+        key = f"open_{region}"
+        mesh, stats = open_land.district(areas[region], seed + region, width, depth)
+        w.define(key, mesh)
+        parent = w.group("group_land" + str(region), areas[region]["name"])
+        ident = w.put(
+            key,
+            [x, y, z],
+            parent,
+            scale=[1, 1, min(1, (p["size"][2] - z) / 8)],
+            name=areas[region]["name"],
+            kind="item_land",
+        )
+        if surface:
+            pads[ident] = (x, y, z, width, depth, 0)
+        open_evidence[region].update(
+            stats,
+            plots=1,
+            areaM2=round(width * depth, 2),
+            centersM=[[round(x, 2), round(y, 2)]],
+            objectId=ident,
+        )
+        stage([ident], areas[region]["name"])
     templates = {}
     bearings = iter((net or settlement or {}).get("bearingRad", []))
     turns = []
@@ -253,6 +293,9 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             width *= scale
             depth *= scale
         yaw = next(bearings) if (net or settlement) and not a else 0
+        region = reserved.get(index - len(landmark)) if not a else None
+        if region is not None and not surface and not (net or settlement):
+            width, depth = [v - 1.1 for v in lots[index - len(landmark)][2:4]]
         z = 0
         if surface:
             if not a:
@@ -313,6 +356,32 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             and f"item_tower_{index - len(landmark) + 1:04d}" in adjust.get("lower", ())
         ):
             h = max(3.2, h * 0.57)
+        if region is not None:
+            area = areas[region]
+            variant_id = index % 5
+            key = f"land_{region}_{variant_id}"
+            if key not in w.catalog:
+                w.define(key, open_land.plot(area, seed + region * 11 + variant_id))
+            ident = w.put(
+                key,
+                [x, y, z],
+                groups[i],
+                scale=[
+                    width / 16,
+                    depth / 16,
+                    min(1, (p["size"][2] - z) / 5, width / 9, depth / 9),
+                ],
+                yaw=yaw,
+                name=area["name"],
+                kind="item_land",
+            )
+            if surface:
+                pads[ident] = (x, y, z, width, depth, yaw)
+            receipt = open_evidence[region]
+            receipt["plots"] += 1
+            receipt["areaM2"] = round(receipt["areaM2"] + width * depth, 2)
+            receipt["centersM"].append([round(x, 2), round(y, 2)])
+            continue
         floors = max(2, min(32, round(h / style["pitchM"])))
         if not a:
             floors = min((2, 3, 4, 5, 8, 12, 17, 23, 30), key=lambda n: abs(n - floors))
@@ -447,6 +516,8 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
     for g, d in zip(groups, ds):
         stage([i for i, (o, _, _) in w.specs.items() if o["parentId"] == g], d["name"])
     scene = w.scene()
+    if areas:
+        source = dict(source, openEvidence=open_evidence)
     evidence.verify(p, scene.data["objects"], settlement)
     triangles = sum(
         len(w.ready[k][0].mesh["indices"]) // 3 for _, k, _ in w.specs.values()
@@ -477,6 +548,17 @@ def generate(flow, text):
     natural = procedural or relief.wants(text)
     traits = (run.intent or {}).get("traits", {})
     offshore = "floating" in traits
+    areas = []
+    if getattr(run.model, "open_land", False) and not offshore:
+        areas = propose(
+            run,
+            "A",
+            "propose",
+            open_land.BRIEF,
+            dict(intent=text),
+            lambda row: open_land.check_areas(row.get("areas"), text),
+            recovery_title="A · 非建筑用地",
+        )
     if offshore:
         natural = False
     elif procedural and getattr(run.model, "mobility_brief", False):
@@ -505,6 +587,11 @@ def generate(flow, text):
         if channel
         else ""
     )
+    if areas:
+        channel_guide += (
+            " 已独立预留非建筑区域，不得将其列作地标或楼房。"
+            + canonical(areas).decode()
+        )
 
     def check_plan(row):
         plan.brief(row)
@@ -636,6 +723,10 @@ def generate(flow, text):
             )
         if natural:
             labels["地形与路网"] = "地形 B · 道路 D · 跨区桥梁 E"
+        for i, a in enumerate(p.get("openAreas", [])):
+            labels[f"非建筑用地 {i + 1}"] = (
+                a["name"] + f" · 普通地块目标占比 {a['share']:.0%}"
+            )
         if offshore:
             labels["背景"] = "全海面 · 独立浮台 · 步行栈桥，静态外观，无浮力模拟"
         if channel:
@@ -658,16 +749,24 @@ def generate(flow, text):
 
     def checked_draft(row):
         draft = dict(row)
+        selected = open_land.check_areas(draft.pop("openAreas", []), text)
         refine = draft.pop("refine", None)
         require(type(refine) is bool, "精细复查开关必须为布尔值")
-        return dict(check_plan(draft), refine=refine)
+        return dict(
+            check_plan(draft),
+            refine=refine,
+            **(dict(openAreas=selected) if selected else {}),
+        )
 
     from .handbook import Handbook, wants_detail
 
+    if areas:
+        p = dict(p, openAreas=areas)
     p, text = review(
         flow, text, dict(p, refine=wants_detail(text)), summary, checked_draft
     )
     refine = p.pop("refine")
+    areas = p.get("openAreas", [])
     run.log("urban_detail", refine=refine)
     intent = p.get("civic", {})
     period = intent.get("roundWall") or intent.get("preindustrial")
@@ -678,6 +777,8 @@ def generate(flow, text):
         else None
     )
     ctx = dict(intent=text, brief=p)
+    if areas:
+        ctx.update(openAreas=areas)
     if book:
         ctx.update(sceneGuide=book.scene, zoningGuide=book.zoning)
 
@@ -807,6 +908,24 @@ def generate(flow, text):
                             or scale == 0.42
                         ):
                             raise
+            if (
+                areas
+                and not terrain["waterM"]
+                and not r.get("fly")
+                and any(a["zone"] == "center" and a["share"] >= 0.1 for a in areas)
+            ):
+                # Keep peripheral access; leave the centre free of through streets.
+                if all(
+                    isinstance(r.get(k), list) and len(r[k]) >= 2
+                    for k in ("along", "across")
+                ):
+                    outer = {k: [r[k][0], r[k][-1]] for k in ("along", "across")}
+                    try:
+                        return relief.fit_network(
+                            run, p, ds, terrain, dict(r, **outer), text
+                        )
+                    except Invalid:
+                        run.check()
             return relief.fit_network(run, p, ds, terrain, r, text)
 
         network, (net, graph, fixed, lots) = propose(
@@ -820,7 +939,13 @@ def generate(flow, text):
                 else ""
             )
             if period
-            else relief.ROUTES + relief.guidance(p, terrain),
+            else relief.ROUTES
+            + relief.guidance(p, terrain)
+            + (
+                " 普通道路避让 openAreas 大片用地，中央公园仅保留外围通路。用户未明确要求时禁止高架，fly=0，liftM=0。"
+                if areas
+                else ""
+            ),
             dict(ctx, districts=ds),
             adapt,
             recovery_title="D · 谷地曲线和跨区线路",
@@ -843,6 +968,8 @@ def generate(flow, text):
     ref = digest(canonical([p, ds, network] + ([terrain] if procedural else [])))
     seed = int(ref[:8], 16)
     root = run.delegate(None, "统筹城市分区、街景与画面复查", ["world"], ref)
+    if areas:
+        extra["openAreas"] = open_land.design(run, propose, root, text, areas, ds)
 
     if natural and not period:
         link = run.part(root, "world", "crossing", "跨区桥梁与匝道")

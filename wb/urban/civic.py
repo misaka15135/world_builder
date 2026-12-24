@@ -460,12 +460,33 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
             ):
                 if line.geom_type == "LineString":
                     road(line, r["laneM"])
+    reserves = []
+    if p.get("openAreas") and not (
+        ring or channel or t["waterM"] or p["landmarks"] or not coast.is_empty
+    ):
+        from wb.open_land import blocks
+
+        reserves, _ = blocks(city, p)
+        if reserves:
+            keep = sh.union_all([sh.box(*b) for b in reserves])
+            roads = [
+                dict(pointsM=list(segment.coords), widthM=row["widthM"])
+                for row in roads
+                for segment in sh.get_parts(
+                    sh.LineString(row["pointsM"]).difference(
+                        keep.buffer(row["widthM"] / 2 + 1)
+                    )
+                )
+                if segment.length > 2
+            ]
     ways = sh.union_all(
         [sh.LineString(row["pointsM"]).buffer(row["widthM"] / 2) for row in roads]
     ).intersection(land)
     shore = water.union(coast).buffer(2)
     usable = city.difference(shore.buffer(1))
     free = usable.difference(ways.buffer(0.25))
+    if reserves:
+        free = free.difference(keep.buffer(0.7))
     if channel:
         from .aqueduct import reserve
 
@@ -528,6 +549,8 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
             )
     if squares:
         net["squares"] = squares
+    if reserves:
+        net["openBlocksM"] = reserves
     if channel:
         net["aqueduct"] = route
         graph["aqueductCrossings"] = route["crossings"]

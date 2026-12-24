@@ -9,7 +9,8 @@ GUIDE = """先分析用户描述，暂不画图或选择预设。只输出以下
 每个对象的每个键只能写一次。多条联系在 links 数组里分成多个对象。同一特征有多处证据时，只选一段最有代表性的原文，不重复键。
 仅对 district 在 traits 中用逐字原文短语列出明确特征。键 historic 汽车普及前的历史聚落、moat 围绕城防的护城河、court 内院住宅、bends 曲折街巷、activity 主要活动或产业（不限行业）、floating 整座建于海面浮台。例 {"historic":"中世纪","court":"内院式住宅"}。不要推断未提及或否定的特征，没有则空对象。步行街巷与水上栈桥也属于 district。
 district 还需分别检查两项可共存的地形条件。若明确要求场地与开阔水域共用岸线，traits.shore 填对应原文（单独一条河、运河、壕沟不算）。若明确要求陆地有坡度或高差，traits.upland 填对应原文。没有要求的键省略。
-scope 按任务的实际范围取 object 单体、room 单个室内、site 设施群、district 成片聚落或城市。地名、背景、单体所在位置不扩大任务范围。
+scope 按任务的实际范围取 object 单体、room 单个室内、site 设施群、district 成片聚落或城市、landscape 纯景观。地名、背景、单体所在位置不扩大任务范围。
+若主体是自然地貌、林野、无需房屋的公园或耕地，且不要求楼房、道路网、人工构筑物，选 landscape，interior=false，special=none，traits 为空。不得为自然环境强行增建房屋。包含民居或城市街区和大片非建筑用地的混合聚落选 district。河岸不等于开阔海岸，单独一条河不填 shore。
 interior 表示还要建造可进入的内部。network 指地面道路需求，取 forbidden 明确禁路、optional 未要求、crossing 跨区线路、streets 需要街巷路网。
 由少数独立设施构成、无成片街区的场景按 site 处理。相互连接的密封舱必须明确列 mode=sealed，舱与舱同类相连也要列。
 先列出能体现用途和空间结构的起点、终点、关系。links 0至8项，不需要连接可空。mode 选 walk 步行、road 车行、water 水运、sealed 密封连接、span 架空跨越、enclose 围合、adjacent 相邻。
@@ -29,7 +30,13 @@ MODES = dict(
 NETWORKS = dict(
     forbidden="禁止铺路", optional="按需连接", crossing="跨区线路", streets="街巷路网"
 )
-SCOPES = dict(object="单体", room="室内", site="设施群", district="城镇")
+SCOPES = dict(
+    object="单体",
+    room="室内",
+    site="设施群",
+    district="城镇",
+    landscape="自然与开放用地",
+)
 TRAITS = dict(
     historic="历史街区",
     moat="护城河",
@@ -64,7 +71,7 @@ def decide(row, text):
     require(not traits or scope == "district", "仅城镇任务使用 traits")
     require(
         isinstance(scope, str) and scope in SCOPES and type(row["interior"]) is bool,
-        "scope 只能是 object、room、site 或 district，interior 必须是布尔值",
+        "scope 只能是 object、room、site、district 或 landscape，interior 必须是布尔值",
     )
     require(isinstance(network, str) and network in NETWORKS, "道路策略无效")
     require(isinstance(links, list) and len(links) <= 8, "空间联系应为0到8项")
@@ -112,7 +119,16 @@ def decide(row, text):
         and "sealed" not in modes
     )
     require(not channels or urban, "架空引水渠需要传统城镇街区流程，无法在此方案中预留")
-    if urban:
+    if scope == "landscape":
+        require(
+            not row["interior"]
+            and special == "none"
+            and network in ("forbidden", "optional")
+            and not modes.intersection({"sealed", "road", "span"}),
+            "纯景观无需建筑和车行路网",
+        )
+        route = "landscape"
+    elif urban:
         route = "urban"
         if (
             special == "town"

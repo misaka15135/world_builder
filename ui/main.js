@@ -700,7 +700,22 @@ function select(id) {
             (r.excess ? " · 超出 " + r.excess + " 组" : ""),
         ),
       );
+      const checks = structure.evidence?.relationChecks || [];
+      for (const r of checks) {
+        if (r.quote)
+          requests.push(
+            esc(
+              (r.passed ? "已核对" : "需复查") +
+                " · " +
+                r.quote +
+                (r.gapM != null
+                  ? " · 实物净距 " + r.gapM + " m"
+                  : " · 缺少实物"),
+            ),
+          );
+      }
       for (const item of structure.interiorStudy.unsupported || []) {
+        if (checks.some((r) => r.quote === item && r.passed)) continue;
         requests.push(esc("未能核对 · " + item));
       }
       const floorNotes = Object.entries(
@@ -877,6 +892,38 @@ function select(id) {
             分区规划: book.precise ? "各区独立规划" : "统一规划",
           }) +
           bodies,
+      );
+    }
+    if (city?.version === "OpenLand-1") {
+      const m = city.measurements;
+      p.innerHTML += section(
+        "<b>自然景观 · 生成时</b>" +
+          pairs({
+            地表高差: m.reliefM + " m",
+            树木: (m.trees || 0) + " 株",
+            岩石: (m.rocks || 0) + " 块",
+            水面: (m.waterCells || 0) + " 片",
+            地表区域: m.regions.map((r) => r.name).join("、"),
+          }),
+      );
+    }
+    if (city?.openEvidence?.length) {
+      p.innerHTML += section(
+        "<b>非建筑用地 · 生成时</b>" +
+          city.openEvidence
+            .map((r) =>
+              pairs({
+                区域: r.name,
+                占地: r.areaM2 + " m²",
+                地块: r.plots + " 块",
+                ...(r.channelLengthM
+                  ? { 干支沟总长: r.channelLengthM + " m" }
+                  : {}),
+                ...(r.pathSpanM ? { 园路纵深: r.pathSpanM + " m" } : {}),
+                ...(r.trees ? { 树木: r.trees + " 株" } : {}),
+              }),
+            )
+            .join(""),
       );
     }
     if (city?.version === "Urban-1" && city.visual) {

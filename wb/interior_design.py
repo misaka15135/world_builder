@@ -150,6 +150,7 @@ SIZES = {
     "screen": (1.88, 1.48),
     "reception": (1.88, 1.48),
     "lab": (1.88, 0.88),
+    "workbench": (2.16, 1.04),
     "meeting": (1.90, 2.08),
     "dining": (1.90, 2.08),
     "reading": (3.18, 2.08),
@@ -172,7 +173,7 @@ def accessible(width, depth, footprints):
     obstacles = []
     for (l, f, r, t), kind, turn in footprints:
         obstacles.append(sh.box(l - radius, f - radius, r + radius, t + radius))
-        if kind in ("archive", "locker", "kitchen", "reception", "stage"):
+        if kind in ("archive", "locker", "kitchen", "reception", "stage", "workbench"):
             # Storage, lecterns and counters must present a usable face.
             x = r if turn == 1 else l if turn == -1 else (l + r) / 2
             targets.append(sh.Point(x, t if turn == 2 else (f + t) / 2 if turn else f))
@@ -193,17 +194,27 @@ def accessible(width, depth, footprints):
 def placements(room, cap):
     if "entrySlots" in room:
         return [tuple(row) for row in room["entrySlots"][:cap]]
-    return list(
-        _arrange(
-            tuple(room["boundsM"]),
-            room["arrangement"],
-            room["northDoor"],
-            (room["fixture"], *room["suite"]),
-            tuple(room.get("quantities", ())),
-            cap,
-            tuple(map(tuple, room.get("anchors", ()))),
-        )
+    rows = _arrange(
+        tuple(room["boundsM"]),
+        room["arrangement"],
+        room["northDoor"],
+        (room["fixture"], *room["suite"]),
+        tuple(room.get("quantities", ())),
+        cap,
+        tuple(map(tuple, room.get("anchors", ()))),
     )
+    if room.get("relations"):
+        from .room_relations import solve
+
+        rows = solve(
+            tuple(room["boundsM"]),
+            room["northDoor"],
+            room["arrangement"],
+            rows,
+            tuple(map(tuple, room.get("anchors", ()))),
+            tuple(map(tuple, room["relations"])),
+        )
+    return list(rows)
 
 
 @lru_cache(maxsize=256)

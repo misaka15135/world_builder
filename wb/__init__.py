@@ -1,1 +1,1 @@
-VERSION = "C2.25"
+VERSION = "C2.26"

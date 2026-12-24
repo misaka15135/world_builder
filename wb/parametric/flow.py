@@ -231,6 +231,8 @@ def compact_review(value, evidence, changes, target):
     if cfg.get("generator") == "Urban-1":
         src = cfg["parametric"]
         visual = src["visual"]
+        if src.get("openEvidence"):
+            compact["openAreas"] = src["openEvidence"]
         cfg = {
             **cfg,
             "parametric": {

@@ -72,7 +72,12 @@ def extract(run, propose, task, text, name, floors, kits):
         run,
         "E",
         "delegate",
-        GUIDE,
+        GUIDE.replace(
+            "无法表达的相对关系和特殊位置", "无法表达的特殊位置（垂直叠放等）"
+        )
+        + " 同室两件不同工具间的相邻、分离、并排、对齐、面向、正前方由后续专人复核，均列入 items，anchor 按实际墙面要求或 any，禁止写入 unsupported。楼层一直沿用至出现新楼层。"
+        if getattr(getattr(run, "model", None), "room_relations", False)
+        else GUIDE,
         dict(intent=text, building=name, clauses=clauses, floors=floors, kits=kits),
         check,
         task,
@@ -253,6 +258,15 @@ def measure(c, rows):
 
 
 def report(c, recipe, run):
+    relations = []
+    if any(r.get("relations") for rows in c.subdivision.values() for r in rows):
+        from .room_relations import audit
+
+        relations = audit(c, units(c))
+        recipe["evidence"]["relationChecks"] = relations
+        for link in relations:
+            if link["quote"] and not link["passed"]:
+                run.warnings.append("未满足室内关系 · " + link["quote"])
     study = recipe.get("interiorStudy", {})
     checks = measure(c, study.get("requirements", []))
     if checks:
@@ -262,5 +276,17 @@ def report(c, recipe, run):
             run.warnings.append(
                 f"原要求「{row['quote']}」位置或数量有偏差，符合 {len(row['matched'])}/{row['count']} 组，全栋同类 {row['total']} 组"
             )
-    for note in study.get("unsupported", []):
+    for note in dict.fromkeys(
+        [*study.get("unsupported", []), *study.get("relationUnsupported", [])]
+    ):
+        matched = [r for r in checks if r["quote"] == note]
+        wall_only = (
+            note in study.get("relationUnsupported", [])
+            and note not in study.get("unsupported", [])
+            and len(matched) == 1
+            and matched[0]["anchor"] in ("east", "west", "north", "south")
+            and matched[0]["passed"]
+        )
+        if wall_only or any(r["quote"] == note and r["passed"] for r in relations):
+            continue
         run.warnings.append("未能核对室内要求 · " + note)

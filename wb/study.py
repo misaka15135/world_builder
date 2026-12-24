@@ -11,9 +11,13 @@ SKILL = "brass_ring@1"
 
 def review(run, context):
     spatial = "复核意图、确认参数与实测结果。在 arguments 中填写布尔值 pass 和字符串数组 issues，存在缺口则 pass 为 false 并逐项列举。保留空间是 minM 到 maxM 的三维净空体，净高为两者 Z 之差。spaces 是逐件网格与该空间的最大相交体积，超过 1e-12 立方米才判侵入。桥面、地板可以位于保留空间下方。若有 arrangement，它列出所有实例的总数和底面中心坐标范围，toolCounts 是单件的展开工具数量。"
+    if context.get("settings", {}).get("generator") == "OpenLand-1":
+        spatial += " 纯景观不要求建筑或路网。measurements 记录实际生成的地表块与植被，树木、岩石和水面整合在同一个地表网格。"
     if context.get("settings", {}).get("generator") == "Compose-1":
+        spatial += " relationChecks 为同室家具实测，quote 非空是原话，空串为推断偏好。gapM 为实物组平面包围盒净距。"
         spatial += "plan.fixedSite 为 false 时，允许场地超过估算尺寸以容纳构件，保留明确要求的原型尺寸和净空。reserved 为空即无附加保留空间。如含 componentEdit，依据当前实例和改动测量判断目标，初始 plan 仅用于追溯。rows 表示按正交等距行列排布，spine 是书脊烫金，frame 是包边，sign 是标牌。建筑 measured.rooms 是各室中心陈设在建筑局部坐标中的实测包围盒，altar 对应 display_dais 展台。"
     if context.get("settings", {}).get("generator") == "Urban-1":
+        spatial += " openAreas 单独列出非建筑区域。areaM2 是实际占地，channelLengthM 是田间静态干支沟长度，与主河道 water 独立，pathSpanM 是园路贯穿长度。"
         spatial += (
             " water.riverWidthM 和 terrain.waterM 仅表示贯穿河道宽度。"
             "coastalAreaM2 是地形岸线外水域面积，terrainWaterTriangles 是地面网格中实际水面材质的三角面数。"

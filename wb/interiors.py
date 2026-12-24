@@ -11,7 +11,7 @@ from .parametric.kit import COLORS
 VERSION = "Interior-2"
 THEMES = ("hall", "council", "banquet", "library", "bedroom")
 KITS = {
-    "desk": "工作台与台灯",
+    "desk": "办公书桌与台灯",
     "archive": "藏书架",
     "bed": "寝具与床头柜",
     "altar": "展品与展台",
@@ -23,11 +23,12 @@ KITS = {
     "screen": "电子显示终端，仅限现代设备",
     "garden": "室内种植池",
     "fitness": "健身器材",
-    "kitchen": "操作台与灶具",
+    "kitchen": "带灶具的备餐台，仅限烹饪",
     "locker": "储物柜",
     "stage": "演讲台",
     "reading": "六座共用长桌与读写席",
     "divider": "落地屏风、视线隔断",
+    "workbench": "手工制作操作台，带台下置物层和工具抽屉，无厨具或电子设备",
 }
 
 
@@ -451,7 +452,22 @@ def layout(run, propose, task, owner, text, item, p, program):
             seen = previous.copy()
             for (level, name), spec in zip(assigned.items(), batch):
                 rooms = divide(int(level), name, spec, bounds, program.get("study"))
+                if getattr(getattr(run, "model", None), "room_relations", False):
+                    check_room_names(rooms, study.get("requirements", []))
                 furniture_brief.assign(rooms, study.get("requirements", []), int(level))
+                if study and getattr(run.model, "room_relations", False):
+                    for room in rooms:
+                        x0, y0, x1, y1 = room["boundsM"]
+                        if (
+                            room["name"] not in text
+                            and room["fixture"] == "locker"
+                            and not room["suite"]
+                            and sum(room["quantities"]) == 1
+                            and (x1 - x0) * (y1 - y0) > 20
+                        ):
+                            raise Invalid(
+                                "仅一个柜子不应独占大房间。将它放到本层使用它的房间，并把多余面积还给主空间",
+                            )
                 sig = signature(rooms)
                 require(
                     sig not in seen,
@@ -540,12 +556,26 @@ def layout(run, propose, task, owner, text, item, p, program):
             t,
             alternative=fallback,
         )
+        if study and getattr(run.model, "room_relations", False):
+            from .room_relations import design
+
+            design(run, propose, t, text, batch, study)
         previous.update(signature(group) for group in batch.values())
         result.update(batch)
         run.deliver(
             t, t.brief(), {next(iter(t.scope)): digest(canonical(batch))}, uid()
         )
     return result
+
+
+def check_room_names(rooms, requirements):
+    """Do not allocate a separate room to a named piece of furniture."""
+    items = {r["noun"] for r in requirements if r.get("noun")}
+    for room in rooms:
+        require(
+            room["name"].strip() not in items,
+            room["name"] + " 是点名家具，请合入本层实际使用它的功能房间，不可独立分室",
+        )
 
 
 def redistribute(build, current, floors, limits, run, on_limit):
@@ -828,6 +858,14 @@ def furnish(c, room, z):
                 block("post", "steel", s * 0.45, 0.83, 0.17, 0.08, 0.12, 1.05)
                 block("handrail", col, s * 0.45, 0.5, 1.22, 0.08, 0.8, 0.08)
             block("display", "night", 0, 0.83, 1.02, 0.82, 0.14, 0.2)
+        elif kind == "workbench":
+            block("top", col, 0, 0, 0.86, 2.1, 1, 0.09)
+            for s in (-1, 1):
+                for t in (-1, 1):
+                    block("leg", "walnut", s * 0.91, t * 0.38, 0, 0.12, 0.12, 0.86)
+                block("case", col, s * 0.4, 0, 0.61, 0.77, 0.82, 0.25)
+                block("handle", "bronze", s * 0.4, -0.445, 0.71, 0.29, 0.07, 0.045)
+            block("panel", "oak", 0, 0, 0.2, 1.68, 0.8, 0.065)
         elif kind == "kitchen":
             block("case", col, 0, 0, 0, 1.86, 0.92, 0.90)
             block("top", "ivory", 0, 0, 0.9, 1.96, 1.02, 0.09)
