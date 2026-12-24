@@ -10,7 +10,7 @@ from wb.library import ARCHITECTURE, now
 from wb.model import safe_text
 from wb.tasks import parallel
 
-from . import plan
+from . import batch, plan
 
 VERSION = "Architecture-Guide-1"
 
@@ -130,13 +130,19 @@ def validate(r, sources):
 
 
 class Handbook:
-    def __init__(self, flow, p, text):
+    def __init__(self, flow, p, text, *, precise=None):
         self.flow = flow
         self.p = p
         self.text = text
-        self.precise = bool(
-            re.search(
-                r"高精|精细|精密|细致|高细节|高质量|high.detail|fine.detail", text, re.I
+        self.precise = (
+            precise
+            if precise is not None
+            else bool(
+                re.search(
+                    r"高精|精细|精密|细致|高细节|高质量|high.detail|fine.detail",
+                    text,
+                    re.I,
+                )
             )
         )
         words, pages = propose(
@@ -226,6 +232,9 @@ class Handbook:
                 + [d["name"] + "常规建筑" for d in ds]
             )
         )
+        if not self.precise:
+            self.types = dict.fromkeys(names, self.zoning)
+            return
         self.types = dict(
             zip(
                 names,
@@ -284,38 +293,124 @@ class Handbook:
 
         run = self.flow.run
 
+        intent = self.p.get("civic", {})
+        period = intent.get("roundWall") or intent.get("preindustrial")
+
+        def instructions(landmark):
+            return (
+                envelope.GUIDE
+                + (
+                    ""
+                    if landmark
+                    else " 分区只设计该区配套常规单栋建筑，勿重复建造跨区设施。"
+                )
+                + (envelope.PERIOD if period else "")
+                + (envelope.ARENA if landmark else "")
+            )
+
+        def checked(r, landmark):
+            rows = envelope.validate(r, landmark)
+            if period:
+                envelope.traditional(rows)
+            return rows
+
+        completed = {}
+        if not self.precise:
+            for landmark, items in ((False, ds), (True, focus)):
+                offset = len(ds) if landmark else 0
+                targets = {
+                    "b" + str(offset + i): dict(
+                        target=a, palette=None if landmark else styles[i]["walls"]
+                    )
+                    for i, a in enumerate(items)
+                    if not (landmark and a.get("use"))
+                }
+                completed.update(
+                    batch.collect(
+                        run,
+                        root,
+                        "landmarkBatch" if landmark else "blockBatch",
+                        instructions(landmark),
+                        dict(
+                            intent=self.text,
+                            scene=self.scene,
+                            building=self.zoning,
+                            terrain=terrain,
+                            landmark=landmark,
+                            colors=sorted(plan.COLORS),
+                        ),
+                        targets,
+                        lambda _, r, landmark=landmark: checked(r, landmark),
+                    )
+                )
+
         def design(i):
             landmark = i >= len(ds)
             target = focus[i - len(ds)] if landmark else ds[i]
             name = target["name"] + ("" if landmark else "常规建筑")
             task = run.part(root, "world", "envelope" + str(i), name + " · 独立建造")
-            intent = self.p.get("civic", {})
-            period = intent.get("roundWall") or intent.get("preindustrial")
+            key = "b" + str(i)
+            guide = instructions(landmark)
+            use = target.get("use") if landmark else None
+            if use:
+                guide = '按 target.use 的专用结构仅返回 {"roof":"slate","bays":4}。按用途选压顶或屋顶色 clay、tile、slate、patina、ivory、stone、oak、walnut、copper、bronze、sand、cream、teal、ochre 或 gold，开间数 bays 为 2 至 5 整数。'
 
             def validate_forms(r):
-                rows = envelope.validate(r, landmark)
-                if period:
+                if use:
+                    fields(r, "roof bays")
+                    require(
+                        isinstance(r["roof"], str)
+                        and type(r["bays"]) is int
+                        and 2 <= r["bays"] <= 5,
+                        "核对屋面与开间",
+                    )
+                    rows = [dict(r, use=use)]
                     envelope.traditional(rows)
-                return rows
+                    return rows
+                return checked(r, landmark)
 
-            result = propose(
-                run,
-                "E",
-                "build",
-                envelope.GUIDE + (envelope.PERIOD if period else ""),
-                dict(
-                    intent=self.text,
-                    scene=self.scene,
-                    building=self.types[name],
-                    target=target,
-                    terrain=terrain,
-                    landmark=landmark,
-                    colors=sorted(plan.COLORS),
-                    palette=None if landmark else styles[i]["walls"],
-                ),
-                validate_forms,
-                task,
-                recovery_title="E · " + name,
+            def replan_envelope(failures, previous):
+                draft = run.ask(
+                    "A",
+                    "propose",
+                    "只重规划失败目标的翼楼和屋面。分区只设计常规建筑，不重复建造道路、水渠、桥、墙或空地。可用单个主体，保持确认的用途、尺寸和位置。遵循以下建造协议。"
+                    + guide,
+                    dict(
+                        intent=self.text,
+                        target=target,
+                        landmark=landmark,
+                        failures=failures,
+                        previous=previous if len(str(previous)) < 4000 else None,
+                        colors=sorted(plan.COLORS),
+                        building=self.types[name],
+                    ),
+                )
+                forms = validate_forms(draft)
+                return draft if use else dict(variants=forms)
+
+            result = (
+                completed[key]
+                if key in completed
+                else propose(
+                    run,
+                    "E",
+                    "build",
+                    guide,
+                    dict(
+                        intent=self.text,
+                        scene=self.scene,
+                        building=self.types[name],
+                        target=target,
+                        terrain=terrain,
+                        landmark=landmark,
+                        colors=sorted(plan.COLORS),
+                        palette=None if landmark else styles[i]["walls"],
+                    ),
+                    validate_forms,
+                    task,
+                    replan=replan_envelope,
+                    recovery_title="E · " + name,
+                )
             )
             run.deliver(task, task.brief(), {next(iter(task.scope)): result}, uid())
             return result

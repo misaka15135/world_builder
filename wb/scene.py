@@ -537,7 +537,13 @@ class SceneCheck:
                     raise Conflict("COLLISION", [i, j])
             if key is not None:
                 _clear_city_geometry.append(key)
+        connections = {}
+        if cfg.get("generator") == "Habitat-1":
+            from .composition.habitat import inspect
+
+            connections["pressureNetwork"] = inspect(value)
         return dict(
+            **connections,
             frame=frame,
             units=UNITS,
             bounds={k: np.round(v, 6).tolist() for k, v in bounds.items()},

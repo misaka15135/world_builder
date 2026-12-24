@@ -78,13 +78,11 @@ def validate(p, size):
         and p["stairs"] in ("east", "west"),
         "线脚、屋顶或梯位无效",
     )
-    require(
-        all(
-            isinstance(p[k], str) and p[k] in COLORS
-            for k in ("wall", "accent", "roofColor", "floor")
-        ),
-        "建筑材质未登记",
-    )
+    for k in ("wall", "accent", "roofColor", "floor"):
+        require(
+            isinstance(p[k], str) and p[k] in COLORS,
+            f"建筑材质未登记，{k}={str(p[k])[:48]}，请按材质表更换该字段",
+        )
     rooms = p["rooms"]
     require(
         isinstance(rooms, list)
@@ -826,7 +824,8 @@ class Construction:
         w, d, h = self.size
         self.layer = "roof"
         self.box("cornice", p["accent"], 0, 0, z + 0.06, w - 0.18, d - 0.18, 0.12)
-        self.box("cornice", p["accent"], 0, 0, z + 0.20, w, d, 0.16, 0.02)
+        cap_color = p["roofColor"] if p["roof"] == "flat" else p["accent"]
+        self.box("cornice", cap_color, 0, 0, z + 0.20, w, d, 0.16, 0.02)
         if p["roof"] == "hip":
             self.box(
                 "hip",
@@ -1368,7 +1367,46 @@ def design(
         guide += " 本次必须重建带内部的建筑，外廓由系统锁定，禁止返回 size 或 sizeM。door=true，rooms=[] 为占位，下一步由你根据净区逐层分室并布置家具，本轮无需 fittings。高塔优先平顶和16层，建议 bays=5、sides=3、simple 线脚，保留足够室内预算。原材质名仅为风格参考。"
     elif size[0] >= 16 and size[1] >= 12:
         guide += ' 若 rooms 非空，除完整配方外必须增加 fittings 字段，按每层用途自主选择组合工具，例 [["beams","lamps","runner","banners"],["beams","desks","lamps","runner"]]。长度等于rooms长度。可选 beams梁柱、lamps吊灯、runner地毯、desks书桌椅、banners挂旗(需beams)、chests储物箱(宴会、议事禁用)。选择丰富且协调的细节，不要添加其他关键字。'
-    return propose(run, "E", "build", guide, ctx, build, task)
+    if (
+        prior is not None
+        or requested is not None
+        or not getattr(run.model, "plan_relations", False)
+    ):
+        return propose(run, "E", "build", guide, ctx, build, task)
+
+    def replan_building(failures, previous):
+        replacement = run.ask(
+            "A",
+            "propose",
+            "只重规划失败原型的结构和材质。保留已确认的用途、外廓、指定层数、色彩与内部要求，禁止改动其他建筑。"
+            '返回 {"levels":1,"roof":"flat","bays":3,"sides":2,"wall":"white","accent":"stone","roofColor":"tile","floor":"oak"}。'
+            "按 capacity 选择可行层数、屋面与开间，材质仅从 materials 中选，优先修正失败字段。",
+            dict(
+                intent=text,
+                building=item,
+                failures=failures,
+                capacity=ctx["capacity"],
+                materials=sorted(COLORS),
+                previous=previous if len(str(previous)) < 4000 else None,
+            ),
+        )
+        fields(replacement, "levels roof bays sides wall accent roofColor floor")
+        if guidance:
+            replacement.update(guidance["sharedMaterials"])
+        validate(
+            dict(
+                replacement,
+                door=True,
+                windows=True,
+                trim="simple",
+                stairs="east",
+                rooms=[],
+            ),
+            size,
+        )
+        return replacement
+
+    return propose(run, "E", "build", guide, ctx, build, task, replan=replan_building)
 
 
 def combined_edit(text):

@@ -11,18 +11,23 @@ from wb.scene import SceneCheck
 from wb.tasks import parallel
 
 from . import (
+    aqueduct,
+    batch,
     civic,
     civil,
     density,
     envelope,
+    evidence,
     forms,
     highland,
     layout,
+    marine,
     observer,
     plan,
     quality,
     relief,
     terraces,
+    vernacular,
 )
 
 STREET_SIZE = {
@@ -128,9 +133,28 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
     net = source.get("relief")
     dense = net and net.get("districtVersion")
     settlement = source.get("settlement")
-    if settlement:
+    if platforms := source.get("marine"):
+        w.description = "室外 · 海上浮台与步行栈桥"
+        site = w.group("site", "海面与浮台")
+        w.define("pontoons", lambda: marine.mesh(platforms, p["size"]))
+        floor = w.put(
+            "pontoons", [0, 0, 0], site, name="海面、浮台与栈桥", kind="floor"
+        )
+    elif settlement:
         w.description = "室外 · 步行街巷与跨区设施"
         site = w.group("site", "地形与跨区设施")
+        if route := settlement.get("aqueduct"):
+            x, y = route["startM"]
+            u, v = route["endM"]
+            w.define("aqueduct", lambda: aqueduct.mesh(route))
+            w.put(
+                "aqueduct",
+                [x, y, 0],
+                site,
+                yaw=math.atan2(v - y, u - x),
+                name="架空引水渠",
+                kind="item_aqueduct",
+            )
         w.define(
             "settlement", lambda: civic.terrain(settlement, p["size"], street, seed)
         )
@@ -184,7 +208,7 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
     groups = [w.group("group_district" + str(i), d["name"]) for i, d in enumerate(ds)]
     catalog = {}
     landmark = []
-    used = set()
+    templates = {}
     bearings = iter((net or settlement or {}).get("bearingRad", []))
     turns = []
     mix = adjust["mix"]
@@ -197,16 +221,18 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
         layout.buildings(p, ds, fixed, lots, adjust, seed)
     ):
         run.check()
-        style = styles[i]
+        # Shared designs must keep their silhouette and finishes across districts.
+        sample, style_index = (index, i)
+        if a:
+            sample, style_index = templates.setdefault(canonical(a), (index, i))
+        style = styles[style_index]
+        rank = (sample + mix + style_index * 3) % 8
 
         def pick(key, sequence, style=style):
             values = style[key]
             return values[sequence % len(values)]
 
-        # Different periods prevent a repeated surface from locking a single silhouette.
-        rank = (index + mix + i * 3) % 8
-
-        def variant(k, i=i, pick=pick):
+        def variant(k, i=style_index, pick=pick):
             return (
                 pick("masses", k),
                 pick("skins", k // 2 + i),
@@ -219,14 +245,8 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
                 h = min(h, style["pitchM"] * (2.3 + (rank % 4) * 0.42))
         else:
             mass, skin, crown = variant(rank)
-        if a and not settlement:
-            for z in range(12):
-                mass, skin, crown = variant(index + mix + z)
-                if (mass, skin, crown) not in used:
-                    break
-            if source["focus"]:
-                mass, skin, crown, _ = source["focus"][index]
-            used.add((mass, skin, crown))
+        if a and not settlement and source["focus"]:
+            mass, skin, crown, _ = source["focus"][index]
         if not dense and not a and net and net["bankDistancesM"]:
             distance = net["bankDistancesM"][index - len(landmark)]
             scale = 1 - (1 - adjust.get("bankScale", 1)) * max(0, 1 - distance / 45)
@@ -287,6 +307,12 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
                         adjust.get("sight", 0.35),
                     )
                 h = min(h, p["size"][2] - z)
+        if (
+            (settlement or platforms)
+            and not a
+            and f"item_tower_{index - len(landmark) + 1:04d}" in adjust.get("lower", ())
+        ):
+            h = max(3.2, h * 0.57)
         floors = max(2, min(32, round(h / style["pitchM"])))
         if not a:
             floors = min((2, 3, 4, 5, 8, 12, 17, 23, 30), key=lambda n: abs(n - floors))
@@ -320,6 +346,20 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             else []
         )
         recipe = variants[rank % len(variants)] if variants else None
+        traits = source.get("traits", {})
+        use = a.get("use") if a else None
+        if settlement and not a:
+            use = vernacular.nearby(fixed, x, y, p["size"], rank)
+            if use == "vineyard":
+                h = min(h, 2.35)
+            elif not use and "court" in traits and rank < 6:
+                use = "court"
+        if use:
+            recipe = dict(
+                use=use,
+                roof=(recipe or {}).get("roof", "clay"),
+                bays=min(5, (recipe or {}).get("bays", 3)),
+            )
         if recipe:
             code = (
                 "Envelope-1",
@@ -339,7 +379,7 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
                 )
             else:
                 w.define(key, lambda code=code: forms.tower(code))
-            catalog[key] = list(code)
+            catalog[key] = list(code) + ([use] if use else [])
         body = a["finish"] if a else pick("walls", index + i + mix)
         accent = (
             "warm_window"
@@ -347,15 +387,17 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             else (
                 source["focus"][index][3]
                 if a and source["focus"]
-                else pick("glow", index // 2 + mix)
+                else pick("glow", sample // 2 + mix)
             )
         )
         colors = dict(
             wall=body,
             trim=accent if p["night"] else "stone",
-            shop=pick("glow", index) if p["night"] and not settlement else "glass",
-            sign=pick("glow", index + 1) if p["night"] and not settlement else "bronze",
-            window=("warm_window" if index % 3 else accent) if p["night"] else "glass",
+            shop=pick("glow", sample) if p["night"] and not settlement else "glass",
+            sign=pick("glow", sample + 1)
+            if p["night"] and not settlement
+            else "bronze",
+            window=("warm_window" if sample % 3 else accent) if p["night"] else "glass",
             pane="midglass" if p["night"] else "glass",
         )
         if settlement:
@@ -386,7 +428,11 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
                     size=a["size"],
                     centerM=[round(x, 2), round(y, 2)],
                     finish=body,
-                    form=list(code[:3]) if recipe else [mass, skin, crown],
+                    form=[use, recipe["roof"], recipe["bays"]]
+                    if use
+                    else list(code[:3])
+                    if recipe
+                    else [mass, skin, crown],
                 )
             )
     if surface:
@@ -397,6 +443,7 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
     for g, d in zip(groups, ds):
         stage([i for i, (o, _, _) in w.specs.items() if o["parentId"] == g], d["name"])
     scene = w.scene()
+    evidence.verify(p, scene.data["objects"], settlement)
     triangles = sum(
         len(w.ready[k][0].mesh["indices"]) // 3 for _, k, _ in w.specs.values()
     )
@@ -419,16 +466,58 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
 
 
 def generate(flow, text):
-    run = flow.run
-    import secrets
-
     from . import site
 
+    run = flow.run
     procedural = getattr(run.model, "terrain_protocol", None) == "Site-1"
     natural = procedural or relief.wants(text)
+    traits = (run.intent or {}).get("traits", {})
+    offshore = "floating" in traits
+    if offshore:
+        natural = False
+    channel = next(
+        (a for a in (run.intent or {}).get("links", []) if a["mode"] == "aqueduct"),
+        None,
+    )
+    boundary_guide = (
+        " 护城河使用圆形围合方案 roundWall=true，与两处门桥统一建造，若无另行穿城的河流请填 river=false。城门与护城河不能列入地标。"
+        if "moat" in traits
+        else ""
+    )
+    channel_guide = boundary_guide + (
+        " 传统城镇的架空引水渠由 D 跨区预留，不占建筑地块，禁止将渠身列入 landmarks。按街区和地标尺度留足空间，未指定时建议场地宽深至少为最大地标边长的六倍。"
+        if channel
+        else ""
+    )
+
+    def check_plan(row):
+        plan.brief(row)
+        vernacular.check(row, traits)
+        if offshore:
+            require(
+                not any(row.get("civic", {}).values())
+                and all(a["type"] == "building" for a in row["landmarks"]),
+                "海面浮台只接受单栋建筑，civic 四项均为 false",
+            )
+        if channel:
+            aqueduct.check_landmarks(row["landmarks"])
+            c = row.get("civic", {})
+            require(
+                c.get("preindustrial") or c.get("roundWall"),
+                "架空引水渠当前仅支持传统步行城镇或环墙聚落",
+            )
+        return row
 
     def initial(row):
-        plan.brief(row)
+        # preindustrial selects the walkable generator, including early industrial towns.
+        if (
+            "historic" in traits
+            and isinstance(row.get("civic"), dict)
+            and row["civic"].get("preindustrial") is False
+        ):
+            row["civic"]["preindustrial"] = True
+            run.log("era_route", basis=traits["historic"], route="settlement")
+        check_plan(row)
         if procedural:
             require("civic" in row, "请补充 civic 四个布尔字段")
             civic.check_brief(row, text)
@@ -441,9 +530,16 @@ def generate(flow, text):
         plan.BRIEF.replace("平地", "山水与曲线道路")
         + "。密集山城和复杂立交的大城市通常可安排约220–350栋，覆盖目标0.36–0.43，保留低密度和乡镇需求。"
         + "。山坡、河流、道路、桥梁、立交及绿化由专门的 B/D/跨区 E 负责，不能列入地标。考虑水面和坡地预留合理覆盖率。"
-        + (civic.BRIEF if procedural else "")
+        + (civic.BRIEF + civic.PARCELS + vernacular.GUIDE if procedural else "")
+        + (
+            " 该场景确认前需选传统街巷流程，preindustrial 必须为 true，该开关包含汽车普及前的早期工业城镇。"
+            if "historic" in traits
+            else ""
+        )
+        + " 依据用户的主要活动安排空间。未指明时代和产业设施时，不擅自指定固定的街道、行业配套或建筑风格。"
+        + channel_guide
         if natural
-        else plan.BRIEF,
+        else plan.BRIEF + (civic.BRIEF + marine.BRIEF if offshore else ""),
         dict(intent=text),
         initial,
         recovery_title="A · 城市规划",
@@ -451,13 +547,8 @@ def generate(flow, text):
 
     def audit(r):
         rows = r["landmarks"]
-        result = plan.brief(dict(p, landmarks=rows))
-        for kind in {a["type"] for a in p["landmarks"]}:
-            require(
-                sum(a["count"] for a in rows if a["type"] == kind)
-                >= sum(a["count"] for a in p["landmarks"] if a["type"] == kind),
-                "复核不能漏掉原清单物品",
-            )
+        result = check_plan(dict(p, landmarks=rows))
+        evidence.preserve(p["landmarks"], rows)
         if procedural:
             civic.check_brief(result, text)
         return result
@@ -467,7 +558,16 @@ def generate(flow, text):
         "A",
         "propose",
         plan.AUDIT
-        + (" 防御城墙由跨区任务建造，禁止列为地标。" if procedural else "")
+        + " 逐行原样保留初稿已有条目和全部字段，允许补充漏项或增加不足数量。"
+        + channel_guide
+        + (marine.BRIEF if offshore else "")
+        + (
+            " 防御城墙由跨区任务建造，禁止列为地标。保留已确认的 use 和 nearby。只按同款分组，同一行 count 对应共用造型和饰面，需要不同外形时分别命名。"
+            + civic.PARCELS
+            + vernacular.GUIDE
+            if procedural
+            else ""
+        )
         + (
             " 清单只含明确要求的建筑和单体物品。河道、山坡、桥、路、照明、片区全部由 B/D 另行处理，严禁作为地标列入。"
             if natural
@@ -484,6 +584,7 @@ def generate(flow, text):
             "目标覆盖": f"{p['coverage']:.0%}",
             "背景": "分区自动布楼，补充路网及沿街设施",
             "时段": "夜景" if p["night"] else "日景",
+            "同款建筑": "同一行的多栋建筑使用相同造型和饰面。不同造型请分行命名。",
         }
         for i, a in enumerate(p["landmarks"]):
             labels[f"{i + 1} · {a['name']}"] = (
@@ -499,6 +600,12 @@ def generate(flow, text):
                     free="自由",
                     flanks="两侧",
                 )[a["zone"]]
+                + (" · " + vernacular.USES[a["use"]] if a.get("use") else "")
+                + (
+                    " · 周边配套 " + vernacular.USES[a["nearby"]]
+                    if a.get("nearby")
+                    else ""
+                )
             )
         if p.get("civic"):
             c = p["civic"]
@@ -509,24 +616,41 @@ def generate(flow, text):
             )
         if natural:
             labels["地形与路网"] = "地形 B · 道路 D · 跨区桥梁 E"
-        labels["质量复查"] = (
-            "发送三视图及同视角对比图给 DeepSeek"
-            if natural and getattr(run.model, "vision", False)
-            else "三视图发给 DeepSeek"
+        if offshore:
+            labels["背景"] = "全海面 · 独立浮台 · 步行栈桥，静态外观，无浮力模拟"
+        if channel:
+            labels["独立跨区设施"] = "架空引水渠 · 两端设水池，直线跨街，不模拟水流"
+        if "moat" in traits:
+            labels["外防线"] = "城墙外设一圈水壕，沿主轴建两座门桥"
+        labels["画面复查"] = (
+            "精细 · 逐类设计，多轮复查"
+            if p["refine"]
+            else "标准 · 共用设计规则，地标严重遮挡时再调整一次"
+        )
+        labels["渲染图"] = (
+            "发送三视图给 DeepSeek 复查"
             if getattr(run.model, "vision", False)
-            else "本地像素与文字"
+            else "仅在本地检查"
         )
         return dict(p, kind="urban", description=labels)
 
     from wb.review import review
 
-    p, text = review(flow, text, p, summary, plan.brief)
+    def checked_draft(row):
+        draft = dict(row)
+        refine = draft.pop("refine", None)
+        require(type(refine) is bool, "精细复查开关必须为布尔值")
+        return dict(check_plan(draft), refine=refine)
+
+    p, text = review(flow, text, dict(p, refine=False), summary, checked_draft)
+    refine = p.pop("refine")
+    run.log("urban_detail", refine=refine)
     intent = p.get("civic", {})
     period = intent.get("roundWall") or intent.get("preindustrial")
     from .handbook import Handbook
 
     book = (
-        Handbook(flow, p, text)
+        Handbook(flow, p, text, precise=refine)
         if getattr(run.model, "architecture_guides", False)
         else None
     )
@@ -562,9 +686,31 @@ def generate(flow, text):
             run, "D", "propose", plan.ROADS, ctx, roads, recovery_title="D · 街坊与道路"
         )
 
-    extra = {}
-    if natural:
-        terrain_seed = secrets.randbits(48)
+    extra = {"traits": traits} if traits else {}
+    if offshore:
+        terrain = dict(kind="ocean", waterlineM=-4.5)
+        ctx = dict(ctx, terrain=terrain)
+        ds = prepare("B")
+        if book:
+            ds = book.districts(ds, terrain)
+
+        def platforms(r):
+            return r, marine.plan(p, ds, r)
+
+        network, (net, fixed, lots) = propose(
+            run,
+            "D",
+            "propose",
+            marine.GUIDE,
+            dict(ctx, districts=ds),
+            platforms,
+            recovery_title="D · 水道和浮台",
+        )
+        extra["marine"] = net
+        graph = dict(junctions=len(net["decksM"]))
+        blocks = net["decksM"]
+    elif natural:
+        terrain_seed = run.site_seed
 
         def choose_site(t):
             if period:
@@ -589,6 +735,12 @@ def generate(flow, text):
             "B",
             "propose",
             site.GUIDE
+            + (
+                " 有水运联系时优先安排海岸或河流，遵守已确认水系。"
+                if run.intent
+                and any(link["mode"] == "water" for link in run.intent["links"])
+                else ""
+            )
             + (" 依据 civic.river 决定河道，内陆聚落选择平原或丘陵。" if period else "")
             if procedural
             else relief.LAND,
@@ -619,14 +771,32 @@ def generate(flow, text):
 
         def adapt(r):
             if period:
-                return civic.prepare(p, ds, terrain, r)
+                for scale in (1, 0.68, 0.42):
+                    try:
+                        return civic.prepare(
+                            p, ds, terrain, r, channel, traits=traits, bend=scale
+                        )
+                    except Invalid as exc:
+                        if (
+                            "bends" not in traits
+                            or "道路间距" not in str(exc)
+                            or scale == 0.42
+                        ):
+                            raise
             return relief.fit_network(run, p, ds, terrain, r, text)
 
         network, (net, graph, fixed, lots) = propose(
             run,
             "D",
             "propose",
-            civic.ROUTES if period else relief.ROUTES + relief.guidance(p, terrain),
+            civic.ROUTES
+            + (
+                " 护城河的两座门桥由系统另建，若无贯穿河流必须填 bridges=0。"
+                if "moat" in traits
+                else ""
+            )
+            if period
+            else relief.ROUTES + relief.guidance(p, terrain),
             dict(ctx, districts=ds),
             adapt,
             recovery_title="D · 谷地曲线和跨区线路",
@@ -634,6 +804,8 @@ def generate(flow, text):
         if period:
             blocks = []
             extra["settlement"] = net
+            if channel:
+                run.log("aqueduct_route", **net["aqueduct"])
         else:
             blocks = net["blocks"]
             extra["relief"] = net
@@ -658,6 +830,34 @@ def generate(flow, text):
         )
     focus = [dict(a, index=j + 1) for a, _, _, j in fixed if a["type"] == "building"]
 
+    designs, owners = plan.prototypes(focus)
+    if len(designs) != len(focus):
+        run.log("shared_designs", instances=len(focus), designs=len(designs))
+
+    facades = {}
+    if book and not refine:
+        facades = batch.collect(
+            run,
+            root,
+            "facadeBatch",
+            civic.FACADE if period else plan.FACADE,
+            dict(
+                intent=text,
+                style=p["style"],
+                night=p["night"],
+                scene=book.scene,
+                zoning=book.zoning,
+                terrain=ctx.get("terrain"),
+            ),
+            {
+                "d" + str(i): dict(
+                    district=d, plots=sum(1 for lot in lots if lot[-1] == i)
+                )
+                for i, d in enumerate(ds)
+            },
+            lambda _, r: civic.facade(r) if period else plan.facade(r),
+        )
+
     def design(i):
         if i == len(ds) + 1:
             task = run.part(root, "world", "focus", "重点建筑差异化设计")
@@ -668,7 +868,7 @@ def generate(flow, text):
                 plan.FOCUS,
                 dict(
                     intent=text,
-                    buildings=focus,
+                    buildings=designs,
                     **(
                         dict(
                             sceneGuide=book.scene,
@@ -684,7 +884,7 @@ def generate(flow, text):
                     crown=plan.CROWN + ["clock"],
                     glow=plan.GLOW,
                 ),
-                lambda r: plan.focus(r, len(focus)),
+                lambda r: plan.focus(r, len(designs), distinct=False),
                 task,
                 alternative=lambda _: [],
             )
@@ -692,7 +892,9 @@ def generate(flow, text):
             return result
         name = "沿街设施" if i == len(ds) else ds[i]["name"]
         task = run.part(root, "world", "district" + str(i), name)
-        if period:
+        if "d" + str(i) in facades:
+            result = facades["d" + str(i)]
+        elif period:
             result = propose(
                 run,
                 "E",
@@ -746,11 +948,24 @@ def generate(flow, text):
         run.deliver(task, task.brief(), {next(iter(task.scope)): result}, uid())
         return result
 
-    replies = parallel(design, range(len(ds) + 1 + bool(focus and not period)))
+    if offshore:
+        replies = parallel(
+            design, list(range(len(ds))) + ([len(ds) + 1] if focus else [])
+        )
+        replies.insert(len(ds), dict(kit=[], pavement="paving", transport="walk"))
+    else:
+        replies = parallel(design, range(len(ds) + 1 + bool(focus and not period)))
     styles, street = replies[: len(ds)], replies[len(ds)]
-    focused = replies[-1] if focus and not period else []
+    focused = (
+        [replies[-1][owner] for owner in owners]
+        if focus and not period and replies[-1]
+        else []
+    )
     if book:
-        extra["envelopes"] = book.envelopes(root, ds, focus, ctx.get("terrain"), styles)
+        rows = book.envelopes(root, ds, designs, ctx.get("terrain"), styles)
+        extra["envelopes"] = rows[: len(ds)] + [
+            rows[len(ds) + owner] for owner in owners
+        ]
     if period:
         require(book and all(extra["envelopes"]), "传统建筑必须有独立的翼楼设计")
     source = dict(
@@ -782,7 +997,7 @@ def generate(flow, text):
         adjust.update(districtFill=density.fill(p, lots), sight=0.35)
     layouts = []
     vision = natural and getattr(run.model, "vision", False)
-    limit = 4 if vision else 3
+    limit = (4 if vision else 3) if refine else 2
     attempts = []
     winner = None
     for step in range(limit):
@@ -856,15 +1071,25 @@ def generate(flow, text):
         if hasattr(run, "capture"):
             run.capture(step + 1, frames)
         best = (history[winner]["loss"], winner, valid[winner])
+        if not refine and step == 0:
+            correction = quality.visibility_adjustment(
+                stats, adjust, period or offshore, packed
+            )
+            if not correction:
+                break
+            adjust = correction
+            run.log("visibility_adjustment", adjust=adjust)
+            continue
         if step == limit - 1 or (step and record["loss"] < 0.025):
             break
 
-        if natural and layouts[winner][0] is not source:
+        if (natural or offshore) and layouts[winner][0] is not source:
             source, fixed, lots, blocks = layouts[winner]
             styles = source["styles"]
-            ctx = dict(
-                ctx, terrain=source["settlement" if period else "relief"]["terrain"]
-            )
+            if not offshore:
+                ctx = dict(
+                    ctx, terrain=source["settlement" if period else "relief"]["terrain"]
+                )
             cache.clear()
             render_cache.clear()
             run.log(
@@ -908,6 +1133,59 @@ def generate(flow, text):
             root,
             alternative=local,
         )
+        if period or offshore:
+            incumbent = history[winner]
+            lower = sorted(
+                set(incumbent["adjust"].get("lower", [])).union(
+                    vernacular.sight_correction(incumbent["measurements"])
+                )
+            )
+            if lower:
+                adjust["lower"] = lower
+                run.log("sight_correction", sourceRound=winner + 1, lower=lower)
+        if offshore:
+            measured = history[winner]["measurements"]
+            evaluation = history[winner]["quality"]
+            if (
+                evaluation.get("replan")
+                or abs(measured["coverage"] - p["coverage"]) > 0.055
+                or measured["hiddenLandmarks"]
+            ):
+                try:
+                    suggestion = run.ask(
+                        "D",
+                        "propose",
+                        marine.GUIDE
+                        + " 根据实测覆盖率及阻挡情况调整平台阵列或水道间距。保留所有指定设施和水上连接。",
+                        dict(
+                            ctx,
+                            current=source["roads"],
+                            measurements=measured,
+                            review=evaluation,
+                        ),
+                    )
+                    revised, anchors, parcels = marine.plan(p, ds, suggestion)
+                except Invalid as exc:
+                    from wb.composition.recovery import recoverable
+
+                    run.check()
+                    if not recoverable(exc):
+                        raise
+                    run.log("route_rollback", reason=str(exc)[:200])
+                else:
+                    if suggestion != source["roads"]:
+                        blocks = revised["decksM"]
+                        source = dict(
+                            source,
+                            marine=revised,
+                            roads=suggestion,
+                            graph=dict(junctions=len(blocks)),
+                        )
+                        fixed, lots = anchors, parcels
+                        adjust.pop("lower", None)
+                        cache.clear()
+                        render_cache.clear()
+                        run.log("platform_revision", step=step + 1, network=suggestion)
         if packed and winner != step:
             # Critique the layout actually being modified. Never transfer blocker
             # IDs from the rejected scheme into the incumbent's coordinates.
@@ -986,6 +1264,7 @@ def generate(flow, text):
     cfg.update(
         visual=dict(
             version="Render-4" if packed else "Render-3",
+            refine=refine,
             rounds=history,
             selected=index + 1,
         )

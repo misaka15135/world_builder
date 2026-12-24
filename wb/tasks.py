@@ -1,5 +1,6 @@
 """Request-scoped scheduler. Models never own task IDs, quotas or write grants."""
 
+import secrets
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -40,6 +41,10 @@ class Scheduler:
     def __init__(self, model, base):
         self.id = uid()
         self.model = model
+        self.intent = None
+        self.approved_changes = None
+        self.site_seed = secrets.randbits(48)
+        self.resume_home = self.checkpoint = None
         self.base = base
         self.lock = threading.RLock()
         self.stopped = threading.Event()
@@ -226,6 +231,16 @@ class Scheduler:
             "角色动作未授权",
         )
         ctx = dict(base=self.base, run_id=self.id, **context)
+        if self.intent and role in ("A", "B", "D", "F"):
+            ctx["spatialPlan"] = self.intent
+            guide += " spatialPlan.links 是设计建议，按用户原文和最终确认要求取舍，不得把推断当作硬性验收条件。"
+        if self.approved_changes:
+            ctx["approvedChanges"] = self.approved_changes
+            guide += (
+                " approvedChanges 是用户确认的修改。fields 为最终改动字段，清单按名称或编号标识，null 表示删除。"
+                "发生冲突时以最终确认字段为准，其次按 instructions 中较新的要求优先。"
+                "仅保留原文和 spatialPlan 中未被修改的要求，不得因已替换的旧要求判定失败。"
+            )
         if images:
             require(
                 role == "Q" and getattr(self.model, "vision", False),
