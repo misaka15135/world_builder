@@ -2,9 +2,10 @@
 
 from math import atan2, radians
 
+from . import finish_brief
 from .common import fields, number, require, uid, vector
 from .composition import flow as composition
-from .parametric.kit import COLORS, surface
+from .parametric.kit import EDIT_COLORS, surface
 from .scene import Scene, table, trs
 
 GUIDE = """只改指定实例。返回 current 完整字段，保留 tool、parameters、fixedDrop 和未指定属性。color为主材质，secondary为其他材质完整有序列表。position是局部绝对坐标，z不变。turnDeg为绕Z轴的相对角度（逆时针为正），resize是等比倍数0.25到4。仅canMove时可移动旋转缩放。仅当canRemodel为真且用户要求重新设计构造细节时置remodel=true，由E单独重建，其他属性不动。不能满足时写明problem。"""
@@ -84,7 +85,7 @@ def edit(flow, text, data, o, a):
             and isinstance(p["secondary"], list)
             and len(p["secondary"]) == len(base["secondary"])
             and all(
-                isinstance(c, str) and c in COLORS
+                isinstance(c, str) and c in EDIT_COLORS
                 for c in [p["color"], *p["secondary"]]
             )
             and (
@@ -99,6 +100,14 @@ def edit(flow, text, data, o, a):
             ),
             "参数越界，公共路线只允许换材质，重建构造须单独执行",
         )
+        finish_brief.check(
+            text,
+            [
+                c
+                for c, old in zip([p["color"], *p["secondary"]], o["materialSlots"])
+                if c != old
+            ],
+        )
         require(p != base, "无实际变化")
         return p
 
@@ -106,13 +115,13 @@ def edit(flow, text, data, o, a):
         run,
         "A",
         "propose",
-        GUIDE + exterior_guide + interior_guide,
+        GUIDE + exterior_guide + interior_guide + finish_brief.GUIDE,
         dict(
             intent=text,
             target=target,
             current=base,
             exteriorForm=form,
-            colors=list(COLORS),
+            **finish_brief.context(text, o["materialSlots"]),
             name=o["name"],
             canMove=movable,
             canRemodel=isinstance(ops, list),
@@ -299,9 +308,12 @@ def finish_part(flow, text, data, obj, asset, path):
     def check(r):
         fields(r, "color problem")
         require(
-            r["problem"] == "" and isinstance(r["color"], str) and r["color"] in COLORS,
+            r["problem"] == ""
+            and isinstance(r["color"], str)
+            and r["color"] in EDIT_COLORS,
             "此类网格部件支持独立修改材质",
         )
+        finish_brief.check(text, [r["color"]])
         require(any(k != r["color"] for k in current.values()), "材质没有变化")
         return r["color"]
 
@@ -314,7 +326,7 @@ def finish_part(flow, text, data, obj, asset, path):
             intent=text,
             part=nodes[path],
             before=sorted(set(current.values())),
-            colors=list(COLORS),
+            **finish_brief.context(text, current.values()),
         ),
         check,
         task,
@@ -402,12 +414,17 @@ def upgrade(flow, text, data, obj, asset):
         name=obj["name"],
         count=1,
         size=meta["coreM"],
-        detail=brief + "。室内配色参考原材料 " + ", ".join(meta["materials"]),
+        detail=brief
+        + "。室内配色参考原材料 "
+        + ", ".join(meta["materials"])
+        + "。场景风格："
+        + meta["style"],
         requireInterior=True,
     )
     recipe, (new, slots) = architecture.design(
         flow,
-        text + "。" + brief + "。场景风格：" + meta["style"],
+        # Only the user's words may serve as evidence for furniture and capacity.
+        text,
         item,
         task,
         composition.propose,

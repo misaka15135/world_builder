@@ -3,7 +3,7 @@
 import re
 from collections import Counter
 
-from . import furniture_brief
+from . import furniture_brief, occupancy
 from . import interior_design as space_design
 from .common import Invalid, canonical, digest, fields, number, require, uid
 from .parametric.kit import COLORS
@@ -28,6 +28,7 @@ KITS = {
     "stage": "演讲台",
     "reading": "六座共用长桌与读写席",
     "divider": "落地屏风、视线隔断",
+    "pair": "独立双人对坐小桌，适合一对一交流和桌面活动",
     "workbench": "手工制作操作台，带台下置物层和工具抽屉，无厨具或电子设备",
 }
 
@@ -261,6 +262,19 @@ def programme(run, propose, task, text, item, p, pitch):
                 program["floors"],
                 available(study),
             )
+        if getattr(run.model, "occupancy_brief", False):
+            study = program["study"]
+            needs = occupancy.extract(
+                run,
+                propose,
+                task,
+                text,
+                item["name"],
+                program["floors"],
+                available(study),
+            )
+            if needs:
+                study["capacity"] = needs
         run.log("interior_references", task=task.id, **program["study"])
     return program
 
@@ -283,6 +297,9 @@ def divide(level, title, spec, bounds, study=None):
         "northShare", space_design.depth_share(north, south) if study else 0.5
     )
     require(number(share, 0.2, 0.8), "北排进深比例 northShare 取0.2至0.8")
+    if study and south and e - b < 10 and len(north) + len(south) <= maximum:
+        # One accessible row can still retain every proposed room and furnishing.
+        north, south = north + south, []
     require(
         not south or e - b >= (10 if study else 11.4) and (level > 1 or study),
         "浅进深或旧版首层只可设置北排",
@@ -455,6 +472,7 @@ def layout(run, propose, task, owner, text, item, p, program):
                 if getattr(getattr(run, "model", None), "room_relations", False):
                     check_room_names(rooms, study.get("requirements", []))
                 furniture_brief.assign(rooms, study.get("requirements", []), int(level))
+                occupancy.reserve(rooms, study, int(level))
                 if study and getattr(run.model, "room_relations", False):
                     for room in rooms:
                         x0, y0, x1, y1 = room["boundsM"]
@@ -482,9 +500,26 @@ def layout(run, propose, task, owner, text, item, p, program):
                 required_missing = 0
                 for floor, rooms in output.items():
                     actual = Counter()
+                    for req in study.get("capacity", []):
+                        if "level" + str(req["level"]) == floor and not any(
+                            req in r.get("capacity", []) for r in rooms
+                        ):
+                            required_missing += req["groups"]
+                            shortfalls["缺少指定空间 " + req["room"]] = {
+                                req["kit"]: req["groups"]
+                            }
                     for room in rooms:
                         placement = groups(room, 16)
                         actual.update(k for k, *_ in placement)
+                        for req in room.get("capacity", []):
+                            missing_groups_count = req["groups"] - sum(
+                                k == req["kit"] for k, *_ in placement
+                            )
+                            if missing_groups_count > 0:
+                                required_missing += missing_groups_count
+                                shortfalls[
+                                    room["id"] + " 同时使用容量不足 " + req["quote"]
+                                ] = {req["kit"]: missing_groups_count}
                         require(
                             placement,
                             room["name"]
@@ -508,10 +543,11 @@ def layout(run, propose, task, owner, text, item, p, program):
                         )
                     )
                     require(
-                        len(feasible) > 1,
+                        len(feasible)
+                        >= (3 if study.get("capacity") and required_missing else 2),
                         "分室后保留通道无法放入 "
                         + str(shortfalls)
-                        + "，请调整房间比例、家具朝向或非必要数量，保留用户要求",
+                        + "，请调整房间比例、家具朝向或非必要数量，保留用户要求。容量不足时合并未点名的附属空间，减少分室，为主要房间留出两列设备和中间通道。",
                     )
                     return min(feasible, key=lambda v: v[0])[1]
             return output
@@ -531,6 +567,9 @@ def layout(run, propose, task, owner, text, item, p, program):
             dict(
                 intent=text,
                 purpose=program["purpose"],
+                capacityRule="study.capacity 若存在，必须在指定 level 和房间放入至少 groups 组对应 kit。与点名实物共用，不要二次累加。按人数和同时活动组数分配面积，先保障工位和通行再考虑装饰。",
+                finishRule="除非用户要求同色，家具与地面要有明度差，避免桌面融入地面。",
+                floorFinish=p.get("floor"),
                 assigned=assigned,
                 completed={
                     k: [r["name"] for r in group] for k, group in result.items()
@@ -700,7 +739,15 @@ def furnish(c, room, z):
                     dx, dy, w, d = -turn * dy, turn * dx, d, w
             c.box(tool, mat, x + dx, y + sign * dy, z + bottom + h / 2, w, d, h)
 
-        if kind in (
+        if kind == "pair":
+            block("top", col, 0, 0, 0.73, 1.04, 0.86, 0.07)
+            block("leg", "walnut", 0, 0, 0.06, 0.15, 0.15, 0.67)
+            block("base", "walnut", 0, 0, 0, 0.67, 0.6, 0.06)
+            for side in (-1, 1):
+                block("chair", "walnut", 0, side * 0.76, 0, 0.4, 0.4, 0.44)
+                block("seat", "linen", 0, side * 0.76, 0.44, 0.48, 0.48, 0.065)
+                block("backrest", col, 0, side * 0.98, 0.505, 0.48, 0.04, 0.38)
+        elif kind in (
             "meeting",
             "dining",
             "desk",

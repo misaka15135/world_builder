@@ -41,24 +41,42 @@ def extract(run, propose, task, text, name, floors, kits):
             clause = clauses.get(str(row["clause"]), "")
             noun, room, anchor = row["noun"], row["room"], row["anchor"]
             require(
-                isinstance(noun, str)
-                and 0 < len(noun.strip()) <= 48
-                and noun in clause
-                and isinstance(room, str)
-                and len(room) <= 32
-                and room in text
-                and isinstance(row["kit"], str)
-                and row["kit"] in kits
-                and type(row["count"]) is int
+                isinstance(noun, str) and 0 < len(noun.strip()) <= 48 and noun in text,
+                "noun 须为 intent 中逐字出现的实物名称，不得摘录设计说明或楼层用途",
+            )
+            require(
+                noun in clause,
+                f"物件「{noun}」不在所选分句，请从 {[i for i, s in clauses.items() if noun in s]} 中选择对应 clause",
+            )
+            require(
+                isinstance(room, str) and len(room) <= 32 and room in text,
+                f"物件「{noun}」的 room 必须逐字摘录 intent 中的房间名，不能复制 floors 中补充的用途。用户未指定则填空串",
+            )
+            require(
+                isinstance(row["kit"], str) and row["kit"] in kits,
+                f"物件「{noun}」请从 kits 选择工具键，不支持的物件改填 unsupported",
+            )
+            require(
+                type(row["count"]) is int
                 and 1 <= row["count"] <= 200
                 and type(row["exact"]) is bool
                 and type(row["level"]) is int
                 and 1 <= row["level"] <= len(floors)
                 and anchor in ("entrance", "any", "east", "west", "north", "south"),
-                "逐字摘录原分句中的物件，核对房间、工具、楼层、方位、整数数量与 exact 布尔值",
+                f"物件「{noun}」按 floors 确定 level（整数 1 至 {len(floors)}），核对 anchor、整数 count 与 exact 布尔值",
             )
             if anchor == "entrance":
                 row.update(level=1, room="")
+            # A space can imply a service capacity without naming a piece of furniture.
+            # Reject the inference locally without losing valid items from the same reply.
+            if re.search(
+                r"(?:室|区|房|车间|厅|讲堂|仓库|workshop|room|hall|area)$", noun, re.I
+            ) and (noun == room or not room):
+                if run is not None and hasattr(run, "log"):
+                    run.log("space_not_fixture", noun=noun, level=row["level"])
+                continue
+            if noun == room:
+                row["room"] = ""
             row.pop("clause")
             if dict(row, quote=clause) not in found:
                 found.append(dict(row, quote=clause))
@@ -75,7 +93,7 @@ def extract(run, propose, task, text, name, floors, kits):
         GUIDE.replace(
             "无法表达的相对关系和特殊位置", "无法表达的特殊位置（垂直叠放等）"
         )
-        + " 同室两件不同工具间的相邻、分离、并排、对齐、面向、正前方由后续专人复核，均列入 items，anchor 按实际墙面要求或 any，禁止写入 unsupported。楼层一直沿用至出现新楼层。"
+        + " 同室两件不同工具间的相邻、分离、并排、对齐、面向、正前方由后续专人复核，均列入 items，anchor 按实际墙面要求或 any，禁止写入 unsupported。楼层一直沿用至出现新楼层。房间本身和活动人数、座位数、并行组数由其他任务负责，不能作为家具 noun 或 count。noun 不可和 room 相同。未明确所在房间的柜台等只填 noun，room 为空。"
         if getattr(getattr(run, "model", None), "room_relations", False)
         else GUIDE,
         dict(intent=text, building=name, clauses=clauses, floors=floors, kits=kits),
@@ -268,6 +286,16 @@ def report(c, recipe, run):
             if link["quote"] and not link["passed"]:
                 run.warnings.append("未满足室内关系 · " + link["quote"])
     study = recipe.get("interiorStudy", {})
+    if study.get("capacity"):
+        from .occupancy import audit
+
+        capacity = audit(c, study["capacity"], list(units(c)))
+        recipe["evidence"]["capacityChecks"] = capacity
+        for row in capacity:
+            if not row["passed"]:
+                run.warnings.append(
+                    f"同时使用容量不足 · {row['quote']} · 实际 {row['actual']}/{row['amount']}"
+                )
     checks = measure(c, study.get("requirements", []))
     if checks:
         recipe["evidence"]["furnitureChecks"] = checks

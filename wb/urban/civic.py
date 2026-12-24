@@ -494,6 +494,10 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
         free = free.difference(strip)
     # Site civic buildings before the housing lots, without treating a road as a parcel.
     fixed, areas, squares, free = _place_landmarks(p, free, plots, core, rng)
+    if p.get("openAreas") and not reserves and not ring:
+        from wb.open_land import blocks
+
+        reserves, free = blocks(free, p)
     sh.prepare(free)
     lots = []
     bearings = []

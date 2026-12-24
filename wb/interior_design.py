@@ -154,6 +154,7 @@ SIZES = {
     "meeting": (1.90, 2.08),
     "dining": (1.90, 2.08),
     "reading": (3.18, 2.08),
+    "pair": (1.08, 2.04),
     "divider": (1.94, 0.60),
     "stage": (1.84, 1.38),
     "altar": (1.84, 1.38),
@@ -202,6 +203,7 @@ def placements(room, cap):
         tuple(room.get("quantities", ())),
         cap,
         tuple(map(tuple, room.get("anchors", ()))),
+        tuple((v["kit"], v["groups"]) for v in room.get("capacity", ())),
     )
     if room.get("relations"):
         from .room_relations import solve
@@ -218,10 +220,36 @@ def placements(room, cap):
 
 
 @lru_cache(maxsize=256)
-def _arrange(bounds, mode, north, kits, quantities, cap, anchors=()):
+def _arrange(bounds, mode, north, kits, quantities, cap, anchors=(), capacity=()):
     counts = quantities or (1,) * len(kits)
     request = tuple(zip(kits, counts))
     best = _place(bounds, mode, north, request, cap, anchors)
+    if capacity:
+        # Retain named wall assignments, then try the requested user load
+        # before spending the remaining frontage on optional fittings.
+        explicit = Counter(k for k, _ in anchors)
+        needed = {k: min(n, dict(request).get(k, 0)) for k, n in capacity}
+        priority = anchors + tuple(
+            (k, "any") for k, n in needed.items() for _ in range(n - explicit[k])
+        )
+
+        def quality(rows):
+            delivered = Counter(k for k, *_ in rows)
+            return (
+                sum((delivered & explicit).values()),
+                sum(min(n, delivered[k]) for k, n in needed.items()),
+                len(rows),
+            )
+
+        for strategy in ("back", "side"):
+            if quality(best)[1] == sum(needed.values()) and len(best) == sum(counts):
+                break
+            trial = _place(
+                bounds, mode, north, request, cap, priority, packing=strategy
+            )
+            if quality(trial) > quality(best):
+                best = trial
+        return best
     if len(best) >= min(sum(counts), cap) or len(set(kits)) <= 1:
         return best
 
@@ -250,7 +278,7 @@ def _arrange(bounds, mode, north, kits, quantities, cap, anchors=()):
     return best
 
 
-def _place(bounds, mode, north, request, cap, anchors=()):
+def _place(bounds, mode, north, request, cap, anchors=(), *, packing=None):
     a, b, d, e = bounds
     width, depth = d - a, e - b
     mid = width / 2
@@ -339,6 +367,12 @@ def _place(bounds, mode, north, request, cap, anchors=()):
                         score += abs(y - depth / 2) * 0.1
                     if mode == "offset":
                         score += abs(x - (left if i % 2 else right))
+                    if packing and i < len(anchors) and wall == "any":
+                        score = (
+                            (high - y) * 2
+                            + edge
+                            + (3.5 if bool(turn) == (packing == "back") else 0)
+                        )
                     options.append((score, x, y, turn, (l, f, r, t)))
         for _, x, y, turn, rect in sorted(options):
             candidate = (rect, kind, turn)

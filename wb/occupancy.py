@@ -1,0 +1,205 @@
+"""Simultaneous indoor activities. WIR-C2 evidence is derived from actual furniture."""
+
+import math
+import re
+from collections import Counter
+
+from .common import fields, require
+
+# Number of independently usable places in one delivered group.
+PLACES = dict(
+    desk=1, screen=1, workbench=1, lab=1, pair=2, meeting=4, dining=4, reading=6, bed=1
+)
+GUIDE = """单独从 intent 识别本栋要求同时服务的人数、座位数、独立工位或并行活动组数，只返回 {"needs":[{"quote":"连续原文","number":"原文中的数字","unit":"people","level":1,"room":"原文房名","kit":"工具键"}]}。
+原文没有明确服务量就返回空数组。楼层、房间、家具数量、形状、时代、尺寸不能当服务量。不自行假设人数。楼层取实际正整数，room 有房名时逐字摘录房间名，不加数字和楼层，无房名用空串。number 必须为原文中表示服务量的完整阿拉伯或中文数字字符串。
+unit 选 people 表示同时使用的人数或座位数，stations 表示需要独立使用的组数或工作位数。每一场独立桌面活动占一组设施，不要把组数乘以参与人数。根据用途选最合适的 kit，优先双人对坐的独立小桌、个人手工操作台或符合活动的多座成套家具，不得用书桌数代替人数。每项仅填一个主工具。仅提及物件不构成服务量，重复描述合为一项。"""
+
+
+def count(raw):
+    if raw.isdecimal() and len(raw) <= 3:
+        return int(raw)
+    raw = raw.replace("两", "二")
+    digits = "零一二三四五六七八九"
+    if not re.fullmatch(
+        "[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九]", raw
+    ):
+        return 0
+    if "十" not in raw:
+        return digits.index(raw)
+    left, right = raw.split("十")
+    return 10 * (digits.index(left) if left else 1) + (
+        digits.index(right) if right else 0
+    )
+
+
+def quoted_number(text, quote, number):
+    # A quote may itself have clipped a digit or a unit from the source.
+    digits = "0-9零一二三四五六七八九十百两"
+    pattern = re.compile(
+        rf"(?<![{digits}]){re.escape(number)}(?![{digits}]|\s*(?:层|楼|米|间|平方米|栋|年|世纪|张|把|套|件))"
+    )
+    return any(
+        match and match.end() <= span.end()
+        for span in re.finditer(re.escape(quote), text)
+        for match in [pattern.search(text, span.start())]
+    )
+
+
+def parse(reply, text, levels, kits):
+    fields(reply, "needs")
+    rows = reply["needs"]
+    require(
+        isinstance(rows, list) and len(rows) <= 12, "容量需求必须为数组且至多十二项"
+    )
+    result = []
+    seen = set()
+    for r in rows:
+        fields(r, "quote number unit level room kit")
+        q, n, unit, level, room, k = (
+            r[f] for f in ("quote", "number", "unit", "level", "room", "kit")
+        )
+        require(
+            isinstance(q, str)
+            and 0 < len(q) <= 160
+            and q in text
+            and isinstance(n, str)
+            and 1 <= count(n) <= 200
+            and quoted_number(text, q, n)
+            and unit in ("people", "stations")
+            and type(level) is int
+            and 1 <= level <= levels
+            and isinstance(room, str)
+            and len(room) <= 36
+            and room in text
+            and isinstance(k, str)
+            and k in kits
+            and k in PLACES,
+            "按原文给出连续引文、完整数字、房间及楼层，工具须有确定容量",
+        )
+        require((level, room, k) not in seen, "同室相同设施容量请合为一项")
+        seen.add((level, room, k))
+        amount = count(n)
+        result.append(
+            dict(
+                r,
+                amount=amount,
+                groups=math.ceil(amount / PLACES[k]) if unit == "people" else amount,
+            )
+        )
+    return result
+
+
+def extract(run, propose, task, text, name, floors, kits):
+    seats = {k: dict(use=kits[k], places=n) for k, n in PLACES.items() if k in kits}
+
+    def fallback(exc):
+        run.log("occupancy_incomplete", reason=str(exc)[:160])
+        run.warnings.append("未能独立核对本栋的服务人数或工位要求")
+        return []
+
+    return propose(
+        run,
+        "E",
+        "delegate",
+        GUIDE,
+        dict(intent=text, building=name, floors=floors, kits=seats),
+        lambda reply: parse(reply, text, len(floors), kits),
+        task,
+        alternative=fallback,
+    )
+
+
+def reserve(rooms, study, level):
+    """Keep existing named furniture and explicit counts. Never add users twice."""
+    assigned = set()
+    for req in sorted(study.get("capacity", []), key=lambda v: not v["room"]):
+        if req["level"] != level:
+            continue
+        k = req["kit"]
+        candidates = [
+            r
+            for r in rooms
+            if req["room"] in r["name"] and (r["id"], k) not in assigned
+        ]
+        if not candidates:
+            # A failed room binding must not discard all built floors. Audit reports zero.
+            continue
+        room = max(
+            candidates,
+            key=lambda r: (
+                r["name"] == req["room"],
+                k in [r["fixture"], *r["suite"]],
+                r["fixture"] == k,
+            ),
+        )
+        assigned.add((room["id"], k))
+        room.setdefault("capacity", []).append(req)
+        kinds = [room["fixture"], *room["suite"]]
+        counts = dict(zip(kinds, room["quantities"]))
+        if any(
+            r["kit"] == k
+            and r["level"] == level
+            and r.get("exact")
+            and r.get("room", "") in room["name"]
+            for r in study.get("requirements", [])
+        ):
+            continue
+        if len(kinds) >= 4 and k not in counts:
+            continue
+        max_groups = 16 - sum(n for name, n in counts.items() if name != k)
+        if max_groups <= 0:
+            continue
+        counts[k] = min(max_groups, max(req["groups"], counts.get(k, 0)))
+        order = [k] + [v for v in counts if v != k]
+        room.update(fixture=k, suite=order[1:], quantities=[counts[v] for v in order])
+
+
+def audit(c, needs, units):
+    """Count actual seats or work surfaces; never pool spare places from unrelated rooms."""
+    checks = []
+    used = set()
+    capacities = {}
+    for u in units:
+        k = u["kit"]
+        if k not in PLACES:
+            continue
+        components = Counter(c.cells[i][1] for i in c.index.members(u["path"]))
+        seats = (
+            components["seat"]
+            if k in ("desk", "screen", "pair", "meeting", "reading", "dining")
+            else 1
+        )
+        if not components["bed" if k == "bed" else "top"]:
+            continue
+        capacities[u["path"]] = min(seats, PLACES[k])
+    for req in sorted(needs, key=lambda r: not r["room"]):
+        groups = {}
+        for u in units:
+            key = u["path"]
+            if (
+                key in used
+                or u["kit"] != req["kit"]
+                or u["level"] != req["level"]
+                or req["room"] not in u["room"]
+            ):
+                continue
+            if capacities.get(key) and (
+                req["unit"] == "people" or capacities[key] == PLACES[req["kit"]]
+            ):
+                groups.setdefault(key.rsplit("/", 1)[0], {})[key] = (
+                    capacities[key] if req["unit"] == "people" else 1
+                )
+        room = max(groups, key=lambda k: sum(groups[k].values()), default="")
+        matched = groups.get(room, {})
+        used.update(matched)
+        actual = sum(matched.values())
+        checks.append(
+            dict(
+                req,
+                location=room,
+                actual=actual,
+                matched=list(matched),
+                passed=actual >= req["amount"],
+            )
+        )
+    return checks

@@ -6,9 +6,9 @@ from copy import deepcopy
 import numpy as np
 
 from . import components as parts
-from . import furniture_brief, subdesign
+from . import finish_brief, furniture_brief, subdesign
 from .common import Invalid, canonical, digest, fields, number, require, uid, vector
-from .parametric.kit import COLORS, surface
+from .parametric.kit import COLORS, EDIT_COLORS, surface
 from .scene import Scene, candidate_pairs, table
 
 GUIDE = """根据用户意图修改选中构件，应用已绑定实际路径，不要返回任何目标编号。只返回 {"change":{"layout":"rows","detail":true},"related":[],"problem":""}。示例只用于房间要求整齐排布和丰富细节时。
@@ -97,7 +97,7 @@ def partition(recipe, path, rows):
     strategy["delegate"] = sorted(set(strategy["delegate"] + [int(path[5:])]))
 
 
-def apply(recipe, path, change):
+def apply(recipe, path, change, *, wall=None):
     require(isinstance(change, dict) and change, "请提供产生实际变化的构造参数")
     patch = dict(change)
     room = room_at(recipe, path)
@@ -118,7 +118,7 @@ def apply(recipe, path, change):
         if "add" in patch:
             from .furnishing import extend
 
-            extend(room, patch.pop("add"))
+            extend(room, patch.pop("add"), wall)
         if (
             patch.get("fixture", room["fixture"]) != room["fixture"]
             or patch.get("layout", room.get("layout", "default"))
@@ -142,7 +142,14 @@ def apply(recipe, path, change):
         ):
             room.pop("suite")
             room.pop("arrangement", None)
-            for k in ("placement", "technology", "quantities", "anchors", "relations"):
+            for k in (
+                "placement",
+                "technology",
+                "quantities",
+                "anchors",
+                "relations",
+                "capacity",
+            ):
                 room.pop(k, None)
         subdesign.validate_leaf(room)
         require(
@@ -180,7 +187,7 @@ def apply(recipe, path, change):
             v = local.get(k, []) + v
             require(len(v) <= 24, "每件家具最多追加24件物品")
         if k == "color":
-            require(isinstance(v, str) and v in COLORS, "材质不在可选列表")
+            require(isinstance(v, str) and v in EDIT_COLORS, "材质不在可选列表")
         if k == "bevelM":
             require(number(v, 0.002, 0.06), "倒角超限")
         if k == "moveM":
@@ -318,7 +325,7 @@ def edit(flow, text, data, obj, path):
             if n["parentId"] in room_ids and n["kind"] != "fittings"
         ][:96],
         neighbors=[nodes[k] for k in near],
-        colors=list(COLORS),
+        **finish_brief.context(text, {c[2] for c in sample}),
         materials=sorted({c[2] for c in sample}),
         sizeM=prior["sizeM"],
         sampleCells=sample[:3],
@@ -331,12 +338,16 @@ def edit(flow, text, data, obj, path):
         data["settings"]["layoutRef"],
     )
 
+    from .furnishing import named_wall
+
+    wall = named_wall(text)
     feasible = {}
+    off_wall = None
     requested_add = None
     concession = ""
 
-    def plan(r, *, partial=False):
-        nonlocal requested_add
+    def plan(r, *, partial=False, relaxed=False):
+        nonlocal requested_add, off_wall
         r.setdefault("related", [])
         r.setdefault("problem", "")
         if "change" not in r and set(r) <= {
@@ -390,7 +401,10 @@ def edit(flow, text, data, obj, path):
             changes[k] = other["change"]
         recipe = deepcopy(prior)
         for k, patch in changes.items():
-            apply(recipe, k, patch)
+            apply(
+                recipe, k, patch, wall=wall if k == selected and not relaxed else None
+            )
+        finish_brief.check(text, [v["color"] for v in changes.values() if "color" in v])
         additive = (
             len(changes) == 1 and set(change) == {"add"} and room_at(prior, selected)
         )
@@ -418,6 +432,15 @@ def edit(flow, text, data, obj, path):
                         continue
                     feasible[n] = candidate
                     break
+                if wall and not feasible and off_wall is None:
+                    try:
+                        off_wall = plan(
+                            dict(change=dict(child=selected, add=change["add"])),
+                            partial=True,
+                            relaxed=True,
+                        )
+                    except Invalid:
+                        pass
             raise
         changed = parts.difference(old, c)
         require(
@@ -433,13 +456,17 @@ def edit(flow, text, data, obj, path):
 
     def alternative(exc):
         nonlocal concession
-        if not run.choose or not feasible:
+        if not run.choose or not (feasible or off_wall):
             raise exc
-        n = max(feasible)
+        n = max(feasible, default=0)
         from .furnishing import LABELS
 
         names = "、".join(LABELS[k] for k in requested_add[1][:n])
-        note = f"本次可新增 {n}/{len(requested_add[1])} 件（{names}），保留已有物品"
+        note = (
+            f"本次可新增 {n}/{len(requested_add[1])} 件（{names}），保留已有物品"
+            if n
+            else "指定墙面没有足够的可用空间，可保留原有家具并在房间其他空位增设，无法保证靠墙"
+        )
         choice = run.alternative(
             "房间剩余空间不足",
             "保留原陈设和房间边界时，完整方案未能通过几何检查。可先审阅实际能放入的部分。",
@@ -449,13 +476,13 @@ def edit(flow, text, data, obj, path):
             raise exc
         concession = note
         run.warnings.append(note)
-        return feasible[n]
+        return feasible[n] if n else off_wall
 
     recipe, c, changes, changed = propose(
         run,
         "A",
         "propose",
-        GUIDE,
+        GUIDE + finish_brief.GUIDE,
         ctx,
         plan,
         alternative=alternative,
@@ -473,7 +500,7 @@ def edit(flow, text, data, obj, path):
             "propose",
             REVIEW
             + (
-                " 用户已选 partial 允许只追加部分数量，按已选择的数量审核，仍须核对种类、位置与原有陈设。"
+                " 用户已选 partial，仅按 partial 中列明的让步审核，仍须核对种类、其他位置要求与原有陈设。"
                 if concession
                 else ""
             ),

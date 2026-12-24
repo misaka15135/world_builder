@@ -11,6 +11,7 @@ from .geometry import Asset
 VERSION = "Components-1"
 NAMES = dict(
     reading="共用长桌与读写席",
+    pair="双人对坐小桌",
     divider="落地屏风",
     lounge="沙发茶几",
     dining="餐桌组合",

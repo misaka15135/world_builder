@@ -16,11 +16,12 @@ ZONES = dict(
     center=(0.5, 0.5),
     free=(0.5, 0.5),
 )
-USES = "park wild forest meadow crop paddy rock wetland".split()
+USES = "park wild forest meadow crop paddy rock wetland yard".split()
 FIELDS = """areas 每项严格为 {"name":"短名","use":"用途","zone":"方位","share":0.18}。use 取 park 公园、wild 荒郊、forest 森林、meadow 草地、crop 旱田、paddy 水稻田、rock 岩地、wetland 湿地。zone 取 west east north south center free。share 为可用地块的面积比例数字。"""
 BRIEF = (
     """从原文提取用户明确要求有独立占地的非建筑片区，返回 {"areas":[]}。没有独立空地要求返回空数组。不要推测添加任何区域。忽略零星绿化、背景、建筑、山坡地形、江河道路，灌溉设施归入农田。每项额外加 quote 为原文连续证据，最多6项，各占0.02到0.65，总和≤0.8，大面积需求注意比例。"""
     + FIELDS
+    + " 城镇还可选 yard 露天作业区、集散场或广场。点名这类独立用地时必须列出，即使其内有附属设施。"
 )
 PLAN = (
     """只规划无房屋景观。返回 {"name":"名称","size":[宽,深,高],"form":"地貌","water":"水系","axis":"纵向","areas":[]}。
@@ -46,6 +47,7 @@ def check_areas(rows, text=None):
             and isinstance(a.get("name"), str)
             and 0 < len(a["name"].strip()) <= 40
             and a.get("use") in USES
+            and (text is not None or a["use"] != "yard")
             and isinstance(a.get("zone"), str)
             and a["zone"] in ZONES
             and number(a.get("share"), 0.02, 0.65 if text is not None else 1),
@@ -123,9 +125,14 @@ def design(run, propose, root, text, areas, site):
             run,
             "E",
             "build",
-            DETAIL,
+            DETAIL
+            + (
+                " 此处是露天作业区。额外填写 paving 地面 sand、stone、clay 或 paving，equipment 设备选 empty 空地、rack 晾挂支架、stack 堆料、table 工作桌，rows 为设备排数，保留通道。"
+                if a["use"] == "yard"
+                else ""
+            ),
             dict(intent=text, site=site, area=a),
-            check_detail,
+            check_yard if a["use"] == "yard" else check_detail,
             task,
             recovery_title="E · " + a["name"],
         )
@@ -215,10 +222,63 @@ def field(m, rng, x, y, z, w, d, a):
             )
 
 
+def check_yard(r):
+    check_detail(r)
+    require(
+        r.get("paving") in ("sand", "stone", "clay", "paving")
+        and r.get("equipment") in ("empty", "rack", "stack", "table"),
+        "作业场地面或设备未指定",
+    )
+    return r
+
+
+def yard(m, t, w, d):
+    m.box(t["paving"], (0, 0, 0.08), (w, d, 0.16))
+    kind = t["equipment"]
+    if kind == "empty":
+        return dict(equipment=kind, units=0)
+    nx = max(1, min(14, int(w / 5)))
+    ny = max(1, min(t["rows"], int(d / 3)))
+    count = 0
+    for i in range(nx):
+        if nx >= 4 and i == nx // 2:
+            continue
+        x = w * ((i + 0.5) / nx - 0.5)
+        for j in range(ny):
+            y = d * ((j + 0.5) / ny - 0.5)
+            count += 1
+            if kind == "rack":
+                for side in (-1, 1):
+                    m.box("walnut", (x + side * 1.65, y, 1.26), (0.13, 0.15, 2.2))
+                    m.box("oak", (x + side * 1.65, y, 0.25), (0.28, 1.25, 0.18))
+                m.box("oak", (x, y, 2.33), (3.7, 0.16, 0.14))
+                for k in (-1, 0, 1):
+                    m.box(
+                        "linen" if count % 3 else "ivory",
+                        (x + k, y - 0.1, 1.55),
+                        (0.9, 0.04, 1.54),
+                    )
+            elif kind == "table":
+                m.box("oak", (x, y, 1.02), (3.3, 1.14, 0.12))
+                for side in (-1, 1):
+                    m.box("walnut", (x + side * 1.32, y, 0.56), (0.17, 0.96, 0.8))
+            else:
+                for layer in range(2 + count % 4):
+                    m.box(
+                        ("oak", "maple")[layer % 2],
+                        (x, y, 0.28 + 0.24 * layer),
+                        (3.2, 1.36, 0.24),
+                    )
+    return dict(equipment=kind, units=count)
+
+
 def plot(a, seed):
     rng = random.Random(seed)
     m = Mesh()
     t = a["detail"]
+    if a["use"] == "yard":
+        yard(m, t, 16, 16)
+        return m
     if a["use"] in ("paddy", "crop"):
         field(m, rng, 0, 0, 0, 16, 16, a)
         return m
@@ -560,6 +620,8 @@ def district(a, seed, w, d):
     rng = random.Random(seed)
     t = a["detail"]
     stats = Counter()
+    if a["use"] == "yard":
+        return m, yard(m, t, w, d)
     if a["use"] in ("crop", "paddy"):
         nx = max(1, min(9, int(w / 20)))
         ny = max(1, min(8, int(d / 30)))

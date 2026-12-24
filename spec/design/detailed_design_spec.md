@@ -32,6 +32,7 @@
 | 2026-12-25 | — | C2.24 | 以建筑案例指导室内分配 | — | — | — | — | — |
 | 2026-12-25 | — | C2.25 | 陈设位置、局部修改与街道时代 | — | — | — | — | — |
 | 2026-12-25 | — | C2.26 | 室内关系与非建筑用地 | — | — | — | — | — |
+| 2026-12-25 | — | C2.27 | 人数、陈设位置和露天作业区 | — | — | — | — | — |
 
 ## 1 引言
 
@@ -994,3 +995,7 @@ Interior-2 保存原文分句、位置约束和匹配路径。入口拥有单独
 ## C2.26 室内关系与非建筑用地
 
 room_relations 在首组家具间求解六类关系，保留墙锚和已放数量。evidence.relationChecks 记录证据与净距。open_land 在可用地块内优先分配连片区域，受限场地可按地块分散。OpenLand-1 采用带共享边界的封闭地表块，在实际三角面上种植。兼容原 WIR-C2，旧房间无 relations 时沿用原算法。参见[算法和验收边界](28-room-relations-and-open-land.md)。
+
+## C2.27 人数、陈设位置和露天作业区
+
+occupancy.parse 校验原文与数值，reserve 在点名实物分配后预留组数。audit 按组件路径去重并写入 evidence.capacityChecks。furnishing.place 根据 extras.wall 旋转局部几何并限制墙距，旧数据无此字段时保持原算法。finish_brief 与 surface 共同处理深浅材质。Urban-1 以 yard 表示露天作业区，连片地块记录设备数量。参见[设计和限制](29-occupancy-and-finishes.md)。

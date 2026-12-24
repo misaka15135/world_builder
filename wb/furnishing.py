@@ -1,5 +1,6 @@
 """Placement-1. Deterministic free floor search in an existing rectangular room."""
 
+import re
 from math import ceil
 
 from .common import Invalid, fields, require
@@ -25,7 +26,18 @@ LABELS = {
 }
 
 
-def extend(room, rows):
+def named_wall(text):
+    names = {"东": "east", "西": "west", "南": "south", "北": "north"}
+    selected = set()
+    for clause in re.split(r"[，,。；;]", text):
+        if re.search("不要|避免|远离|不靠|别靠|不贴|离开|保留|原有|不要动", clause):
+            continue
+        for m in re.finditer(r"([东西南北])(?:侧|面|边|向)?(?:的)?墙", clause):
+            selected.add(names[m[1]])
+    return next(iter(selected)) if len(selected) == 1 else None
+
+
+def extend(room, rows, wall=None):
     require(isinstance(rows, list) and 1 <= len(rows) <= 8, "每次可添加 1 至 8 件陈设")
     items = room.setdefault("extras", [])
     require(len(items) + len(rows) <= 32, "每间最多追加 32 件陈设")
@@ -48,10 +60,24 @@ def extend(room, rows):
             "陈设类型、方位或材质无效",
         )
         # Existing projects without this field keep their original layout.
-        items.append(dict(row, approach=True) if room.get("placement") else row)
+        item = dict(row)
+        if room.get("placement"):
+            item["approach"] = True
+        if wall and item["side"] == wall:
+            item["wall"] = True
+        items.append(item)
+    if wall:
+        require(
+            any(row["side"] == wall for row in rows)
+            and (
+                len({row["kind"] for row in rows}) > 1
+                or all(row["side"] == wall for row in rows)
+            ),
+            "原话指定靠墙，请使用 side=" + wall,
+        )
 
 
-def reachable(room, boxes):
+def reachable(room, boxes, front=None):
     """Check group access in door-relative coordinates, including the proposed item."""
     from .interior_design import accessible
 
@@ -60,6 +86,11 @@ def reachable(room, boxes):
     for l, f, r, t in boxes:
         y0, y1 = (e - t, e - f) if room.get("northDoor") else (f - b, t - b)
         units.append(((l - a, y0, r - a, y1), "group", 0))
+    if front:
+        turn = {"west": 1, "east": -1, "north": 0, "south": 2}[front]
+        if room.get("northDoor") and turn in (0, 2):
+            turn = 2 - turn
+        units[-1] = (units[-1][0], "archive", turn)
     return accessible(d - a, e - b, units)
 
 
@@ -91,6 +122,9 @@ def place(c, r, z, start):
     for idx, row in enumerate(r.get("extras", []), 1):
         kind, col, side = row["kind"], row["color"], row["side"]
         w, h = SIZES[kind]
+        wall = side if row.get("wall") else None
+        if wall in ("west", "east"):
+            w, h = h, w
         x0, x1 = a + 0.25 + w / 2, d - 0.25 - w / 2
         y0, y1 = b + 0.30 + h / 2, e - 0.25 - h / 2
         require(x0 <= x1 and y0 <= y1, "房间剩余宽深不足")
@@ -102,6 +136,9 @@ def place(c, r, z, start):
             for i in range(nx + 1)
             for j in range(ny + 1)
         ]
+        if wall:
+            axis = int(wall in ("north", "south"))
+            coords = [p for p in coords if abs(p[axis] - (tx, ty)[axis]) < 1e-6]
         near = row.get("near")
         if near:
             key = near.rsplit("/", 1)[-1]
@@ -134,7 +171,9 @@ def place(c, r, z, start):
             ) and (
                 not approach
                 or reachable(
-                    r, [*occupied[1:], (x - w / 2, y - h / 2, x + w / 2, y + h / 2)]
+                    r,
+                    [*occupied[1:], (x - w / 2, y - h / 2, x + w / 2, y + h / 2)],
+                    wall if kind in ("rack", "fireplace", "desk") else None,
                 )
             ):
                 break
@@ -151,7 +190,14 @@ def place(c, r, z, start):
             kind,
         )
 
-        def box(tool, mat, dx, dy, z0, width, depth, height, x=x, y=y):
+        w, h = SIZES[kind]
+
+        def box(tool, mat, dx, dy, z0, width, depth, height, x=x, y=y, wall=wall):
+            if wall in ("west", "east"):
+                dx, dy = (-dy, dx) if wall == "west" else (dy, -dx)
+                width, depth = depth, width
+            elif wall == "south":
+                dx, dy = -dx, -dy
             c.box(tool, mat, x + dx, y + dy, z + z0 + height / 2, width, depth, height)
 
         if kind == "lamp":

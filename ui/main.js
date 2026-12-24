@@ -701,6 +701,16 @@ function select(id) {
         ),
       );
       const checks = structure.evidence?.relationChecks || [];
+      for (const r of structure.evidence?.capacityChecks || []) {
+        requests.push(
+          esc(
+            (r.passed ? "容量已核对" : "容量不足") +
+              " · " + r.quote + " · " + r.level + "F " + r.room +
+              " · " + r.actual + "/" + r.amount +
+              (r.unit === "people" ? " 人" : " 组"),
+          ),
+        );
+      }
       for (const r of checks) {
         if (r.quote)
           requests.push(

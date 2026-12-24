@@ -1136,6 +1136,7 @@ def design(
                         "quantities",
                         "anchors",
                         "relations",
+                        "capacity",
                     ):
                         result.pop(k, None)
                 return result

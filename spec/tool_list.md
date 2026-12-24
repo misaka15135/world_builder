@@ -355,3 +355,7 @@ Interior-2 使用本地案例和 Shapely 平面连通检查。运行 .venv\Scrip
 ## C2.26 室内关系与非建筑用地
 
 OpenLand-1 接收地貌、静态水系、用地、种子和地形参数，生成 WIR 地表。Urban-1 增加 item_land 和 openEvidence。Interior-2 增加 workbench 和可选同室关系。距离用米，方向按局部坐标和四分之一转。无跨楼层关系求解、树种鉴定和水文计算。参见[算法和验收边界](design/28-room-relations-and-open-land.md)。
+
+## C2.27 人数、陈设位置和露天作业区
+
+Interior-2 增加 pair、可选容量与实测记录。Placement-1 追加家具可标记 wall。编辑材质增加二十类浅色与深色选项。Urban-1 支持独立作业区 yard。WIR-C2 采用米和右手系，X 东、Y 北、Z 上。能力限于静态几何，不验证消防、作业工艺或真实载荷。参见[设计和限制](design/29-occupancy-and-finishes.md)。

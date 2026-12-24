@@ -14,8 +14,10 @@ def review(run, context):
     if context.get("settings", {}).get("generator") == "OpenLand-1":
         spatial += " 纯景观不要求建筑或路网。measurements 记录实际生成的地表块与植被，树木、岩石和水面整合在同一个地表网格。"
     if context.get("settings", {}).get("generator") == "Compose-1":
+        spatial += " capacityChecks 按实建桌面、座位、工作台分室统计，people 是可用人数，stations 为独立活动组数，不能按工具组数代替人数。"
         spatial += " relationChecks 为同室家具实测，quote 非空是原话，空串为推断偏好。gapM 为实物组平面包围盒净距。"
         spatial += "plan.fixedSite 为 false 时，允许场地超过估算尺寸以容纳构件，保留明确要求的原型尺寸和净空。reserved 为空即无附加保留空间。如含 componentEdit，依据当前实例和改动测量判断目标，初始 plan 仅用于追溯。rows 表示按正交等距行列排布，spine 是书脊烫金，frame 是包边，sign 是标牌。建筑 measured.rooms 是各室中心陈设在建筑局部坐标中的实测包围盒，altar 对应 display_dais 展台。"
+    spatial += " relationChecks 中 quote 为空的条目是代理推断的偏好，不能据此认定违反用户要求。用户接受的部分新增只复核接受范围，原缺额在提示中保留。"
     if context.get("settings", {}).get("generator") == "Urban-1":
         spatial += " openAreas 单独列出非建筑区域。areaM2 是实际占地，channelLengthM 是田间静态干支沟长度，与主河道 water 独立，pathSpanM 是园路贯穿长度。"
         spatial += (

@@ -79,6 +79,7 @@ def safe_text(s):
 
 
 class ModelClient:
+    occupancy_brief = True
     open_land = True
     room_relations = True
     furniture_brief = True

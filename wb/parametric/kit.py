@@ -100,10 +100,42 @@ COLORS = {
 }
 
 
+FINISH_NAMES = dict(
+    walnut="胡桃木",
+    oak="橡木",
+    ebony="乌木",
+    maple="枫木",
+    cherry="樱桃木",
+    mahogany="桃花心木",
+    bronze="青铜",
+    brass="黄铜",
+    copper="紫铜",
+    iron="铁",
+    steel="钢",
+    zinc="锌",
+    gold="黄金",
+    silver="银",
+    limestone="石灰岩",
+    stone="石材",
+    slate="板岩",
+    brick="砖",
+    clay="陶土",
+    linen="亚麻",
+)
+EDIT_COLORS = set(COLORS) | {
+    shade + "_" + name for name in FINISH_NAMES for shade in ("light", "dark")
+}
+
+
 def surface(key):
-    a = np.array(list(bytes.fromhex(COLORS[key]))) / 255
+    shade, _, family = key.partition("_")
+    toned = key in EDIT_COLORS and key not in COLORS
+    base = family if toned else key
+    a = np.array(list(bytes.fromhex(COLORS[base]))) / 255
+    if toned:
+        a = a * 0.68 if shade == "dark" else a + (1 - a) * 0.30
     rgb = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
-    metal = key in {
+    metal = base in {
         "brass",
         "bronze",
         "gold",

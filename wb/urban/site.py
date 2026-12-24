@@ -7,7 +7,7 @@ import shapely as sh
 
 from wb.common import fields, require
 
-GUIDE = """你是 B，根据需求选择地貌，只返回 {"kind":"plain","axis":"y","river":false,"side":"low","surface":"grass"}。kind 选 plain 平原、hills 丘陵、mountain 山地、coast 海岸。城邦宜平原或丘陵，山林宜山地，港口须海岸。axis 是河或海岸延伸轴 x 东西或 y 南北。side 为海所在一侧，low 西或南，high 东或北。river 仅明确有河流时为 true。surface 选 grass sand slabs concrete。"""
+GUIDE = """你是 B，根据需求选择地貌，只返回 {"kind":"plain","axis":"y","river":false,"side":"low","surface":"grass"}。kind 选 plain 平原、hills 丘陵、mountain 山地、coast 海岸。城邦宜平原或丘陵，山林宜山地，海港须海岸。码头和港区可在内河，河谷、运河或河岸聚落若没有开阔水岸依据，使用内陆地貌与河流，不得另建海岸。axis 是河或海岸延伸轴 x 东西或 y 南北。side 为海所在一侧，low 西或南，high 东或北。river 仅明确有河流时为 true。surface 选 grass sand slabs concrete。"""
 
 
 def generate(choice, p, seed, *, upland=False):
@@ -98,10 +98,30 @@ def choose(reply, p, text, seed, *, traits=None):
         require(
             terrain["hills"], "请保留陆地高差，有岸线时选择 coast，否则选择丘陵或山地"
         )
-    if re.search("港口|海岸|海港|海边|harbou?r|coast", text, re.I) and not re.search(
-        "内河港|不要海|无海", text
+    coast_need = feature_requirement(
+        text.lower(),
+        r"海岸|海港|海边|海湾|沿海|临海|入海|出海|海面|海洋|coast|seaport|seaside|ocean",
+    )
+    if re.search(r"不临海|不靠海|不要海|无海岸|不沿海", text):
+        coast_need = False
+    inland = reply["river"] or re.search(
+        r"内河|河岸|河港|河谷|运河|江畔|river|canal", text, re.I
+    )
+    if coast_need or (
+        not inland
+        and re.search("港口|harbou?r", text, re.I)
+        and coast_need is not False
     ):
         require(reply["kind"] == "coast", "海港需选择海岸")
+    elif (
+        (inland or coast_need is False)
+        and "shore" not in traits
+        and not re.search("湖岸|湖边|滨湖|湖畔|湖面|lakeside", text, re.I)
+    ):
+        require(
+            reply["kind"] != "coast",
+            "没有开阔水岸依据。内河码头使用内陆地貌，不能额外生成海岸",
+        )
     coast = re.search("([东西南北])(?:侧|边|面|部)?(?:临海|靠海|是海|为海|海岸)", text)
     if coast and reply["kind"] == "coast":
         axis, side = {

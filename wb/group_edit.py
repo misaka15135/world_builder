@@ -3,9 +3,10 @@
 from collections import defaultdict
 from copy import deepcopy
 
+from . import finish_brief
 from .common import canonical, digest, fields, number, require, uid
 from .composition.flow import propose
-from .parametric.kit import COLORS, surface
+from .parametric.kit import EDIT_COLORS, surface
 from .scene import Scene, table
 from .urban import envelope
 
@@ -73,7 +74,7 @@ def check(reply, allowed):
         elif k == "bays":
             require(type(v) is int and 2 <= v <= 5, "开间数为2至5")
         else:
-            require(isinstance(v, str) and v in COLORS, "材质必须取自颜色清单")
+            require(isinstance(v, str) and v in EDIT_COLORS, "材质必须取自颜色清单")
     return patch
 
 
@@ -188,20 +189,33 @@ def edit(flow, text, data, obj, groups, kinds):
             count=len(rows),
             selectedKinds=kinds,
             allowed=sorted(requested),
-            colors=list(COLORS),
+            **finish_brief.context(text, {m for c in rows for m in c["materialSlots"]}),
             style=cfg.get("plan", {}).get("style"),
             sample=[
                 dict(name=c["name"], materials=c["materialSlots"], form=f)
                 for c, f in list(zip(rows, forms))[:3]
             ],
         )
+
+        def checked(reply, allowed=requested):
+            patch = check(reply, allowed)
+            finish_brief.check(
+                text,
+                [
+                    v
+                    for k, v in patch.items()
+                    if k in ("main", "trim", "roof", "window")
+                ],
+            )
+            return patch
+
         patch = propose(
             run,
             "E",
             "propose",
-            DESIGN,
+            DESIGN + finish_brief.GUIDE,
             ctx,
-            lambda reply, allowed=requested: check(reply, allowed),
+            checked,
             child,
         )
         outputs = {}
