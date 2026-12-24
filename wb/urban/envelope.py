@@ -7,7 +7,7 @@ import numpy as np
 from wb.common import fields, require, vector
 from wb.parametric.kit import rot
 
-from . import massing
+from . import massing, section
 from .forms import Shapes
 from .plan import COLORS
 
@@ -77,6 +77,13 @@ def check_variant(row):
     require(isinstance(raw, list) and 1 <= len(raw) <= 8, "需1至8翼")
     wings = []
     for wing in raw:
+        if isinstance(wing, dict):
+            fields(wing, "box body cap")
+            require(
+                isinstance(wing["box"], list) and len(wing["box"]) == 5,
+                "box 只填五个百分数",
+            )
+            wing = [*wing["box"], wing["cap"], wing["body"]]
         require(
             isinstance(wing, list)
             and len(wing) in (6, 7)
@@ -85,13 +92,8 @@ def check_variant(row):
         )
         x, y, w, d, h, roof = wing[:6]
         body = wing[6] if len(wing) == 7 else "rect"
-        require(
-            body in massing.BODIES, "主体须为 rect、round、octagon、portico 或 terrace"
-        )
-        require(
-            body == "rect" or roof != "windcatcher",
-            "通风塔须采用 rect 主体",
-        )
+        require(body in massing.ALL_BODIES, "主体选 " + "/".join(massing.ALL_BODIES))
+        section.compatible(body, roof)
         require(
             3 <= w
             and 3 <= d
@@ -105,8 +107,9 @@ def check_variant(row):
                 "flat",
                 "windcatcher",
                 *massing.CURVED,
+                *section.CAPS,
             ),
-            f"翼楼 {wing} 的宽、深至少3，高至少5，屋面必须是 gable/hip/dome/spire/flat/windcatcher/vault/shell",
+            f"翼楼 {wing} 的宽、深至少3，高至少5，cap 只能填形状 gable/hip/dome/spire/flat/windcatcher/vault/shell/saw/monitor/swept/tiered/rim；材质只在外层 roof 填写",
         )
         # A repeated primitive adds coincident faces, not another instance.
         # Compare all six fields before scaling and rounding the heights.
@@ -226,7 +229,7 @@ def build(recipe, levels, mirror, compact=False):
         x = (cx / 100 - 0.5) * (-1 if mirror else 1)
         y = cy / 100 - 0.5
         w, d, h = width / 100, depth / 100, height / 100
-        if body or kind in massing.CURVED:
+        if body or kind in massing.CURVED or kind in section.CAPS:
             massing.wing(
                 m,
                 (x, y, 0),

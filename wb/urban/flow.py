@@ -256,6 +256,11 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
     templates = {}
     bearings = iter((net or settlement or {}).get("bearingRad", []))
     turns = []
+    facing = {
+        r["b"]
+        for r in (settlement or {}).get("sitePairs", {}).get("placed", [])
+        if r["relation"] == "facing"
+    }
     mix = adjust["mix"]
     per_lot = max(1, 2200000 // max(1, len(lots)))
     if settlement:
@@ -298,6 +303,8 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             width *= scale
             depth *= scale
         yaw = next(bearings) if (net or settlement) and not a else 0
+        if a and a["name"] in facing:
+            yaw = math.pi
         region = reserved.get(index - len(landmark)) if not a else None
         if region is not None and not surface and not (net or settlement):
             width, depth = [v - 1.1 for v in lots[index - len(landmark)][2:4]]
@@ -573,7 +580,7 @@ def generate(flow, text):
             "A",
             "propose",
             waterfront.BRIEF
-            + " 另加 adjacent 字符串数组，逐字列出原话指定在岸边、紧邻水域的陆地建筑名，未明确填 []。这些建筑仍由建筑代理处理。",
+            + " 另加 adjacent 字符串数组，即使 items 为空也要单独检查临水、沿河或紧邻水域的陆地建筑，逐字列出其名称，未明确填 []。这些建筑仍由建筑代理处理。",
             dict(intent=text),
             lambda r: waterfront.check(r, text),
             alternative=incomplete,
@@ -618,6 +625,7 @@ def generate(flow, text):
         if channel
         else ""
     )
+    channel_guide += " plaza 仅交付露天空地和铺装。依赖棚架、摊位或其他活动设施的场所应保留名称并用 building 交给建筑代理。"
     if areas:
         channel_guide += (
             " 已独立预留非建筑区域，不得将其列作地标或楼房。"
@@ -625,7 +633,7 @@ def generate(flow, text):
         )
     if waterfront_plan:
         channel_guide += (
-            " 滨水设施由独立代理在水面和岸边建造，不得将其或替代船台、岸上模型列入 landmarks。保证对应水域，river 要求 civic.river=true。"
+            " 滨水 items 由独立代理在水面和岸边建造，不得将其或替代船台、岸上模型列入 landmarks。adjacent 是仍需在陆地建造的临水建筑，必须按需求保留。保证对应水域，river 要求 civic.river=true。"
             + canonical(waterfront_plan).decode()
         )
     if rural:
@@ -794,9 +802,10 @@ def generate(flow, text):
         if channel:
             labels["独立跨区设施"] = "架空引水渠 · 两端设水池，直线跨街，不模拟水流"
         if p.get("waterfront"):
-            labels["滨水设施"] = (
+            labels["滨水选址"] = (
                 "、".join(
-                    f"{i['name']} × {i['count']}" for i in p["waterfront"]["items"]
+                    [f"{i['name']} × {i['count']}" for i in p["waterfront"]["items"]]
+                    + p["waterfront"].get("adjacent", [])
                 )
                 + " · 按实际岸线选址，静态模型"
             )
@@ -999,12 +1008,37 @@ def generate(flow, text):
         if book:
             ds = book.districts(ds, terrain)
 
+        pairs = []
+        if period and getattr(run.model, "building_sections", False):
+            from . import adjacency
+
+            targets = adjacency.targets(p)
+            if len(targets) >= 2:
+                pairs = propose(
+                    run,
+                    "B",
+                    "propose",
+                    adjacency.GUIDE,
+                    dict(intent=text, targets=targets),
+                    lambda reply: adjacency.check(reply, targets),
+                    alternative=lambda exc: [],
+                )
+                if pairs:
+                    ctx = dict(ctx, sitePairs=pairs)
+
         def adapt(r):
             if period:
                 for scale in (1, 0.68, 0.42):
                     try:
                         return civic.prepare(
-                            p, ds, terrain, r, channel, traits=traits, bend=scale
+                            p,
+                            ds,
+                            terrain,
+                            r,
+                            channel,
+                            traits=traits,
+                            bend=scale,
+                            pairs=pairs,
                         )
                     except Invalid as exc:
                         if (
@@ -1058,6 +1092,12 @@ def generate(flow, text):
         if period:
             blocks = []
             extra["settlement"] = net
+            paired = net.get("sitePairs", {}).get("placed", [])
+            for row in pairs:
+                if not any(entry["a"] == row["a"] for entry in paired):
+                    run.warnings.append(
+                        f"{row['a']}与{row['b']}未能共用一个地块，已分开选址"
+                    )
             if channel:
                 run.log("aqueduct_route", **net["aqueduct"])
         else:
@@ -1075,7 +1115,7 @@ def generate(flow, text):
     root = run.delegate(None, "统筹城市分区、街景与画面复查", ["world"], ref)
     if areas:
         extra["openAreas"] = open_land.design(run, propose, root, text, areas, ds)
-    if waterfront_plan:
+    if waterfront_plan and waterfront_plan["items"]:
         extra["waterDesign"] = waterfront.design(
             run, propose, root, text, waterfront_plan, terrain
         )

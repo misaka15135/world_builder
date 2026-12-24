@@ -11,6 +11,21 @@ VERSION = "Architecture-Reference-1"
 # Different projects may interpret one spatial principle in very different ways.
 REFERENCES = (
     (
+        "英格兰 King's Mill · 工业采光和动力设施",
+        "https://historicengland.org.uk/listing/the-list/list-entry/1433792",
+        "大面积连续作业面可采用重复的单向高窗跨取得顶光，长低车间与动力间分开布置。排气竖井宜为无窗收分筒体，不能用有居住楼层的塔楼代替。",
+    ),
+    (
+        "故宫畅音阁 · 多层表演空间",
+        "https://www.dpm.org.cn/explore/building/236437.html",
+        "面向观众的表演区应留大开口，柱子退到侧面，后部容纳辅助空间。用重檐区分上下台层，避免在前沿设置挡住视线的实墙。",
+    ),
+    (
+        "故宫阅是楼 · 观演对景",
+        "https://www.dpm.org.cn/explore/building/236461.html",
+        "观看区和展示区分开时，正面隔空相对。侧廊和后场承担通行，注意观众实际朝向与遮蔽。",
+    ),
+    (
         "比利时和法国的市政钟楼 · 城市公共标志",
         "https://whc.unesco.org/en/list/943/",
         "若市政或商业机构面向广场，低而长的议事厅可与方形或多边形钟楼形成对照。让塔冠高出主脊，入口在广场一面清晰可见。避免让所有建筑都长出塔楼。",

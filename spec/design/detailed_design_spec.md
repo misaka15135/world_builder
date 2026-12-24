@@ -34,6 +34,7 @@
 | 2026-12-25 | — | C2.26 | 室内关系与非建筑用地 | — | — | — | — | — |
 | 2026-12-25 | — | C2.27 | 人数、陈设位置和露天作业区 | — | — | — | — | — |
 | 2026-12-25 | — | C2.28 | 滨水设施、村落与狭浅室内 | — | — | — | — | — |
+| 2026-12-25 | — | C2.29 | 重点建筑剖面、共同选址与室内作业区 | — | — | — | — | — |
 
 ## 1 引言
 
@@ -1004,3 +1005,7 @@ occupancy.parse 校验原文与数值，reserve 在点名实物分配后预留�
 ## C2.28 滨水设施、村落与狭浅室内
 
 Urban-1 增加可选 waterfront 与 rural。waterDesign 提供原始配方，waterEvidence 记录生成时的泊位、尺寸、数量和连接。village_paths 连接分区，cluster 选择聚居地块。Interior-2 为新房间保存可选 contrastFloor 和 capacityFirst，旧房间保留原材质与排布算法。参见[设计和限制](30-waterfront-and-settlements.md)。
+
+## C2.29 重点建筑剖面、共同选址与室内作业区
+
+Section-1 检查主体屋面配对、主跨比例、前沿遮挡与独立设施归属。SitePair-1 记录成对中心、间距与偏航。Interior-2 按 activityBanks 标记尝试双侧布置，equipment 选配台面工具，保留旧房间解码。场地及新增陈设候选先实算后选择。详见[专题 31](31-sections-and-activity.md)。

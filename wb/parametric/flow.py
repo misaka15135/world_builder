@@ -271,7 +271,28 @@ def compact_review(value, evidence, changes, target):
                 variants=[len(rows) for rows in src["envelopes"]],
                 built=sum(v[0] == "Envelope-1" for v in src["forms"].values()),
             )
+            if book.get("sections"):
+                compact["architecture"]["sections"] = book["sections"]
+                if not src.get("settlement"):
+                    compact["architecture"]["landmarkForms"] = {
+                        a["name"]: row
+                        for a, row in zip(
+                            src["landmarks"], src["envelopes"][len(src["districts"]) :]
+                        )
+                    }
         if town := src.get("settlement"):
+            if town.get("squares"):
+                names = [
+                    v["name"]
+                    for v in src["plan"]["landmarks"]
+                    for _ in range(v["count"])
+                ]
+                compact["squares"] = [
+                    dict(name=names[i], boundsM=town["plazas"][i])
+                    for i in town["squares"]
+                ]
+            if town.get("sitePairs"):
+                compact["sitePairs"] = town["sitePairs"]
             compact["settlement"] = dict(
                 terrain=town["terrain"],
                 enclosure=town.get("enclosure"),

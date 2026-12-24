@@ -338,15 +338,16 @@ def edit(flow, text, data, obj, path):
         data["settings"]["layoutRef"],
     )
 
-    from .furnishing import named_wall
+    from .furnishing import COMPACT, LABELS, named_wall
 
     wall = named_wall(text)
     feasible = {}
     off_wall = None
+    concessions = {}
     requested_add = None
     concession = ""
 
-    def plan(r, *, partial=False, relaxed=False):
+    def plan(r, *, partial=False, relaxed=False, compact=False):
         nonlocal requested_add, off_wall
         r.setdefault("related", [])
         r.setdefault("problem", "")
@@ -408,6 +409,14 @@ def edit(flow, text, data, obj, path):
         additive = (
             len(changes) == 1 and set(change) == {"add"} and room_at(prior, selected)
         )
+        if compact:
+            # Only the local alternative search can request a smaller item.
+            require(
+                partial and additive and len(change["add"]) == 1, "只能缩小新增的单件"
+            )
+            extra = room_at(recipe, selected)["extras"][-1]
+            extra["compact"] = True
+            change["compactSizeM"] = list(COMPACT[extra["kind"]])
         if not partial and requested_add:
             require(
                 additive
@@ -441,6 +450,48 @@ def edit(flow, text, data, obj, path):
                         )
                     except Invalid:
                         pass
+                if not feasible and not concessions and len(change["add"]) == 1:
+                    row = change["add"][0]
+                    kind = row["kind"]
+                    if kind in COMPACT:
+                        width, depth = COMPACT[kind]
+                        for relax in (
+                            [False, True] if wall and off_wall is None else [False]
+                        ):
+                            try:
+                                candidate = plan(
+                                    dict(change=dict(child=selected, add=[row])),
+                                    partial=True,
+                                    relaxed=relax,
+                                    compact=True,
+                                )
+                            except Invalid:
+                                continue
+                            note = (
+                                f"在原房间增设小型{LABELS[kind]}，宽 {width} 米、深 {depth} 米"
+                                + ("，改用其他空位，无法保证靠墙" if relax else "")
+                            )
+                            concessions[note] = candidate
+                            break
+                    # Only a floor selection authorizes a different room on that
+                    # floor. Never redirect an item linked to an existing unit.
+                    if (
+                        not (concessions or off_wall or row.get("near"))
+                        and selected != path
+                    ):
+                        for other in children:
+                            if other["kind"] != "room" or other["id"] == selected:
+                                continue
+                            try:
+                                candidate = plan(
+                                    dict(change=dict(child=other["id"], add=[row])),
+                                    partial=True,
+                                )
+                            except Invalid:
+                                continue
+                            note = f"指定房间已满，改在同层「{other['name']}」增设{LABELS[kind]}，保留原房间全部陈设"
+                            concessions[note] = candidate
+                            break
             raise
         changed = parts.difference(old, c)
         require(
@@ -456,10 +507,9 @@ def edit(flow, text, data, obj, path):
 
     def alternative(exc):
         nonlocal concession
-        if not run.choose or not (feasible or off_wall):
+        if not run.choose or not (feasible or off_wall or concessions):
             raise exc
         n = max(feasible, default=0)
-        from .furnishing import LABELS
 
         names = "、".join(LABELS[k] for k in requested_add[1][:n])
         note = (
@@ -467,16 +517,23 @@ def edit(flow, text, data, obj, path):
             if n
             else "指定墙面没有足够的可用空间，可保留原有家具并在房间其他空位增设，无法保证靠墙"
         )
+        offers = list(concessions.items())
+        if feasible or off_wall:
+            offers.append((note, feasible[n] if n else off_wall))
+        options = {
+            ("partial" if not j else "other" + str(j)): pair
+            for j, pair in enumerate(offers)
+        }
         choice = run.alternative(
             "房间剩余空间不足",
             "保留原陈设和房间边界时，完整方案未能通过几何检查。可先审阅实际能放入的部分。",
-            dict(partial=note, retry="保留原场景，重新设计"),
+            dict({k: v[0] for k, v in options.items()}, retry="保留原场景，重新设计"),
         )
-        if choice != "partial":
+        if choice not in options:
             raise exc
-        concession = note
-        run.warnings.append(note)
-        return feasible[n] if n else off_wall
+        concession, result = options[choice]
+        run.warnings.append(concession)
+        return result
 
     recipe, c, changes, changed = propose(
         run,

@@ -4,7 +4,7 @@ from wb.common import canonical, digest, uid
 from wb.tasks import parallel
 from wb.urban.handbook import Handbook
 
-from .plan import LAYOUT, fit_layout
+from .plan import LAYOUT, InsufficientSpace, fit_layout
 
 
 def prepare(flow, p, text, specs):
@@ -78,6 +78,15 @@ def districts(book, p, site, specs, propose):
 
         from .recovery import zones
 
+        def retry_local(exc):
+            default = zones(local)
+            try:
+                return check(default)
+            except InsufficientSpace as conflict:
+                # Only D has the whole site and may request a change of bounds.
+                run.log("defer_layout", region=region, reason=str(conflict))
+                return default["zones"]
+
         result = propose(
             run,
             "E",
@@ -95,7 +104,7 @@ def districts(book, p, site, specs, propose):
             ),
             check,
             task,
-            alternative=lambda exc: check(zones(local)),
+            alternative=retry_local,
         )
         run.deliver(task, task.brief(), {next(iter(task.scope)): result}, uid())
         return result

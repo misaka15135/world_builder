@@ -2,6 +2,7 @@
 
 from collections import Counter
 from functools import lru_cache
+from math import ceil
 
 import shapely as sh
 
@@ -206,6 +207,13 @@ def placements(room, cap):
         tuple((v["kit"], v["groups"]) for v in room.get("capacity", ())),
         room.get("capacityFirst", False),
     )
+    if room.get("activityBanks"):
+        rows = activity_banks(
+            tuple(room["boundsM"]),
+            room["northDoor"],
+            rows,
+            tuple(map(tuple, room.get("anchors", ()))),
+        )
     if room.get("relations"):
         from .room_relations import solve
 
@@ -218,6 +226,81 @@ def placements(room, cap):
             tuple(map(tuple, room["relations"])),
         )
     return list(rows)
+
+
+@lru_cache(maxsize=256)
+def activity_banks(bounds, north, rows, anchors):
+    """Reserve a centre aisle and distribute the largest repeated activity.
+
+    Preserve group indices for component addresses. Never replace a verified
+    arrangement with one that loses a place or blocks a service face.
+    """
+    from .room_relations import footprint
+
+    a, b, d, e = bounds
+    w, h = d - a, e - b
+    fixed = {k for k, wall in anchors if wall != "any"}
+    mobile = {
+        "workbench",
+        "reading",
+        "desk",
+        "screen",
+        "lab",
+        "meeting",
+        "dining",
+        "pair",
+        "fitness",
+        "archive",
+    } - fixed
+    counts = Counter(k for k, *_ in rows if k in mobile)
+    if w < 8 or h < 6 or not counts:
+        return rows
+    kind, n = counts.most_common(1)[0]
+    if n < 4:
+        return rows
+    sx, sy = SIZES[kind]
+    keep = [
+        footprint((k, x - a, e - y if north else y - b, t))
+        for k, x, y, t in rows
+        if k != kind
+    ]
+    obstacles = [r[0] for r in keep] + [(w / 2 - 0.7, 0, w / 2 + 0.7, 1.5)]
+    grids = []
+    for cols in range(2, n + 2, 2):
+        if w < cols * (sx + 0.8) + 0.6:
+            break
+        for levels in range(max(2, ceil(n / cols)), ceil(n / cols) + 3):
+            if h < levels * (sy + 0.8) + 0.4:
+                continue
+            pitch = (w - 0.6) / cols
+            step = (h - 0.4) / levels
+            cost = abs(pitch / (sx + 0.8) - step / (sy + 0.8)) + 0.28 * (
+                levels * cols - n
+            )
+            grids.append((cost, cols, levels, pitch, step))
+    for _, cols, levels, pitch, step in sorted(grids):
+        slots = []
+        for j in range(levels):
+            y = 0.2 + (j + 0.5) * step
+            for i in range(cols // 2):
+                for sign in (-1, 1):
+                    x = w / 2 + sign * (0.3 + (i + 0.5) * pitch)
+                    row = (kind, x, y, 0)
+                    (l, f, r, t), _, _ = footprint(row)
+                    if all(
+                        r + 0.2 <= u or s + 0.2 <= l or t + 0.2 <= v or q + 0.2 <= f
+                        for u, v, s, q in obstacles
+                    ):
+                        slots.append(row)
+        if len(slots) < n:
+            continue
+        chosen = [slots[round(i * (len(slots) - 1) / (n - 1))] for i in range(n)]
+        if accessible(w, h, [*keep, *map(footprint, chosen)]):
+            positions = iter(
+                (k, a + x, e - y if north else b + y, t) for k, x, y, t in chosen
+            )
+            return tuple(next(positions) if r[0] == kind else r for r in rows)
+    return rows
 
 
 @lru_cache(maxsize=256)

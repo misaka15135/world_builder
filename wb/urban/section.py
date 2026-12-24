@@ -1,0 +1,427 @@
+"""Section-1. Agent-selected bays and roof sections. Local XY unit span, Z up."""
+
+import math
+
+import numpy as np
+
+from wb.common import fields, require
+
+BODIES = ("works", "frame", "stalls", "stage", "rake", "flue", "bell", "lancet")
+CAPS = ("saw", "monitor", "swept", "tiered", "rim")
+OPTIONS = """可增加以下承重方式和屋面。body 选 works 大跨度高窗厂厅及装卸门、frame 仅通透柱架与斜撑、stalls 通透柱架与两侧服务柜台和陈列货品、stage 架高台基和三面开放的表演台、rake 逐排升高的看席、flue 收分无窗空口筒体、bell 悬钟与开敞钟架、lancet 尖拱采光高厅。cap 选 saw 连续锯齿采光跨、monitor 通长双侧高窗、swept 四角起翘曲檐、tiered 重檐、rim 开口压顶。flue 与 rim 必须成对，勿给排烟筒加住宅窗。新主体可配常规屋顶，曲檐与锯齿屋面也可搭配 rect 或 portico。"""
+GUIDE = (
+    """你是该建筑的剖面设计师。结合 intent、target 的实际尺寸和 building 提供的设计依据，找出最能从外部体现本栋用途的主跨。只返回 {"reason":"与该栋功能直接相关的空间或采光依据","body":"auto","cap":"auto"}。只决策主跨，附翼、具体位置和造型由后续独立建筑师决定。无突出结构特征时两项用 auto，不要为住宅硬套行业设施。各项均可单独选 auto 表示不约束。常规 body 还可选 rect、round、octagon、portico、terrace，常规 cap 可选 gable、hip、flat、vault、shell、dome、spire、windcatcher。用户指定的造型和用途优先，切勿把别栋的钟、烟囱、舞台、观众席等照搬进来。"""
+    + OPTIONS
+    + " 若用途明确依赖无遮挡视线、露天通风、分层就座等，请明确选择相应的开放主体，不能只给 cap。观看席优先 rake，台前表演优先 stage，纯通道及空作业棚用 frame，有交易、展示或服务摊位的场所用 stalls。"
+)
+
+
+def compatible(body, cap):
+    require(
+        (body == "flue") == (cap == "rim"), "无窗筒体 flue 仅配开口 rim，二者一起使用"
+    )
+    require(cap != "windcatcher" or body in ("rect", "auto"), "通风塔仅用直墙")
+    require(
+        cap not in CAPS or body not in ("round", "octagon", "terrace"),
+        "连续屋面和曲檐请用直墙、柱架或大厅，勿用圆厅或退台",
+    )
+
+
+def check(r):
+    from . import massing
+
+    fields(r, "reason body cap")
+    require(
+        isinstance(r["reason"], str)
+        and 0 < len(r["reason"].strip()) <= 180
+        and r["body"] in ("auto", *massing.ALL_BODIES)
+        and r["cap"]
+        in (
+            "auto",
+            "gable",
+            "hip",
+            "flat",
+            "dome",
+            "spire",
+            "windcatcher",
+            *massing.CURVED,
+            *CAPS,
+        ),
+        "检查主跨的用途依据、主体与屋面结构，不填写材质",
+    )
+    compatible(r["body"], r["cap"])
+    return r
+
+
+def enforce(rows, brief, others=()):
+    if brief and rows:
+        reserved = {other["body"] for other in others} & {
+            "bell",
+            "flue",
+            "stage",
+            "rake",
+        }
+        for wing in rows[0].get("wings", []):
+            if len(wing) == 7 and wing[6] != brief["body"]:
+                require(
+                    wing[6] not in reserved,
+                    f"{wing[6]} 已有独立建筑交付，不得在本栋重复",
+                )
+    if not brief or brief["body"] == brief["cap"] == "auto":
+        return
+    require(rows and rows[0].get("wings"), "必须把已确认的剖面落实在建筑主跨")
+    wings = rows[0]["wings"]
+    area = max(w[2] * w[3] for w in wings)
+    require(
+        any(
+            brief["body"] in ("auto", w[6] if len(w) == 7 else "rect")
+            and brief["cap"] in ("auto", w[5])
+            and (
+                w[2] * w[3] >= area * 0.6
+                or (
+                    brief["body"] in ("flue", "bell")
+                    and w[4] >= 97
+                    and w[2] * w[3] >= area * 0.09
+                )
+            )
+            for w in wings
+        ),
+        f"主跨要落实 body={brief['body']}、cap={brief['cap']}（auto 可自由选），占地至少是最大翼的六成。flue、bell 可按竖向构筑物设计，高度须达97%，底面至少为最大翼的9%",
+    )
+    if brief["body"] in ("stage", "rake", "frame", "stalls"):
+        front = max(
+            (w for w in wings if len(w) == 7 and w[6] == brief["body"]),
+            key=lambda w: w[2] * w[3],
+        )
+        for other in wings:
+            if other is front:
+                continue
+            in_view = (
+                abs(other[0] - front[0]) < other[2] * 0.5 + front[2] * 0.27
+                and other[1] - other[3] * 0.5 < front[1]
+                and other[4] > 0.21 * front[4]
+            )
+            require(
+                not in_view,
+                "主跨朝南的中央视线和入口必须通畅，移除前方遮挡，可将配楼放在两侧或北面",
+            )
+
+
+def fallback(brief):
+    """A single bay with the independently selected section, for explicit recovery."""
+    body = brief["body"] if brief and brief["body"] != "auto" else "rect"
+    cap = brief["cap"] if brief and brief["cap"] != "auto" else "gable"
+    return dict(
+        variants=[
+            dict(
+                wings=[[50, 50, 100, 100, 100, cap, body]],
+                roof="slate",
+                detail="plain",
+                bays=4,
+            )
+        ]
+    )
+
+
+def truss(m, z, span):
+    for y in (-0.38, 0.38):
+        m.block("trim", 0, y, z * 0.935, span * 2 + 0.055, 0.055, z * 0.065)
+        for side in (-1, 1):
+            x = side * span
+            m.block("wall", x, y, z * 0.47, 0.05, 0.052, z * 0.94)
+            m.block("trim", x, y, z * 0.08, 0.08, 0.081, z * 0.16)
+            m.beam("trim", (x, y, z * 0.66), (x - side * 0.14, y, z * 0.91), 0.024)
+    for side in (-1, 1):
+        m.block("trim", side * span, 0, z * 0.965, 0.055, 0.84, z * 0.07)
+
+
+def open_span(m, body, z, n):
+    truss(m, z, 0.417)
+    if body == "rake":
+        for j in range(n + 2):
+            depth = 0.84 / (n + 2)
+            y = -0.42 + (j + 0.5) * depth
+            h = z * (0.075 + 0.48 * j / (n + 1))
+            m.block("wall", 0, y, h / 2, 0.79, depth * 0.995, h)
+            for x in (-0.211, 0.211):
+                m.block("oak", x, y, h + 0.017, 0.32, depth * 0.62, 0.034)
+                m.block("trim", x, y + depth * 0.31, h + 0.056, 0.32, 0.018, 0.079)
+    elif body == "stage":
+        m.block("trim", 0, 0, z * 0.086, 0.92, 0.82, z * 0.172)
+        m.block("oak", 0, 0, z * 0.19, 0.94, 0.84, z * 0.04)
+        for j in range(3):
+            m.block(
+                "trim",
+                0,
+                -0.488 + j * 0.027,
+                z * 0.035 * (j + 1),
+                0.38,
+                0.024,
+                z * 0.07 * (j + 1),
+            )
+        m.block("wall", 0, 0.286, z * 0.55, 0.746, 0.168, z * 0.70)
+        for x in (-0.31, -0.235, 0.235, 0.31):
+            m.block("trim", x, 0.188, 0.55 * z, 0.022, 0.031, 0.69 * z)
+        for j in range(n):
+            m.block(
+                "walnut",
+                ((j + 0.5) / n - 0.5) * 0.75,
+                -0.379,
+                z * 0.854,
+                0.72 / n,
+                0.035,
+                z * 0.084,
+            )
+    else:
+        m.block("trim", 0, 0, z * 0.022, 0.94, 0.925, z * 0.044)
+        if body == "stalls":
+            pitch = 0.84 / n
+            for j in range(n):
+                y = -0.42 + (j + 0.5) * pitch
+                for sign in (-1, 1):
+                    x = sign * 0.216
+                    m.block("walnut", x, y, z * 0.118, 0.112, pitch * 0.74, z * 0.148)
+                    m.block("oak", x, y, z * 0.209, 0.14, pitch * 0.82, z * 0.034)
+                    for index in (-1, 1):
+                        h = z * (0.056 if index * sign > 0 else 0.081)
+                        m.block(
+                            "wall" if j % 2 else "trim",
+                            x,
+                            y + pitch * index * 0.19,
+                            z * 0.226 + h / 2,
+                            0.094,
+                            pitch * 0.27,
+                            h,
+                        )
+        for y in np.linspace(-0.38, 0.38, n + 1)[1:-1]:
+            for sign in (-1, 1):
+                m.block("wall", sign * 0.417, y, z * 0.47, 0.04, 0.04, z * 0.94)
+            m.block("trim", 0, y, z * 0.95, 0.86, 0.04, z * 0.05)
+
+
+def vertical(m, body, z):
+    if body == "flue":
+        m.block("wall", 0, 0, 0.055, 0.89, 0.89, 0.11)
+        m.block("trim", 0, 0, 0.115, 0.95, 0.95, 0.03)
+        m.turn(
+            "wall",
+            (0, 0, 0),
+            [
+                (0.417, 0.13),
+                (0.389, 0.185),
+                (0.253, 0.87),
+                (0.276, 0.90),
+                (0.276, 0.935),
+            ],
+            24,
+        )
+        for level in (0.31, 0.57, 0.815):
+            r = 0.39 - (level - 0.185) * 0.20 + 0.008
+            m.rod("iron", (0, 0, level), (0, 0, level + 0.014), r, 24)
+        m.rod("walnut", (0, 0, 0.935), (0, 0, 0.941), 0.251, 24)
+        m.arc(
+            "wall",
+            (0, 0, 0.966),
+            0.233,
+            0.09,
+            0.068,
+            angle=math.tau,
+            n=24,
+            axis=(0, 0, 1),
+        )
+        m.arc(
+            "trim",
+            (0, 0, 0.948),
+            0.276,
+            0.040,
+            0.031,
+            angle=math.tau,
+            n=24,
+            axis=(0, 0, 1),
+        )
+        return
+    m.block("wall", 0, 0, z * 0.26, 0.77, 0.77, z * 0.52)
+    for h in (0.025, 0.47, 0.515, 0.98):
+        m.block("trim", 0, 0, z * h, 0.91, 0.91, z * 0.04)
+    for x in (-0.36, 0.36):
+        for y in (-0.36, 0.36):
+            m.block("wall", x, y, z * 0.734, 0.093, 0.093, z * 0.47)
+    m.turn(
+        "bronze",
+        (0, 0, 0),
+        [
+            (0.251, z * 0.632),
+            (0.251, z * 0.658),
+            (0.175, z * 0.726),
+            (0.128, z * 0.857),
+            (0.078, z * 0.878),
+            (0.047, z * 0.977),
+        ],
+        16,
+    )
+    m.rod("bronze", (0, 0, z * 0.586), (0, 0, z * 0.64), 0.04, 10)
+
+
+def hall(m, body, z, n):
+    # A full-height work floor has one structural bay rhythm, not residential storeys.
+    m.block("wall", 0, 0, z * 0.5, 0.914, 0.90, z)
+    m.block("trim", 0, 0, z * 0.055, 0.944, 0.926, z * 0.11)
+    m.block("trim", 0, 0, z * 0.976, 0.974, 0.953, z * 0.048)
+    for side in (-1, 1):
+        for i in range(n + 1):
+            x = 0.89 * (i / n - 0.5)
+            m.block("wall", x, side * 0.462, z * 0.516, 0.105 / n, 0.052, z * 0.872)
+            m.block("wall", side * 0.467, x, z * 0.516, 0.049, 0.105 / n, z * 0.872)
+        for i in range(n):
+            x = 0.89 * ((i + 0.5) / n - 0.5)
+            u = 0.59 / n
+            for lateral in (False, True):
+
+                def panel(
+                    mat,
+                    dx,
+                    h,
+                    w,
+                    depth,
+                    height,
+                    offset=0.46,
+                    lateral=lateral,
+                    x=x,
+                    side=side,
+                ):
+                    if lateral:
+                        m.block(
+                            mat,
+                            side * (offset + 0.007),
+                            x + dx,
+                            h * z,
+                            depth,
+                            w,
+                            height * z,
+                        )
+                    else:
+                        m.block(mat, x + dx, side * offset, h * z, w, depth, height * z)
+
+                if not lateral and i == n // 2:
+                    panel("walnut", 0, 0.329, u * 1.20, 0.045, 0.658)
+                    panel("trim", 0, 0.65, u * 1.31, 0.07, 0.058)
+                    panel("iron", 0, 0.32, u * 0.042, 0.025, 0.64, 0.478)
+                    continue
+                height = 0.54 if body == "lancet" else 0.495
+                panel("window", 0, 0.48, u, 0.018, height)
+                if body == "lancet":
+                    from wb.parametric.kit import X, Y
+
+                    a, b = x - u / 2, x + u / 2
+                    m.profile(
+                        "window",
+                        [(a, z * 0.75), (b, z * 0.75), (x, z * 0.92)],
+                        side * (0.467 if lateral else 0.460),
+                        0.018,
+                        axis=X if lateral else Y,
+                    )
+                panel("trim", 0, 0.472, u * 0.055, 0.014, height, 0.474)
+                for h in (0.27, 0.49, 0.695):
+                    panel("trim", 0, h, u, 0.015, 0.025, 0.475)
+
+
+def daylight(m, color, z, n, monitor):
+    rise = 1 - z
+    pitch = 1 / n
+    for j in range(n):
+        left = -0.5 + j * pitch
+        right = left + pitch * 0.997
+        if monitor:
+            m.block(
+                color,
+                (left + right) / 2,
+                0,
+                z + 0.06 * rise,
+                pitch * 0.996,
+                0.985,
+                0.12 * rise,
+            )
+            m.block(
+                "window",
+                left + 0.5 * pitch,
+                0,
+                z + 0.44 * rise,
+                0.53 * pitch,
+                0.94,
+                0.68 * rise,
+            )
+            m.profile(
+                color,
+                [
+                    (left + 0.14 * pitch, z + 0.74 * rise),
+                    (left + 0.86 * pitch, z + 0.74 * rise),
+                    (left + 0.50 * pitch, 1),
+                ],
+                0,
+                0.993,
+            )
+        else:
+            high = left + pitch * 0.812
+            m.profile(color, [(left, z), (right, z), (high, 1)], 0, 0.989)
+            # Glazing follows the steep face. Keep its upper edge within the envelope.
+            m.profile(
+                "window",
+                [
+                    (right - 0.018 * pitch, z + 0.042 * rise),
+                    (right - 0.002 * pitch, z + 0.042 * rise),
+                    (high + 0.015 * pitch, z + 0.979 * rise),
+                    (high - 0.004 * pitch, z + 0.979 * rise),
+                ],
+                0,
+                0.937,
+            )
+            for y in np.linspace(-0.47, 0.47, 7):
+                m.profile(
+                    "trim",
+                    [
+                        (right - 0.025 * pitch, z + 0.012 * rise),
+                        (right, z + 0.012 * rise),
+                        (high + 0.023 * pitch, z + 0.99 * rise),
+                        (high - 0.013 * pitch, z + 0.99 * rise),
+                    ],
+                    y,
+                    0.015,
+                )
+
+
+def eaves(m, color, z, top, width):
+    """Closed hipped roof with varying eave height and a shallow concave pitch."""
+    rise = top - z
+    vertices = []
+    for radius, height, lift in (
+        (1, 0, 0.22),
+        (0.76, 0.155, 0.09),
+        (0.50, 0.45, 0.04),
+        (0.06, 0.94, 0),
+    ):
+        for side in range(4):
+            for p in np.linspace(-1, 1, 8, endpoint=False):
+                x, y = [(p, -1), (1, p), (-p, 1), (-1, -p)][side]
+                vertices.append(
+                    (
+                        x * width * (0.415 * radius + 0.078),
+                        y * width * radius * 0.493,
+                        z + rise * (height + lift * abs(p) ** 3),
+                    )
+                )
+    faces = []
+    for k in range(3):
+        for i in range(32):
+            a, b = k * 32 + i, k * 32 + (i + 1) % 32
+            faces.extend([(a, b, b + 32), (a, b + 32, a + 32)])
+    vertices.extend([(0, 0, z - 0.01 * rise), (0, 0, top)])
+    for i in range(32):
+        j = (i + 1) % 32
+        faces.extend([(128, j, i), (129, 96 + i, 96 + j)])
+    m.add(color, vertices, faces)
+    for i in range(32):
+        m.beam("trim", vertices[i], vertices[(i + 1) % 32], 0.011)
+    for i in range(0, 32, 8):
+        for j in range(3):
+            a = i + j * 32
+            m.beam("trim", vertices[a], vertices[a + 32], 0.011)

@@ -88,6 +88,7 @@ class ModelClient:
     plan_relations = True
     terrain_protocol = "Site-1"
     architecture_guides = True
+    building_sections = True
 
     def __init__(self, model=DEFAULT_MODEL, ref=SERVICE, *, vision=False):
         self.vision = vision

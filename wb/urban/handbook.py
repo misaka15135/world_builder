@@ -323,16 +323,55 @@ class Handbook:
         return result
 
     def envelopes(self, root, ds, focus, terrain, styles):
-        from . import envelope
+        from . import envelope, section
 
         run = self.flow.run
 
         intent = self.p.get("civic", {})
         period = intent.get("roundWall") or intent.get("preindustrial")
+        detailed = getattr(run.model, "building_sections", False)
+        briefs = {}
+
+        def section_for(i, target):
+            name = target["name"]
+            child = run.part(root, "world", "section" + str(i), name + " · 空间剖面")
+
+            def skip(exc):
+                run.log("section_unavailable", subject=name, reason=str(exc)[:120])
+                return dict(body="auto", cap="auto", reason="由翼楼设计师决定")
+
+            brief = propose(
+                run,
+                "E",
+                "delegate",
+                section.GUIDE,
+                dict(
+                    intent=self.text,
+                    target=target,
+                    building=self.types[name],
+                    neighbors=[a["name"] for a in focus if a["name"] != name],
+                ),
+                section.check,
+                child,
+                alternative=skip,
+            )
+            run.deliver(child, child.brief(), {next(iter(child.scope)): brief}, uid())
+            briefs[i] = brief
+            return brief
 
         def instructions(landmark):
+            wing_guide = envelope.LANDMARK
+            if detailed:
+                wing_guide = (
+                    wing_guide.replace(
+                        "每翼是数组 [中心x,中心y,宽,深,总高,屋面,主体]。前五项",
+                        '每翼为对象 {"box":[中心x,中心y,宽,深,总高],"cap":"屋面形状","body":"主体类型"}。box 内五项',
+                    )
+                    + section.OPTIONS
+                    + " cap 只写形状代码，外层 roof 才是材质。主跨必须同时符合 section 的 body 和 cap，auto 表示自由决定。主跨应占据最大面积，竖向构筑物则应最高。flue、bell 已自带基座与顶部，独立竖井和塔优先单翼，禁止套住宅楼。切勿用附楼或前墙遮住作业和观看面。"
+                )
             return (
-                (envelope.LANDMARK if landmark else envelope.GUIDE)
+                (wing_guide if landmark else envelope.GUIDE)
                 + (
                     " 建筑层技能的第一条优先落实为真实体量。各翼高度是含屋顶的总高，钟塔或采光鼓座应高出主脊。"
                     "根据实际跨度与用途选择结构。圆形或八角形平面可独立承担主厅，不应只在矩形盒子上添加屋顶。"
@@ -373,6 +412,10 @@ class Handbook:
             )
 
         explicit = set()
+        if detailed:
+            separate = [len(ds) + j for j, a in enumerate(focus) if not a.get("use")]
+            if separate:
+                parallel(lambda i: section_for(i, focus[i - len(ds)]), separate)
 
         def design(i):
             landmark = i >= len(ds)
@@ -382,6 +425,8 @@ class Handbook:
             key = "b" + str(i)
             guide = instructions(landmark)
             use = target.get("use") if landmark else None
+            brief = briefs.get(i)
+            others = [b for k, b in briefs.items() if k != i]
             if use:
                 guide = '按 target.use 的专用结构仅返回 {"roof":"slate","bays":4}。按用途选压顶或屋顶色 clay、tile、slate、patina、ivory、stone、oak、walnut、copper、bronze、sand、cream、teal、ochre 或 gold，开间数 bays 为 2 至 5 整数。'
 
@@ -410,6 +455,7 @@ class Handbook:
                 rows = checked(r, landmark)
                 if landmark:
                     require(rows, "地标须有独立的非空方案")
+                    section.enforce(rows, brief, others)
                     if simple:
                         explicit.add(i)
                     issue = massing.silhouette(rows)
@@ -429,6 +475,7 @@ class Handbook:
                     dict(
                         intent=self.text,
                         target=target,
+                        section=brief,
                         landmark=landmark,
                         failures=failures,
                         previous=previous if len(str(previous)) < 4000 else None,
@@ -455,6 +502,8 @@ class Handbook:
                         if landmark
                         else [],
                         target=target,
+                        section=brief,
+                        separatelyBuilt=others,
                         terrain=terrain,
                         landmark=landmark,
                         colors=sorted(plan.COLORS),
@@ -464,12 +513,22 @@ class Handbook:
                     task,
                     replan=replan_envelope,
                     recovery_title="E · " + name,
+                    default=(
+                        "保留已选主跨和外廓，先建一跨，附翼及细部待完善",
+                        section.fallback(brief),
+                    )
+                    if brief
+                    else None,
                 )
             )
             run.deliver(task, task.brief(), {next(iter(task.scope)): result}, uid())
             return result
 
         rows = parallel(design, range(len(ds) + len(focus)))
+        if briefs:
+            self.data["sections"] = {
+                focus[i - len(ds)]["name"]: briefs[i] for i in sorted(briefs)
+            }
         # Review in plan order, regardless of concurrent arrival order. Same-name
         # repetitions and explicitly requested simple shapes keep their identity.
         for j, target in enumerate(focus):
@@ -499,9 +558,14 @@ class Handbook:
             name = target["name"]
             task = run.part(root, "world", f"contrast{i}", name + " · 轮廓复查")
 
-            def check_revision(reply):
+            def check_revision(
+                reply,
+                brief=briefs.get(i),
+                others=tuple(b for k, b in briefs.items() if k != i),
+            ):
                 result = checked(reply, True)
                 require(result and "wings" in result[0], "复查须保留翼楼表达")
+                section.enforce(result, brief, others)
                 return result
 
             revised = propose(
@@ -522,6 +586,7 @@ class Handbook:
                     scene=self.scene,
                     building=self.types[name],
                     initial=current,
+                    section=briefs.get(i),
                     similar=dict(name=peer, form=similar),
                     landmark=True,
                     colors=sorted(plan.COLORS),

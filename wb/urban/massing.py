@@ -4,9 +4,11 @@ import math
 
 import numpy as np
 
+from . import section
 from .forms import Shapes
 
 BODIES = ("rect", "round", "octagon", "portico", "terrace")
+ALL_BODIES = (*BODIES, *section.BODIES)
 CURVED = ("vault", "shell")
 
 
@@ -19,7 +21,7 @@ def profile(recipe):
     for cx, cy, w, d, h, roof, *body in recipe["wings"]:
         u, v = (x - cx) / (w / 2), (y - cy) / (d / 2)
         inside = (np.abs(u) <= 1) & (np.abs(v) <= 1)
-        if body and body[0] in ("round", "octagon"):
+        if body and body[0] in ("round", "octagon", "flue"):
             inside &= u * u + v * v <= 1
         if not body and roof in ("flat", "hip", "gable"):
             plain[inside] = np.maximum(plain[inside], h)
@@ -205,10 +207,21 @@ def wing(model, origin, extent, kind, body, roof, detail, levels, bays):
         "flat": 0.94,
         "vault": 0.58,
         "shell": 0.36,
+        "saw": 0.71,
+        "monitor": 0.70,
+        "swept": 0.68,
+        "tiered": 0.76,
+        "rim": 1,
     }[kind]
     sides = 8 if body == "octagon" else 4 * bays
     scale = 1
-    if body in ("round", "octagon"):
+    if body in ("works", "lancet"):
+        section.hall(m, body, top, bays)
+    elif body in ("stage", "rake", "frame", "stalls"):
+        section.open_span(m, body, top, bays)
+    elif body in ("flue", "bell"):
+        section.vertical(m, body, top)
+    elif body in ("round", "octagon"):
         drum(m, top, levels, sides, detail)
     elif body == "portico":
         portico(m, top, bays)
@@ -226,7 +239,20 @@ def wing(model, origin, extent, kind, body, roof, detail, levels, bays):
                 )
     rise = 1 - top
     radius = 0.5 * scale
-    if kind in CURVED:
+    if kind == "rim":
+        pass  # The open annulus is part of the shaft.
+    elif kind in ("saw", "monitor"):
+        section.daylight(m, roof, top, bays, kind == "monitor")
+    elif kind in ("swept", "tiered"):
+        if kind == "tiered":
+            section.eaves(m, roof, 0.48, 0.67, 1)
+            m.block("wall", 0, 0, 0.675, 0.635, 0.61, 0.21)
+            for side in (-1, 1):
+                m.block("trim", 0, 0.312 * side, 0.665, 0.665, 0.026, 0.038)
+            section.eaves(m, roof, top, 1, 0.89)
+        else:
+            section.eaves(m, roof, top, 1, 1)
+    elif kind in CURVED:
         if body in ("round", "octagon"):
             # Transition from a radial drum to the rectangular spring line.
             m.block("trim", 0, 0, top - 0.012, 1, 1, 0.024)

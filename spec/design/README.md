@@ -1,6 +1,6 @@
 # World Builder 课程版设计文档
 
-**C2.28　｜　WIR-C2　｜　Preview-1　｜　2026 年 12 月 25 日**
+**C2.29　｜　WIR-C2　｜　Preview-1　｜　2026 年 12 月 25 日**
 
 ## 1　四份规约
 
@@ -24,6 +24,7 @@
 | [室内关系与非建筑用地](28-room-relations-and-open-land.md) | 实物关系复核、成片空地、纯自然地形与限制 |
 | [人数、陈设位置和露天作业区](29-occupancy-and-finishes.md) | 服务量、实物计数、追加靠墙、材质深浅与作业场地 |
 | [滨水设施、村落与狭浅室内](30-waterfront-and-settlements.md) | 岸线、泊位、村落组团、步行干支路、可用净区及恢复候选 |
+| [重点建筑剖面、共同选址与室内作业区](31-sections-and-activity.md) | 主跨与屋面、观演朝向、工作台附具和空间冲突恢复 |
 | [重点建筑设计](25-landmark-design.md) | 建筑参考、独立委派、外形协议和近似轮廓复查 |
 | [规划校验与水域复核](24-planning-review.md) | 方案恢复、精细开关、地形证据和实测边界 |
 | [静态建筑原位重建](17-static-building.md) | 单实例识别、世界坐标测量、内部设计和复核 |

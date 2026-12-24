@@ -124,7 +124,8 @@ def _parcel_centers(free, dx, dy, tx, ty):
     return np.vstack((np.clip([tx, ty], lo, hi), samples.reshape(-1, 2)))
 
 
-def _place_landmarks(p, free, plots, core, rng, water=None):
+def _place_landmarks(p, free, plots, core, rng, water=None, *, pairs=(), receipt=None):
+    from . import adjacency
     from .waterfront import beside
 
     w, d, _ = p["size"]
@@ -157,7 +158,22 @@ def _place_landmarks(p, free, plots, core, rng, water=None):
     for spacious in (True, False):
         free = initial
         positions = {}
+        if pairs and spacious:
+            positions, free = adjacency.reserve(
+                pairs,
+                requests,
+                targets,
+                free,
+                lots,
+                water,
+                lambda name: beside(p, name),
+                _parcel_centers,
+            )
+        if receipt is not None:
+            receipt[:] = adjacency.evidence(pairs, positions)
         for i in ordered:
+            if i in positions:
+                continue
             spec, j = requests[i]
             a, b, _ = spec["size"]
             tx, ty = targets[i]
@@ -307,7 +323,7 @@ def cluster(lots, bearings, ds, ways, water, p, rng):
     )
 
 
-def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
+def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
     traits = traits or {}
     rural = p.get("rural")
     winding = "bends" in traits or bool(rural)
@@ -598,8 +614,9 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
         strip, route = reserve(p["size"], usable, ways, channel, not flip)
         free = free.difference(strip)
     # Site civic buildings before the housing lots, without treating a road as a parcel.
+    pair_receipt = []
     fixed, areas, squares, free = _place_landmarks(
-        p, free, plots, core, rng, water.union(coast)
+        p, free, plots, core, rng, water.union(coast), pairs=pairs, receipt=pair_receipt
     )
     if p.get("openAreas") and not reserves and not ring:
         from wb.open_land import blocks
@@ -677,6 +694,10 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
             centersM=centers,
             homes=len(lots),
             lotsM=[[*lot[:4], a] for lot, a in zip(lots, bearings)],
+        )
+    if pairs:
+        net["sitePairs"] = dict(
+            version="SitePair-1", requested=pairs, placed=pair_receipt
         )
     if squares:
         net["squares"] = squares
@@ -847,15 +868,25 @@ def terrain(net, size, street, seed):
     if base == street["pavement"]:
         # Keep packed-earth lanes distinct from the surrounding desert.
         base = "stone"
-    civil.extrude(m, base, dry.intersection(plateau), -2, -0.08 if rad else 0)
+    # Recess the plaza bedding. Two surfaces at z=0 caused speckling around
+    # every courtyard, especially visible when approaching from above.
+    pads = sh.union_all([sh.box(*b) for b in net["plazas"]])
+    flat = dry.intersection(plateau)
+    civil.extrude(m, base, flat, -2, -0.08 if rad or not pads.is_empty else 0)
     terraces.terrain_patch(m, base, dry.difference(plateau), tiles, surface, -2, 0)
     if rad:
         # A packed earth core and riverside greens inside the patrol walk.
         core = disk(w / 2, d / 2, rad - 13).difference(shore.buffer(6))
-        civil.extrude(m, base, dry.intersection(plateau).difference(core), -0.08, 0)
+        civil.extrude(m, base, flat.difference(core).difference(pads), -0.08, 0)
         civil.extrude(
-            m, "road" if street["pavement"] == "sand" else "sand", core, -0.08, 0
+            m,
+            "road" if street["pavement"] == "sand" else "sand",
+            core.difference(pads),
+            -0.08,
+            0,
         )
+    elif not pads.is_empty:
+        civil.extrude(m, base, flat.difference(pads), -0.08, 0)
 
     paved = ways.difference(shore)
     terraces.terrain_patch(m, street["pavement"], paved, tiles, surface, -0.14, 0.045)

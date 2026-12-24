@@ -363,3 +363,7 @@ Interior-2 增加 pair、可选容量与实测记录。Placement-1 追加家具�
 ## C2.28 滨水设施、村落与狭浅室内
 
 Waterfront-1 生成桩基栈台、敞船、帆船和舱船，核对水位、实物投影、靠泊间隙及数量。仅支持静态近岸模型。WIR-C2 使用米、弧度，右手系 X 东、Y 北、Z 上。参见[设计和限制](design/30-waterfront-and-settlements.md)。
+
+## C2.29 重点建筑剖面、共同选址与室内作业区
+
+Section-1 生成可组合的主跨、屋面与柜台，SitePair-1 仅在步行聚落为单栋地标成对选址。Interior-2 支持作业区布置和静态台面附具。WIR-C2 使用米、弧度，右手系 X 东、Y 北、Z 上。详见[设计与限制](design/31-sections-and-activity.md)。

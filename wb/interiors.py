@@ -340,7 +340,7 @@ def divide(level, title, spec, bounds, study=None):
     for row, lo, hi, reverse, left, right in spans:
         for entry in row:
             require(
-                isinstance(entry, list) and len(entry) in (5, 6, 7),
+                isinstance(entry, list) and len(entry) in (5, 6, 7, 8),
                 "每间按名称、权重、材质、布置、家具数组、各组数量、开口提交",
             )
             name, weight, col, layout, kits = entry[:5]
@@ -371,7 +371,16 @@ def divide(level, title, spec, bounds, study=None):
                     set(kits) <= available(study).keys(),
                     "历史室内不可用显示终端或电动器械。屏风和视线隔断请用 divider，其他工具见 kits。",
                 )
-            if len(entry) == 7:
+            if len(entry) == 8:
+                require(
+                    entry[7] == "none"
+                    or (
+                        "workbench" in kits
+                        and entry[7] in ("clamp", "frame", "spindles", "trays")
+                    ),
+                    "只有 workbench 可加装 clamp、frame、spindles 或 trays，其他留 none",
+                )
+            if len(entry) >= 7:
                 require(
                     entry[6] in ("door", "open", "wide"), "开口只选 door、wide 或 open"
                 )
@@ -410,6 +419,11 @@ def divide(level, title, spec, bounds, study=None):
                             technology=study["technology"] if study else "modern",
                             quantities=amounts[0] if amounts else [1] * len(kits),
                             opening=amounts[1] if len(amounts) > 1 else "door",
+                            **(
+                                dict(equipment=amounts[2])
+                                if len(amounts) > 2 and amounts[2] != "none"
+                                else {}
+                            ),
                         )
                         if study
                         or amounts
@@ -509,6 +523,9 @@ def layout(run, propose, task, owner, text, item, p, program):
                     check_room_names(rooms, study.get("requirements", []))
                 furniture_brief.assign(rooms, study.get("requirements", []), int(level))
                 occupancy.reserve(rooms, study, int(level))
+                for room in rooms:
+                    if max(room.get("quantities", [0])) >= 4:
+                        room["activityBanks"] = True
                 if study and getattr(run.model, "room_relations", False):
                     for room in rooms:
                         x0, y0, x1, y1 = room["boundsM"]
@@ -598,8 +615,9 @@ def layout(run, propose, task, owner, text, item, p, program):
             "E",
             "delegate",
             '你只负责 assigned 指定的楼层。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，任何楼层的分室都不要重复添加。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
+            '有 workbench 的房间提交八项，如 ["作业区",5,"oak","paired",["workbench"],[4],"open","frame"]。第八项按真实工艺选台面附具：clamp 夹具、frame 立架、spindles 纱线锭架、trays 分类料盒、none 空台。保留台面前部操作空间。'
             "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空。doubleRow=false 时只能使用北排。双排中间留1.8米走廊，可加 northShare 指北排占可用进深比例0.2到0.8，每排至少4.1米。首层南排受入口影响最多 entranceRooms 间。每排最多 maxPerRow 间，每层合计不超过5间。走廊、楼梯和入口通道已经预留，不要再为它们分室。按实际进深选择单双排，避免长条小隔间。"
-            "服从用户及 study 的空间决策。每间七项数组：房间名、面积权重1至10、材质、排列(perimeter沿墙向内/axial中央聚焦/paired中部通道/offset错列)、1至4种工具组成的数组、对应数量数组（正整数，合计至多16组）、面向通道的开口（开放公共空间选open、较宽门洞选wide、寝居和私密房间选door）。按服务人数、实用面积与家具尺寸合理选择数量，保留活动余地。小办公室或私用空间不应复制大量工位。工具按重要程度排序。主空间权重要大于后勤小室，单间至少3.4米宽。若一大一小只有两间，优先放同排，主厅和小室按实际面积需求分配宽度。长桌选reading。工具和材质只能使用清单英文键。历史空间禁用现代器件。",
+            "服从用户及 study 的空间决策。每间前七项：房间名、面积权重1至10、材质、排列(perimeter沿墙向内/axial中央聚焦/paired中部通道/offset错列)、1至4种工具组成的数组、对应数量数组（正整数，合计至多16组）、面向通道的开口（开放公共空间选open、较宽门洞选wide、寝居和私密房间选door）。按服务人数、实用面积与家具尺寸合理选择数量，保留活动余地。小办公室或私用空间不应复制大量工位。工具按重要程度排序。主空间权重要大于后勤小室，单间至少3.4米宽。若一大一小只有两间，优先放同排，主厅和小室按实际面积需求分配宽度。长桌选reading。工具和材质只能使用清单英文键。历史空间禁用现代器件。",
             dict(
                 intent=text,
                 purpose=program["purpose"],
@@ -953,6 +971,24 @@ def furnish(c, room, z):
                 block("case", col, s * 0.4, 0, 0.61, 0.77, 0.82, 0.25)
                 block("handle", "bronze", s * 0.4, -0.445, 0.71, 0.29, 0.07, 0.045)
             block("panel", "oak", 0, 0, 0.2, 1.68, 0.8, 0.065)
+            equipment = room.get("equipment")
+            if equipment in ("frame", "spindles"):
+                for x0 in (-0.78, 0.78):
+                    block("bracket", "walnut", x0, 0.31, 0.95, 0.09, 0.12, 0.72)
+                block("panel", col, 0, 0.31, 1.67, 1.68, 0.14, 0.09)
+                if equipment == "spindles":
+                    for x0 in (-0.54, -0.18, 0.18, 0.54):
+                        block("hanger", "bronze", x0, 0.31, 1.43, 0.04, 0.04, 0.24)
+                        block("spindle", "linen", x0, 0.31, 1.11, 0.22, 0.22, 0.32)
+            elif equipment == "clamp":
+                block("base", "iron", -0.73, 0.16, 0.95, 0.48, 0.42, 0.09)
+                for x0 in (-0.88, -0.58):
+                    block("panel", "iron", x0, 0.16, 1.04, 0.1, 0.42, 0.21)
+                block("handle", "bronze", -0.965, 0.16, 1.11, 0.07, 0.55, 0.05)
+            elif equipment == "trays":
+                for x0 in (-0.6, 0, 0.6):
+                    block("case", "walnut", x0, 0.26, 0.95, 0.54, 0.36, 0.14)
+                    block("panel", "linen", x0, 0.26, 1.09, 0.43, 0.25, 0.02)
         elif kind == "kitchen":
             block("case", col, 0, 0, 0, 1.86, 0.92, 0.90)
             block("top", "ivory", 0, 0, 0.9, 1.96, 1.02, 0.09)

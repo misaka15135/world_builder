@@ -15,6 +15,9 @@ SIZES = {
     "bed": (1.6, 2.1),
     "fireplace": (1.9, 0.8),
 }
+# Smaller footprints require an explicit user choice. Keep the same function,
+# height and material. Beds and fire equipment keep their original sizes.
+COMPACT = {"bench": (0.94, 0.46), "desk": (0.94, 0.58), "rack": (0.76, 0.35)}
 LABELS = {
     "bench": "长凳",
     "lamp": "落地灯",
@@ -121,7 +124,8 @@ def place(c, r, z, start):
     occupied.extend(box for k, box in boxes.items() if base_z[k] < 2.15)
     for idx, row in enumerate(r.get("extras", []), 1):
         kind, col, side = row["kind"], row["color"], row["side"]
-        w, h = SIZES[kind]
+        dimensions = COMPACT[kind] if row.get("compact") else SIZES[kind]
+        w, h = dimensions
         wall = side if row.get("wall") else None
         if wall in ("west", "east"):
             w, h = h, w
@@ -190,7 +194,7 @@ def place(c, r, z, start):
             kind,
         )
 
-        w, h = SIZES[kind]
+        w, h = dimensions
 
         def box(tool, mat, dx, dy, z0, width, depth, height, x=x, y=y, wall=wall):
             if wall in ("west", "east"):
@@ -210,11 +214,12 @@ def place(c, r, z, start):
                 box("shelf", col, sign * (w - 0.08) / 2, 0, 0, 0.08, h, 2.1)
             for i in range(5):
                 box("shelf", col, 0, 0, 0.06 + i * 0.42, w - 0.16, h, 0.05)
-                for j in range(8):
+                books = 3 if row.get("compact") else 8
+                for j in range(books):
                     box(
                         "book",
                         ("teal", "wine", "ochre")[j % 3],
-                        (j - 3.5) * 0.17,
+                        (j - (books - 1) / 2) * 0.17,
                         0,
                         0.11 + i * 0.42,
                         0.16,

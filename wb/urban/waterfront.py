@@ -85,7 +85,7 @@ def check(r, text):
                 item["count"] == count(literal[1]) and literal[0] in quote,
                 "保留原文数量并将数量一起摘录",
             )
-    return r if items else None
+    return r if items or names else None
 
 
 def beside(plan, name):

@@ -577,6 +577,45 @@ def environment(run, p, text):
     return parallel(prepare, "BC")
 
 
+def site_choices(run, plan, specs, default, exc):
+    """Offer only computed fits. Preserve the confirmed site until the choice."""
+    options, fits = {}, {}
+    item = next(iter(specs.values()))
+    if (
+        len(specs) == 1
+        and item["count"] == 1
+        and "building" in item["features"]
+        and not plan.get("terrain")
+        and any(plan["aisle"])
+    ):
+        try:
+            fits["use_plan"] = fit_layout(
+                dict(plan, aisle=[0, 0, 0]), specs, default, run.check
+            )
+        except Invalid:
+            pass
+        else:
+            options["use_plan"] = (
+                "保持场地和建筑尺寸，取消外部预留通道。室内动线另行设计"
+            )
+    try:
+        fits["expand"] = fit_layout(
+            dict(plan, fixedSite=False), specs, default, run.check
+        )
+    except Invalid:
+        if not fits:
+            raise
+    else:
+        options["expand"] = (
+            "保持原型尺寸和通道，扩大场地至 "
+            + " × ".join(map(str, fits["expand"][0]["size"]))
+            + " m"
+        )
+    answer = run.alternative("场地无法容纳全部原型", str(exc), options)
+    run.warnings.append(options[answer])
+    return default, *fits[answer]
+
+
 def generate(flow, text, p):
     p = {"problem": "", "fixedSite": False, **p}
     specs = validate(p)
@@ -628,19 +667,7 @@ def generate(flow, text, p):
         except Invalid:
             if not p.get("fixedSite") or not run.choose:
                 raise
-            fitted, positions = fit_layout(
-                dict(p, fixedSite=False), specs, default, run.check
-            )
-            run.alternative(
-                "场地无法容纳全部原型",
-                str(exc),
-                dict(
-                    expand="保持原型尺寸并扩大场地至 "
-                    + " × ".join(map(str, fitted["size"]))
-                    + " m"
-                ),
-            )
-            return default, fitted, positions
+            return site_choices(run, p, specs, default, exc)
         run.log("local_repair", reason=str(exc), change="按实际占用调整矩阵布局")
         return result
 
@@ -650,7 +677,7 @@ def generate(flow, text, p):
         "propose",
         LAYOUT
         + (
-            " 优先保留各区已验证的 regionalProposals，协调跨区冲突及公共通道。"
+            " regionalProposals 是各区偏好，须核对场地、通道和跨区冲突。"
             if regional
             else ""
         ),
