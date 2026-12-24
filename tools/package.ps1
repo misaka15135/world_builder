@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 npm.cmd run build
 if ($LASTEXITCODE -ne 0) { throw "UI build failed" }
@@ -21,6 +21,12 @@ if (Test-Path -LiteralPath "$OpenSSL/libssl-3-x64.dll") {
 Copy-Item -LiteralPath README.md -Destination "$Folder/README.md"
 New-Item -ItemType Directory -Path "$Folder/spec/design" -Force | Out-Null
 Copy-Item -LiteralPath spec/design/17-static-building.md -Destination "$Folder/spec/design/17-static-building.md"
+Copy-Item -LiteralPath spec/design/18-spatial-planning.md -Destination "$Folder/spec/design/18-spatial-planning.md"
+Copy-Item -LiteralPath spec/design/19-facilities.md -Destination "$Folder/spec/design/19-facilities.md"
+Copy-Item -LiteralPath spec/design/20-townscape.md -Destination "$Folder/spec/design/20-townscape.md"
+Copy-Item -LiteralPath spec/design/21-connections.md -Destination "$Folder/spec/design/21-connections.md"
+Copy-Item -LiteralPath spec/design/22-standard.md -Destination "$Folder/spec/design/22-standard.md"
+Copy-Item -LiteralPath spec/design/23-validation.md -Destination "$Folder/spec/design/23-validation.md"
 $ShapelyLicenses = Get-ChildItem -Path ".venv/Lib/site-packages/shapely-*.dist-info/licenses" -Directory
 Copy-Item -LiteralPath $ShapelyLicenses.FullName -Destination "$Folder/Shapely-licenses" -Recurse
 Copy-Item -LiteralPath node_modules/three/LICENSE -Destination "$Folder/THREE-LICENSE.txt"

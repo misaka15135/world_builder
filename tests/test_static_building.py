@@ -94,6 +94,39 @@ def test_real_urban_selection(monkeypatch):
     assert CreationFlow.edit(flow, PROMPT, target) == "part"
 
 
+def test_model_can_request_interior_on_static_home(monkeypatch):
+    obj = dict(
+        id="one",
+        name="民居",
+        kind="item_house",
+        geometry={},
+        transform=trs([0, 0, 0]),
+        materialSlots=["oak"],
+    )
+    flow = SimpleNamespace(run=None)
+    data = dict(settings=dict(generator="Compose-1", sizeM=[100, 100, 30]))
+    asset = SimpleNamespace(tool="compose.house", parameters={})
+
+    def reply(run, role, action, guide, ctx, check):
+        assert not ctx["canRemodel"]
+        return check(dict(fitInterior="进门左手边加接待台"))
+
+    monkeypatch.setattr(object_edit.composition, "propose", reply)
+    monkeypatch.setattr(object_edit, "upgrade", lambda *args: "upgrade")
+
+    def edit(text):
+        return object_edit.edit(flow, text, data, obj, asset)
+
+    assert edit("请在进门左手边加接待台") == "upgrade"
+    with pytest.raises(Invalid, match="用户原文"):
+        edit("重新粉刷墙体")
+    with pytest.raises(Invalid):
+        edit("不要进门左手边加接待台，只改外观")
+    obj.update(kind="item_tree", name="绿树")
+    with pytest.raises(Invalid):
+        edit("进门左手边加接待台")
+
+
 def mesh(lo, hi):
     return SimpleNamespace(mesh=dict(positions=lo + hi))
 

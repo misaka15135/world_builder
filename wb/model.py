@@ -19,7 +19,8 @@ class InvalidReviewReply(Invalid):
 
 
 def review_arguments(data, receipt):
-    if isinstance(data, dict) and set(data) == {"pass", "issues"}:
+    keys = ({"pass", "issues"}, {"pass", "issues", "suggestions"})
+    if isinstance(data, dict) and set(data) in keys:
         answer = data
         receipt["replyFormat"] = "flat_review"
     elif isinstance(data, dict) and set(data) == {"action", "arguments"}:
@@ -29,10 +30,16 @@ def review_arguments(data, receipt):
         raise InvalidReviewReply("F 回复缺少复核字段")
     if not (
         isinstance(answer, dict)
-        and set(answer) == {"pass", "issues"}
+        and set(answer) in keys
         and type(answer["pass"]) is bool
         and isinstance(answer["issues"], list)
         and all(isinstance(issue, str) for issue in answer["issues"])
+        and isinstance(answer.get("suggestions", []), list)
+        and len(answer.get("suggestions", [])) <= 3
+        and all(
+            isinstance(s, str) and 0 < len(s.strip()) <= 200
+            for s in answer.get("suggestions", [])
+        )
     ):
         raise InvalidReviewReply("F 复核字段类型或键名不符")
     return answer
@@ -72,6 +79,7 @@ def safe_text(s):
 
 
 class ModelClient:
+    plan_relations = True
     terrain_protocol = "Site-1"
     architecture_guides = True
 

@@ -46,14 +46,20 @@ def building(obj, generator, text=""):
     )
 
 
-def wants_interior(text):
+def protects_interior(text):
     return bool(
-        re.search(r"内部|楼层|分室|房间|楼梯|室内|内饰|内装|interior", text, re.I)
-        and not re.search(
-            r"(?:不改[动变]?|不要|不需要|不动|保留|保持|无需|禁止修改)(?:原有|现有|原)?(?:内部|室内|内饰)|(?:内部|室内|内饰)(?:保持)?不变|仅外观|只改外观|exterior only|keep (?:the )?interior",
+        re.search(
+            r"(?:不改[动变]?|不要|不需要|不动|保留|保持|无需|禁止修改)(?:原有|现有|原)?(?:内部|室内|内饰|里面)|(?:内部|室内|内饰|里面)(?:保持)?不变|仅外观|只改外观|exterior only|keep (?:the )?interior",
             text,
             re.I,
         )
+    )
+
+
+def wants_interior(text):
+    return bool(
+        re.search(r"内部|楼层|分室|房间|楼梯|室内|内饰|内装|interior", text, re.I)
+        and not protects_interior(text)
     )
 
 

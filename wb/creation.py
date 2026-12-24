@@ -197,12 +197,17 @@ class CreationFlow:
             pr.running = run.id
         try:
             run.check()
+            run.approved_changes = None
             if study is not None:
                 return self.study.ensure(study)
             require(0 < len(safe_text(text).strip()) <= 4000, "请输入 1 至 4000 个字符")
             if target:
                 value, hard = self.edit(text, target)
             else:
+                if run.resume_home and run.choose:
+                    from .checkpoint import Checkpoint
+
+                    run.checkpoint = Checkpoint(run, text)
                 value, hard = self.generate(text)
             try:
                 evidence = SceneCheck().run(value)
@@ -223,6 +228,7 @@ class CreationFlow:
                 VERSION,
                 "Showcase-1",
                 "Urban-1",
+                "Habitat-1",
                 composition.VERSION,
             ):
                 context = detailed.compact_review(value, evidence, changes, target)
@@ -251,7 +257,9 @@ class CreationFlow:
                 context["confirmedAlternatives"] = list(run.warnings)
             while True:
                 try:
-                    review(run, context)
+                    assessment = review(run, context)
+                    if assessment.get("suggestions"):
+                        run.log("review_suggestions", items=assessment["suggestions"])
                     break
                 except Invalid as exc:
                     run.check()
@@ -268,11 +276,14 @@ class CreationFlow:
                         ),
                     )
                     if decision == "draft":
+                        assessment = {}
                         run.warnings.append("F 未通过或未完成：" + str(exc)[:360])
                         break
             with run.lock:
                 run.check()
                 candidate = pr.offer(run.base, value, target, run.id, source)
+                if run.checkpoint:
+                    run.checkpoint.clear()
                 if not target and getattr(run.model, "architecture_guides", False):
                     from .urban.handbook import remember
 
@@ -280,6 +291,8 @@ class CreationFlow:
                         remember(self, value)
                     except OSError:
                         run.warnings.append("项目技能缓存写入失败，方案仍保存在候选中")
+                if assessment.get("suggestions"):
+                    pr.candidate.evidence["suggestions"] = assessment["suggestions"]
                 if run.warnings:
                     pr.candidate.evidence["warnings"] = list(run.warnings)
                 run.conclusion = dict(
@@ -350,13 +363,27 @@ class CreationFlow:
     def generate(self, text):
         from .urban import plan as urban
 
-        if urban.eligible(text):
+        run = self.run
+        route = None
+        if getattr(run.model, "plan_relations", False):
+            from .intent import classify
+
+            route = classify(run, text, composition.propose)
+            if route == "compose" and run.intent["special"] == "habitat":
+                from .composition.habitat import generate
+
+                return generate(self, text)
+        if route == "urban" or (route is None and urban.eligible(text)):
             from .urban.flow import generate
 
             return generate(self, text)
-        run = self.run
 
         def plan_check(r):
+            if route:
+                require(
+                    r.get("kind", "basic") == route,
+                    f"当前需求选择 {route}，请按选定协议提交方案，不要切换模板",
+                )
             if r.get("kind") == "compose":
                 from .composition.plan import validate
 
@@ -439,7 +466,12 @@ class CreationFlow:
             run,
             "A",
             "propose",
-            COMPOSE_GUIDE
+            (
+                f"已选定 {route}，本次仅允许此方案。basic 表示不带 kind 的常规室内。"
+                if route
+                else ""
+            )
+            + COMPOSE_GUIDE
             + architecture.PLAN_GUIDE
             + GUIDE
             + f"""归纳室内场景。严格按照示例字段，按用户需要替换内容，示例不是额外要求。{json.dumps(PLAN, ensure_ascii=False)}

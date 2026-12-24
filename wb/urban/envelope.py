@@ -1,14 +1,22 @@
 """Envelope-1. Agent-designed wings in percentages, centred at the ENU footprint."""
 
+import math
+
+import numpy as np
+
 from wb.common import fields, require, vector
+from wb.parametric.kit import rot
 
 from .forms import Shapes
 from .plan import COLORS
 
-GUIDE = """你负责独立建造这一类型的建筑。根据技能和地形设计轮廓，不要照搬相邻建筑。返回 {"variants":[{"wings":[[50,60,88,64,100,"hip"],[49,16,36,28,65,"gable"]],"roof":"slate","detail":"timber","bays":3}]}。普通建筑给出2到3种不同方案，单体地标一个。每种方案2至5个主楼、翼楼、门廊或塔亭，联合成有层次的轮廓。每行依次是中心x、中心y、宽、深、总高、屋面。数值均为包围盒的百分数，西南(0,0)，东北(100,100)，每翼宽深至少10，中心加减半宽深不得越界。高度20至100，最高一翼必须100。屋面可选 gable 双坡、hip 四坡、dome 穹顶、spire 尖顶、flat 露台、windcatcher 四面带风口的通风塔。提及风塔或捕风塔时，用最高翼的 windcatcher 表达，其他翼高度不超过65%。roof 从 colors 选一个屋顶色，detail 选 timber 木构、arcade 拱廊、bands 横带、plain 简洁，bays 是每面开间数2至5。需要玻璃幕墙、现代高层或原有工具更适合时可返回 {"variants":[]}。非现代题材优先独立设计。"""
+GUIDE = """你负责独立建造这一类型的建筑。根据技能和地形设计轮廓，不要照搬相邻建筑。返回 {"variants":[{"wings":[[50,60,88,64,100,"hip"],[49,16,36,28,65,"gable"]],"roof":"slate","detail":"timber","bays":3}]}。普通建筑给出1到3种方案，单体地标一个。简单建筑用一个主体即可，需要时增加翼楼、门廊或塔亭。每行依次是中心x、中心y、宽、深、总高、屋面。数值均为包围盒的百分数，西南(0,0)，东北(100,100)，每翼宽深至少10，中心加减半宽深不得越界。高度20至100，最高一翼必须100。屋面可选 gable 双坡、hip 四坡、dome 穹顶、spire 尖顶、flat 露台、windcatcher 四面带风口的通风塔。提及风塔或捕风塔时，用最高翼的 windcatcher 表达，其他翼高度不超过65%。roof 从 colors 选一个屋顶色，detail 选 timber 木构、arcade 拱廊、bands 横带、plain 简洁，bays 是每面开间数2至5。需要玻璃幕墙、现代高层或原有工具更适合时可返回 {"variants":[]}。非现代题材优先独立设计。"""
 
 
-PERIOD = """ 本场传统聚落必须自行设计，禁止空数组。采用符合当地时代的真实屋面和材料，避免玻璃幕墙、霓虹和机械设备。西式中世纪奇幻住宅宜陶瓦坡屋顶与木构，地标要有独特轮廓，宗教建筑强调钟楼、尖塔，商业建筑强调拱廊，冒险者公会强调多翼大厅和盾徽。按实际需求取舍，普通住宅避免成片复制地标。地标可在方案内另给 emblem 选择 cross 十字、shield 盾徽、scales 天平、none 无。"""
+PERIOD = """ 本场传统聚落必须自行设计，禁止空数组。采用符合当地时代的真实屋面和材料，避免玻璃幕墙、霓虹和机械设备。按用途确定体量和主入口，住宅与公共建筑可用高度或屋面作区分。地标可在方案内另给 emblem 选择 cross 十字、shield 盾徽、scales 天平、none 无。"""
+
+
+ARENA = """ 如果单体地标的主要功能是围绕露天场地观赛或表演，例如斗兽场或露天竞技场，使用环形看台而非翼楼，完整回复 {"variants":[{"form":"arena","tiers":3,"bays":40,"roof":"stone"}]}。tiers 是环廊层数1至4，bays 是每圈拱数24、32、40或48，roof 为压顶石材色。其余地标沿用翼楼协议。"""
 
 
 def traditional(rows):
@@ -33,7 +41,20 @@ def validate(r, landmark):
     last = "没有可用的翼楼方案"
     for row in rows:
         try:
-            check_variant(row)
+            if isinstance(row, dict) and row.get("form") == "arena":
+                fields(row, "form tiers bays roof")
+                require(
+                    landmark
+                    and type(row["tiers"]) is int
+                    and 1 <= row["tiers"] <= 4
+                    and type(row["bays"]) is int
+                    and row["bays"] in (24, 32, 40, 48)
+                    and isinstance(row["roof"], str)
+                    and row["roof"] in COLORS,
+                    "露天竞技场仅用于地标，请核对环廊层数、拱数和颜色",
+                )
+            else:
+                check_variant(row)
         except (ValueError, TypeError, KeyError, IndexError) as exc:
             last = str(exc)
             continue
@@ -47,16 +68,15 @@ def check_variant(row):
     require(
         row.get("emblem", "none") in ("none", "shield", "scales", "cross"), "标志无效"
     )
-    wings = row["wings"]
-    require(isinstance(wings, list) and 2 <= len(wings) <= 8, "需2至8翼")
-    for wing in wings:
+    raw = row["wings"]
+    require(isinstance(raw, list) and 1 <= len(raw) <= 8, "需1至8翼")
+    wings = []
+    for wing in raw:
         require(
             isinstance(wing, list) and len(wing) == 6 and vector(wing[:5], 5, 0, 100),
             "翼楼参数错误",
         )
         x, y, w, d, h, roof = wing
-        wing[0] = max(w / 2, min(x, 100 - w / 2))
-        wing[1] = max(d / 2, min(y, 100 - d / 2))
         require(
             3 <= w
             and 3 <= d
@@ -64,18 +84,26 @@ def check_variant(row):
             and roof in ("gable", "hip", "dome", "spire", "flat", "windcatcher"),
             f"翼楼 {wing} 的宽、深至少3，高至少5，屋面必须是 gable/hip/dome/spire/flat/windcatcher",
         )
+        # A repeated primitive adds coincident faces, not another instance.
+        # Compare all six fields before scaling and rounding the heights.
+        x = max(w / 2, min(x, 100 - w / 2))
+        y = max(d / 2, min(y, 100 - d / 2))
+        part = [x, y, w, d, h, roof]
+        if part not in wings:
+            wings.append(part)
     for axis in (0, 1):
         lo = min(a[axis] - a[axis + 2] / 2 for a in wings)
         hi = max(a[axis] + a[axis + 2] / 2 for a in wings)
         for a in wings:
             a[axis] = 100 * (a[axis] - lo) / (hi - lo)
-            a[axis + 2] *= 100 / (hi - lo)
+            # A full span can round to 100.00000000000001 and fail on replay.
+            a[axis + 2] = min(100, 100 * a[axis + 2] / (hi - lo))
     peak = max(a[4] for a in wings)
     for wing in wings:
         wing[4] = round(100 * wing[4] / peak, 4)
     require(
-        len({tuple(a[:4]) for a in wings}) > 1,
-        "最高翼应为100，平面不可重复",
+        len(wings) == 1 or len({tuple(a[:4]) for a in wings}) > 1,
+        "重合的翼楼请合并为一个主体",
     )
     require(
         row["roof"] in COLORS
@@ -84,9 +112,86 @@ def check_variant(row):
         and 2 <= row["bays"] <= 5,
         "材质、细部或开间不符",
     )
+    row["wings"] = wings
+
+
+def arena(recipe):
+    """Unit footprint. Open central floor, stepped seating and stacked arched galleries."""
+    m = Shapes()
+    count, tiers = recipe["bays"], recipe["tiers"]
+    height = 1 / tiers
+    stone = recipe["roof"]
+    m.rod("sand", (0, 0, 0), (0, 0, 0.035), 0.23, count)
+
+    def ring(color, inner, outer, bottom, top):
+        m.arc(
+            color,
+            (0, 0, (bottom + top) / 2),
+            (outer + inner) / 2,
+            outer - inner,
+            top - bottom,
+            angle=math.tau,
+            n=count,
+            axis=(0, 0, 1),
+        )
+
+    for i in range(12):
+        ring(
+            stone if i % 4 == 0 else "limestone",
+            0.23 + 0.016 * i,
+            0.246 + 0.016 * i,
+            0,
+            0.1 + 0.053 * i,
+        )
+    angle = math.pi / count
+    half = 0.476 * math.sin(angle)
+    radius = 0.476 * math.cos(angle)
+    for tier in range(tiers):
+        z = tier * height
+        spring = z + 0.48 * height
+        top = z + 0.90 * height
+        ring("wall", 0.422, 0.496, z, z + 0.07 * height)
+        ring(stone, 0.422, 0.5, top, z + height)
+        # One bay faces south. Rotate it at equal intervals around the ring.
+        bay = Shapes()
+        bay.box("wall", (-half, -radius, (z + top) / 2), (half * 0.48, 0.036, top - z))
+        bay.box(
+            "ivory",
+            (-half, -radius - 0.018, spring),
+            (half * 0.58, 0.009, 0.07 * height),
+        )
+        edge = [
+            (
+                -0.76 * half * math.cos(j * math.pi / 10),
+                spring + 0.32 * height * math.sin(j * math.pi / 10),
+            )
+            for j in range(11)
+        ]
+        for a, b in zip(edge, edge[1:]):
+            bay.profile("wall", [a, b, (b[0], top), (a[0], top)], -radius, 0.036)
+        for i in range(count):
+            matrix = rot((2 * i + 1) * angle)
+            for color, blocks in bay.blocks.items():
+                for verts, faces, normals in blocks:
+                    m.blocks[color].append(
+                        (np.round(verts @ matrix.T, 6), faces, normals @ matrix.T)
+                    )
+    return m
 
 
 def build(recipe, levels, mirror, compact=False):
+    if "use" in recipe:
+        from .vernacular import build as assembly
+
+        return assembly(
+            recipe["use"],
+            recipe["roof"],
+            recipe["bays"],
+            mirror,
+            dragon=recipe.get("dragon", False),
+        )
+    if recipe.get("form") == "arena":
+        return arena(recipe)
     m = Shapes()
     roof = recipe["roof"]
     detail = recipe["detail"]

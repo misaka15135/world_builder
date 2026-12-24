@@ -289,6 +289,27 @@ def test_site_seed_and_water(kind):
     assert np.ptp(grid(net)) > 0 and np.array_equal(grid(net), grid(saved))
 
 
+@pytest.mark.parametrize("axis", ["x", "y"])
+@pytest.mark.parametrize("side", ["low", "high"])
+def test_inland_ridges_can_coexist_with_coastal_water(axis, side):
+    from wb.urban import site
+
+    choice = dict(kind="coast", axis=axis, side=side, river=False, surface="grass")
+    traits = dict(shore="海湾", upland="高处")
+    text = "临海湾，高处有村落"
+    with pytest.raises(Invalid, match="开阔水岸"):
+        site.choose(dict(choice, kind="hills"), PLAN, text, 25, traits=traits)
+    t = site.choose(choice, PLAN, text, 25, traits=traits)
+    assert t == site.choose(choice, PLAN, text, 25, traits=traits)
+    w, d, _ = PLAN["size"]
+    sea = site.sea(t, w, d)
+    assert t["hills"] and sea.area > 0 and not t["waterM"]
+    for x, y, radius, _ in t["hills"]:
+        assert sea.distance(sh.Point(x * w / 100, y * d / 100)) >= radius - 0.01
+    assert site.choose(choice, PLAN, "海岸有山坡", 25)["hills"]
+    assert not site.choose(choice, PLAN, "海岸无山坡", 25)["hills"]
+
+
 @pytest.mark.parametrize(
     "direction,axis,side",
     [("东", "y", "high"), ("西", "y", "low"), ("南", "x", "low"), ("北", "x", "high")],

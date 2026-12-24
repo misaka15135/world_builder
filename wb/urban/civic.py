@@ -12,11 +12,12 @@ from wb.common import fields, number, require
 from . import civil, highland, layout, plan, relief, site, terraces
 from .forms import Shapes
 
-BRIEF = """ 另加 civic 对象 {"preindustrial":false,"roundWall":false,"river":false,"dense":false}。依据语义独立判断是否前工业时代、是否要求环形城墙、是否有贯穿河道和高密度。中世纪、异世界轻小说初始城邦等优先传统石木低层、暖色坡顶和日景，非现代场景不可用霓虹、汽车和公路。没有明确夜景时日景。城墙、城门、水门和河流为跨区结构，绝不能写入 landmarks。环城场地优先接近正方形，未指定时建议 520–690 米，场高 55–90 米；密集低层 lotM 14–18 米。保留各具名机构，独立列出，明确用途和相对尺度。主要公共建筑应显著高于周围住宅，大厅宜高18–25米，教堂含尖塔宜高35–50米。环城外围保留农田和林地，全场覆盖目标含郊野，宜取0.18–0.22。"""
+BRIEF = """ 另加 civic 对象 {"preindustrial":false,"roundWall":false,"river":false,"dense":false}。依据语义独立判断是否前工业时代、是否要求环形城墙、是否有贯穿河道和高密度。按原文指定的时代选择材料与交通设施，不根据行业推断时代。没有明确夜景时日景。城墙、城门、水门和河流为跨区结构，绝不能写入 landmarks。环城场地优先接近正方形，未指定时建议 520–690 米，场高 55–90 米；密集低层 lotM 14–18 米。保留各具名机构，独立列出，明确用途和相对尺度。主要公共建筑应显著高于周围住宅，大厅宜高18–25米，教堂含尖塔宜高35–50米。环城外围保留农田和林地，全场覆盖目标含郊野，宜取0.18–0.22。"""
 ROUTES = """D 为步行城镇规划道路与跨区接口。返回 {"spokes":6,"interval":3,"mainM":6,"laneM":3,"bridges":3}。spokes 选4、6或8条放射街（无环墙时为纵街数），interval 每隔2至5排设置主巷，主街宽4至9米，次巷宽2至4米。bridges 是跨河桥数1到5，无河填0。环路和街巷、桥、墙门应共享路网预留。"""
 STREET = """你负责跨区城防、道路、桥和街景。返回 {"pavement":"sand","wall":"limestone","gateRoof":"tile","wallHeightM":13,"towers":24,"bridge":"stone","groves":1.0}。路面选sand、paving、stone、road，墙选limestone、stone、brick、ivory，塔顶选tile、clay、slate、brick、patina，墙高7至20米，塔数10至40，桥选stone或oak，林地密度0.4至1.6。按题材决定，未要求城墙或河流时相关值不执行。"""
 FACADE = """你是本区建造 E。按本区技能和题材决定外墙和木构用色，低层建筑为主，返回 {"walls":["cream","ivory"],"timber":"walnut","pitchM":3.3}。墙面选2至4种不同颜色，限 ivory,cream,limestone,stone,brick,clay,linen,white,ochre,sand,oak,slate,maple，梁柱选 oak,walnut,mahogany,cherry,brick,stone，层高2.7到5米。"""
 WALL = re.compile(r"城墙|城垣|城防围墙|环墙|city walls?", re.I)
+PARCELS = """ 前工业聚落只将单栋建筑和独立广场列为地标。灯、招牌和廊架由街景处理，不得列入。未要求逐栋数量尺寸的居住区、街区、片区由 B 分区派生，禁止将整片分区放入地标。露天公共广场使用 type=plaza、size=[宽,深,0.1]、finish=paving，预留空地，勿建楼。"""
 
 
 def check_brief(p, text=""):
@@ -47,9 +48,21 @@ def check_brief(p, text=""):
             "城墙是跨区围合结构，不能作为单个地标",
         )
         require(
-            all(a["type"] == "building" for a in p["landmarks"]),
-            "步行城镇只接受独立建筑地标，街景由跨区 E 处理",
+            all(a["type"] in ("building", "plaza") for a in p["landmarks"]),
+            "步行城镇只接受独立建筑和露天广场，街景由跨区 E 处理",
         )
+        for a in p["landmarks"]:
+            require(
+                not (
+                    a["count"] == 1
+                    and re.search(
+                        r"(居民区|住宅区|居住区|街区|住宅片区|residential district)$",
+                        a["name"],
+                        re.I,
+                    )
+                ),
+                "请将整片分区交给 B，不可作为单栋地标。若明确要求单栋，请填写该建筑名称",
+            )
     if c["preindustrial"]:
         require(
             all(
@@ -95,8 +108,122 @@ def disk(cx, cy, r):
     return sh.Point(cx, cy).buffer(r, quad_segs=48)
 
 
-def prepare(p, ds, t, r):
+def _parcel_centers(free, dx, dy, tx, ty):
+    """Sample each block in the space left for the centre, including narrow fits."""
+    parts = sh.get_parts(free)
+    bounds = sh.bounds(parts)
+    lo, hi = bounds[:, :2] + [dx, dy], bounds[:, 2:] - [dx, dy]
+    fits = (lo <= hi).all(axis=1)
+    lo, hi = lo[fits], hi[fits]
+    if not len(lo):
+        return np.empty((0, 2))
+    # A preferred location and nine samples per block are cheap. The final
+    # polygon test still excludes interior holes, bends and slivers of water.
+    grid = np.array([(x, y) for x in (0.04, 0.5, 0.96) for y in (0.04, 0.5, 0.96)])
+    samples = lo[:, None, :] + (hi - lo)[:, None, :] * grid
+    return np.vstack((np.clip([tx, ty], lo, hi), samples.reshape(-1, 2)))
+
+
+def _place_landmarks(p, free, plots, core, rng):
+    w, d, _ = p["size"]
+    requests = [(spec, j) for spec in p["landmarks"] for j in range(spec["count"])]
+
+    # Site the most constrained footprints first, then restore the confirmed
+    # order used by object IDs, material design and public-square indices.
+    def priority(i):
+        spec, _ = requests[i]
+        centered = core and spec.get("use") == "keep" and spec["zone"] == "center"
+        return (not centered, -math.prod(spec["size"][:2]))
+
+    ordered = sorted(range(len(requests)), key=priority)
+    lots = np.asarray([(x, y) for x, y, *_ in plots]).reshape(-1, 2)
+    targets = []
+    for spec, j in requests:
+        zone = spec["zone"]
+        if zone == "flanks":
+            zone = "west" if j % 2 == 0 else "east"
+        u, v = dict(
+            center=(0.5, 0.5),
+            west=(0.28, 0.5),
+            east=(0.72, 0.5),
+            north=(0.5, 0.72),
+            south=(0.5, 0.28),
+            free=(rng.uniform(0.3, 0.7), rng.uniform(0.3, 0.7)),
+        )[zone]
+        targets.append((w * u, d * v))
+    initial = free
+    for spacious in (True, False):
+        free = initial
+        positions = {}
+        for i in ordered:
+            spec, j = requests[i]
+            a, b, _ = spec["size"]
+            tx, ty = targets[i]
+            sh.prepare(free)
+            dx, dy = a / 2 + 1, b / 2 + 1
+            points = np.vstack((lots, _parcel_centers(free, dx, dy, tx, ty)))
+            distances = np.hypot(points[:, 0] - tx, points[:, 1] - ty)
+            points = points[distances.argsort(kind="stable")]
+            x, y = points.T
+            boxes = sh.box(x - dx, y - dy, x + dx, y + dy)
+            ok = np.flatnonzero(sh.covers(free, boxes))
+            if not len(ok):
+                # Retry without optional forecourts before rejecting the layout.
+                if spacious:
+                    break
+                require(
+                    False,
+                    f"道路间距不足以容纳地标 {spec['name']}（宽 {a} 米，深 {b} 米），请增大巷道间隔或减少辐射街",
+                )
+            idx = ok[0]
+            plaza = boxes[idx]
+            if (
+                spacious
+                and spec["type"] != "plaza"
+                and not (core and spec.get("use") == "keep")
+            ):
+                # Prefer an open forecourt only near the best feasible location.
+                near = ok[
+                    np.hypot(x[ok] - tx, y[ok] - ty)
+                    <= math.hypot(x[idx] - tx, y[idx] - ty) + 8
+                ]
+                for margin in (6, 3):
+                    fronts = sh.box(
+                        x[near] - a / 2 - margin,
+                        y[near] - b / 2 - 1.6 * margin,
+                        x[near] + a / 2 + margin,
+                        y[near] + b / 2 + 0.6 * margin,
+                    )
+                    good = np.flatnonzero(sh.covers(free, fronts))
+                    if len(good):
+                        idx = near[good[0]]
+                        plaza = fronts[good[0]]
+                        break
+            cx, cy = map(float, points[idx])
+            square = spec["type"] == "plaza"
+            if square:
+                plaza = sh.box(cx - a / 2, cy - b / 2, cx + a / 2, cy + b / 2)
+            positions[i] = ((spec, cx, cy, j), plaza)
+            free = free.difference(plaza.buffer(3 if square else 2))
+        else:
+            break
+    areas = [positions[i][1] for i in range(len(requests))]
+    fixed = [
+        positions[i][0]
+        for i, (spec, _) in enumerate(requests)
+        if spec["type"] != "plaza"
+    ]
+    squares = [i for i, (spec, _) in enumerate(requests) if spec["type"] == "plaza"]
+    return fixed, areas, squares, free
+
+
+def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
+    traits = traits or {}
+    winding = "bends" in traits
     fields(r, "spokes interval mainM laneM bridges")
+    if "moat" in traits and not t["waterM"] and r["bridges"] == 2:
+        # The two gate bridges are implicit. D counts only river crossings.
+        r = dict(r, bridges=0)
     require(
         r["spokes"] in (4, 6, 8)
         and type(r["spokes"]) is int
@@ -142,8 +269,31 @@ def prepare(p, ds, t, r):
         math.sqrt(w * d / 2050) if not ring else 0,
         min(p["lotM"] * (0.8 if dense else 1), size * 0.075, 15 if dense else 36),
     )
+    # u spans the longitudinal lanes, v follows them. Preserve ENU dimensions
+    # even when the terrain's coordinate frame is transposed.
+    across = int(flip)
+    widest = max(p["landmarks"], key=lambda a: a["size"][across], default=None)
     diagonal = max((math.hypot(*a["size"][:2]) for a in p["landmarks"]), default=0)
+    if "court" in traits:
+        pitch = max(pitch, min(26, size * 0.058))
     r = dict(r, interval=max(r["interval"], math.ceil((diagonal + 9) / pitch)))
+    core = 0
+    if (
+        ring
+        and not t["waterM"]
+        and any(
+            a.get("use") == "keep" and a["zone"] == "center" for a in p["landmarks"]
+        )
+    ):
+        core = (
+            max(
+                math.hypot(*a["size"][:2]) / 2
+                for a in p["landmarks"]
+                if a.get("use") == "keep"
+            )
+            + 10
+        )
+        require(core < rad - 13, "天守及环街超出城墙")
     plots = []
     if ring:
         n = max(3, round((rad - 7) / pitch))
@@ -165,37 +315,67 @@ def prepare(p, ds, t, r):
                     cy + (a + b) * 0.5 * math.sin(angle),
                 )
                 plots.append((x, y, width * 0.95, depth, angle + math.pi / 2))
-            if i % r["interval"] == 0:
+            if i % r["interval"] == 0 and a > core + 5:
                 road(disk(cx, cy, a).exterior, r["laneM"])
+        if core:
+            road(disk(cx, cy, core).exterior, r["laneM"])
         for j in range(r["spokes"]):
             angle = math.tau * j / r["spokes"]
             # Two cross-town axes end at dry gates. Other lanes meet the patrol walk.
             if j in (0, r["spokes"] // 2):
                 continue
-            road(
-                sh.LineString(
-                    [
-                        xy(span / 2, length / 2),
-                        xy(
-                            span / 2 + (rad - 9) * math.cos(angle),
-                            length / 2 + (rad - 9) * math.sin(angle),
-                        ),
-                    ]
-                ),
-                r["laneM"],
-            )
+            # Keep endpoints fixed on both ring streets while bending the approach.
+            reach = rad - 9 - core
+            offsets = [0, 0]
+            if winding:
+                shift = reach * 0.078 * bend * (-1 if j % 2 else 1)
+                offsets = [0, shift, -shift * 0.85, shift * 0.74, 0]
+            path = []
+            for i, q in enumerate(offsets):
+                rho = core + reach * i / (len(offsets) - 1)
+                path.append(
+                    xy(
+                        span / 2 + rho * math.cos(angle) - q * math.sin(angle),
+                        length / 2 + rho * math.sin(angle) + q * math.cos(angle),
+                    )
+                )
+            road(relief.arc(path) if winding else sh.LineString(path), r["laneM"])
         road(disk(cx, cy, rad - 9).exterior, r["laneM"])
     else:
-        r["spokes"] = max(1, min(r["spokes"], int(span / (diagonal + 9)) - 1))
-        for j in range(1, r["spokes"] + 1):
+        r["spokes"] = max(
+            1, min(r["spokes"], int(span / (diagonal + 14 + span * 0.036)) - 1)
+        )
+
+        def side_lane(j):
             u = span * j / (r["spokes"] + 1)
+            if widest and r["spokes"] == 1 and not t["waterM"]:
+                # A single median lane can split the only usable block in two.
+                # Move the lane, not the confirmed footprint or its orientation.
+                width = widest["size"][across]
+                clearance = r["laneM"] / 2 + 0.018 * span + 2
+                if width + clearance > span / 2 - size * 0.065:
+                    upper = widest["zone"] == ("north" if flip else "east")
+                    if t["site"]["kind"] == "coast":
+                        upper = t["site"]["side"] == "low"
+                    shift = min(span * 0.37, width / 2 + clearance)
+                    u += -shift if upper else shift
+            if not winding:
+                return [
+                    xy(u + rng.uniform(-0.018, 0.018) * span, length * i / 5)
+                    for i in range(6)
+                ]
+            amplitude = min(span / (r["spokes"] + 1) * 0.22, length * 0.047) * bend
+            return [
+                xy(
+                    u + amplitude * rng.choice((-1, 1)) * rng.uniform(0.58, 1.14),
+                    length * (i + (rng.uniform(-0.3, 0.3) if 0 < i < 8 else 0)) / 8,
+                )
+                for i in range(9)
+            ]
+
+        for j in range(1, r["spokes"] + 1):
             road(
-                relief.arc(
-                    [
-                        xy(u + rng.uniform(-0.018, 0.018) * span, length * i / 5)
-                        for i in range(6)
-                    ]
-                ),
+                relief.arc(side_lane(j)),
                 r["laneM"],
             )
         for j, y in enumerate(np.arange(pitch, d, pitch)):
@@ -224,12 +404,18 @@ def prepare(p, ds, t, r):
         ]
     )
     if not ring and not t["waterM"]:
+        # Account for the unused 14% at each end before counting street intervals.
+        along = max((a["size"][1 - across] for a in p["landmarks"]), default=0)
+        count = min(
+            round(length / (pitch * r["interval"])),
+            1 + int(0.72 * length / (along + 16)),
+        )
         offsets = [
             float(f)
             for f in np.linspace(
                 -length * 0.36,
                 length * 0.36,
-                max(3, round(length / (pitch * r["interval"]))),
+                max(2, count),
             )
         ]
     bridges = []
@@ -241,8 +427,23 @@ def prepare(p, ds, t, r):
         )
         v = length / 2 + off
         line = sh.LineString([xy(span / 2 - extent, v), xy(span / 2 + extent, v)])
+        if winding and not ring and not t["waterM"]:
+            amp = min(length * 0.034, span * 0.035) * bend
+            line = relief.arc(
+                [
+                    xy(
+                        span * (i + (rng.uniform(-0.3, 0.3) if 0 < i < 7 else 0)) / 7,
+                        v + amp * rng.choice((-1, 1)) * rng.uniform(0.45, 1.15),
+                    )
+                    for i in range(8)
+                ]
+            )
         width = r["mainM"] if off == 0 else r["laneM"] + 1
-        road(line, width)
+        if core and abs(off) < core:
+            for part in sh.get_parts(line.difference(disk(cx, cy, core))):
+                road(part, width)
+        else:
+            road(line, width)
         if t["waterM"]:
             cross = line.intersection(water.buffer(2))
             require(
@@ -265,62 +466,13 @@ def prepare(p, ds, t, r):
     shore = water.union(coast).buffer(2)
     usable = city.difference(shore.buffer(1))
     free = usable.difference(ways.buffer(0.25))
+    if channel:
+        from .aqueduct import reserve
+
+        strip, route = reserve(p["size"], usable, ways, channel, not flip)
+        free = free.difference(strip)
     # Site civic buildings before the housing lots, without treating a road as a parcel.
-    fixed = []
-    areas = []
-    for spec in p["landmarks"]:
-        a, b, _ = spec["size"]
-        for j in range(spec["count"]):
-            zone = spec["zone"]
-            if zone == "flanks":
-                zone = "west" if j % 2 == 0 else "east"
-            u, v = dict(
-                center=(0.5, 0.5),
-                west=(0.28, 0.5),
-                east=(0.72, 0.5),
-                north=(0.5, 0.72),
-                south=(0.5, 0.28),
-                free=(rng.uniform(0.3, 0.7), rng.uniform(0.3, 0.7)),
-            )[zone]
-            pts = [(x, y) for x, y, *_ in plots] + [
-                (rng.uniform(0.1, 0.9) * w, rng.uniform(0.1, 0.9) * d)
-                for _ in range(1800)
-            ]
-            pts.sort(key=lambda q: math.hypot(q[0] - w * u, q[1] - d * v))
-            positions = np.asarray(pts)
-            boxes = sh.box(
-                positions[:, 0] - a / 2 - 1,
-                positions[:, 1] - b / 2 - 1,
-                positions[:, 0] + a / 2 + 1,
-                positions[:, 1] + b / 2 + 1,
-            )
-            sh.prepare(free)
-            ok = np.flatnonzero(sh.covers(free, boxes))
-            require(
-                len(ok),
-                "道路间距不足以容纳地标 "
-                + spec["name"]
-                + "，请增大巷道间隔或减少辐射街",
-            )
-            # Favour a public forecourt with a clear southern approach.
-            idx = ok[0]
-            plaza = boxes[idx]
-            for margin in (6, 3):
-                fronts = sh.box(
-                    positions[ok, 0] - a / 2 - margin,
-                    positions[ok, 1] - b / 2 - 1.6 * margin,
-                    positions[ok, 0] + a / 2 + margin,
-                    positions[ok, 1] + b / 2 + margin * 0.6,
-                )
-                good = np.flatnonzero(sh.covers(free, fronts))
-                if len(good):
-                    idx = ok[good[0]]
-                    plaza = fronts[good[0]]
-                    break
-            x, y = pts[idx]
-            fixed.append((spec, x, y, j))
-            areas.append(plaza)
-            free = free.difference(plaza.buffer(2))
+    fixed, areas, squares, free = _place_landmarks(p, free, plots, core, rng)
     sh.prepare(free)
     lots = []
     bearings = []
@@ -358,6 +510,27 @@ def prepare(p, ds, t, r):
             [*xy(span * 0.42, length / 2 + offsets[len(offsets) // 2]), 0],
         ],
     )
+    if ring and "moat" in traits:
+        inner = rad + size * 0.025
+        outer = rad + size * 0.052
+        net["moat"] = dict(
+            innerRadiusM=inner, outerRadiusM=outer, widthM=round(outer - inner, 3)
+        )
+        for sign in (-1, 1):
+            bridges.append(
+                dict(
+                    ends=[
+                        xy(span / 2 + sign * r, length / 2)
+                        for r in (inner - 2, outer + 2)
+                    ],
+                    widthM=r["mainM"],
+                )
+            )
+    if squares:
+        net["squares"] = squares
+    if channel:
+        net["aqueduct"] = route
+        graph["aqueductCrossings"] = route["crossings"]
     return r, (net, graph, fixed, lots)
 
 
@@ -472,7 +645,12 @@ def terrain(net, size, street, seed):
     m = Shapes()
     land = sh.box(0, 0, w, d)
     t = net["terrain"]
-    water = civil.river(net, land)
+    river = civil.river(net, land)
+    water = river
+    if moat := net.get("moat"):
+        outer = disk(w / 2, d / 2, moat["outerRadiusM"])
+        inner = disk(w / 2, d / 2, moat["innerRadiusM"])
+        water = water.union(outer.difference(inner))
     ways = sh.union_all(
         [
             sh.LineString(row["pointsM"]).buffer(row["widthM"] / 2)
@@ -506,6 +684,9 @@ def terrain(net, size, street, seed):
     # Triangles must not interpolate a distant hillside through a flat house lot.
     plateau = disk(w / 2, d / 2, rad + 5) if rad else land.buffer(-min(w, d) * 0.06)
     base = "sand" if t["surface"] == "sand" else "grass"
+    if base == street["pavement"]:
+        # Keep packed-earth lanes distinct from the surrounding desert.
+        base = "stone"
     civil.extrude(m, base, dry.intersection(plateau), -2, -0.08 if rad else 0)
     terraces.terrain_patch(m, base, dry.difference(plateau), tiles, surface, -2, 0)
     if rad:
@@ -518,8 +699,10 @@ def terrain(net, size, street, seed):
 
     paved = ways.difference(shore)
     terraces.terrain_patch(m, street["pavement"], paved, tiles, surface, -0.14, 0.045)
-    for x, y, u, v in net["plazas"]:
-        m.block("paving", (x + u) / 2, (y + v) / 2, -0.05, u - x, v - y, 0.1)
+    for index, (x, y, u, v) in enumerate(net["plazas"]):
+        # Only open squares can rise above the grass. Foundations start at z=0.
+        z = -0.025 if index in net.get("squares", ()) else -0.05
+        m.block("paving", (x + u) / 2, (y + v) / 2, z, u - x, v - y, 0.1)
         # Timber benches and standards at the ends of a sufficiently wide forecourt.
         if u - x >= 17 and v - y >= 15:
             for side in (x + 0.68, u - 0.68):
@@ -558,7 +741,7 @@ def terrain(net, size, street, seed):
                     a,
                 )
     if rad:
-        net["enclosure"] = curtain(m, size, net, street, water)
+        net["enclosure"] = curtain(m, size, net, street, river)
     green = dry.difference(ways.buffer(1)).difference(
         disk(w / 2, d / 2, rad + 7) if rad else land.buffer(-min(w, d) * 0.06)
     )

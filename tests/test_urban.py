@@ -136,7 +136,13 @@ class CityModel:
 
 def test_pixels_to_candidate_reopen_and_export(tmp_path):
     p = Project(tmp_path / "WIR", True)
-    engine = CreationFlow(p, Library(p), CityModel(), None)
+
+    def refine(plan):
+        if not plan["draft"]["refine"]:
+            return dict(draft=dict(plan["draft"], refine=True))
+        return True
+
+    engine = CreationFlow(p, Library(p), CityModel(), None, confirm=refine)
     frames = {}
     engine.run.capture = lambda step, f: frames.update({step: f})
     cid = engine.execute("夜景港口街区")

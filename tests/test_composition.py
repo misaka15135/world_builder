@@ -132,6 +132,16 @@ def test_reject_program(bad):
         check_ops([instruction(bad)])
 
 
+def test_reject_single_object_on_both_sides_before_layout():
+    draft = deepcopy(PLAN)
+    kiln = draft["items"][0]
+    kiln["region"] = "flanks"
+    with pytest.raises(Invalid, match="kiln.*两侧"):
+        validate(draft)
+    kiln["count"] = 2
+    validate(draft)
+
+
 def test_scope_and_features():
     specs = validate(PLAN)
     with pytest.raises(Invalid):

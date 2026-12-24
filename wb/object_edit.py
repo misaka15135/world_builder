@@ -14,7 +14,17 @@ def edit(flow, text, data, o, a):
     run = flow.run
     target = o["id"]
     movable = o["kind"] not in ("ceiling", "river", "hillside", "road", "bridge")
-    from . import group_edit
+    from . import group_edit, static_building
+
+    can_fit = not static_building.protects_interior(text) and static_building.building(
+        o, data["settings"].get("generator"), text
+    )
+    interior_guide = (
+        ' 如果用户意图是给所选建筑增设室内空间、陈设或分层用途，单独返回 {"fitInterior":"逐字摘录要求室内改造的原文"}。'
+        "这是保留外壳、另行确认的室内设计能力，与 canRemodel 无关。不适用于室外附属物、外观或仅移动对象。"
+        if can_fit
+        else ""
+    )
 
     source = data["settings"].get("parametric", {})
     form = (
@@ -46,6 +56,13 @@ def edit(flow, text, data, o, a):
     )
 
     def check(p):
+        if can_fit and set(p) == {"fitInterior"}:
+            quote = p["fitInterior"]
+            require(
+                isinstance(quote, str) and quote.strip() and quote in text,
+                "室内改造须提供用户原文",
+            )
+            return p
         if form and set(p) == {"exterior"}:
             return group_edit.scope(
                 dict(kinds={o["kind"]: p["exterior"]}, problem=""), {o["kind"]: [o]}
@@ -89,7 +106,7 @@ def edit(flow, text, data, o, a):
         run,
         "A",
         "propose",
-        GUIDE + exterior_guide,
+        GUIDE + exterior_guide + interior_guide,
         dict(
             intent=text,
             target=target,
@@ -104,6 +121,8 @@ def edit(flow, text, data, o, a):
         ),
         check,
     )
+    if "fitInterior" in plan:
+        return upgrade(flow, text, data, o, a)
     if "kinds" in plan:
         return group_edit.edit(flow, text, data, o, {o["kind"]: [o]}, plan["kinds"])
     dirty = [k for k in base if plan[k] != base[k]]

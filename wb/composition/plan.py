@@ -116,6 +116,10 @@ def validate(plan):
             "每类数量应为 1–200",
         )
         require(
+            item["region"] != "flanks" or item["count"] >= 2,
+            f"{k} 只有一件，无法同时位于两侧。保留数量，region 改用单一方位或 free",
+        )
+        require(
             item["mount"] == "floor"
             or (plan["environment"] == "indoor" and item["mount"] == "ceiling"),
             "挂接面无效",

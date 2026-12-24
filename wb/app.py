@@ -203,6 +203,7 @@ class Workbench:
         )
         flow.run.frame = BuildStream(flow.run, self._project.doc)
         flow.run.choose = self._confirm
+        flow.run.resume_home = self._home / "recovery"
         self._job = flow
         self._status = {}
         self._plan = None

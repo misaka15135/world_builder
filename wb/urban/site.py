@@ -10,7 +10,7 @@ from wb.common import fields, require
 GUIDE = """你是 B，根据需求选择地貌，只返回 {"kind":"plain","axis":"y","river":false,"side":"low","surface":"grass"}。kind 选 plain 平原、hills 丘陵、mountain 山地、coast 海岸。城邦宜平原或丘陵，山林宜山地，港口须海岸。axis 是河或海岸延伸轴 x 东西或 y 南北。side 为海所在一侧，low 西或南，high 东或北。river 仅明确有河流时为 true。surface 选 grass sand slabs concrete。"""
 
 
-def generate(choice, p, seed):
+def generate(choice, p, seed, *, upland=False):
     fields(choice, "kind axis river side surface")
     kind, axis = choice["kind"], choice["axis"]
     require(
@@ -44,6 +44,15 @@ def generate(choice, p, seed):
     site["wave"] = [draw(4, 10), draw(4, 10), draw(0, 6.28), draw(0, 6.28)]
     if kind == "coast":
         site["shorePct"] = [draw(10, 21) for _ in range(9)]
+        if upland:
+            # Keep each ridge centre inland, independent of shoreline orientation.
+            hills = ridges(rng.randint(2, 4), 3, max(4, min(h * 0.24, span * 0.07)))
+            for hill in hills:
+                inset = max(site["shorePct"]) + hill[2] * 100 / cross
+                offset = draw(inset, 97)
+                hill[0 if axis == "y" else 1] = (
+                    offset if site["side"] == "low" else 100 - offset
+                )
     return dict(
         axis=axis,
         surface=choice["surface"],
@@ -74,10 +83,21 @@ def sea(t, w, d):
     )
 
 
-def choose(reply, p, text, seed):
-    from .relief import validate
+def choose(reply, p, text, seed, *, traits=None):
+    from .relief import HILL_FEATURES, feature_requirement, validate
 
-    terrain = generate(reply, p, seed)
+    traits = traits or {}
+    hills = feature_requirement(text, HILL_FEATURES)
+    upland = hills if hills is not None else "upland" in traits
+    terrain = generate(reply, p, seed, upland=upland)
+    if "shore" in traits:
+        require(
+            reply["kind"] == "coast", "场地需有开阔水岸，请选 coast，可同时生成陆地山坡"
+        )
+    if upland:
+        require(
+            terrain["hills"], "请保留陆地高差，有岸线时选择 coast，否则选择丘陵或山地"
+        )
     if re.search("港口|海岸|海港|海边|harbou?r|coast", text, re.I) and not re.search(
         "内河港|不要海|无海", text
     ):

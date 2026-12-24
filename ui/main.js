@@ -248,6 +248,9 @@ function planFields(draft, changed) {
     dense: "密集住宅",
     river: "贯穿河道",
     coverage: "覆盖率",
+    refine: "精细复查（逐类设计并多轮调整，会增加耗时和模型请求）",
+    use: "建筑结构",
+    nearby: "周边配套",
     lotM: "面宽 (m)",
     landmarks: "地标",
     items: "构件",
@@ -1201,7 +1204,11 @@ bind("evidence", () =>
     "候选差异与检查",
     (state.candidate.evidence.warnings || [])
       .map((w) => "<p>" + esc(w) + "</p>")
-      .join("") + pretty(state.candidate),
+      .join("") +
+      (state.candidate.evidence.suggestions || [])
+        .map((s) => "<p>可选建议 · " + esc(s) + "</p>")
+        .join("") +
+      pretty(state.candidate),
   ),
 );
 for (const k of ["accept", "reject"])
@@ -1405,7 +1412,9 @@ async function start(args) {
                 阶段: r.report?.outcome?.stage || "提交前检查",
                 问题: r.error,
               }) +
-                "<p>原场景与已有候选已保留。可以修改原要求，或从头重试本次任务。</p>" +
+                (args.target
+                  ? "<p>原场景与已有候选已保留。可以修改要求或重试。</p>"
+                  : "<p>原场景已保留。重新运行时，若有匹配的本机进度，可选择恢复提案或重新规划。</p>") +
                 buttons({
                   reviseJob: "返回修改要求",
                   againJob: "重新运行",
@@ -1457,7 +1466,8 @@ async function start(args) {
               esc(p.reason) +
               "</p>" +
               (p.sizeM ? pairs({ "分配空间 (m)": p.sizeM.join(" × ") }) : "") +
-              '<p>已完成的工作会保留在当前任务中。请选择后续处理方式。</p><div class="repairOptions">' +
+                (p.options.resume ? "" : "<p>已完成的工作会保留在当前任务中。请选择后续处理方式。</p>") +
+                '<div class="repairOptions">' +
               Object.entries(p.options)
                 .map(
                   ([id, v]) =>
@@ -1523,7 +1533,9 @@ async function start(args) {
                   范围: "生成整场，接受后替换正式场景",
                   场景: p.name,
                   类型:
-                    p.kind === "urban"
+                    p.kind === "habitat"
+                      ? "密封舱群 · 静态外观"
+                      : p.kind === "urban"
                       ? "城市分区与渲染复查"
                       : p.kind === "compose"
                         ? "自主组合建模"
