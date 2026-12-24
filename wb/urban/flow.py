@@ -8,7 +8,7 @@ from wb.common import Invalid, canonical, digest, require, uid
 from wb.composition import landscape
 from wb.composition.flow import propose
 from wb.parametric.kit import World
-from wb.scene import SceneCheck
+from wb.scene import Conflict, SceneCheck
 from wb.tasks import parallel
 
 from . import (
@@ -29,6 +29,7 @@ from . import (
     relief,
     terraces,
     vernacular,
+    waterfront,
 )
 
 STREET_SIZE = {
@@ -142,6 +143,10 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             "pontoons", [0, 0, 0], site, name="海面、浮台与栈桥", kind="floor"
         )
     elif settlement:
+        if source.get("waterDesign"):
+            settlement = dict(settlement)
+            source = dict(source, settlement=settlement)
+            cache.pop("settlement", None)
         w.description = "室外 · 步行街巷与跨区设施"
         site = w.group("site", "地形与跨区设施")
         if route := settlement.get("aqueduct"):
@@ -511,6 +516,13 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
     if surface:
         net["contourTurnsRad"] = turns
         net["metrics"]["turnedLots"] = sum(abs(t) > 0.01 for t in turns)
+    if source.get("waterDesign"):
+        receipt = waterfront.layout(w, source)
+        source = dict(source, waterEvidence=receipt)
+        for row in receipt["instances"]:
+            cache.pop(w.specs[row["id"]][1], None)
+        if receipt["instances"]:
+            stage([r["id"] for r in receipt["instances"]], "布置水陆交界设施")
     stage([floor], "铺设地形、梯台和路网")
     stage(initial, "布置沿街设施与交通")
     for g, d in zip(groups, ds):
@@ -548,6 +560,24 @@ def generate(flow, text):
     natural = procedural or relief.wants(text)
     traits = (run.intent or {}).get("traits", {})
     offshore = "floating" in traits
+    waterfront_plan = None
+    rural = None
+    if procedural and not offshore and getattr(run.model, "waterfront", False):
+
+        def incomplete(exc):
+            run.warnings.append("未能核对独立滨水设施，请检查水陆位置与数量")
+            return None
+
+        waterfront_plan = propose(
+            run,
+            "A",
+            "propose",
+            waterfront.BRIEF
+            + " 另加 adjacent 字符串数组，逐字列出原话指定在岸边、紧邻水域的陆地建筑名，未明确填 []。这些建筑仍由建筑代理处理。",
+            dict(intent=text),
+            lambda r: waterfront.check(r, text),
+            alternative=incomplete,
+        )
     areas = []
     if getattr(run.model, "open_land", False) and not offshore:
         areas = propose(
@@ -566,13 +596,14 @@ def generate(flow, text):
             run,
             "A",
             "propose",
-            vernacular.MOBILITY,
+            vernacular.MOBILITY + vernacular.PATTERN,
             dict(intent=text),
             lambda row: vernacular.mobility(row, text),
             alternative=lambda _: dict(mobility="unknown", quote=""),
         )
         run.log("street_mobility", **era)
         traits = vernacular.resolve_mobility(traits, era)
+        rural = era.get("rural")
     channel = next(
         (a for a in (run.intent or {}).get("links", []) if a["mode"] == "aqueduct"),
         None,
@@ -592,9 +623,26 @@ def generate(flow, text):
             " 已独立预留非建筑区域，不得将其列作地标或楼房。"
             + canonical(areas).decode()
         )
+    if waterfront_plan:
+        channel_guide += (
+            " 滨水设施由独立代理在水面和岸边建造，不得将其或替代船台、岸上模型列入 landmarks。保证对应水域，river 要求 civic.river=true。"
+            + canonical(waterfront_plan).decode()
+        )
+    if rural:
+        channel_guide += (
+            " 此处采用乡野聚落规模，步行小径为主，civic.preindustrial=true 表示使用步行街巷，非时代判定。普通住宅按组团生成，未指定场地时宽深宜 160–360 米。"
+            + canonical(rural).decode()
+        )
 
-    def check_plan(row):
+    def check_plan(row, water=waterfront_plan, open_areas=areas):
         plan.brief(row)
+        waterfront.compatible(water, row["landmarks"])
+        open_land.distinct(open_areas, row["landmarks"])
+        if water and water["water"] == "river":
+            require(
+                row.get("civic", {}).get("river"),
+                "滨水设施要求河道，请开启 civic.river",
+            )
         vernacular.check(row, traits)
         if offshore:
             require(
@@ -612,14 +660,20 @@ def generate(flow, text):
         return row
 
     def initial(row):
+        if isinstance(row, dict) and isinstance(row.get("landmarks"), list):
+            row["landmarks"] = open_land.unclaimed(areas, row["landmarks"])
         # preindustrial selects the walkable generator, including early industrial towns.
         if (
-            "historic" in traits
+            ("historic" in traits or rural)
             and isinstance(row.get("civic"), dict)
             and row["civic"].get("preindustrial") is False
         ):
             row["civic"]["preindustrial"] = True
-            run.log("era_route", basis=traits["historic"], route="settlement")
+            run.log(
+                "era_route",
+                basis=traits.get("historic") or rural["quote"],
+                route="settlement",
+            )
         check_plan(row)
         if procedural:
             require("civic" in row, "请补充 civic 四个布尔字段")
@@ -652,7 +706,7 @@ def generate(flow, text):
     )
 
     def audit(r):
-        rows = r["landmarks"]
+        rows = open_land.unclaimed(areas, r["landmarks"])
         result = check_plan(dict(p, landmarks=rows))
         evidence.preserve(p["landmarks"], rows)
         if procedural:
@@ -721,6 +775,14 @@ def generate(flow, text):
                 + (" · 圆形城墙及门楼" if c["roundWall"] else "")
                 + (" · 贯穿河道" if c["river"] else "")
             )
+        if hamlet := p.get("rural"):
+            labels["背景"] = (
+                f"乡野聚落 · {hamlet['clusters']} 个组团，背景住宅最多 {hamlet['homes']} 栋，留出自然空地"
+            )
+            labels["目标覆盖"] = "按聚居组团与可用地块控制，保留空地"
+            labels["时代与围合"] = labels["时代与围合"].replace(
+                "传统步行街巷", "乡野步行小径"
+            )
         if natural:
             labels["地形与路网"] = "地形 B · 道路 D · 跨区桥梁 E"
         for i, a in enumerate(p.get("openAreas", [])):
@@ -731,6 +793,13 @@ def generate(flow, text):
             labels["背景"] = "全海面 · 独立浮台 · 步行栈桥，静态外观，无浮力模拟"
         if channel:
             labels["独立跨区设施"] = "架空引水渠 · 两端设水池，直线跨街，不模拟水流"
+        if p.get("waterfront"):
+            labels["滨水设施"] = (
+                "、".join(
+                    f"{i['name']} × {i['count']}" for i in p["waterfront"]["items"]
+                )
+                + " · 按实际岸线选址，静态模型"
+            )
         if "moat" in traits:
             labels["外防线"] = "城墙外设一圈水壕，沿主轴建两座门桥"
         labels["画面复查"] = (
@@ -749,12 +818,36 @@ def generate(flow, text):
 
     def checked_draft(row):
         draft = dict(row)
+        selected_water = (
+            waterfront.check(draft.pop("waterfront"), text)
+            if "waterfront" in draft
+            else None
+        )
         selected = open_land.check_areas(draft.pop("openAreas", []), text)
+        selected_rural = vernacular.rural(draft.pop("rural", None), text)
+        require(
+            not (selected_water or selected_rural) or (procedural and not offshore),
+            "滨水设施与分散聚落须使用陆地程序地形",
+        )
+        if selected_rural:
+            civic_plan = draft.get("civic")
+            require(
+                isinstance(civic_plan, dict)
+                and civic_plan.get("preindustrial")
+                and not civic_plan.get("roundWall"),
+                "分散聚落须选择无环墙的步行街网",
+            )
+        require(
+            not procedural or "civic" in draft,
+            "请补充 civic 四个布尔字段",
+        )
         refine = draft.pop("refine", None)
         require(type(refine) is bool, "精细复查开关必须为布尔值")
         return dict(
-            check_plan(draft),
+            check_plan(draft, selected_water, selected),
             refine=refine,
+            **(dict(waterfront=selected_water) if selected_water else {}),
+            **(dict(rural=selected_rural) if selected_rural else {}),
             **(dict(openAreas=selected) if selected else {}),
         )
 
@@ -762,10 +855,15 @@ def generate(flow, text):
 
     if areas:
         p = dict(p, openAreas=areas)
+    if waterfront_plan:
+        p = dict(p, waterfront=waterfront_plan)
+    if rural and not p["civic"]["roundWall"]:
+        p = dict(p, rural=rural)
     p, text = review(
         flow, text, dict(p, refine=wants_detail(text)), summary, checked_draft
     )
     refine = p.pop("refine")
+    waterfront_plan = p.get("waterfront")
     areas = p.get("openAreas", [])
     run.log("urban_detail", refine=refine)
     intent = p.get("civic", {})
@@ -837,6 +935,13 @@ def generate(flow, text):
         terrain_seed = run.site_seed
 
         def choose_site(t):
+            if waterfront_plan:
+                domain = waterfront_plan["water"]
+                require(
+                    (domain != "shore" and t.get("river") is True)
+                    or (domain != "river" and t.get("kind") == "coast"),
+                    "请为滨水设施提供匹配的河道或开阔岸线",
+                )
             if period:
                 require(
                     t["kind"]
@@ -970,6 +1075,10 @@ def generate(flow, text):
     root = run.delegate(None, "统筹城市分区、街景与画面复查", ["world"], ref)
     if areas:
         extra["openAreas"] = open_land.design(run, propose, root, text, areas, ds)
+    if waterfront_plan:
+        extra["waterDesign"] = waterfront.design(
+            run, propose, root, text, waterfront_plan, terrain
+        )
 
     if natural and not period:
         link = run.part(root, "world", "crossing", "跨区桥梁与匝道")
@@ -1155,20 +1264,44 @@ def generate(flow, text):
         run.check()
         run.stage = f"城市渲染与像素复查 · 第 {step + 1} 轮"
         try:
-            value = build(
-                run,
-                source,
-                fixed,
-                lots,
-                blocks,
-                styles,
-                street,
-                adjust,
-                seed,
-                cache,
-                step == 0,
-            )
-            SceneCheck().run(value)
+            candidate = source
+            for trial in range(5):
+                value = build(
+                    run,
+                    candidate,
+                    fixed,
+                    lots,
+                    blocks,
+                    styles,
+                    street,
+                    adjust,
+                    seed,
+                    cache,
+                    step == 0 and trial == 0,
+                )
+                try:
+                    SceneCheck().run(value)
+                    break
+                except Conflict as exc:
+                    receipt = value.data["settings"]["parametric"].get(
+                        "waterEvidence", {}
+                    )
+                    bad = [
+                        v["originM"]
+                        for v in receipt.get("instances", [])
+                        if v["id"] in exc.detail["objects"]
+                    ]
+                    if not bad or trial == 4:
+                        raise
+                    run.log("berth_repair", conflict=exc.detail, attempt=trial + 1)
+                    candidate = dict(
+                        candidate,
+                        excludedBanksM=candidate.get("excludedBanksM", []) + bad,
+                    )
+                    if trial == 3:
+                        candidate["omitBerths"] = True
+                    cache.clear()
+                    render_cache.clear()
             views = {}
             stats, frames = observer.inspect(value, run.check, render_cache, views)
         except Invalid as exc:
@@ -1412,6 +1545,8 @@ def generate(flow, text):
                 render_cache.clear()
     _, index, value = best
     cfg = value.data["settings"]["parametric"]
+    if cfg.get("waterEvidence"):
+        run.warnings.extend(waterfront.shortages(cfg["waterEvidence"]))
     cfg.update(
         visual=dict(
             version="Render-4" if packed else "Render-3",

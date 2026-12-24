@@ -1010,9 +1010,9 @@ def design(
 ):
     run = flow.run
     size = item["size"]
-    whole_interior = item.get("requireInterior") and min(size[:2]) >= 8
+    whole_interior = item.get("requireInterior") and interiors.can_partition(size, 1)
 
-    def build(reply):
+    def build(reply, *, basic=False):
         require(isinstance(reply, dict), "建筑提案须为对象")
         p = dict(reply)
         if guidance:
@@ -1026,7 +1026,7 @@ def design(
             require(p == requested, "修改超出 A 确认的字段，严格使用 approved")
         if (
             whole_interior
-            and not p.get("rooms")
+            and not basic
             and type(p.get("levels")) is int
             and 1 <= p["levels"] <= 16
         ):
@@ -1035,6 +1035,7 @@ def design(
         program = programme
         if (
             not prior
+            and not basic
             and p["rooms"]
             and (
                 whole_interior
@@ -1063,7 +1064,9 @@ def design(
                 raw["delegate"] = sorted(set(raw["delegate"] + [replan]))
         if program:
             raw = dict(raw or fallback, delegate=list(range(1, p["levels"] + 1)))
-        decision = subdesign.strategy(fallback if raw is None else raw, p, size)
+        decision = subdesign.strategy(
+            fallback if raw is None else raw, p, size, measured=bool(program)
+        )
         if program:
             fittings = [[] for _ in p["rooms"]]
         elif p["rooms"] and size[0] >= 16 and size[1] >= 12 and pitch >= 3.2:
@@ -1403,6 +1406,12 @@ def design(
         ctx.update(approved=requested)
         guide += "。本次仅实现 approved 中的完整建筑，严格逐项返回 approved，不能调整其余属性。"
     if whole_interior:
+        if item.get("retainedExterior"):
+            ctx["usableBoundsM"] = {
+                "single": interiors.space(size, "east", 1),
+                "multiple": interiors.space(size, "east", 2),
+            }
+            guide += " usableBoundsM 给出单层和多层扣除楼梯通道后的净区 [西,南,东,北]。在保留外观的首次室内改造中，若原话和确认稿未指定多个楼层、净区局促且有明确的并行工位或家具数量，优先通高单层，避免额外楼梯挤占操作空间。"
         guide += " 本次必须建造带内部的建筑，外廓由系统锁定，禁止返回 size 或 sizeM。door=true，rooms=[] 为占位，下一步由你根据净区逐层分室并布置家具，本轮无需 fittings。以用户和确认稿指定的层数为准，不必用完层数上限。原材质名仅为风格参考。"
     elif size[0] >= 16 and size[1] >= 12:
         guide += ' 若 rooms 非空，除完整配方外必须增加 fittings 字段，按每层用途自主选择组合工具，例 [["beams","lamps","runner","banners"],["beams","desks","lamps","runner"]]。长度等于rooms长度。可选 beams梁柱、lamps吊灯、runner地毯、desks书桌椅、banners挂旗(需beams)、chests储物箱(宴会、议事禁用)。选择丰富且协调的细节，不要添加其他关键字。'
@@ -1445,6 +1454,46 @@ def design(
         )
         return replacement
 
+    if item.get("retainedExterior") and getattr(run, "choose", None):
+        # The confirmed exterior is independent. A shallow core can still accept
+        # an editable empty floor when a furnished proposal is infeasible.
+        fallback_plan = dict(
+            levels=1,
+            bays=1,
+            sides=1,
+            wall="stone",
+            accent="oak",
+            floor="oak",
+            roof="flat",
+            roofColor="slate",
+            trim="none",
+            windows=False,
+            door=True,
+            stairs="east",
+            rooms=["empty"],
+        )
+        fallback_plan["fittings"] = [[]]
+
+        class EmptyFloor:
+            pass
+
+        def checked(reply):
+            if isinstance(reply, EmptyFloor):
+                return build(fallback_plan, basic=True)
+            return build(reply)
+
+        return propose(
+            run,
+            "E",
+            "build",
+            guide,
+            ctx,
+            checked,
+            task,
+            replan=replan_building,
+            recovery_title="室内分室未通过，可保留原外观并先生成可编辑楼层",
+            default=("仅生成一层空楼板，暂未交付分室、楼梯和家具", EmptyFloor()),
+        )
     return propose(run, "E", "build", guide, ctx, build, task, replan=replan_building)
 
 

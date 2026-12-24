@@ -204,6 +204,7 @@ def placements(room, cap):
         cap,
         tuple(map(tuple, room.get("anchors", ()))),
         tuple((v["kit"], v["groups"]) for v in room.get("capacity", ())),
+        room.get("capacityFirst", False),
     )
     if room.get("relations"):
         from .room_relations import solve
@@ -220,7 +221,17 @@ def placements(room, cap):
 
 
 @lru_cache(maxsize=256)
-def _arrange(bounds, mode, north, kits, quantities, cap, anchors=(), capacity=()):
+def _arrange(
+    bounds,
+    mode,
+    north,
+    kits,
+    quantities,
+    cap,
+    anchors=(),
+    capacity=(),
+    capacity_first=False,
+):
     counts = quantities or (1,) * len(kits)
     request = tuple(zip(kits, counts))
     best = _place(bounds, mode, north, request, cap, anchors)
@@ -241,12 +252,21 @@ def _arrange(bounds, mode, north, kits, quantities, cap, anchors=(), capacity=()
                 len(rows),
             )
 
-        for strategy in ("back", "side"):
+        orders = [priority]
+        if capacity_first:
+            # Keep wall constraints first, try repeated work places together
+            # before assigning movable storage. Never lose named furniture.
+            orders.append(
+                tuple(
+                    sorted(priority, key=lambda a: (a[1] == "any", a[0] not in needed))
+                )
+            )
+        for order, strategy in [
+            (order, strategy) for order in orders for strategy in ("back", "side")
+        ]:
             if quality(best)[1] == sum(needed.values()) and len(best) == sum(counts):
                 break
-            trial = _place(
-                bounds, mode, north, request, cap, priority, packing=strategy
-            )
+            trial = _place(bounds, mode, north, request, cap, order, packing=strategy)
             if quality(trial) > quality(best):
                 best = trial
         return best

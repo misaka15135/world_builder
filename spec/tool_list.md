@@ -359,3 +359,7 @@ OpenLand-1 接收地貌、静态水系、用地、种子和地形参数，生成
 ## C2.27 人数、陈设位置和露天作业区
 
 Interior-2 增加 pair、可选容量与实测记录。Placement-1 追加家具可标记 wall。编辑材质增加二十类浅色与深色选项。Urban-1 支持独立作业区 yard。WIR-C2 采用米和右手系，X 东、Y 北、Z 上。能力限于静态几何，不验证消防、作业工艺或真实载荷。参见[设计和限制](design/29-occupancy-and-finishes.md)。
+
+## C2.28 滨水设施、村落与狭浅室内
+
+Waterfront-1 生成桩基栈台、敞船、帆船和舱船，核对水位、实物投影、靠泊间隙及数量。仅支持静态近岸模型。WIR-C2 使用米、弧度，右手系 X 东、Y 北、Z 上。参见[设计和限制](design/30-waterfront-and-settlements.md)。

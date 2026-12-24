@@ -1,6 +1,6 @@
 # World Builder
 
-World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.27**。
+World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.28**。
 
 [快速启动](#快速启动) · [使用指南](#使用指南) · [文件树](#文件树) · [版本更新手册](#版本更新手册) · [待解决问题](#待解决问题) · [历史版本与使用示例](HISTORY.md)
 
@@ -87,7 +87,7 @@ world_builder/
    git fetch origin
    git switch -c codex/improve-export origin/simplification4class
    ```
-2. **统一版本**　应用版本只在 [wb/__init__.py](wb/__init__.py) 的 `VERSION` 定义。下一次增量从 C2.27 开始。窗口标题、任务报告和打包脚本共用该值。同步更新本页当前版本、启动文件名、设计索引和四份规约修订表，历史记录保留原号。只有数据契约变化才调整 WIR、工具或适配器版本并补迁移测试。
+2. **统一版本**　应用版本只在 [wb/__init__.py](wb/__init__.py) 的 `VERSION` 定义。下一次增量从 C2.28 开始。窗口标题、任务报告和打包脚本共用该值。同步更新本页当前版本、启动文件名、设计索引和四份规约修订表，历史记录保留原号。只有数据契约变化才调整 WIR、工具或适配器版本并补迁移测试。
 3. **验证代码**　更新依赖并构建前端。执行下列检查，核对失败用例。对生成逻辑另用已配置的 DeepSeek 实测至少一个历史失败案例和一个未见题材，记录原文、工具路线、失败阶段、实际渲染与重开结果。把“生成成功”和“题材达标”分开记录。
 
 ```powershell
@@ -111,7 +111,7 @@ node spec/tools/docs/print.cjs
 ```powershell
 & .\tools\package.ps1
 # 将下面的目录名替换为本次实际构建名，重复打包时包括时间戳
-$name = 'WorldBuilder-C2.27'
+$name = 'WorldBuilder-C2.28'
 Compress-Archive -LiteralPath ".\dist\$name" -DestinationPath ".\dist\$name-win64.zip"
 Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
 ```
@@ -132,6 +132,14 @@ Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
    如果只有原仓库的读权限，先 Fork 并克隆自己的 Fork。将原仓库添加为 `upstream`，用 `git fetch upstream` 获取最新分支，从 `upstream/simplification4class` 创建工作分支，再推送到自己的 Fork（`origin`）。创建 PR 时选择 **compare across forks**，`base` 仍选原仓库的 `simplification4class`，`compare` 选自己 Fork 的工作分支。
 
    在 PR 中写明版本、改动范围、验收结果、已知问题和便携包位置（如有）。评审后继续向同一工作分支推送，GitHub 会更新原 PR。
+
+## C2.28 水边设施和村落
+
+- 试试“做一座传统内河酿酒镇，河上有两艘帆船，河边有码头和成片酒坊”。在确认稿核对设施与数量，再拉近看船是否在水上、栈台是否接岸。可以选中一艘船单独换色。当前支持三类小船，不模拟航行。
+- 村庄会按组团分配住宅，露天作业区单独占地。未要求机动车道路的村庄优先走步行小径。梯田高差、植物种类和行业设备仍需看图核实。
+- 给狭浅建筑加室内时，先核对可用楼层和空间。若收到“空楼板”选项，表示可先保留外观与可编辑楼层，分室和家具尚未完成。
+
+详见[滨水设施与村落设计](spec/design/30-waterfront-and-settlements.md)及[实测记录](MAS_8H.md)。
 
 ## C2.27 室内人数、局部修改和露天作业区
 

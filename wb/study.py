@@ -19,6 +19,7 @@ def review(run, context):
         spatial += "plan.fixedSite 为 false 时，允许场地超过估算尺寸以容纳构件，保留明确要求的原型尺寸和净空。reserved 为空即无附加保留空间。如含 componentEdit，依据当前实例和改动测量判断目标，初始 plan 仅用于追溯。rows 表示按正交等距行列排布，spine 是书脊烫金，frame 是包边，sign 是标牌。建筑 measured.rooms 是各室中心陈设在建筑局部坐标中的实测包围盒，altar 对应 display_dais 展台。"
     spatial += " relationChecks 中 quote 为空的条目是代理推断的偏好，不能据此认定违反用户要求。用户接受的部分新增只复核接受范围，原缺额在提示中保留。"
     if context.get("settings", {}).get("generator") == "Urban-1":
+        spatial += " waterfront 的 instances 按已验证水面上的实际设施列出，vessel 为独立船，pier 为栈台，pierId 指对应靠泊位置。请对照 requested 核实数量与形式，不能拿地标名称代替水面设施。access=bank 仅登岸，未核实街道连通。"
         spatial += " openAreas 单独列出非建筑区域。areaM2 是实际占地，channelLengthM 是田间静态干支沟长度，与主河道 water 独立，pathSpanM 是园路贯穿长度。"
         spatial += (
             " water.riverWidthM 和 terrain.waterM 仅表示贯穿河道宽度。"

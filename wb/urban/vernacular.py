@@ -14,8 +14,28 @@ MOBILITY = """单独核对原话所处时代的日常街道交通条件，不设
 quote 逐字摘录能判断时代或交通方式的原文，不超过64字，unknown 用空字符串。"""
 
 
+PATTERN = """ 另加 rural 字段。普通城镇、明确机动车路网、密集城市填 null。若原话要求乡野中的小型聚落、村庄、分散农户且无城市车行道路要求，填 {"quote":"直接说明规模或形态的原文","homes":36,"clusters":3}。这是空间组织判断，独立于时代。homes 是背景住宅目标上限（6–180，按实际聚落尺度决定），clusters 是聚居组团数（1–6），不含用户指定建筑。"""
+
+
+def rural(row, text):
+    if row is None:
+        return None
+    fields(row, "quote homes clusters")
+    require(
+        isinstance(row["quote"], str)
+        and 0 < len(row["quote"].strip()) <= 72
+        and row["quote"] in text
+        and type(row["homes"]) is int
+        and 6 <= row["homes"] <= 180
+        and type(row["clusters"]) is int
+        and 1 <= row["clusters"] <= 6,
+        "核对聚落规模、组团数及原文",
+    )
+    return row
+
+
 def mobility(row, text):
-    fields(row, "mobility quote")
+    fields(row, "mobility quote" + (" rural" if "rural" in row else ""))
     kind, quote = row["mobility"], row["quote"]
     require(
         kind in ("unknown", "pedestrian", "motor")
@@ -27,6 +47,11 @@ def mobility(row, text):
         ),
         "交通条件必须提供时代或交通原文，无依据选 unknown 并清空 quote",
     )
+    if "rural" in row:
+        if kind == "motor":
+            row.pop("rural")
+        else:
+            rural(row["rural"], text)
     return row
 
 

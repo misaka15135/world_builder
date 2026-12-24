@@ -6,7 +6,7 @@ from collections import Counter
 from . import furniture_brief, occupancy
 from . import interior_design as space_design
 from .common import Invalid, canonical, digest, fields, number, require, uid
-from .parametric.kit import COLORS
+from .parametric.kit import COLORS, FINISH_NAMES
 
 VERSION = "Interior-2"
 THEMES = ("hall", "council", "banquet", "library", "bedroom")
@@ -126,7 +126,10 @@ def space(size, stairs, levels=None):
     # Leave a continuous lateral passage beyond the stair rail even after setback.
     left, right = -x + 0.12, x - 0.12
     if levels == 1:
-        return [round(v, 6) for v in (left, -y + 1.65, right, y - 0.18)]
+        # No stair landing on a single storey. Retain a continuous front passage
+        # in shallow shells, then check the actual kit approach in placements.
+        passage = max(1.04, min(1.65, 2 * y - 0.18 - 3.4))
+        return [round(v, 6) for v in (left, -y + passage, right, y - 0.18)]
     if stairs == "west":
         left += 3.05
     else:
@@ -134,11 +137,20 @@ def space(size, stairs, levels=None):
     return [round(v, 6) for v in (left, -y + 1.65, right, y - 0.18)]
 
 
+def can_partition(size, levels):
+    """Measured single-row minimum with the corridor and stair already removed."""
+    a, b, d, e = space(size, "east", levels)
+    return d - a >= 3.4 and e - b + 1e-6 >= (2.76 if levels == 1 else 3.4)
+
+
 def programme(run, propose, task, text, item, p, pitch):
     bounds = space(item["size"], p["stairs"], p["levels"])
     a, b, d, e = bounds
     count = p["levels"]
-    require(d - a >= 3.4 and e - b >= 4.8, "自主分室需要至少 3.4 × 4.8 米净区")
+    require(
+        can_partition(item["size"], count),
+        "自主分室净宽至少 3.4 米，单层净深至少 2.76 米，多层至少 3.4 米",
+    )
 
     def check(data, prior_study=None):
         requested_kits = data.pop("requirements", [])
@@ -426,6 +438,29 @@ def signature(rooms):
     )
 
 
+def contrast(rooms, floor, text):
+    """Keep the finish family. Record tone only for new, unconstrained plans."""
+    if floor not in FINISH_NAMES:
+        return
+    if any(
+        s in text.lower()
+        for s in (
+            "同色",
+            "一样的颜色",
+            "相同颜色",
+            "统一色",
+            "深色",
+            "浅色",
+            "same color",
+            "same colour",
+        )
+    ):
+        return
+    for room in rooms:
+        if room["color"] == floor:
+            room["contrastFloor"] = floor
+
+
 def layout(run, propose, task, owner, text, item, p, program):
     result = {}
     previous = set()
@@ -469,6 +504,7 @@ def layout(run, propose, task, owner, text, item, p, program):
             seen = previous.copy()
             for (level, name), spec in zip(assigned.items(), batch):
                 rooms = divide(int(level), name, spec, bounds, program.get("study"))
+                contrast(rooms, p.get("floor"), text)
                 if getattr(getattr(run, "model", None), "room_relations", False):
                     check_room_names(rooms, study.get("requirements", []))
                 furniture_brief.assign(rooms, study.get("requirements", []), int(level))
@@ -709,6 +745,10 @@ def furnish(c, room, z):
     kinds = [room["fixture"], *room["suite"]]
     require(all(k in KITS for k in kinds), "室内陈设工具未登记")
     col = room["color"]
+    if room.get("contrastFloor") == col == c.p.get("floor"):
+        red, green, blue = bytes.fromhex(COLORS[col])
+        lightness = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        col = ("dark_" if lightness >= 123 else "light_") + col
     updated = room.get("placement") == VERSION
     for kind, x, y, turn in groups(room, c.repeat_limits.get(c.layer, 16)):
         c.index.item(kind)

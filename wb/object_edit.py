@@ -384,11 +384,16 @@ def upgrade(flow, text, data, obj, asset):
         run,
         "A",
         "propose",
-        '已测量选中的静态建筑，屋顶、翼楼、立面、原材质锁定，在主楼内设计与当地建筑风格和用途一致的室内。按 sizeM 的实际米制空间设计，1至16层，平顶预留0.28米，每层至少2.8米，不要超过可用层高。仅返回 {"brief":"用途、层数和继承当地特色的室内设计说明"}。必须保留原位置、朝向和外廓尺寸。简述用途、建议层数与风格，逐层布局交给 E。只可承诺真实门窗、楼板、直梯、分室及家具，不承诺电梯、管井、旧网格或穹顶。',
+        '已测量选中的静态建筑，屋顶、翼楼、立面、原材质锁定，在主楼内设计与当地建筑风格和用途一致的室内。按 sizeM 的实际米制空间设计，1至16层，平顶预留0.28米，每层至少2.8米，不要超过可用层高。仅返回 {"brief":"用途、层数和继承当地特色的室内设计说明"}。必须保留原位置、朝向和外廓尺寸。简述用途、建议层数与风格，逐层布局交给 E。只可承诺真实门窗、楼板、直梯、分室及家具，不承诺电梯、管井、旧网格或穹顶。'
+        " 单层与多层的可用净区见 usableBoundsM（西南东北）。若仅要求首层功能且多层净区局促，优先单层，避免楼梯挤占操作空间。用户指定层数时不得减少。",
         dict(
             intent=text,
             selected=obj["name"],
             sizeM=meta["coreM"],
+            usableBoundsM=dict(
+                single=architecture.interiors.space(meta["coreM"], "east", 1),
+                multiple=architecture.interiors.space(meta["coreM"], "east", 2),
+            ),
             exterior=meta,
             materials=obj["materialSlots"],
         ),
@@ -420,6 +425,7 @@ def upgrade(flow, text, data, obj, asset):
         + "。场景风格："
         + meta["style"],
         requireInterior=True,
+        retainedExterior=True,
     )
     recipe, (new, slots) = architecture.design(
         flow,

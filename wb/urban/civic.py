@@ -124,7 +124,9 @@ def _parcel_centers(free, dx, dy, tx, ty):
     return np.vstack((np.clip([tx, ty], lo, hi), samples.reshape(-1, 2)))
 
 
-def _place_landmarks(p, free, plots, core, rng):
+def _place_landmarks(p, free, plots, core, rng, water=None):
+    from .waterfront import beside
+
     w, d, _ = p["size"]
     requests = [(spec, j) for spec in p["landmarks"] for j in range(spec["count"])]
 
@@ -163,6 +165,11 @@ def _place_landmarks(p, free, plots, core, rng):
             dx, dy = a / 2 + 1, b / 2 + 1
             points = np.vstack((lots, _parcel_centers(free, dx, dy, tx, ty)))
             distances = np.hypot(points[:, 0] - tx, points[:, 1] - ty)
+            by_water = (
+                water is not None and not water.is_empty and beside(p, spec["name"])
+            )
+            if by_water:
+                distances = distances * 0.13 + sh.distance(sh.points(points), water)
             points = points[distances.argsort(kind="stable")]
             x, y = points.T
             boxes = sh.box(x - dx, y - dy, x + dx, y + dy)
@@ -179,6 +186,7 @@ def _place_landmarks(p, free, plots, core, rng):
             plaza = boxes[idx]
             if (
                 spacious
+                and not by_water
                 and spec["type"] != "plaza"
                 and not (core and spec.get("use") == "keep")
             ):
@@ -217,9 +225,92 @@ def _place_landmarks(p, free, plots, core, rng):
     return fixed, areas, squares, free
 
 
+def village_paths(ds, span, length, xy, t, routes, rng, bend):
+    """One through route with connected, terminating branches to district centres."""
+    site_spec = t["site"]
+    low, high = 0.11, 0.89
+    if site_spec["kind"] == "coast":
+        setback = max(site_spec["shorePct"]) / 100 + 0.055
+        if site_spec["side"] == "low":
+            low = max(low, setback)
+        else:
+            high = min(high, 1 - setback)
+    phase = rng.uniform(0, math.tau)
+    scale = min(span * (high - low) * 0.23, length * 0.14) * bend
+    main = relief.arc(
+        [
+            xy(
+                span * (low + high) / 2
+                + scale * math.sin(phase + i * 1.3) * rng.uniform(0.65, 1.23),
+                length * i / 9,
+            )
+            for i in range(10)
+        ]
+    )
+    lines = [main]
+    for district in ds:
+        u, v = xy(*district["center"])
+        endpoint = np.array(
+            xy(
+                span * min(high, max(low, u / 100)),
+                length * min(0.9, max(0.1, v / 100)),
+            )
+        )
+        path = sh.shortest_line(sh.union_all(lines), sh.Point(endpoint))
+        if path.length < 14:
+            continue
+        start = np.asarray(path.coords[0])
+        axis = endpoint - start
+        normal = np.array([-axis[1], axis[0]]) * rng.uniform(0.12, 0.22) * bend
+        line = relief.arc(
+            [
+                start,
+                start + axis * 0.32 + normal,
+                start + axis * 0.72 - normal,
+                endpoint,
+            ]
+        )
+        lines.append(line)
+    return [
+        dict(
+            pointsM=[list(q) for q in line.coords],
+            widthM=routes["laneM"] if i else routes["mainM"],
+        )
+        for i, line in enumerate(lines)
+    ]
+
+
+def cluster(lots, bearings, ds, ways, water, p, rng):
+    """Keep near-lane homes in groups, leaving residual land free of housing."""
+    params = p["rural"]
+    width, depth = p["size"][:2]
+    coords = np.asarray([lot[:2] for lot in lots])
+    points = sh.points(coords)
+    lane = sh.distance(points, ways)
+    cost = lane * 1.5 + np.asarray([rng.uniform(0, 12) for _ in lots])
+    if not water.is_empty:
+        cost += np.minimum(sh.distance(points, water), min(width, depth) * 0.55) * 0.2
+    centers = []
+    for j in range(min(len(lots), params["clusters"])):
+        target = np.asarray(ds[j % len(ds)]["center"]) * [width / 100, depth / 100]
+        score = cost + np.linalg.norm(coords - target, axis=1) * 0.52
+        if centers:
+            near = np.min([np.linalg.norm(coords - c, axis=1) for c in centers], axis=0)
+            score += np.maximum(0, min(width, depth) * 0.27 - near) * 3
+        centers.append(coords[score.argmin()])
+    distance = np.min([np.linalg.norm(coords - c, axis=1) for c in centers], axis=0)
+    keep = np.argsort(distance + cost)[: params["homes"]]
+    return (
+        [lots[i] for i in keep],
+        [bearings[i] for i in keep],
+        np.round(centers, 3).tolist(),
+    )
+
+
 def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
     traits = traits or {}
-    winding = "bends" in traits
+    rural = p.get("rural")
+    winding = "bends" in traits or bool(rural)
     fields(r, "spokes interval mainM laneM bridges")
     if "moat" in traits and not t["waterM"] and r["bridges"] == 2:
         # The two gate bridges are implicit. D counts only river crossings.
@@ -269,6 +360,15 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
         math.sqrt(w * d / 2050) if not ring else 0,
         min(p["lotM"] * (0.8 if dense else 1), size * 0.075, 15 if dense else 36),
     )
+    if rural:
+        pitch = min(pitch, 19)
+        r = dict(
+            r,
+            spokes=min(r["spokes"], max(2, rural["clusters"])),
+            interval=max(r["interval"], 4),
+            mainM=min(4.5, r["mainM"]),
+            laneM=min(2.7, r["laneM"]),
+        )
     # u spans the longitudinal lanes, v follows them. Preserve ENU dimensions
     # even when the terrain's coordinate frame is transposed.
     across = int(flip)
@@ -373,11 +473,14 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
                 for i in range(9)
             ]
 
-        for j in range(1, r["spokes"] + 1):
-            road(
-                relief.arc(side_lane(j)),
-                r["laneM"],
-            )
+        if rural and not t["waterM"]:
+            roads = village_paths(ds, span, length, xy, t, r, rng, bend)
+        else:
+            for j in range(1, r["spokes"] + 1):
+                road(
+                    relief.arc(side_lane(j)),
+                    r["laneM"],
+                )
         for j, y in enumerate(np.arange(pitch, d, pitch)):
             offset = rng.random() * pitch
             while offset < w:
@@ -419,6 +522,8 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
             )
         ]
     bridges = []
+    if rural and not ring and not t["waterM"]:
+        offsets = []
     for off in offsets:
         if ring and abs(off) > rad * 0.78:
             continue
@@ -493,7 +598,9 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
         strip, route = reserve(p["size"], usable, ways, channel, not flip)
         free = free.difference(strip)
     # Site civic buildings before the housing lots, without treating a road as a parcel.
-    fixed, areas, squares, free = _place_landmarks(p, free, plots, core, rng)
+    fixed, areas, squares, free = _place_landmarks(
+        p, free, plots, core, rng, water.union(coast)
+    )
     if p.get("openAreas") and not reserves and not ring:
         from wb.open_land import blocks
 
@@ -512,6 +619,10 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
                 bearings.append(angle)
                 break
     require(lots, "没有可建住宅的地块")
+    if rural:
+        lots, bearings, centers = cluster(
+            lots, bearings, ds, ways, water.union(coast), p, rng
+        )
     paths = [sh.LineString(row["pointsM"]) for row in roads]
     graph = dict(
         junctions=sum(a.intersects(b) for i, a in enumerate(paths) for b in paths[:i]),
@@ -531,6 +642,16 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
         bearingRad=bearings,
         plazas=[list(b.bounds) for b in areas],
         camera=[
+            [
+                *max(paths, key=lambda v: v.length)
+                .interpolate(f, normalized=True)
+                .coords[0],
+                0,
+            ]
+            for f in (0.35, 0.41)
+        ]
+        if not offsets
+        else [
             [*xy(span * 0.26, length / 2 + offsets[len(offsets) // 2]), 0],
             [*xy(span * 0.42, length / 2 + offsets[len(offsets) // 2]), 0],
         ],
@@ -551,6 +672,12 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1):
                     widthM=r["mainM"],
                 )
             )
+    if rural:
+        net["rural"] = dict(
+            centersM=centers,
+            homes=len(lots),
+            lotsM=[[*lot[:4], a] for lot, a in zip(lots, bearings)],
+        )
     if squares:
         net["squares"] = squares
     if reserves:
@@ -684,6 +811,12 @@ def terrain(net, size, street, seed):
             for row in net["roads"]
         ]
     ).intersection(land)
+    if net.get("quayLinks"):
+        ways = ways.union(
+            sh.union_all(
+                [sh.LineString(line).buffer(1.08) for line in net["quayLinks"]]
+            )
+        )
     shore = water.buffer(1.5).intersection(land)
     dry = land.difference(shore)
     m.block("stone", w / 2, d / 2, -2.25, w, d, 0.5)
@@ -772,12 +905,22 @@ def terrain(net, size, street, seed):
     green = dry.difference(ways.buffer(1)).difference(
         disk(w / 2, d / 2, rad + 7) if rad else land.buffer(-min(w, d) * 0.06)
     )
+    if rural := net.get("rural"):
+        occupied = [
+            sh.Polygon(terraces.pad(x, y, a, dx, dy))
+            for x, y, dx, dy, a in rural["lotsM"]
+        ]
+        occupied += [sh.box(*q) for q in [*net["plazas"], *net.get("openBlocksM", [])]]
+        green = dry.difference(ways.buffer(1.5)).difference(
+            sh.union_all(occupied).buffer(1.2)
+        )
+        green = green.difference(water.buffer(6))
     # Fields and groves occupy only the unbuilt margin.
     rng = random.Random(seed)
     fields_count = 0
     pitch = max(15, min(w, d) / 19)
     plots = []
-    if t["surface"] != "sand":
+    if t["surface"] != "sand" and not net.get("rural"):
         sh.prepare(green)
         for x in np.arange(2, w, pitch):
             for y in np.arange(2, d, pitch):

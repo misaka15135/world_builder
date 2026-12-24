@@ -33,6 +33,7 @@
 | 2026-12-25 | — | C2.25 | 陈设位置、局部修改与街道时代 | — | — | — | — | — |
 | 2026-12-25 | — | C2.26 | 室内关系与非建筑用地 | — | — | — | — | — |
 | 2026-12-25 | — | C2.27 | 人数、陈设位置和露天作业区 | — | — | — | — | — |
+| 2026-12-25 | — | C2.28 | 滨水设施、村落与狭浅室内 | — | — | — | — | — |
 
 ## 1 引言
 
@@ -999,3 +1000,7 @@ room_relations 在首组家具间求解六类关系，保留墙锚和已放数�
 ## C2.27 人数、陈设位置和露天作业区
 
 occupancy.parse 校验原文与数值，reserve 在点名实物分配后预留组数。audit 按组件路径去重并写入 evidence.capacityChecks。furnishing.place 根据 extras.wall 旋转局部几何并限制墙距，旧数据无此字段时保持原算法。finish_brief 与 surface 共同处理深浅材质。Urban-1 以 yard 表示露天作业区，连片地块记录设备数量。参见[设计和限制](29-occupancy-and-finishes.md)。
+
+## C2.28 滨水设施、村落与狭浅室内
+
+Urban-1 增加可选 waterfront 与 rural。waterDesign 提供原始配方，waterEvidence 记录生成时的泊位、尺寸、数量和连接。village_paths 连接分区，cluster 选择聚居地块。Interior-2 为新房间保存可选 contrastFloor 和 capacityFirst，旧房间保留原材质与排布算法。参见[设计和限制](30-waterfront-and-settlements.md)。

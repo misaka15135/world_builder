@@ -233,6 +233,8 @@ def compact_review(value, evidence, changes, target):
         visual = src["visual"]
         if src.get("openEvidence"):
             compact["openAreas"] = src["openEvidence"]
+        if src.get("waterEvidence"):
+            compact["waterfront"] = src["waterEvidence"]
         cfg = {
             **cfg,
             "parametric": {

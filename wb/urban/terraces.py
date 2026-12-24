@@ -120,7 +120,10 @@ def ground(w, net, surface, street, style, seed, adjust, pads):
     footprints = []
     rows = []
     for obj_id, (o, _, _) in w.specs.items():
-        if not o["kind"].startswith("item_"):
+        if not o["kind"].startswith("item_") or o["kind"] in (
+            "item_vessel",
+            "item_pier",
+        ):
             continue
         if obj_id in pads:
             x, y, z, width, depth, yaw = pads[obj_id]

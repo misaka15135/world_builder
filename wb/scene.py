@@ -333,6 +333,9 @@ class SceneCheck:
         evidence = []
         bounds = {}
         vertices = {}
+        waterfront = cfg.get("generator") == "Urban-1" and cfg.get(
+            "parametric", {}
+        ).get("waterEvidence")
         meshes = {}
         for i, o in objs.items():
             g = o["geometry"]
@@ -392,7 +395,13 @@ class SceneCheck:
                     < [
                         -1e-6,
                         -1e-6,
-                        -1.200001
+                        (
+                            -0.850001
+                            if cfg["parametric"].get("settlement")
+                            else -1.210001
+                        )
+                        if waterfront and o["kind"] in ("item_pier", "item_vessel")
+                        else -1.200001
                         if o["kind"] == "river" and plan.get("terrain")
                         else -1e-6,
                     ]
@@ -417,6 +426,10 @@ class SceneCheck:
                     ),
                     i + " 侵占坡地、河岸或公共路线",
                 )
+        if waterfront:
+            from .urban.waterfront import verify
+
+            verify(cfg, objs, vertices)
         for kind, count in cfg["counts"].items():
             actual = sum(o["kind"] == kind for o in objs.values())
             require(

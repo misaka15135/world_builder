@@ -36,6 +36,24 @@ def number(x, lo, hi):
     return type(x) in (int, float) and lo <= x <= hi
 
 
+def unclaimed(areas, landmarks):
+    """A named open site cannot also own a building with the same name."""
+    require(isinstance(landmarks, list), "地标清单须为数组")
+    names = {r["name"].strip() for r in areas}
+    return [
+        r
+        for r in landmarks
+        if not isinstance(r, dict) or str(r.get("name", "")).strip() not in names
+    ]
+
+
+def distinct(areas, landmarks):
+    require(
+        len(unclaimed(areas, landmarks)) == len(landmarks),
+        "非建筑区域不可同时列为楼房或广场地标",
+    )
+
+
 def check_areas(rows, text=None):
     require(
         isinstance(rows, list) and (0 if text is not None else 1) <= len(rows) <= 6,

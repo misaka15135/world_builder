@@ -470,9 +470,14 @@ def allot(p, ds, data, *, phase=0, fine=1):
             ok &= abs(yy / D - ty) < 0.17
         if zone == "center":
             ok &= (abs(xx / W - 0.5) < 0.23) & (abs(yy / D - 0.5) < 0.23)
-        table = sorted(
-            zip(((xx / W - tx) ** 2 + (yy / D - ty) ** 2)[ok], xx[ok], yy[ok])
-        )
+        from .waterfront import beside
+
+        scores = ((xx / W - tx) ** 2 + (yy / D - ty) ** 2)[ok]
+        if beside(p, a["name"]) and not water.is_empty:
+            scores = scores * 0.12 + sh.distance(
+                sh.points(xx[ok], yy[ok]), water
+            ) / min(W, D)
+        table = sorted(zip(scores, xx[ok], yy[ok]))
         for _, cx, cy in table:
             pad = box(cx - dx, cy - dy, cx + dx, cy + dy)
             if usable.covers(pad):

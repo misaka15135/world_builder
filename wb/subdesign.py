@@ -18,7 +18,7 @@ fixture 选 desk 书桌、archive 书库、bed 床、fireplace 壁炉、altar �
 你自行判断是否继续委派重要分区给更小的 E 精细设计。canDelegate为false或只有一间时禁止继续委派。不得重复划分无关空间。"""
 
 
-def strategy(raw, plan, size):
+def strategy(raw, plan, size, *, measured=False):
     fields(
         raw, "importance facade delegate" + (" elevation" if "elevation" in raw else "")
     )
@@ -41,8 +41,15 @@ def strategy(raw, plan, size):
         isinstance(levels, list)
         and all(type(i) is int and 1 <= i <= len(plan["rooms"]) for i in levels)
         and len(set(levels)) == len(levels)
-        and (not levels or size[1] >= 7),
-        "委派楼层必须属于已规划的内部且进深至少7米",
+        and (
+            not levels
+            or (
+                interiors.can_partition(size, plan["levels"])
+                if measured
+                else size[1] >= 7
+            )
+        ),
+        "委派楼层须属于已规划的内部，并满足分室的最小净区",
     )
     return raw
 

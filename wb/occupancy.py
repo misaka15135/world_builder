@@ -59,18 +59,24 @@ def parse(reply, text, levels, kits):
             r[f] for f in ("quote", "number", "unit", "level", "room", "kit")
         )
         require(
-            isinstance(q, str)
-            and 0 < len(q) <= 160
-            and q in text
-            and isinstance(n, str)
+            isinstance(room, str) and room in text,
+            "room 必须逐字出现于 intent，不能从楼层方案补写房名，无准确原文填空串",
+        )
+        require(
+            isinstance(q, str) and q in text,
+            "quote 必须是 intent 中连续的原文，保留数字和单位，不得改写",
+        )
+        require(
+            isinstance(n, str) and quoted_number(text, q, n),
+            "number 仅填 quote 中的数字原文字符串，不转为阿拉伯数字，不能附单位或截断",
+        )
+        require(
+            0 < len(q) <= 160
             and 1 <= count(n) <= 200
-            and quoted_number(text, q, n)
             and unit in ("people", "stations")
             and type(level) is int
             and 1 <= level <= levels
-            and isinstance(room, str)
             and len(room) <= 36
-            and room in text
             and isinstance(k, str)
             and k in kits
             and k in PLACES,
@@ -90,6 +96,14 @@ def parse(reply, text, levels, kits):
 
 
 def extract(run, propose, task, text, name, floors, kits):
+    # Do not ask the reviewer to interpret counts the validator must reject.
+    numbers = [
+        n
+        for n in re.findall(r"[0-9零一二三四五六七八九十百两]+", text)
+        if count(n) and quoted_number(text, text, n)
+    ]
+    if not numbers:
+        return []
     seats = {k: dict(use=kits[k], places=n) for k, n in PLACES.items() if k in kits}
 
     def fallback(exc):
@@ -101,8 +115,11 @@ def extract(run, propose, task, text, name, floors, kits):
         run,
         "E",
         "delegate",
-        GUIDE,
-        dict(intent=text, building=name, floors=floors, kits=seats),
+        GUIDE
+        + " number 必须逐字取自 numberOptions，严禁改写。room 只从 intent 摘录，不能照抄规划的楼层用途，未给房名用空串。",
+        dict(
+            intent=text, building=name, floors=floors, kits=seats, numberOptions=numbers
+        ),
         lambda reply: parse(reply, text, len(floors), kits),
         task,
         alternative=fallback,
@@ -134,6 +151,8 @@ def reserve(rooms, study, level):
         )
         assigned.add((room["id"], k))
         room.setdefault("capacity", []).append(req)
+        if room.get("anchors"):
+            room["capacityFirst"] = True
         kinds = [room["fixture"], *room["suite"]]
         counts = dict(zip(kinds, room["quantities"]))
         if any(
