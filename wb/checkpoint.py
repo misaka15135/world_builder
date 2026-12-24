@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from threading import Lock
+from time import sleep
 
 from . import VERSION
 from .common import atomic, canonical, decode, digest, inside, require
@@ -13,7 +14,7 @@ class Checkpoint:
         self.lock = Lock()
         self.old = {}
         self.rows = {}
-        self.closed = False
+        self.unsaved = False
         identity = [VERSION, run.base, run.model.model, text]
         self.key = digest(canonical(identity))
         self.path = inside(run.resume_home, self.key + ".json")
@@ -70,9 +71,9 @@ class Checkpoint:
             return self.old.pop(key, None)
 
     def save(self, key, reply):
+        event = None
         with self.lock:
-            if self.closed:
-                return
+            previous = self.rows.copy()
             self.rows[key] = deepcopy(reply)
             try:
                 seed = self.run.site_seed
@@ -81,10 +82,37 @@ class Checkpoint:
                     dict(key=self.key, seed=seed, rows=self.rows, digest=checksum)
                 )
                 require(len(raw) <= 16_000_000, "恢复文件超限")
-                atomic(self.path, raw)
-            except (OSError, ValueError, TypeError):
-                self.closed = True
-                self.run.warnings.append("本机无法继续保存断点，本次生成不受影响")
+                try:
+                    atomic(self.path, raw)
+                except PermissionError:
+                    # A short-lived file lock can prevent replacement on Windows.
+                    sleep(0.05)
+                    atomic(self.path, raw)
+                    event = "checkpoint_retry_saved", {}
+            except (ValueError, TypeError, OverflowError, RecursionError) as exc:
+                # Do not let one invalid or oversized row poison later snapshots.
+                self.rows = previous
+                event = "checkpoint_skipped", dict(error=type(exc).__name__)
+                note = "有提案无法写入断点，恢复时将重新核对，本次生成不受影响"
+                if note not in self.run.warnings:
+                    self.run.warnings.append(note)
+            except OSError as exc:
+                # Keep checked rows in memory. Next save writes a complete snapshot.
+                event = (
+                    "checkpoint_deferred",
+                    dict(error=type(exc).__name__, code=exc.errno),
+                )
+                if not self.unsaved:
+                    self.run.warnings.append(
+                        "本机断点暂未写入，下次保存将补写，本次生成不受影响"
+                    )
+                self.unsaved = True
+            else:
+                if self.unsaved:
+                    event = "checkpoint_caught_up", dict(rows=len(self.rows))
+                    self.unsaved = False
+        if event:
+            self.run.log(event[0], **event[1])
 
     def clear(self):
         try:

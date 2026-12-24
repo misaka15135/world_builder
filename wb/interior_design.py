@@ -175,7 +175,7 @@ def accessible(width, depth, footprints):
         if kind in ("archive", "locker", "kitchen", "reception", "stage"):
             # Storage, lecterns and counters must present a usable face.
             x = r if turn == 1 else l if turn == -1 else (l + r) / 2
-            targets.append(sh.Point(x, (f + t) / 2 if turn else f))
+            targets.append(sh.Point(x, t if turn == 2 else (f + t) / 2 if turn else f))
         else:
             targets.append(sh.box(l, f, r, t))
     reach = next(
@@ -191,6 +191,8 @@ def accessible(width, depth, footprints):
 
 # x, y and quarter turns relative to the entrance. Positive local y faces the back.
 def placements(room, cap):
+    if "entrySlots" in room:
+        return [tuple(row) for row in room["entrySlots"][:cap]]
     return list(
         _arrange(
             tuple(room["boundsM"]),
@@ -199,15 +201,16 @@ def placements(room, cap):
             (room["fixture"], *room["suite"]),
             tuple(room.get("quantities", ())),
             cap,
+            tuple(map(tuple, room.get("anchors", ()))),
         )
     )
 
 
 @lru_cache(maxsize=256)
-def _arrange(bounds, mode, north, kits, quantities, cap):
+def _arrange(bounds, mode, north, kits, quantities, cap, anchors=()):
     counts = quantities or (1,) * len(kits)
     request = tuple(zip(kits, counts))
-    best = _place(bounds, mode, north, request, cap)
+    best = _place(bounds, mode, north, request, cap, anchors)
     if len(best) >= min(sum(counts), cap) or len(set(kits)) <= 1:
         return best
 
@@ -226,7 +229,7 @@ def _arrange(bounds, mode, north, kits, quantities, cap):
     for order in dict.fromkeys(map(tuple, alternatives)):
         if order == request:
             continue
-        trial = _place(bounds, mode, north, order, cap)
+        trial = _place(bounds, mode, north, order, cap, anchors)
         if len(trial) > len(best) and Counter(k for k, *_ in best) <= Counter(
             k for k, *_ in trial
         ):
@@ -236,7 +239,7 @@ def _arrange(bounds, mode, north, kits, quantities, cap):
     return best
 
 
-def _place(bounds, mode, north, request, cap):
+def _place(bounds, mode, north, request, cap, anchors=()):
     a, b, d, e = bounds
     width, depth = d - a, e - b
     mid = width / 2
@@ -245,20 +248,31 @@ def _place(bounds, mode, north, request, cap):
     occupied = [(mid - 0.7, 0, mid + 0.7, 1.5)]
     # Place one of each requested kit before repetitions. Extra floor area
     # does not imply extra demand for desks, lecterns or display stands.
-    kinds = [
-        kind for j in range(max(n for _, n in request)) for kind, n in request if j < n
+    reserved = Counter(k for k, _ in anchors)
+    kinds = list(anchors) + [
+        (kind, "any")
+        for j in range(max(n for _, n in request))
+        for kind, n in request
+        if j < n - reserved[kind]
     ]
     failed = set()
-    for i, kind in enumerate(kinds):
+    for i, (kind, wall) in enumerate(kinds):
         if len(placed) >= cap:
             break
-        if kind in failed:
+        if (kind, wall) in failed:
             continue
         w, h = SIZES[kind]
         options = []
         # Front is at -Y. Turn side-wall units so their fronts face inward.
-        for turn in (0, 1, -1):
-            sx, sy = (h, w) if turn else (w, h)
+        # Door-relative Y is reflected in the south row. X is never reflected.
+        facing = {
+            "west": 1,
+            "east": -1,
+            "north": 2 if north else 0,
+            "south": 0 if north else 2,
+        }
+        for turn in (facing[wall],) if wall in facing else (0, 1, -1):
+            sx, sy = (h, w) if abs(turn) == 1 else (w, h)
             left, right = 0.20 + sx / 2, width - 0.20 - sx / 2
             low, high = 0.22 + sy / 2, depth - 0.22 - sy / 2
             if right < left or high < low:
@@ -277,8 +291,10 @@ def _place(bounds, mode, north, request, cap):
             for l, f, r, t in occupied:
                 xs.extend([l - 0.38 - sx / 2, r + 0.38 + sx / 2])
                 ys.extend([f + 0.78 + sy / 2, t + 0.78 + sy / 2])
-            if turn:
+            if abs(turn) == 1:
                 xs = [left if turn == 1 else right]
+            elif wall in facing:
+                ys = [low if turn == 2 else high]
             for x in sorted(set(xs)):
                 for y in sorted(set(ys)):
                     if not (left <= x <= right and low <= y <= high):
@@ -321,7 +337,7 @@ def _place(bounds, mode, north, request, cap):
                 placed.append((kind, a + x, e - y if north else b + y, turn))
                 break
         else:
-            failed.add(kind)
-            if not placed and kind == "reading":
-                kinds.insert(i + 1, "meeting")
+            failed.add((kind, wall))
+            if not placed and kind == "reading" and wall == "any":
+                kinds.insert(i + 1, ("meeting", "any"))
     return tuple(placed)

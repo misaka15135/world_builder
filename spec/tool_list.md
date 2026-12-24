@@ -347,3 +347,7 @@ Urban-1 的方案可选精细复查。标准模式复用相同规格的建筑设
 ## C2.24 以建筑案例指导室内分配
 
 Interior-2 使用本地案例和 Shapely 平面连通检查。运行 .venv\Scripts\python.exe -m pytest tests/test_interior_design.py tests/test_interiors.py，核对来源、开口、尺寸、家具分组、逐层恢复与旧项目重算。真实项目另查 WIR 中的楼层实测和剖视结果。
+
+## C2.25 陈设位置、局部修改与街道时代
+
+室内位置和街景在应用层通过本地构件、Shapely 和场景对象核对。运行 `.venv\Scripts\python.exe -m pytest tests/test_furniture_brief.py tests/test_components.py tests/test_urban.py`。WIR-C2 建筑局部位置使用米，角度使用弧度。参见[验收方法](design/27-furniture-and-mobility.md)。

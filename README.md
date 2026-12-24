@@ -1,6 +1,6 @@
 # World Builder
 
-World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.24**。
+World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.25**。
 
 [快速启动](#快速启动) · [使用指南](#使用指南) · [文件树](#文件树) · [版本更新手册](#版本更新手册) · [待解决问题](#待解决问题) · [历史版本与使用示例](HISTORY.md)
 
@@ -111,7 +111,7 @@ node spec/tools/docs/print.cjs
 ```powershell
 & .\tools\package.ps1
 # 将下面的目录名替换为本次实际构建名，重复打包时包括时间戳
-$name = 'WorldBuilder-C2.24'
+$name = 'WorldBuilder-C2.25'
 Compress-Archive -LiteralPath ".\dist\$name" -DestinationPath ".\dist\$name-win64.zip"
 Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
 ```
@@ -134,6 +134,8 @@ Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
    在 PR 中写明版本、改动范围、验收结果、已知问题和便携包位置（如有）。评审后继续向同一工作分支推送，GitHub 会更新原 PR。
 
 ## 待解决问题
+
+**C2.25 实物位置与修改**　选中分层建筑，在「室内空间分配」中查看「原始陈设要求与实测位置」。可以说“二楼档案室北墙放三组书架”，也可以选中楼层后说“在裁衣工坊的工作台旁加一盏落地灯”。空间不足时可审阅部分新增方案。仍需看图检查用途、风格和遗漏的物件。城镇会单独判断交通时代，传统街区仍可能过于相似。详见[适用范围和复核方法](spec/design/27-furniture-and-mobility.md)。
 
 **C2.24 室内设计**　选中带室内的分层建筑，展开“室内空间分配”查看参考案例、各室面积、成套家具和缺项。新方案按用途分配面积，分别设计每层开口、家具数量与摆放。门前和柜前有通行检查，但部分专业设施仍由通用工作台代替。详见[室内设计与限制](spec/design/26-interior-precedents.md)。
 

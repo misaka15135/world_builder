@@ -3,9 +3,42 @@
 from collections import Counter
 from math import dist
 
-from wb.common import require
+from wb.common import fields, require
 
 from .forms import Shapes
+
+MOBILITY = """单独核对原话所处时代的日常街道交通条件，不设计建筑。返回 {"mobility":"unknown","quote":""}。
+判断的是汽车、沥青公路和电气化街景是否已普及，不能以工业化、工厂、铁路、机械或技术发达作为现代公路的证据。
+以步行、驮运、马车为主或处于汽车普及前（包括早期机械工业时代）选 pedestrian。明确现代机动车社会选 motor。
+只借用历史建筑风格的现代城市按实际交通时代，多时代共存、未说明时代或无充分依据选 unknown。禁止从行业或地貌推断时代。
+quote 逐字摘录能判断时代或交通方式的原文，不超过64字，unknown 用空字符串。"""
+
+
+def mobility(row, text):
+    fields(row, "mobility quote")
+    kind, quote = row["mobility"], row["quote"]
+    require(
+        kind in ("unknown", "pedestrian", "motor")
+        and isinstance(quote, str)
+        and (
+            quote == ""
+            if kind == "unknown"
+            else 0 < len(quote.strip()) <= 64 and quote in text and len(quote) <= 64
+        ),
+        "交通条件必须提供时代或交通原文，无依据选 unknown 并清空 quote",
+    )
+    return row
+
+
+def resolve_mobility(traits, decision):
+    """A stated transport period takes precedence over architectural appearance."""
+    resolved = dict(traits)
+    if decision["mobility"] == "pedestrian":
+        resolved["historic"] = decision["quote"]
+    elif decision["mobility"] == "motor":
+        resolved.pop("historic", None)
+    return resolved
+
 
 USES = dict(
     keep="层叠式天守",
@@ -125,15 +158,10 @@ def inspect(scene, above):
         )
     if "bends" in traits:
         require(curved, "实测巷道缺少转折，请调整线路")
-    if "historic" in traits:
-        for obj in scene.data["objects"]:
-            require(
-                not any(
-                    k == "asphalt" or k.startswith("neon_")
-                    for k in obj["materialSlots"]
-                ),
-                f"{obj['id']} 使用现代路面或霓虹材质，请检查历史街区",
-            )
+    if "historic" in traits or src.get("plan", {}).get("civic", {}).get(
+        "preindustrial"
+    ):
+        check_street(scene.data["objects"])
     return dict(
         functions=dict(counts),
         landmarks=locations,
@@ -142,6 +170,18 @@ def inspect(scene, above):
         streetFinish=src["street"]["pavement"],
         maxStreetWidthM=max(a["widthM"] for a in town["roads"]),
     )
+
+
+def check_street(objects):
+    for obj in objects:
+        require(
+            obj["kind"]
+            not in ("item_car", "item_bus", "item_lamp", "item_bike", "item_bench")
+            and not any(
+                k == "asphalt" or k.startswith("neon_") for k in obj["materialSlots"]
+            ),
+            f"{obj['id']} 使用现代路面、霓虹或现代街具原型，请检查历史街区",
+        )
 
 
 def gable(m, x, y, w, d, h, roof):

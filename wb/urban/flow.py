@@ -479,6 +479,18 @@ def generate(flow, text):
     offshore = "floating" in traits
     if offshore:
         natural = False
+    elif procedural and getattr(run.model, "mobility_brief", False):
+        era = propose(
+            run,
+            "A",
+            "propose",
+            vernacular.MOBILITY,
+            dict(intent=text),
+            lambda row: vernacular.mobility(row, text),
+            alternative=lambda _: dict(mobility="unknown", quote=""),
+        )
+        run.log("street_mobility", **era)
+        traits = vernacular.resolve_mobility(traits, era)
     channel = next(
         (a for a in (run.intent or {}).get("links", []) if a["mode"] == "aqueduct"),
         None,
@@ -541,6 +553,7 @@ def generate(flow, text):
             else ""
         )
         + " 依据用户的主要活动安排空间。未指明时代和产业设施时，不擅自指定固定的街道、行业配套或建筑风格。"
+        + plan.DISTRICT_SCOPE
         + " 未特别要求夜景时优先日景。跨地块的通行路线与成片活动空间交给道路和分区设计，不可塞进单栋建筑或长廊。只有明确要求廊架、骑楼或有顶通道时才列 arcade。"
         + " 除非明确指定专用构筑物的形制，重要公共建筑保留设计空间，省略 use，由负责该栋的建筑师根据用途独立设计。"
         + channel_guide
@@ -564,6 +577,7 @@ def generate(flow, text):
         "A",
         "propose",
         plan.AUDIT
+        + plan.DISTRICT_SCOPE
         + " 逐行原样保留初稿已有条目和全部字段，允许补充漏项或增加不足数量。"
         + channel_guide
         + (marine.BRIEF if offshore else "")

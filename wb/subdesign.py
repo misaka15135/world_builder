@@ -191,6 +191,15 @@ def furnish(c, rooms, z):
     c.counts["rooms"] += len(rooms)
     for i, r in enumerate(rooms):
         c.index.start_room(r)
+        if "entrySlots" in r:
+            start = len(c.cells)
+            interiors.furnish(c, r, z)
+            if r.get("extras"):
+                from .furnishing import place
+
+                place(c, r, z, start)
+            c.room_parts[r["id"]] = list(range(start, len(c.cells)))
+            continue
         a, b, d, e = r["boundsM"]
         x, y = (a + d) / 2, (b + e) / 2
         w = d - a

@@ -79,6 +79,8 @@ def safe_text(s):
 
 
 class ModelClient:
+    furniture_brief = True
+    mobility_brief = True
     plan_relations = True
     terrain_protocol = "Site-1"
     architecture_guides = True

@@ -3,6 +3,7 @@
 import re
 from collections import Counter
 
+from . import furniture_brief
 from . import interior_design as space_design
 from .common import Invalid, canonical, digest, fields, number, require, uid
 from .parametric.kit import COLORS
@@ -196,7 +197,6 @@ def programme(run, propose, task, text, item, p, pitch):
         "purpose 仅写建筑用途短标题，最多64字，具体决策写入 study。floors 按从下到上顺序，长度严格等于 levels。name 在32字内描述每层独立功能，禁止用楼层编号冒充差异。theme 只是兼容分类，用 hall 公共、council 会议工作、banquet 餐饮、library 学习研究、bedroom 住宿五类之一，可重复。"
         "明确要求的楼层用途优先。每栋另加 study 字段，格式为 "
         '{"sources":["案例编号"],"decision":"简述主次面积、邻接、私密动线与家具位置，建议150字内","technology":"traditional"}。'
-        '与 study 同级另给 requirements 数组。逐一摘录用户 intent 明确点名的家具、隔断和设备，按本栋分配到楼层。每项 {"level":整数层号,"quote":"用户原文短语","kit":"capabilities中的英文键","count":至少需要几组}。只列明确要求且可表达的实物，不推断附属家具。无点名物件填空数组。'
         "从 precedents 中选0至2个有用案例，只借鉴空间原理，不照搬用途、设备和层数。无合适案例用空数组，自行推断。technology 按场景时代选择，现代建筑选 modern，历史建筑选 traditional。只按现有工具 capabilities 规划陈设，不要承诺无法交付的设备。由下级 E 决定具体分室。",
         dict(
             intent=text,
@@ -249,6 +249,17 @@ def programme(run, propose, task, text, item, p, pitch):
         )
         run.log("floor_repair", levels=duplicates, task=task.id)
     if "study" in program:
+        if getattr(run.model, "furniture_brief", False):
+            study = program["study"]
+            study["requirements"], study["unsupported"] = furniture_brief.extract(
+                run,
+                propose,
+                task,
+                text,
+                item["name"],
+                program["floors"],
+                available(study),
+            )
         run.log("interior_references", task=task.id, **program["study"])
     return program
 
@@ -400,10 +411,14 @@ def signature(rooms):
 def layout(run, propose, task, owner, text, item, p, program):
     result = {}
     previous = set()
-    a, b, d, e = program["regionM"]
     rows = program["floors"]
     step = 1 if program.get("study") else 4
     for off in range(0, len(rows), step):
+        bounds, entry = program["regionM"], None
+        study = program.get("study", {})
+        if off == 0:
+            bounds, entry = furniture_brief.entrance(study, bounds)
+        a, b, d, e = bounds
         assigned = {
             str(i + 1): r["name"] for i, r in enumerate(rows) if off <= i < off + step
         }
@@ -418,7 +433,14 @@ def layout(run, propose, task, owner, text, item, p, program):
 
         feasible = []
 
-        def check(data, assigned=assigned, feasible=feasible):
+        def check(
+            data,
+            assigned=assigned,
+            feasible=feasible,
+            bounds=bounds,
+            entry=entry,
+            study=study,
+        ):
             fields(data, "floors")
             batch = data["floors"]
             require(
@@ -428,15 +450,16 @@ def layout(run, propose, task, owner, text, item, p, program):
             output = {}
             seen = previous.copy()
             for (level, name), spec in zip(assigned.items(), batch):
-                rooms = divide(
-                    int(level), name, spec, program["regionM"], program.get("study")
-                )
+                rooms = divide(int(level), name, spec, bounds, program.get("study"))
+                furniture_brief.assign(rooms, study.get("requirements", []), int(level))
                 sig = signature(rooms)
                 require(
                     sig not in seen,
                     f"第{level}层重复已有布局，请改变房间宽度、功能或陈设组合",
                 )
                 seen.add(sig)
+                if entry and level == "1":
+                    rooms.append(dict(entry, placement=VERSION, purpose=name))
                 output["level" + level] = rooms
             if program.get("study"):
                 shortfalls = {}
@@ -486,7 +509,7 @@ def layout(run, propose, task, owner, text, item, p, program):
             run,
             "E",
             "delegate",
-            '你只负责 assigned 指定的楼层。必须把 study.requirements 中本层的物件实际列入最相关的房间，优先摆放。其他楼层的任务和已完成的空间见 allUses 与 completed，不要在本层无故重复。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
+            '你只负责 assigned 指定的楼层。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，任何楼层的分室都不要重复添加。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
             "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空。doubleRow=false 时只能使用北排。双排中间留1.8米走廊，可加 northShare 指北排占可用进深比例0.2到0.8，每排至少4.1米。首层南排受入口影响最多 entranceRooms 间。每排最多 maxPerRow 间，每层合计不超过5间。走廊、楼梯和入口通道已经预留，不要再为它们分室。按实际进深选择单双排，避免长条小隔间。"
             "服从用户及 study 的空间决策。每间七项数组：房间名、面积权重1至10、材质、排列(perimeter沿墙向内/axial中央聚焦/paired中部通道/offset错列)、1至4种工具组成的数组、对应数量数组（正整数，合计至多16组）、面向通道的开口（开放公共空间选open、较宽门洞选wide、寝居和私密房间选door）。按服务人数、实用面积与家具尺寸合理选择数量，保留活动余地。小办公室或私用空间不应复制大量工位。工具按重要程度排序。主空间权重要大于后勤小室，单间至少3.4米宽。若一大一小只有两间，优先放同排，主厅和小室按实际面积需求分配宽度。长桌选reading。工具和材质只能使用清单英文键。历史空间禁用现代器件。",
             dict(
@@ -641,7 +664,9 @@ def furnish(c, room, z):
             if updated:
                 if kind in ("desk", "reception", "screen"):
                     dy -= 0.30
-                if turn:
+                if turn == 2:
+                    dx, dy = -dx, -dy
+                elif turn:
                     dx, dy, w, d = -turn * dy, turn * dx, d, w
             c.box(tool, mat, x + dx, y + sign * dy, z + bottom + h / 2, w, d, h)
 

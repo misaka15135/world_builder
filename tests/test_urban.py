@@ -34,6 +34,21 @@ PLAN = dict(
 ROADS = {"x": [[11, 7], [53, 11], [81, 6]], "y": [[42, 9], [90, 6]]}
 
 
+@pytest.mark.parametrize(
+    "field,value,reason",
+    [
+        ("count", 45, "分区代理"),
+        ("zone", "village", "zone"),
+        ("finish", "invalid", "饰面"),
+    ],
+)
+def test_landmark_feedback_identifies_which_limit(field, value, reason):
+    p = deepcopy(PLAN)
+    p["landmarks"][0][field] = value
+    with pytest.raises(Invalid, match="北塔.*" + reason):
+        plan.brief(p)
+
+
 def test_connected_and_allocated():
     p = deepcopy(PLAN)
     roads, blocks, fixed, space = layout.fit_roads(ROADS, p)

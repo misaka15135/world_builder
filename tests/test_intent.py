@@ -230,6 +230,39 @@ def test_bad_or_changed_checkpoint_must_not_resume(tmp_path):
     assert not Checkpoint(run, "same").old and run.warnings
 
 
+def test_checkpoint_recovers_after_write_error(tmp_path, monkeypatch):
+    from wb import checkpoint
+
+    run = Scheduler(Fixture(), {"projectId": "x", "revision": 0})
+    run.resume_home = tmp_path
+    run.choose = lambda _: "resume"
+    cp = Checkpoint(run, "same")
+    atomic = checkpoint.atomic
+    errors = [PermissionError(13, "private path"), OSError(28, "private path")]
+
+    def flaky(path, raw):
+        if errors:
+            raise errors.pop(0)
+        return atomic(path, raw)
+
+    monkeypatch.setattr(checkpoint, "atomic", flaky)
+    cp.save("a", {"valid": 1})
+    assert not cp.path.exists() and cp.unsaved
+    cp.save("b", {"valid": 2})
+    assert not cp.unsaved and Checkpoint(run, "same").old == cp.rows
+    cp.save("invalid", {"bad": object()})
+    errors.append(PermissionError(13, "private path"))
+    cp.save("c", {"valid": 3})
+    assert set(Checkpoint(run, "same").old) == {"a", "b", "c"}
+    assert "private path" not in str(run.events) + str(run.warnings)
+    assert {
+        "checkpoint_deferred",
+        "checkpoint_caught_up",
+        "checkpoint_skipped",
+        "checkpoint_retry_saved",
+    } <= {ev["event"] for ev in run.events}
+
+
 class TwoHalls(Architect):
     def __init__(self, fail):
         self.fail = fail

@@ -6,7 +6,7 @@ from math import ceil
 
 import numpy as np
 
-from . import components, interiors, subdesign
+from . import components, furniture_brief, interiors, subdesign
 from .common import Invalid, canonical, digest, fields, require, vector
 from .geometry import validate_mesh
 from .parametric.kit import COLORS, Mesh
@@ -1125,9 +1125,10 @@ def design(
                     return r
                 result = {**r, **room_edit}
                 if r["fixture"] != result["fixture"]:
+                    require("entrySlots" not in r, "入口保留通道，改动请选中入口的具体家具")
                     result.pop("suite", None)
                     result.pop("arrangement", None)
-                    for k in ("placement", "technology", "quantities"):
+                    for k in ("placement", "technology", "quantities", "anchors"):
                         result.pop(k, None)
                 return result
 
@@ -1373,6 +1374,7 @@ def design(
             run.log(
                 "layer_check", target=item["id"], unchanged=locked, fields=sorted(delta)
             )
+        furniture_brief.report(c, recipe, run)
         run.stage = f"E · {item['name']} · 绑定构件与楼层"
         asset = components.attach(c, asset)
         run.log("geometry_check", task=task.id, object=item["id"], **evidence)

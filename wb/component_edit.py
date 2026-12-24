@@ -6,15 +6,17 @@ from copy import deepcopy
 import numpy as np
 
 from . import components as parts
-from . import subdesign
-from .common import canonical, digest, fields, number, require, uid, vector
+from . import furniture_brief, subdesign
+from .common import Invalid, canonical, digest, fields, number, require, uid, vector
 from .parametric.kit import COLORS, surface
 from .scene import Scene, candidate_pairs, table
 
 GUIDE = """根据用户意图修改选中构件，应用已绑定实际路径，不要返回任何目标编号。只返回 {"change":{"layout":"rows","detail":true},"related":[],"problem":""}。示例只用于房间要求整齐排布和丰富细节时。
 change 只写需改字段。任何层级可用 color(材质)、moveM(相对建筑坐标三维米数)、scale(三轴倍数，底面中心枢轴)、bevelM(倒角0.002至0.06米)。父级覆盖后代。不得移出外廓、悬空或穿插。若明确只改选中节点下某一项，可填 child，从 children 的 id 原样复制。
+若统一修改一类直接子件，优先用 change.childKind 填 children 中该类的 kind。禁止将底座、包边、框架、面板等不同种类混为一类。明确指定多个不同子件时，change.child 可以是完整 id 数组，最多12个，不得使用通配符或只改一部分。核对每件 materials，避免提交与原来相同的颜色。
+选中楼层给其中一间房增设物品时，必须给 change.child 填对应房间 id，同级填 add，不能重划楼层。roomContents 列出已有家具，若需靠近某家具，可在 add 中相应物品上增加 near 字段，值为本房间家具完整 id，不要捏造路径。
 已分室房间还可用 name、fixture(archive书架、desk桌椅、bed床、fireplace壁炉、altar展台、empty空房)、layout(rows整齐等距、paired双列、default原布局)、detail(true精细书脊包边或桌灯，false简洁)。只改布局与细节时不能改用途和名称。楼层可用 rooms 数组重新分室，1–4项，每项含 name fixture color weight(1至10)。不要混用楼层和房间字段。
-分室房间追加独立陈设（不替换其他物品）时用 change.add 数组，每件 {"kind":"lamp","color":"brass","side":"west"}，kind 选 bench 长凳、lamp 落地灯、desk 书桌、chair 椅子、rack 书架、bed 床、fireplace 壁炉。side 选 north/south/east/west/center/free，程序自动找空位，一次最多8件。
+分室房间追加独立陈设（不替换其他物品）时用 change.add 数组，每件 {"kind":"lamp","color":"brass","side":"west"}，kind 选 bench 长凳、lamp 落地灯、desk 书桌、chair 椅子、rack 书架、bed 床、fireplace 壁炉。side 选 north/south/east/west/center/free，程序自动找空位，一次最多8件。按原话提交完整数量，放不下时系统另给可行方案，不要自行替换种类或删减。
 书桌等有独立桌面的家具组追加物品用 change.surface 数组，每件 {"kind":"book","color":"wine"}，kind 可选 book 书、lamp 台灯、tray 托盘。几本书给3件不同颜色的书。可同时给 change.color 更改家具主体，褐色可用 walnut。直接针对家具组，不要选桌面子件。不能省略用户要求的新增物品。
 related 默认为空。只有用户要求联动或解决必要接口冲突时，才在 related 添加 {"path":"邻接节点id","change":{"color":"oak"}}，必须来自 neighbors，交所属 E 单独审核。不要把内部路由或授权问题交给用户。仅不可能满足的物理条件写入 problem。"""
 REVIEW = """你是此次修改的责任 E。jointPlan 是完整联动方案，每个节点会分别审核一次。本次仅裁决 scope 内的 change，其他节点由各自的责任 E 处理。依据用户要求、实际作用域和构件变化审核方案，判断是否必要、是否误改其他范围。仅返回 {"approved":true,"reason":"简短理由"}。审核相关外部节点时须确认用户要求的联动或连接需要，否则拒绝。几何穿插由本地独立复测。"""
@@ -108,6 +110,11 @@ def apply(recipe, path, change):
                 del overrides[k]
         return
     if room:
+        require(
+            "entrySlots" not in room
+            or not patch.keys() & {"fixture", "layout", "detail", "add"},
+            "入口须保留通道，请直接选择入口家具或其子件",
+        )
         if "add" in patch:
             from .furnishing import extend
 
@@ -135,7 +142,7 @@ def apply(recipe, path, change):
         ):
             room.pop("suite")
             room.pop("arrangement", None)
-            for k in ("placement", "technology", "quantities"):
+            for k in ("placement", "technology", "quantities", "anchors"):
                 room.pop(k, None)
         subdesign.validate_leaf(room)
         require(
@@ -241,6 +248,36 @@ def neighbors(nodes, path):
     return near[:36]
 
 
+def selected_children(path, children, text, patch):
+    """Resolve one or more direct children. Never infer a new external scope."""
+    index = {v["id"]: v for v in children}
+    if "childKind" in patch:
+        kind = patch.pop("childKind")
+        require(
+            "child" not in patch and isinstance(kind, str), "子件种类和编号只能选择一种"
+        )
+        patch["child"] = [k for k, n in index.items() if n["kind"] == kind]
+    selected = patch.pop("child", path)
+    if selected == path and "add" in patch:
+        named = [
+            k for k, n in index.items() if n["kind"] == "room" and n["name"] in text
+        ]
+        if len(named) == 1:
+            selected = named[0]
+    keys = selected if isinstance(selected, list) else [selected]
+    require(
+        1 <= len(keys) <= 12
+        and all(isinstance(k, str) and (k in index or keys == [path]) for k in keys)
+        and len(set(keys)) == len(keys),
+        "只可选择 children 中的完整 id，可用数组选择多项，不能用名称或通配符",
+    )
+    require(
+        len(keys) == 1 or set(patch) <= {"color", "bevelM", "scale", "moveM"},
+        "多选只允许统一材质、倒角、缩放或移动",
+    )
+    return keys
+
+
 def edit(flow, text, data, obj, path):
     from . import architecture
     from .composition.flow import propose
@@ -261,13 +298,25 @@ def edit(flow, text, data, obj, path):
     )
     room = room_at(prior, path)
     near = neighbors(nodes, path)
-    children = [n for n in nodes.values() if n["parentId"] == path][:50]
+    children = [
+        dict(n, materials=sorted({old.cells[i][2] for i in old.index.members(k)}))
+        for k, n in nodes.items()
+        if n["parentId"] == path
+    ][:50]
+    room_ids = {n["id"] for n in children if n["kind"] == "room"}
+    if room:
+        room_ids.add(path)
     sample = [old.cells[i] for i in old.index.members(path)]
     ctx = dict(
         intent=text,
         selected=nodes[path],
         room=room,
         children=children,
+        roomContents=[
+            dict(id=k, name=n["name"])
+            for k, n in nodes.items()
+            if n["parentId"] in room_ids and n["kind"] != "fittings"
+        ][:96],
         neighbors=[nodes[k] for k in near],
         colors=list(COLORS),
         materials=sorted({c[2] for c in sample}),
@@ -282,7 +331,12 @@ def edit(flow, text, data, obj, path):
         data["settings"]["layoutRef"],
     )
 
-    def plan(r):
+    feasible = {}
+    requested_add = None
+    concession = ""
+
+    def plan(r, *, partial=False):
+        nonlocal requested_add
         r.setdefault("related", [])
         r.setdefault("problem", "")
         if "change" not in r and set(r) <= {
@@ -309,11 +363,8 @@ def edit(flow, text, data, obj, path):
             "构件指令无效",
         )
         change = dict(r["change"])
-        selected = change.pop("child", path)
-        require(
-            selected == path or selected in [n["id"] for n in children],
-            "请只处理选中子树",
-        )
+        targets = selected_children(path, children, text, change)
+        selected = targets[0]
         # Preserve an explicit shelf arrangement even if the model echoed only the old fixture.
         if (
             room
@@ -328,7 +379,7 @@ def edit(flow, text, data, obj, path):
                 for s in ("丰富细节", "各自的细节", "增加细节", "更多细节", "加些细节")
             ):
                 change.setdefault("detail", True)
-        changes = {selected: change}
+        changes = {key: change for key in targets}
         for other in r["related"]:
             fields(other, "path change")
             k = other["path"]
@@ -340,20 +391,76 @@ def edit(flow, text, data, obj, path):
         recipe = deepcopy(prior)
         for k, patch in changes.items():
             apply(recipe, k, patch)
-        c = parts.restore(recipe)
+        additive = (
+            len(changes) == 1 and set(change) == {"add"} and room_at(prior, selected)
+        )
+        if not partial and requested_add:
+            require(
+                additive
+                and (selected, [v["kind"] for v in change["add"]]) == requested_add,
+                "保留初次申请的房间、物件种类和数量，仅调整位置，空间不足由用户选择",
+            )
+        try:
+            c = parts.restore(recipe)
+            preflight(c)
+        except Invalid:
+            # Only shorten an already validated, additive, single-room request.
+            # Every alternative must pass the same geometry and scope checks.
+            if not partial and additive:
+                requested_add = (selected, [v["kind"] for v in change["add"]])
+                for n in range(len(change["add"]) - 1, max(feasible, default=0), -1):
+                    try:
+                        candidate = plan(
+                            dict(change=dict(child=selected, add=change["add"][:n])),
+                            partial=True,
+                        )
+                    except Invalid:
+                        continue
+                    feasible[n] = candidate
+                    break
+            raise
         changed = parts.difference(old, c)
         require(
-            changed and any(parts.within(k, selected) for k in changed),
+            changed
+            and all(any(parts.within(k, root) for k in changed) for root in changes),
             "没有产生几何变化，请改用布局、细节、材质或尺寸",
         )
         require(
             all(any(parts.within(k, root) for root in changes) for k in changed),
             "实际变更超出计划，重新限定子树",
         )
-        preflight(c)
         return recipe, c, changes, changed
 
-    recipe, c, changes, changed = propose(run, "A", "propose", GUIDE, ctx, plan)
+    def alternative(exc):
+        nonlocal concession
+        if not run.choose or not feasible:
+            raise exc
+        n = max(feasible)
+        from .furnishing import LABELS
+
+        names = "、".join(LABELS[k] for k in requested_add[1][:n])
+        note = f"本次可新增 {n}/{len(requested_add[1])} 件（{names}），保留已有物品"
+        choice = run.alternative(
+            "房间剩余空间不足",
+            "保留原陈设和房间边界时，完整方案未能通过几何检查。可先审阅实际能放入的部分。",
+            dict(partial=note, retry="保留原场景，重新设计"),
+        )
+        if choice != "partial":
+            raise exc
+        concession = note
+        run.warnings.append(note)
+        return feasible[n]
+
+    recipe, c, changes, changed = propose(
+        run,
+        "A",
+        "propose",
+        GUIDE,
+        ctx,
+        plan,
+        alternative=alternative,
+        recovery_title="选中构件的修改尚未通过，原场景已保留",
+    )
     reviews = []
     for i, (k, patch) in enumerate(changes.items()):
         owner = run.part(
@@ -364,18 +471,24 @@ def edit(flow, text, data, obj, path):
         review = run.ask(
             "E",
             "propose",
-            REVIEW,
+            REVIEW
+            + (
+                " 用户已选 partial 允许只追加部分数量，按已选择的数量审核，仍须核对种类、位置与原有陈设。"
+                if concession
+                else ""
+            ),
             dict(
                 intent=text,
                 selected=path,
                 jointPlan=changes,
                 scope=k,
                 scopeName=nodes[k]["name"],
-                related=bool(i),
+                related=not parts.within(k, path),
                 change=patch,
                 count=len(subset),
                 sample=subset[:5],
                 collision="pass",
+                **({"partial": concession} if concession else {}),
             ),
             owner,
         )
@@ -384,7 +497,13 @@ def edit(flow, text, data, obj, path):
             review["approved"] is True and isinstance(review["reason"], str),
             "责任 E 未通过该变更 " + str(review["reason"])[:160],
         )
-        reviews.append(dict(path=k, reason=review["reason"][:160], external=bool(i)))
+        reviews.append(
+            dict(
+                path=k,
+                reason=review["reason"][:160],
+                external=not parts.within(k, path),
+            )
+        )
         run.deliver(
             owner,
             owner.brief(),
@@ -425,6 +544,7 @@ def edit(flow, text, data, obj, path):
         "已达到当前构造可用的细节上限",
     )
     recipe.update(componentVersion=parts.VERSION, evidence=evidence)
+    furniture_brief.report(c, recipe, run)
     obj.update(
         assetRef=asset.id,
         materialSlots=slots,

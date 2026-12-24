@@ -30,14 +30,37 @@ def extend(room, rows):
     items = room.setdefault("extras", [])
     require(len(items) + len(rows) <= 32, "每间最多追加 32 件陈设")
     for row in rows:
-        fields(row, "kind color side")
+        fields(
+            row,
+            "kind color side"
+            + (" near" if isinstance(row, dict) and "near" in row else ""),
+        )
+        if "near" in row:
+            require(
+                isinstance(row["near"], str)
+                and row["near"].rpartition("/")[0] == room["id"],
+                "邻近目标必须是本房间的家具组",
+            )
         require(
             row["kind"] in SIZES
             and row["color"] in COLORS
             and row["side"] in ("north", "south", "east", "west", "center", "free"),
             "陈设类型、方位或材质无效",
         )
-        items.append(row)
+        # Existing projects without this field keep their original layout.
+        items.append(dict(row, approach=True) if room.get("placement") else row)
+
+
+def reachable(room, boxes):
+    """Check group access in door-relative coordinates, including the proposed item."""
+    from .interior_design import accessible
+
+    a, b, d, e = room["boundsM"]
+    units = []
+    for l, f, r, t in boxes:
+        y0, y1 = (e - t, e - f) if room.get("northDoor") else (f - b, t - b)
+        units.append(((l - a, y0, r - a, y1), "group", 0))
+    return accessible(d - a, e - b, units)
 
 
 def place(c, r, z, start):
@@ -46,12 +69,14 @@ def place(c, r, z, start):
     landing = e - 1.5 if r.get("northDoor") else b
     occupied = [(mid - 0.7, landing, mid + 0.7, landing + 1.5)]
     boxes = {}
+    base_z = {}
     for path, v in zip(c.index.paths[start:], c.cells[start:]):
         k = path[len(r["id"]) + 1 :].split("/")[0]
         if k == "fittings":
             continue
         x, y = v[3:5]
         w, h = v[6:8]
+        base_z[k] = min(base_z.get(k, float("inf")), v[5] - v[8] / 2 - z)
         l, t, u, s = boxes.get(k, (x, y, x, y))
         boxes[k] = (
             min(l, x - w / 2),
@@ -59,7 +84,10 @@ def place(c, r, z, start):
             max(u, x + w / 2),
             max(s, y + h / 2),
         )
-    occupied.extend(boxes.values())
+    # Do not move previously saved items. Search the original projection first.
+    # The tallest add-on is 2.10 m. Overhead items clear of it need not reserve floor area.
+    high = [box for k, box in boxes.items() if base_z[k] >= 2.15]
+    occupied.extend(box for k, box in boxes.items() if base_z[k] < 2.15)
     for idx, row in enumerate(r.get("extras", []), 1):
         kind, col, side = row["kind"], row["color"], row["side"]
         w, h = SIZES[kind]
@@ -74,14 +102,40 @@ def place(c, r, z, start):
             for i in range(nx + 1)
             for j in range(ny + 1)
         ]
-        coords.sort(key=lambda p: (p[0] - tx) ** 2 + (p[1] - ty) ** 2)
-        for x, y in coords:
+        near = row.get("near")
+        if near:
+            key = near.rsplit("/", 1)[-1]
+            require(key in boxes, "本房间没有该家具，请核对 roomContents 中的完整 id")
+            left, bottom, right, top = boxes[key]
+            coords.sort(
+                key=lambda p, l=left, r=right, b=bottom, t=top, w=w, h=h, tx=tx, ty=ty: (
+                    max(0, l - p[0] - w / 2, p[0] - w / 2 - r) ** 2
+                    + max(0, b - p[1] - h / 2, p[1] - h / 2 - t) ** 2,
+                    (p[0] - tx) ** 2 + (p[1] - ty) ** 2,
+                )
+            )
+        else:
+            coords.sort(key=lambda p: (p[0] - tx) ** 2 + (p[1] - ty) ** 2)
+        approach = row.get("approach")
+        options = (
+            (x, y, obstacles)
+            for obstacles in (
+                [occupied + high, occupied] if high and not approach else [occupied]
+            )
+            for x, y in coords
+        )
+        for x, y, obstacles in options:
             if all(
                 x + w / 2 + 0.14 <= l
                 or x - w / 2 - 0.14 >= u
                 or y + h / 2 + 0.14 <= t
                 or y - h / 2 - 0.14 >= s
-                for l, t, u, s in occupied
+                for l, t, u, s in obstacles
+            ) and (
+                not approach
+                or reachable(
+                    r, [*occupied[1:], (x - w / 2, y - h / 2, x + w / 2, y + h / 2)]
+                )
             ):
                 break
         else:
@@ -89,6 +143,7 @@ def place(c, r, z, start):
                 "无空位放置" + LABELS[kind] + "，请减少新增数量或改用较小物件"
             )
         occupied.append((x - w / 2, y - h / 2, x + w / 2, y + h / 2))
+        boxes["extra" + str(idx)] = occupied[-1]
         c.index.unit = c.index.group(
             r["id"] + "/extra" + str(idx),
             LABELS[kind] + " · 增设 " + str(idx),

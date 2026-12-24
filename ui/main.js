@@ -672,6 +672,37 @@ function select(id) {
     }
     if (structure?.interiorStudy) {
       const { decision, sources } = structure.interiorStudy;
+      const positions = {
+        any: "",
+        entrance: "入口旁",
+        east: "东墙",
+        west: "西墙",
+        north: "北墙",
+        south: "南墙",
+      };
+      const requests = (structure.evidence?.furnitureChecks || []).map((r) =>
+        esc(
+          (r.passed ? "已核对" : "需复查") +
+            " · " +
+            r.quote +
+            " · " +
+            r.level +
+            "F " +
+            r.room +
+            (positions[r.anchor] || "") +
+            " · 符合 " +
+            r.matched.length +
+            "/" +
+            r.count +
+            " 组 · 全栋同类 " +
+            r.total +
+            " 组" +
+            (r.excess ? " · 超出 " + r.excess + " 组" : ""),
+        ),
+      );
+      for (const item of structure.interiorStudy.unsupported || []) {
+        requests.push(esc("未能核对 · " + item));
+      }
       const floorNotes = Object.entries(
         structure.evidence?.interiorLevels || {},
       ).flatMap(([level, record]) =>
@@ -701,6 +732,9 @@ function select(id) {
             参考: sources.map((r) => r.title).join("、") || "自行推断",
           }) +
           detail("查看房间面积与成套家具", floorNotes.join("<br>")) +
+          (requests.length
+            ? detail("原始陈设要求与实测位置", requests.join("<br>"))
+            : "") +
           (sources.length
             ? detail(
                 "案例来源与空间做法",
