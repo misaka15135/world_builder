@@ -92,11 +92,18 @@ def test_exact_reuse_keys():
     assert types[0] == a
 
 
-def test_shared_guides(tmp_path):
+def test_only_ordinary_buildings_share_guides(tmp_path):
     engine = setup_flow(tmp_path)
     book = handbook.Handbook(engine, PLAN, "不需要精细", precise=False)
     book.buildings([dict(name="学区"), dict(name="商业区")])
-    assert engine.run.model.drafts == 2 and len(book.types) == 3
+    assert engine.run.model.drafts == 3 and len(book.types) == 3
+    assert book.types["学区常规建筑"] is book.zoning
+    name = PLAN["landmarks"][0]["name"]
+    assert book.types[name] is not book.zoning
+    assert all(
+        book.data["sources"][key]["origin"] == "builtin"
+        for key in book.types[name]["citations"]
+    )
 
 
 def test_standard_candidate_and_suggestions(tmp_path):

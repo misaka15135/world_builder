@@ -406,6 +406,10 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
                 iron=style["timber"],
                 window="warm_window" if p["night"] else "glass",
             )
+        elif recipe and p["night"]:
+            # Cornices, steps and structural ribs share trim. Glow belongs on
+            # lighting and signage, never on entire structural members.
+            colors.update(trim="stone", window="warm_window" if sample % 3 else "glass")
         if quiet and p["night"]:
             colors.update(trim="steel", shop="warm_window", window="warm_window")
         ident = w.put(
@@ -537,6 +541,8 @@ def generate(flow, text):
             else ""
         )
         + " 依据用户的主要活动安排空间。未指明时代和产业设施时，不擅自指定固定的街道、行业配套或建筑风格。"
+        + " 未特别要求夜景时优先日景。跨地块的通行路线与成片活动空间交给道路和分区设计，不可塞进单栋建筑或长廊。只有明确要求廊架、骑楼或有顶通道时才列 arcade。"
+        + " 除非明确指定专用构筑物的形制，重要公共建筑保留设计空间，省略 use，由负责该栋的建筑师根据用途独立设计。"
         + channel_guide
         if natural
         else plan.BRIEF + (civic.BRIEF + marine.BRIEF if offshore else ""),

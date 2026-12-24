@@ -28,7 +28,7 @@ class Model:
             return dict(
                 rules=["入口朝向院子", "外墙采用砂岩"],
                 avoid=["玻璃幕墙"],
-                citations=[c["id"] for c in ctx["evidence"]],
+                citations=[c["id"] for c in ctx["evidence"][-2:]],
             )
         if role == "E":
             return dict(heightM=[6, 12], plot=0.92)

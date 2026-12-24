@@ -7,6 +7,7 @@ import numpy as np
 from wb.common import fields, require, vector
 from wb.parametric.kit import rot
 
+from . import massing
 from .forms import Shapes
 from .plan import COLORS
 
@@ -15,6 +16,10 @@ GUIDE = """你负责独立建造这一类型的建筑。根据技能和地形设
 
 PERIOD = """ 本场传统聚落必须自行设计，禁止空数组。采用符合当地时代的真实屋面和材料，避免玻璃幕墙、霓虹和机械设备。按用途确定体量和主入口，住宅与公共建筑可用高度或屋面作区分。地标可在方案内另给 emblem 选择 cross 十字、shield 盾徽、scales 天平、none 无。"""
 
+
+LANDMARK = """你是这栋重点建筑的独立建筑师。先阅读 building 的用途、空间和风格要求，按 target.size 的实际比例组织有辨识度的平面、入口和天际线。区别于 neighbors 的构思，禁止用普通住宅加标牌替代公共建筑。避免所有地标都采用满铺主楼加矩形门斗。
+只返回一个方案 {"variants":[{"wings":[],"roof":"slate","detail":"arcade","bays":4}]}。wings 填1至8个相互衔接的体量，按需要留出院心、错开前缘或形成高低跨。每翼是数组 [中心x,中心y,宽,深,总高,屋面,主体]。前五项均按整栋外廓的百分数，西南(0,0)，东北(100,100)，南侧临主入口。宽深至少10，高20至100，最高翼为100。不要使其他屋顶遮住钟塔或穹顶。相交时突出体量应高出相邻屋脊。
+主体按空间功能自由组合 rect 直墙、round 圆或椭圆厅、octagon 八角鼓座、portico 通透柱廊或门厅、terrace 逐级收分。屋面选 gable 双坡、hip 四坡、dome 穹顶、spire 尖顶、flat 露台、vault 桶拱、shell 扇形曲面、windcatcher 通风塔。桶拱和扇形曲面可以设在柱廊或高厅上。windcatcher 使用 rect。历史题材避免现代构造。roof 为 colors 中的屋顶颜色，detail 取 timber 木构、arcade 拱廊、bands 横带或 plain 简洁，bays 2到5。需要简洁几何时也可用单一有特点的体量。仅当用户明确要求简单矩形体时可额外在最外层用 simpleQuote 逐字摘录依据。"""
 
 ARENA = """ 如果单体地标的主要功能是围绕露天场地观赛或表演，例如斗兽场或露天竞技场，使用环形看台而非翼楼，完整回复 {"variants":[{"form":"arena","tiers":3,"bays":40,"roof":"stone"}]}。tiers 是环廊层数1至4，bays 是每圈拱数24、32、40或48，roof 为压顶石材色。其余地标沿用翼楼协议。"""
 
@@ -73,22 +78,43 @@ def check_variant(row):
     wings = []
     for wing in raw:
         require(
-            isinstance(wing, list) and len(wing) == 6 and vector(wing[:5], 5, 0, 100),
+            isinstance(wing, list)
+            and len(wing) in (6, 7)
+            and vector(wing[:5], 5, 0, 100),
             "翼楼参数错误",
         )
-        x, y, w, d, h, roof = wing
+        x, y, w, d, h, roof = wing[:6]
+        body = wing[6] if len(wing) == 7 else "rect"
+        require(
+            body in massing.BODIES, "主体须为 rect、round、octagon、portico 或 terrace"
+        )
+        require(
+            body == "rect" or roof != "windcatcher",
+            "通风塔须采用 rect 主体",
+        )
         require(
             3 <= w
             and 3 <= d
             and h >= 5
-            and roof in ("gable", "hip", "dome", "spire", "flat", "windcatcher"),
-            f"翼楼 {wing} 的宽、深至少3，高至少5，屋面必须是 gable/hip/dome/spire/flat/windcatcher",
+            and roof
+            in (
+                "gable",
+                "hip",
+                "dome",
+                "spire",
+                "flat",
+                "windcatcher",
+                *massing.CURVED,
+            ),
+            f"翼楼 {wing} 的宽、深至少3，高至少5，屋面必须是 gable/hip/dome/spire/flat/windcatcher/vault/shell",
         )
         # A repeated primitive adds coincident faces, not another instance.
         # Compare all six fields before scaling and rounding the heights.
         x = max(w / 2, min(x, 100 - w / 2))
         y = max(d / 2, min(y, 100 - d / 2))
         part = [x, y, w, d, h, roof]
+        if body != "rect":
+            part.append(body)
         if part not in wings:
             wings.append(part)
     for axis in (0, 1):
@@ -196,10 +222,23 @@ def build(recipe, levels, mirror, compact=False):
     roof = recipe["roof"]
     detail = recipe["detail"]
     n = min(2, recipe["bays"]) if compact else recipe["bays"]
-    for cx, cy, width, depth, height, kind in recipe["wings"]:
+    for cx, cy, width, depth, height, kind, *body in recipe["wings"]:
         x = (cx / 100 - 0.5) * (-1 if mirror else 1)
         y = cy / 100 - 0.5
         w, d, h = width / 100, depth / 100, height / 100
+        if body or kind in massing.CURVED:
+            massing.wing(
+                m,
+                (x, y, 0),
+                (w, d, h),
+                kind,
+                body[0] if body else "rect",
+                roof,
+                detail,
+                1 if compact else max(1, min(4, round(levels * h))),
+                n,
+            )
+            continue
         top = (
             h
             * dict(

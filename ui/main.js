@@ -771,9 +771,11 @@ function select(id) {
                     .map(
                       (c) =>
                         c.title +
-                        " 第" +
-                        c.paragraph +
-                        "段" +
+                        (c.origin === "builtin"
+                          ? "（内置建筑参考）"
+                          : c.paragraph != null
+                            ? " 第" + c.paragraph + "段"
+                            : "") +
                         (c.url ? " · " + c.url : ""),
                     )
                     .join("、")

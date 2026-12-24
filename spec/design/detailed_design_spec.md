@@ -28,6 +28,7 @@
 | 2026-12-24 | — | C2.20 | 标准生成与复查 | — | — | — | — | — |
 | 2026-12-24 | — | C2.21 | 分组建造与清单复核 | — | — | — | — | — |
 | 2026-12-25 | — | C2.22 | 规划校验与水域复核 | — | — | — | — | — |
+| 2026-12-25 | — | C2.23 | 重点建筑设计与轮廓复查 | — | — | — | — | — |
 
 ## 1 引言
 
@@ -974,3 +975,7 @@ Site-1 以 shore 和 upland 区分两个可组合的地形条件。海岸坡地�
 classify 的 use_plan 分支经 decide 重新校验，按原文保留禁路限制。validate 在 count=1 时拒绝 flanks。wants_detail 只计算初始 refine。compact_review 向 F 发送 water 的 riverWidthM、coastalAreaM2 和 terrainWaterTriangles。导出接口及 WIR-C2 格式不变。
 
 object_edit.edit 在静态建筑满足条件时允许独立的 fitInterior 动作。摘录必须存在于原文，不能混入材质或位置参数。通过后复用 upgrade 和原有确认流程。
+
+## C2.23 重点建筑设计与轮廓复查
+
+Architecture-Reference-1 用内容摘要标识题名、出处与设计练习。Envelope-1 支持可选主体字段，六字段旧配方继续有效。轮廓比较在 50 × 50 采样网格上进行，详见[重点建筑的独立设计与轮廓复查](25-landmark-design.md)。

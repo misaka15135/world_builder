@@ -10,7 +10,7 @@ from wb.library import ARCHITECTURE, now
 from wb.model import safe_text
 from wb.tasks import parallel
 
-from . import batch, plan
+from . import batch, massing, plan, precedents
 
 VERSION = "Architecture-Guide-1"
 
@@ -180,8 +180,19 @@ class Handbook:
         )
         self.types = {}
 
-    def draft(self, level, subject, parent):
+    def draft(self, level, subject, parent, *, references=None):
         flow = self.flow
+        sources = self.sources if references is None else references
+        landmark = references is not None
+        emphasis = (
+            " 你负责一类重点建筑。根据用途和时代，从真实资料中选0至2个可借鉴的空间原理。"
+            "第一条规则必须是本建筑独有的结构做法，解释为什么该用途需要这个平面、剖面或顶部构造。"
+            "优先考虑本栋而非所有人都能使用的广场、动线与色板。可使用非对称平面。"
+            "说明人如何进入、哪一跨需要更高或更宽、从广场看见的标志性轮廓、与其他重要建筑的区别。"
+            "只转译空间关系，禁止复制案例或引入不合时代的设施。不要只写配色、贴花和形容词。"
+            if landmark
+            else ""
+        )
         key = digest(
             canonical(
                 [
@@ -191,14 +202,15 @@ class Handbook:
                     self.p["style"],
                     self.text,
                     parent,
-                    sorted(self.sources),
+                    sorted(sources),
+                    *([emphasis] if landmark else []),
                 ]
             )
         )
         with flow.lib.lock:
             cached = deepcopy(flow.lib.data.get("architectureGuides", {}).get(key))
         if cached:
-            result = validate(cached["guide"], self.sources)
+            result = validate(cached["guide"], sources)
             flow.run.log("reuse_architecture_guide", key=key)
         else:
             result = propose(
@@ -212,11 +224,14 @@ class Handbook:
                     intent=self.text,
                     style=self.p["style"],
                     parent=parent,
-                    evidence=[
-                        dict(id=k, text=c["text"]) for k, c in self.sources.items()
-                    ],
+                    **(dict(assignment=emphasis) if landmark else {}),
+                    evidence=[dict(id=k, text=c["text"]) for k, c in sources.items()],
                 ),
-                lambda r: validate(r, self.sources),
+                lambda r: validate(r, sources),
+                recovery_title="C · " + subject if landmark else None,
+                default=("沿用已核对的场景风格，由该栋 E 单独设计轮廓", self.scene)
+                if landmark
+                else None,
             )
         self.data["guides"][key] = dict(
             level=level,
@@ -227,21 +242,39 @@ class Handbook:
         return result
 
     def buildings(self, ds):
-        names = list(
+        focus = list(
             dict.fromkeys(
-                [a["name"] for a in self.p["landmarks"] if a["type"] == "building"]
-                + [d["name"] + "常规建筑" for d in ds]
+                a["name"] for a in self.p["landmarks"] if a["type"] == "building"
             )
         )
-        if not self.precise:
-            self.types = dict.fromkeys(names, self.zoning)
-            return
-        self.types = dict(
-            zip(
-                names,
-                parallel(lambda name: self.draft("建筑", name, self.scene), names),
+        ordinary = [d["name"] + "常规建筑" for d in ds]
+        self.types = dict.fromkeys(ordinary, self.zoning)
+        contexts = {}
+        for name in focus:
+            # A full-scene query can miss a project note relevant to only one building.
+            local = retrieve(self.flow, [name], [])
+            refs = {
+                **precedents.catalog(),
+                **self.sources,
+                **{s["id"]: s for s in local},
+            }
+            contexts[name] = refs
+            self.data["sources"].update(
+                {
+                    k: {a: b for a, b in c.items() if a not in ("share", "text")}
+                    for k, c in refs.items()
+                }
             )
-        )
+
+        def guide(name):
+            if name not in contexts:
+                return self.draft("建筑", name, self.scene)
+            parent = dict(scene=self.scene, neighbors=[n for n in focus if n != name])
+            return self.draft("建筑", name, parent, references=contexts[name])
+
+        names = list(dict.fromkeys(focus + (ordinary if self.precise else [])))
+        if names:
+            self.types.update(zip(names, parallel(guide, names)))
 
     def districts(self, ds, terrain):
         if not self.precise:
@@ -299,11 +332,13 @@ class Handbook:
 
         def instructions(landmark):
             return (
-                envelope.GUIDE
+                (envelope.LANDMARK if landmark else envelope.GUIDE)
                 + (
-                    ""
+                    " 建筑层技能的第一条优先落实为真实体量。各翼高度是含屋顶的总高，钟塔或采光鼓座应高出主脊。"
+                    "根据实际跨度与用途选择结构。圆形或八角形平面可独立承担主厅，不应只在矩形盒子上添加屋顶。"
+                    "每栋根据自己的功能决定是否需要塔、门廊、尖顶，禁止把完整主楼、低门廊和后部尖塔拼成通用模板。"
                     if landmark
-                    else " 分区只设计该区配套常规单栋建筑，勿重复建造跨区设施。"
+                    else " 分区只设计该区配套常规单栋建筑，勿重复建造跨区设施。成片普通建筑宜给出两种以上变体，保持当地材料和屋面习惯，变化前后进退、侧翼和高低差。"
                 )
                 + (envelope.PERIOD if period else "")
                 + (envelope.ARENA if landmark else "")
@@ -317,33 +352,27 @@ class Handbook:
 
         completed = {}
         if not self.precise:
-            for landmark, items in ((False, ds), (True, focus)):
-                offset = len(ds) if landmark else 0
-                targets = {
-                    "b" + str(offset + i): dict(
-                        target=a, palette=None if landmark else styles[i]["walls"]
-                    )
-                    for i, a in enumerate(items)
-                    if not (landmark and a.get("use"))
-                }
-                completed.update(
-                    batch.collect(
-                        run,
-                        root,
-                        "landmarkBatch" if landmark else "blockBatch",
-                        instructions(landmark),
-                        dict(
-                            intent=self.text,
-                            scene=self.scene,
-                            building=self.zoning,
-                            terrain=terrain,
-                            landmark=landmark,
-                            colors=sorted(plan.COLORS),
-                        ),
-                        targets,
-                        lambda _, r, landmark=landmark: checked(r, landmark),
-                    )
-                )
+            completed = batch.collect(
+                run,
+                root,
+                "blockBatch",
+                instructions(False),
+                dict(
+                    intent=self.text,
+                    scene=self.scene,
+                    building=self.zoning,
+                    terrain=terrain,
+                    landmark=False,
+                    colors=sorted(plan.COLORS),
+                ),
+                {
+                    "b" + str(i): dict(target=a, palette=styles[i]["walls"])
+                    for i, a in enumerate(ds)
+                },
+                lambda _, r: checked(r, False),
+            )
+
+        explicit = set()
 
         def design(i):
             landmark = i >= len(ds)
@@ -356,7 +385,10 @@ class Handbook:
             if use:
                 guide = '按 target.use 的专用结构仅返回 {"roof":"slate","bays":4}。按用途选压顶或屋顶色 clay、tile、slate、patina、ivory、stone、oak、walnut、copper、bronze、sand、cream、teal、ochre 或 gold，开间数 bays 为 2 至 5 整数。'
 
+            revision = 0
+
             def validate_forms(r):
+                nonlocal revision
                 if use:
                     fields(r, "roof bays")
                     require(
@@ -368,7 +400,25 @@ class Handbook:
                     rows = [dict(r, use=use)]
                     envelope.traditional(rows)
                     return rows
-                return checked(r, landmark)
+                simple = landmark and "simpleQuote" in r
+                if simple:
+                    quote = r.pop("simpleQuote")
+                    require(
+                        isinstance(quote, str) and quote.strip() and quote in self.text,
+                        "简洁外形须引用用户原文",
+                    )
+                rows = checked(r, landmark)
+                if landmark:
+                    require(rows, "地标须有独立的非空方案")
+                    if simple:
+                        explicit.add(i)
+                    issue = massing.silhouette(rows)
+                    if issue and not simple:
+                        revision += 1
+                        if revision <= 2:
+                            require(False, issue)
+                        run.log("simple_landmark", subject=name, reason=issue)
+                return rows
 
             def replan_envelope(failures, previous):
                 draft = run.ask(
@@ -401,6 +451,9 @@ class Handbook:
                         intent=self.text,
                         scene=self.scene,
                         building=self.types[name],
+                        neighbors=[a["name"] for a in focus if a["name"] != name]
+                        if landmark
+                        else [],
                         target=target,
                         terrain=terrain,
                         landmark=landmark,
@@ -416,7 +469,87 @@ class Handbook:
             run.deliver(task, task.brief(), {next(iter(task.scope)): result}, uid())
             return result
 
-        return parallel(design, range(len(ds) + len(focus)))
+        rows = parallel(design, range(len(ds) + len(focus)))
+        # Review in plan order, regardless of concurrent arrival order. Same-name
+        # repetitions and explicitly requested simple shapes keep their identity.
+        for j, target in enumerate(focus):
+            i = len(ds) + j
+            current = rows[i][0]
+            if i in explicit or "wings" not in current:
+                continue
+            peers = [
+                (other["name"], rows[len(ds) + k][0])
+                for k, other in enumerate(focus[:j])
+                if other["name"] != target["name"]
+            ]
+            if not peers:
+                continue
+
+            def nearest(recipe, peers=peers):
+                return max(
+                    (massing.similarity(recipe, previous), k)
+                    for k, (_, previous) in enumerate(peers)
+                )
+
+            before, match = nearest(current)
+            repeated = massing.repeated_form(current, peers)
+            if before < 0.84 and not repeated:
+                continue
+            peer, similar = peers[match]
+            name = target["name"]
+            task = run.part(root, "world", f"contrast{i}", name + " · 轮廓复查")
+
+            def check_revision(reply):
+                result = checked(reply, True)
+                require(result and "wings" in result[0], "复查须保留翼楼表达")
+                return result
+
+            revised = propose(
+                run,
+                "E",
+                "build",
+                instructions(True)
+                + (
+                    " 至少三类地标使用同一种主体和屋面。请按本栋的特有功能另选主跨平面和顶部结构。若地域或用户要求形制统一，可保留初稿。"
+                    if repeated
+                    else " 该栋的初稿与另一用途的地标在平面和天际线上过于接近。"
+                )
+                + "保持风格、用途和尺寸，重做主次体量、入口和顶部结构。"
+                "优先落实本栋特有的功能和空间动线，不能只换颜色或镜像。若用户明确要求同形则返回初稿。",
+                dict(
+                    intent=self.text,
+                    target=target,
+                    scene=self.scene,
+                    building=self.types[name],
+                    initial=current,
+                    similar=dict(name=peer, form=similar),
+                    landmark=True,
+                    colors=sorted(plan.COLORS),
+                ),
+                check_revision,
+                task,
+                alternative=lambda _, i=i: rows[i],
+            )
+            after, _ = nearest(revised[0])
+            changed_form = repeated and not massing.repeated_form(revised[0], peers)
+            accepted = (
+                (after < before or (changed_form and after < 0.84))
+                and revised != rows[i]
+                and not massing.silhouette(revised)
+            )
+            if accepted:
+                rows[i] = revised
+            run.log(
+                "landmark_contrast",
+                subject=name,
+                peer=peer,
+                before=round(before, 3),
+                proposed=round(after, 3),
+                repeatedForm=repeated,
+                accepted=accepted,
+            )
+            run.deliver(task, task.brief(), {next(iter(task.scope)): rows[i]}, uid())
+        return rows
 
 
 def remember(flow, value):

@@ -9,10 +9,10 @@ from .parametric.kit import COLORS, surface
 from .scene import Scene, table
 from .urban import envelope
 
-ROOFS = ("gable", "hip", "flat", "spire", "dome", "windcatcher")
+ROOFS = ("gable", "hip", "flat", "spire", "dome", "windcatcher", "vault", "shell")
 SCOPE = """你负责选中组的修改范围。仅在用户要求平移或旋转整个组时返回 {"moveM":[东移米数,北移米数],"turnDeg":逆时针相对角度,"problem":""}。
 修改组内成员时只返回 {"kinds":{"item_tower":["main"]},"problem":""}，每类只列用户明确要求改变的字段，不列要求保留的属性。main 为主材质或墙色，trim 饰线颜色，window 窗色，roof 仅屋面颜色，shape 仅屋顶形状，detail 立面风格，bays 开间数量，heightFactor 高度倍数。仅变屋顶形状时不列 roof。请从 families 选用户授权的种类，可选多个。item_tower 是普通楼房，item_landmark 是地标。不能把仅限部分、单个或排除某些成员的要求扩大到整类。可按种类改主材质，分区普通建筑可改外墙、屋顶、立面细节和高度。若只要求更改独立建筑的内部请单选建筑。不能满足时说明 problem。"""
-DESIGN = """你是该组中当前一类成员的责任 E。只在指定种类和能力范围内按用户原话修改。只返回 {"patch":{"main":"cream"},"problem":""}。只写要求改变的属性。main 主材质（建筑墙面），trim 装饰线，window 窗玻璃，roof 屋顶材质均从 colors 选。heightFactor 为相对原高度倍数 0.5 到 1.5，底面及朝向不变。shape 将各翼屋面改为 gable 双坡、hip 四坡、flat 露台、spire 尖顶、dome 穹顶或 windcatcher 风塔。detail 为 timber 木构、arcade 拱廊、bands 横带或 plain 简洁，bays 开间数2到5。必须逐一填写 allowed 中每个字段，不得超出 allowed，不得臆造额外修改。不能满足写明 problem。"""
+DESIGN = """你是该组中当前一类成员的责任 E。只在指定种类和能力范围内按用户原话修改。只返回 {"patch":{"main":"cream"},"problem":""}。只写要求改变的属性。main 主材质（建筑墙面），trim 装饰线，window 窗玻璃，roof 屋顶材质均从 colors 选。heightFactor 为相对原高度倍数 0.5 到 1.5，底面及朝向不变。shape 将各翼屋面改为 gable 双坡、hip 四坡、flat 露台、spire 尖顶、dome 穹顶、vault 桶拱、shell 扇形曲面或 windcatcher 风塔。detail 为 timber 木构、arcade 拱廊、bands 横带或 plain 简洁，bays 开间数2到5。必须逐一填写 allowed 中每个字段，不得超出 allowed，不得臆造额外修改。不能满足写明 problem。"""
 
 
 def families(children):
@@ -88,6 +88,10 @@ def modify(obj, assets, form, patch, cache):
         r = form["recipe"]
         if "shape" in patch:
             for wing in r["wings"]:
+                require(
+                    len(wing) == 6 or patch["shape"] != "windcatcher",
+                    "请保留非矩形主体，改选兼容的屋面",
+                )
                 wing[5] = patch["shape"]
         for k in ("detail", "bays"):
             if k in patch:
