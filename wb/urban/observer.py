@@ -279,6 +279,14 @@ def inspect(scene, check, cache, views=None):
                 hidden.append(sight["id"])
         ratios.append(sight)
     metrics["sightlines"] = ratios
+    if scene.data["settings"]["parametric"].get("marine"):
+        from . import marine
+
+        metrics["builtEvidence"] = marine.inspect(scene)
+    if scene.data["settings"]["parametric"].get("settlement"):
+        from . import vernacular
+
+        metrics["builtEvidence"] = vernacular.inspect(scene, above)
     if ratios:
         metrics["minVisibility"] = min(v["visible"] for s in ratios for v in s["views"])
     net = scene.data["settings"]["parametric"].get("relief", {})

@@ -1,19 +1,54 @@
 """Whole-scene approval before dispatch to B."""
 
-import json
 from copy import deepcopy
 
 from .common import Invalid, require
 
 
+def _changes(previous, final):
+    """Send final values, including manual reversions of earlier instructions."""
+    versions = [*previous, final]
+    if all(isinstance(v, list) for v in versions):
+        for key in ("name", "id"):
+            if all(
+                isinstance(r, dict) and isinstance(r.get(key), str)
+                for rows in versions
+                for r in rows
+            ):
+                indexed = [{r[key]: r for r in rows} for rows in versions]
+                if all(
+                    len(rows) == len(index) for rows, index in zip(versions, indexed)
+                ):
+                    # Order alone may matter for a layout.
+                    return _changes(indexed[:-1], indexed[-1]) or final
+    if all(isinstance(v, dict) for v in versions):
+        changes = {k: None for v in previous for k in v if k not in final}
+        for k, value in final.items():
+            if any(k not in v for v in previous):
+                changes[k] = value
+            elif any(value != v[k] for v in previous):
+                changes[k] = _changes([v[k] for v in previous], value)
+        return changes
+    return final
+
+
 def review(flow, text, plan, summary, validate):
     draft = plan
+    previous = [plan]
     error = instruction = ""
-    revised = False
+    instructions = []
     while True:
+        details = summary(plan)
+        if flow.run.intent and "description" in details:
+            from .intent import describe
+
+            details["description"] = {
+                **describe(flow.run.intent),
+                **details["description"],
+            }
         response = flow.confirm(
             dict(
-                summary(plan),
+                details,
                 draft=deepcopy(draft),
                 error=error,
                 instruction=instruction,
@@ -22,12 +57,14 @@ def review(flow, text, plan, summary, validate):
         require(response, "用户取消确认")
         if not isinstance(response, dict):
             require(not error, "请先修正草案")
-            intent = (
-                "按用户最终确认方案建造：" + json.dumps(plan, ensure_ascii=False)
-                if revised
-                else text
-            )
-            return plan, intent
+            changes = _changes(previous, plan)
+            changes.pop("refine", None)  # Review mode does not change the scene.
+            if changes or instructions:
+                flow.run.approved_changes = dict(
+                    fields=deepcopy(changes), instructions=instructions
+                )
+            # Local terrain and road rules parse the original prose directly.
+            return plan, text
         draft = response.get("draft", plan)
         instruction = response.get("instruction", "")
         try:
@@ -36,11 +73,16 @@ def review(flow, text, plan, summary, validate):
             )
             candidate = deepcopy(draft)
             if instruction.strip():
+                context = dict(intent=text, draft=draft, instruction=instruction)
+                if plan != draft:
+                    context["original"] = plan
+                if instructions:
+                    context["priorInstructions"] = list(instructions)
                 candidate = flow.run.ask(
                     "A",
                     "propose",
-                    "按修改要求重拟完整方案，保留未涉及的字段、类型和单位。仅返回与原方案同结构的 JSON 对象。",
-                    dict(original=plan, draft=draft, instruction=instruction),
+                    "按最新修改要求重拟完整方案，保留草案中未涉及的字段、类型和单位。intent 为最初需求，修改要求优先。仅返回与原方案同结构的 JSON 对象。",
+                    context,
                 )
             require(
                 isinstance(candidate, dict)
@@ -60,5 +102,7 @@ def review(flow, text, plan, summary, validate):
             error = str(exc) or "请检查草案字段"
             continue
         plan = draft = checked
-        revised = True
+        if instruction.strip():
+            instructions.append(instruction.strip())
+            previous.append(checked)
         error = instruction = ""

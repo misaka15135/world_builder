@@ -430,6 +430,10 @@ def solve(p, t, r, text, *, park=None):
     return design, g, usable, water, peaks
 
 
+class LandmarkSpace(Invalid):
+    """A valid street network has no contiguous parcel for a confirmed footprint."""
+
+
 def allot(p, ds, data, *, phase=0, fine=1):
     """Place hard assignments first. Inscribe rotated lots in the remaining polygons."""
     design, g, usable, water, peaks = data
@@ -468,9 +472,8 @@ def allot(p, ds, data, *, phase=0, fine=1):
                 usable = usable.difference(pad)
                 break
         else:
-            require(
-                False,
-                f"{zone} 区无法容纳 {a['name']}，需减少道路，留出 {dx * 2 + 6:.1f} × {dy * 2 + 6:.1f} 米街坊",
+            raise LandmarkSpace(
+                f"{zone} 区无法容纳 {a['name']}，需减少道路，留出 {dx * 2 + 6:.1f} × {dy * 2 + 6:.1f} 米街坊"
             )
     lots = []
     rotations = []
@@ -656,6 +659,59 @@ def _fit_curves(run, p, ds, terrain, request, text):
 
 
 def fit_network(run, p, ds, terrain, request, text):
+    try:
+        return _align_network(run, p, ds, terrain, request, text)
+    except LandmarkSpace as conflict:
+        # Only adjust model-inferred streets. Do not remove explicit infrastructure.
+        if re.search(
+            r"路|街|桥|立交|匝道|高架|road|street|bridge|avenue|lane|highway|interchange|viaduct",
+            text,
+            re.I,
+        ):
+            raise
+        for row in sparser_networks(request):
+            run.check()
+            try:
+                result = _align_network(run, p, ds, terrain, row, text)
+            except Invalid:
+                run.check()
+                continue
+            run.log(
+                "landmark_clearance",
+                initial=request,
+                adjusted=result[0],
+                reason=str(conflict),
+            )
+            return result
+        raise
+
+
+def sparser_networks(request):
+    """Retain outer access and the main crossing while trying fewer internal cuts."""
+    along, across = request["along"], request["across"]
+    for count in (5, 4, 3, 2):
+        if max(len(along), len(across)) <= count:
+            continue
+
+        def indices(rows, limit=count):
+            n = min(len(rows), limit)
+            return [round(i * (len(rows) - 1) / (n - 1)) for i in range(n)]
+
+        longitudinal = [along[i] for i in indices(along)]
+        transverse = indices(across)
+        fly = request["fly"] - 1
+        if fly >= 0 and fly not in transverse:
+            transverse.append(fly)
+            transverse.sort()
+        yield dict(
+            request,
+            along=longitudinal,
+            across=[across[i] for i in transverse],
+            fly=transverse.index(fly) + 1 if fly >= 0 else 0,
+        )
+
+
+def _align_network(run, p, ds, terrain, request, text):
     """Pair opposite ports in geographical order. Keep the requested elevated spine."""
     try:
         return _fit_curves(run, p, ds, terrain, request, text)
@@ -667,7 +723,7 @@ def fit_network(run, p, ds, terrain, request, text):
             aligned = dict(request, across=paired)
             require(aligned != request, "起点必须递增，端点不得重合")
             run.log("align_ports", initial=request, adjusted=aligned)
-            return fit_network(run, p, ds, terrain, aligned, text)
+            return _align_network(run, p, ds, terrain, aligned, text)
         if "沿岸道路侵入水面" not in str(exc):
             raise
     # Move the inner lanes towards their bank, preserving the order and widths.

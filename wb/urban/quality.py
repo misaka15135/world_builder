@@ -94,6 +94,28 @@ def assess(run, intent, step, frames, *, terrain=False, measurements=None):
     raise AssertionError
 
 
+def visibility_adjustment(stats, adjust, settlement, packed):
+    """One local correction only when a landmark is obscured from both sides."""
+    blocked = [
+        s
+        for s in stats.get("sightlines", [])
+        if len(s["views"]) >= 2
+        and all(v["projected"] >= 8 and v["visible"] < 0.28 for v in s["views"])
+    ]
+    if not blocked:
+        return None
+    from .vernacular import sight_correction
+
+    ids = sight_correction({"sightlines": blocked})
+    if not ids:
+        return None
+    if settlement:
+        return dict(adjust, lower=ids)
+    if packed:
+        return dict(adjust, sight=0.85)
+    return dict(adjust, front=0.7)
+
+
 def rank(records):
     # A missing review cannot win by omitting its visual penalty.
     visual = all(r["quality"]["mode"] == "vision" for r in records)

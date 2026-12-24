@@ -38,12 +38,21 @@ def propose(
     alternative=None,
     recovery_title=None,
     default=None,
+    replan=None,
 ):
     """Offer a locally checked plan only after automatic correction is exhausted."""
     while True:
         try:
             return _propose(
-                run, role, action, guide, ctx, check, task, alternative=alternative
+                run,
+                role,
+                action,
+                guide,
+                ctx,
+                check,
+                task,
+                alternative=alternative,
+                replan=replan,
             )
         except Invalid as exc:
             run.check()
@@ -67,23 +76,39 @@ def propose(
             )
 
 
-def _propose(run, role, action, guide, ctx, check, task=None, *, alternative=None):
+def _propose(
+    run, role, action, guide, ctx, check, task=None, *, alternative=None, replan=None
+):
     """Ask for a new plan, retaining unrelated completed branches and write scopes."""
     base = ctx
     attempts = 5 if action == "build" else 4
     failures = []
+    cp = run.checkpoint
+    key = cp.identity(role, action, guide, ctx, task) if cp else None
+    saved = cp.take(key) if cp else None
     for attempt in range(attempts):
         run.check()
         with run.lock:
             before = set(run.tasks)
         reply = None
         try:
-            reply = run.ask(role, action, guide, ctx, task)
+            reused = attempt == 0 and saved is not None
+            reply = saved if reused else run.ask(role, action, guide, ctx, task)
             require(isinstance(reply, dict), "返回值须为对象")
             try:
                 result = check(deepcopy(reply))
             except (KeyError, TypeError, IndexError) as exc:
                 raise Invalid("请核对提案的字段与类型 " + str(exc)[:90]) from exc
+            if cp:
+                if reused:
+                    run.log(
+                        "resume_proposal",
+                        role=role,
+                        action=action,
+                        task=task.id if task else role,
+                    )
+                else:
+                    cp.save(key, reply)
             if failures:
                 run.log(
                     "repair_pass",
@@ -125,7 +150,31 @@ def _propose(run, role, action, guide, ctx, check, task=None, *, alternative=Non
                     return result
                 raise
             hint = recovery.reason_hint(exc)
-            if attempt == 1 and task and task.parent and "通信失败" not in reason:
+            if (
+                attempt == 1
+                and replan
+                and getattr(run.model, "plan_relations", False)
+                and "通信失败" not in reason
+                and "CONTEXT_LIMIT" not in reason
+            ):
+                try:
+                    replacement = replan(failures.copy(), reply)
+                except Invalid as err:
+                    run.check()
+                    if not recovery.recoverable(err):
+                        raise
+                    run.log("replan_rejected", task=task.id, reason=str(err)[:280])
+                else:
+                    base = dict(base, localPlan=replacement)
+                    hint = "A 已重新规划本栋，依据 localPlan 重做，保留原尺寸、数量、用途和用户明确要求。"
+                    run.log(
+                        "building_replan",
+                        task=task.id,
+                        goal=task.goal,
+                        failures=failures.copy(),
+                        plan=replacement,
+                    )
+            elif attempt == 1 and task and task.parent and "通信失败" not in reason:
                 parent = run.tasks[task.parent]
                 try:
                     advice = run.ask(
@@ -451,9 +500,7 @@ def environment(run, p, text):
             if getattr(
                 run.model, "terrain_protocol", None
             ) == "Site-1" and upland.applies(p, text):
-                import secrets
-
-                seed = secrets.randbits(48)
+                seed = run.site_seed
                 return propose(
                     run,
                     role,
@@ -556,9 +603,7 @@ def generate(flow, text, p):
 
     if "terrain" in site:
         if getattr(run.model, "terrain_protocol", None) == "Site-1":
-            import secrets
-
-            site = landscape.seed_banks(site, secrets.randbits(48))
+            site = landscape.seed_banks(site, run.site_seed)
         p = dict(
             p,
             groundCover=site["surface"],

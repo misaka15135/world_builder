@@ -37,16 +37,29 @@ def validate_site(r, p):
     return r
 
 
+def road_limits(text):
+    """Landscape-1 uses the axis perpendicular to the direction of travel."""
+    blocked, required = set(), set()
+    ban = False
+    pattern = re.compile(
+        r"(?P<neg>不要|不需要|禁止|不允许|不应|不能|不|没有|无需|无|取消|去掉|避免)?"
+        r"(?:设置|修建|铺设|添加|生成|建造|保留|规划|修|铺|建|设|有|加|含)?"
+        r"(?:任何|一条|一段)?(?P<dir>东西|南北)?(?:走向|方向|向)?"
+        r"(?:的|贯通|跨区|高架|主干|城市|主|双向|四车道){0,4}"
+        r"(?P<type>道路|大街|大道|公路|车道|路网|路|桥梁|桥)"
+    )
+    for m in pattern.finditer(text):
+        direction = m["dir"]
+        if direction:
+            (blocked if m["neg"] else required).add("y" if direction == "东西" else "x")
+        elif m["neg"] and not m["type"].startswith("桥") and "高架" not in m[0]:
+            ban = True
+    ban |= bool(re.search(r"\b(?:no|without)\s+(?:any\s+)?roads?\b", text, re.I))
+    return dict(ban=ban, blocked=blocked, required=required)
+
+
 def transverse_axes(text):
-    axes = set()
-    for direction, axis in (("东西", "y"), ("南北", "x")):
-        if re.search(
-            direction
-            + r"(?:走向|方向|向)?(?:的|贯通|跨区|高架|主干|城市|主|双向|四车道){0,4}(?:道路|大街|大道|公路|路|桥|高架桥)",
-            text,
-        ):
-            axes.add(axis)
-    return axes
+    return road_limits(text)["required"]
 
 
 def basic_site(p, text):
@@ -89,7 +102,24 @@ def directional_site(run, p, site, text):
 def connect(run, p, site, text, propose):
     t = site["terrain"]
     w, d, h = dimensions(p, t)
-    explicit = bool(transverse_axes(text))
+    limits = road_limits(text)
+    explicit = bool(limits["required"])
+    intent = getattr(run, "intent", None) or {}
+    banned = limits["ban"] or intent.get("network") == "forbidden"
+    modes = {link["mode"] for link in intent.get("links", [])}
+    if (
+        not explicit
+        and intent.get("network") == "optional"
+        and modes
+        and not modes.intersection({"road", "span"})
+    ):
+        run.log("route_policy", reason="连接需求不含地面车行或跨区桥梁", axis=t["axis"])
+        return []
+    blocked = t["axis"] in limits["blocked"]
+    require(not (explicit and (banned or blocked)), "道路方向与禁路要求冲突，请核对")
+    if banned or blocked:
+        run.log("route_policy", reason="排除公路或该方向跨区路线", axis=t["axis"])
+        return []
 
     def check(r):
         fields(r, "routes")

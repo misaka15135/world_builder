@@ -14,20 +14,20 @@ def review(run, context):
     if context.get("settings", {}).get("generator") == "Compose-1":
         spatial += "plan.fixedSite 为 false 时，允许场地超过估算尺寸以容纳构件，保留明确要求的原型尺寸和净空。reserved 为空即无附加保留空间。如含 componentEdit，依据当前实例和改动测量判断目标，初始 plan 仅用于追溯。rows 表示按正交等距行列排布，spine 是书脊烫金，frame 是包边，sign 是标牌。建筑 measured.rooms 是各室中心陈设在建筑局部坐标中的实测包围盒，altar 对应 display_dais 展台。"
     if context.get("settings", {}).get("generator") == "Urban-1":
-        spatial += " Urban-1 提供城市外观。plan.landmarks 为明确要求，普通背景建筑和沿街设施另计。landmarks 为重点建筑实测，landmarkItems 为独立指定物。普通路网 roads.x为南北路，roads.y为东西路。出现 relief 时按谷地局部坐标解释，along 顺河，across 横渡，fly 为高架线路的1起始序号，0 表示只有平桥。levels 是地面及独立高架层数，elevation 给出实测地形高差、依坡地基、匝道坡度与各层相对高差。三层立交的上层沿纵线敷设，fly仅表示第一条横向高架。水岸、丘陵与桥梁是跨区资产，不重复列入地标。视觉评价提出的审美建议不是硬性指标。view来源于实际网格像素测量，coverage 为优化目标非硬约束。bottomCenterM 是贴地底面中心。分区 center 是百分坐标的影响中心，非硬边界。街网预留由地块分割检查，若用户未要求额外净空则 spaces 为空。"
+        spatial += " Urban-1 提供城市外观。plan.landmarks 为明确要求，普通背景建筑和沿街设施另计。landmarks 为重点建筑实测，同款分组时 count 为实建数、instances 逐栋列出 [编号,东坐标,北坐标]，sightlineCount 超过8时 sightlines 仅列最易遮挡的8栋，landmarkItems 为独立指定物。普通路网 roads.x为南北路，roads.y为东西路。出现 relief 时按谷地局部坐标解释，along 顺河，across 横渡，fly 为高架线路的1起始序号，0 表示只有平桥。levels 是地面及独立高架层数，elevation 给出实测地形高差、依坡地基、匝道坡度与各层相对高差。三层立交的上层沿纵线敷设，fly仅表示第一条横向高架。水岸、丘陵与桥梁是跨区资产，不重复列入地标。视觉评价提出的审美建议不是硬性指标。view来源于实际网格像素测量，coverage 为优化目标非硬约束。bottomCenterM 是贴地底面中心。分区 center 是百分坐标的影响中心，非硬边界。街网预留由地块分割检查，若用户未要求额外净空则 spaces 为空。"
     guide = (
         spatial
         if "spaces" in context.get("evidence", {})
         else "复核提供的全部硬要求、引用和实测。在 arguments 中填写布尔值 pass 和字符串数组 issues。存在未满足项时 pass 为 false，issues 列出具体冲突。装饰肋及吊索是原创选择，无需资料证明。通道和南门为不可见保留空间，净高是下限，bottomM >= minimumM 即合格。投影重叠但满足净高的物体已记录在 checks，无需再列出，不属于冲突。请按本地实测结论核实缺失要求。drop_m 已量至灯具最低点，底部Z=挂点Z-drop_m，环水平，绝不再扣半径。旧配方可保留。"
     )
     if context.get("evidence", {}).get("settlement"):
-        guide += " Settlement-1 的跨区城墙、门洞、河流、桥梁、郊野均在地形网格内，按 settlement 的实测数据核验，不列入独立建筑。enclosure 是闭合环墙的段数、半径及陆门水门，river 由 terrain.waterM 与过河桥数验证。landmarkForms 是依序实际建造的各地标翼楼。"
+        guide += " Settlement-1 的跨区城墙、门洞、河流、桥梁、郊野均在地形网格内，按 settlement 的实测数据核验，不列入独立建筑。enclosure 是闭合环墙的段数、半径及陆门水门，贯穿河流由 terrain.waterM 验证，moat 是独立的环形水壕，bridges 含两座跨壕门桥（如有水壕）。完整地标清单以 parametric.landmarks 为准，builtEvidence.landmarks 仅抽取专用结构。landmarkForms 是依序实际建造的各地标或各组的翼楼。"
     if context.get("componentEdit", {}).get("group"):
         guide += " 本次仅审核选中组。componentEdit.operations 记录各类成员的授权操作、实际变化数和重新建模数。历史规划及视图不反映本次修改，未变成员可能已符合要求。"
     if context.get("componentEdit", {}).get("upgrade"):
         guide += " 本次只审核选中实例的重建。原城市规划和视图为历史背景，当前以 componentEdit 为准。sizeM 是原定向包围盒实际尺寸，maxCornerErrorM 为世界坐标八角点最大偏差，容差0.00001米。retained.coreM 是主楼内可用尺寸，外观继承，室内按楼层查看，不要求穿透外墙。新网格已按米建模，实例缩放已相应换算。"
     guide += (
-        ' 完整回复示例为 {"action":"check","arguments":{"pass":true,"issues":[]}}。'
+        ' 仅将违反用户明确要求、确认清单、几何或连接约束的具体问题写入 issues。外观重复、装饰不足、个人偏好、推断出的配套建议等，除非违背明确要求，否则不得判为失败。可选 suggestions 仅列外观改进建议，最多3条，每条不超过200字。没有硬性问题时 pass=true 且 issues=[]。完整回复示例为 {"action":"check","arguments":{"pass":true,"issues":[],"suggestions":[]}}。'
         "示例只用于说明格式，结论依据本次证据。"
     )
     for attempt in range(3):
@@ -39,7 +39,7 @@ def review(run, context):
                 raise InvalidReviewReply("F 复核回复格式异常，未登记候选") from exc
             run.log("review_retry", reason=str(exc), attempt=attempt + 2)
             guide += " 上次返回格式无效，请使用完整回复示例中的键名和字段类型。"
-    fields(answer, "pass issues")
+    fields(answer, "pass issues" + (" suggestions" if "suggestions" in answer else ""))
     require(
         answer["pass"] is True and answer["issues"] == [],
         "F 复核未通过 " + str(answer["issues"]),

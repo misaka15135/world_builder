@@ -247,7 +247,14 @@ def compact_review(value, evidence, changes, target):
                 )
             },
         }
-        compact["view"] = visual["rounds"][visual["selected"] - 1]["measurements"]
+        from wb.urban.evidence import compact_landmarks, compact_view
+
+        grouped = len(src["landmarks"]) > 8
+        if grouped:
+            cfg["parametric"]["landmarks"] = compact_landmarks(src["landmarks"])
+        compact["view"] = compact_view(
+            visual["rounds"][visual["selected"] - 1]["measurements"]
+        )
         compact["junctions"] = src["graph"]["junctions"]
         if book := src.get("handbook"):
             compact["architecture"] = dict(
@@ -263,6 +270,7 @@ def compact_review(value, evidence, changes, target):
             compact["settlement"] = dict(
                 terrain=town["terrain"],
                 enclosure=town.get("enclosure"),
+                moat=town.get("moat"),
                 bridges=len(town["bridges"]),
                 countryside=town["countryside"],
                 roadCount=len(town["roads"]),
@@ -270,6 +278,12 @@ def compact_review(value, evidence, changes, target):
                 materials=sorted({key for o in objs for key in o["materialSlots"]}),
                 landmarkForms=src["envelopes"][len(src["districts"]) :],
             )
+            if grouped:
+                forms = compact["settlement"]["landmarkForms"]
+                by_id = {a["id"]: form for a, form in zip(src["landmarks"], forms)}
+                compact["settlement"]["landmarkForms"] = [
+                    by_id[a["instances"][0][0]] for a in cfg["parametric"]["landmarks"]
+                ]
         if net := src.get("relief"):
             g = src["graph"]
             compact["relief"] = dict(

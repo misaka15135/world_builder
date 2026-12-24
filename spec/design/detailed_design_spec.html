@@ -202,7 +202,7 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 </style></head>
 <body data-doc="detailed"><button id="menu" aria-controls="sidebar" aria-expanded="false">目录</button>
 <aside id="sidebar"><header><a href="#">World Builder</a><small>详细设计规约</small>
-<input type="search" placeholder="筛选目录或用例号" aria-label="筛选目录"></header><nav><a class="l2" href="#wbh1">1 引言</a><a class="l3" href="#wbh2">1.1 编写目的</a><a class="l3" href="#wbh3">1.2 背景与依据</a><a class="l3" href="#wbh4">1.3 参考资料</a><a class="l2" href="#wbh5">2 软件体系结构</a><a class="l2" href="#wbh6">3 微服务设计</a><a class="l3" href="#wbh7">3.1 功能</a><a class="l3" href="#wbh8">3.2 接口</a><a class="l4" href="#wbh9">3.2.1 S1 请求 S3 修改已选对象</a><a class="l4" href="#wbh10">3.2.2 S3 请求 S2 检索依据</a><a class="l4" href="#wbh11">3.2.3 S3 请求 S2 匹配和登记技能</a><a class="l4" href="#wbh12">3.2.4 S3 请求 S4 生成单灯</a><a class="l4" href="#wbh13">3.2.5 S1 请求图形模块呈现候选</a><a class="l4" href="#wbh14">3.2.6 S1 请求 S4 导出正式场景</a><a class="l2" href="#wbh15">4 类设计</a><a class="l3" href="#wbh16">4.1 工作台与项目子系统</a><a class="l4" href="#wbh17">4.1.1 Workbench 交互控制类</a><a class="l4" href="#wbh18">4.1.2 Project 项目实体类</a><a class="l4" href="#wbh19">4.1.3 ProjectFile 文件访问类</a><a class="l4" href="#wbh20">4.1.4 Candidate 候选实体类</a><a class="l4" href="#wbh21">4.1.5 PreviewAdapter 预览适配类</a><a class="l4" href="#wbh22">4.1.6 PreviewPort 预览接口</a><a class="l5" href="#wbh23">图形模块独立接入</a><a class="l3" href="#wbh24">4.2 知识与技能子系统</a><a class="l4" href="#wbh25">4.2.1 KnowledgeBase 知识管理类</a><a class="l4" href="#wbh26">4.2.2 WebSearch 检索适配类</a><a class="l4" href="#wbh27">4.2.3 SkillLibrary 技能管理类</a><a class="l4" href="#wbh28">4.2.4 StyleSkill 技能实体类</a><a class="l3" href="#wbh29">4.3 智能创作子系统</a><a class="l4" href="#wbh30">4.3.1 CreationFlow 创作控制类</a><a class="l4" href="#wbh31">4.3.2 SkillStudy 技能学习控制类</a><a class="l4" href="#wbh32">4.3.3 Agent 角色实例类</a><a class="l4" href="#wbh33">4.3.4 ModelClient 模型适配类</a><a class="l5" href="#wbh34">E 的递归合并算法</a><a class="l5" href="#wbh35">任务通信与额度控制</a><a class="l3" href="#wbh36">4.4 建模与交付子系统</a><a class="l4" href="#wbh37">4.4.1 AssetLibrary 资产管理类</a><a class="l4" href="#wbh38">4.4.2 BlenderBuilder 建模适配类</a><a class="l4" href="#wbh39">4.4.3 GlbExporter 交付适配类</a><a class="l5" href="#wbh40">发布控制</a><a class="l3" href="#wbh41">4.5 共享 WIR 领域模型</a><a class="l4" href="#wbh42">4.5.1 Scene 场景实体类</a><a class="l4" href="#wbh43">4.5.2 SceneObject 对象实体类</a><a class="l4" href="#wbh44">4.5.3 Asset 资源实体类</a><a class="l4" href="#wbh45">4.5.4 SceneCheck 领域校验类</a><a class="l2" href="#wbh46">5 Parametric-1 实现</a><a class="l3" href="#wbh47">5.1 参数解析和容量计算</a><a class="l3" href="#wbh48">5.2 构建、检查和提交</a><a class="l2" href="#wbh49">6 Compose-1 实现</a><a class="l3" href="#wbh50">6.1 布局与任务</a><a class="l3" href="#wbh51">6.2 Shape-1 编译及复核</a><a class="l2" href="#wbh52">7 Architecture-1 实现</a><a class="l3" href="#wbh53">7.1 几何与迭代</a><a class="l3" href="#wbh54">7.2 单实例合并</a><a class="l2" href="#wbh55">8 分区设计、跨区实现与候选事务</a><a class="l3" href="#wbh56">8.1 作用域和装配</a><a class="l3" href="#wbh57">8.2 地形和跨区物件</a><a class="l3" href="#wbh58">8.3 修改与预览</a><a class="l2" href="#wbh59">9 构件索引与审核事务</a><a class="l3" href="#wbh60">9.1 Components-1</a><a class="l3" href="#wbh61">9.2 编辑顺序</a><a class="l3" href="#wbh62">9.3 发布与投影</a><a class="l2" href="#wbh63">10 构建恢复、投影和局部增设</a><a class="l3" href="#wbh64">10.1 失败返回</a><a class="l3" href="#wbh65">10.2 空间与替代</a><a class="l3" href="#wbh66">10.3 分批投影与房间追加</a><a class="l2" href="#wbh67">11 Urban-1 城市生成与 Render-1 反馈</a><a class="l3" href="#wbh68">11.1 片区和地块</a><a class="l3" href="#wbh69">11.2 设计任务与投影</a><a class="l3" href="#wbh70">11.3 选择及交付</a><a class="l2" href="#wbh71">12 Relief-1 与 Quality-1</a><a class="l2" href="#wbh72">13 Relief-2、Elevation-1 与 Quality-2</a><a class="l2" href="#wbh73">14 Interior-1 逐层规划与复核</a><a class="l2" href="#wbh74">15 District-1 与 Render-4</a><a class="l2" href="#wbh75">16 静态建筑的测量、重建与复核</a><a class="l2" href="#wbh76">整场方案编辑与复核（C2.13）</a><a class="l2" href="#wbh77">Site-1 城市场地生成（C2.13）</a><a class="l2" href="#wbh78">户外组合场地（C2.13）</a><a class="l2" href="#wbh79">城市建筑技能与分区委派（C2.13）</a><a class="l2" href="#wbh80">组合建筑分区与复查（C2.13）</a><a class="l2" href="#wbh81">C2.13 家具表面追加物品 Surface-1</a><a class="l2" href="#wbh82">C2.13 组与街区的分级修改 GroupEdit-1</a><a class="l2" href="#wbh83">C2.13 传统聚落与跨区设施 Settlement-1</a><a class="l2" href="#wbh84">C2.14 建筑参数预检</a><a class="l2" href="#wbh85">C2.15 组合方案与分室绑定</a></nav></aside>
+<input type="search" placeholder="筛选目录或用例号" aria-label="筛选目录"></header><nav><a class="l2" href="#wbh1">1 引言</a><a class="l3" href="#wbh2">1.1 编写目的</a><a class="l3" href="#wbh3">1.2 背景与依据</a><a class="l3" href="#wbh4">1.3 参考资料</a><a class="l2" href="#wbh5">2 软件体系结构</a><a class="l2" href="#wbh6">3 微服务设计</a><a class="l3" href="#wbh7">3.1 功能</a><a class="l3" href="#wbh8">3.2 接口</a><a class="l4" href="#wbh9">3.2.1 S1 请求 S3 修改已选对象</a><a class="l4" href="#wbh10">3.2.2 S3 请求 S2 检索依据</a><a class="l4" href="#wbh11">3.2.3 S3 请求 S2 匹配和登记技能</a><a class="l4" href="#wbh12">3.2.4 S3 请求 S4 生成单灯</a><a class="l4" href="#wbh13">3.2.5 S1 请求图形模块呈现候选</a><a class="l4" href="#wbh14">3.2.6 S1 请求 S4 导出正式场景</a><a class="l2" href="#wbh15">4 类设计</a><a class="l3" href="#wbh16">4.1 工作台与项目子系统</a><a class="l4" href="#wbh17">4.1.1 Workbench 交互控制类</a><a class="l4" href="#wbh18">4.1.2 Project 项目实体类</a><a class="l4" href="#wbh19">4.1.3 ProjectFile 文件访问类</a><a class="l4" href="#wbh20">4.1.4 Candidate 候选实体类</a><a class="l4" href="#wbh21">4.1.5 PreviewAdapter 预览适配类</a><a class="l4" href="#wbh22">4.1.6 PreviewPort 预览接口</a><a class="l5" href="#wbh23">图形模块独立接入</a><a class="l3" href="#wbh24">4.2 知识与技能子系统</a><a class="l4" href="#wbh25">4.2.1 KnowledgeBase 知识管理类</a><a class="l4" href="#wbh26">4.2.2 WebSearch 检索适配类</a><a class="l4" href="#wbh27">4.2.3 SkillLibrary 技能管理类</a><a class="l4" href="#wbh28">4.2.4 StyleSkill 技能实体类</a><a class="l3" href="#wbh29">4.3 智能创作子系统</a><a class="l4" href="#wbh30">4.3.1 CreationFlow 创作控制类</a><a class="l4" href="#wbh31">4.3.2 SkillStudy 技能学习控制类</a><a class="l4" href="#wbh32">4.3.3 Agent 角色实例类</a><a class="l4" href="#wbh33">4.3.4 ModelClient 模型适配类</a><a class="l5" href="#wbh34">E 的递归合并算法</a><a class="l5" href="#wbh35">任务通信与额度控制</a><a class="l3" href="#wbh36">4.4 建模与交付子系统</a><a class="l4" href="#wbh37">4.4.1 AssetLibrary 资产管理类</a><a class="l4" href="#wbh38">4.4.2 BlenderBuilder 建模适配类</a><a class="l4" href="#wbh39">4.4.3 GlbExporter 交付适配类</a><a class="l5" href="#wbh40">发布控制</a><a class="l3" href="#wbh41">4.5 共享 WIR 领域模型</a><a class="l4" href="#wbh42">4.5.1 Scene 场景实体类</a><a class="l4" href="#wbh43">4.5.2 SceneObject 对象实体类</a><a class="l4" href="#wbh44">4.5.3 Asset 资源实体类</a><a class="l4" href="#wbh45">4.5.4 SceneCheck 领域校验类</a><a class="l2" href="#wbh46">5 Parametric-1 实现</a><a class="l3" href="#wbh47">5.1 参数解析和容量计算</a><a class="l3" href="#wbh48">5.2 构建、检查和提交</a><a class="l2" href="#wbh49">6 Compose-1 实现</a><a class="l3" href="#wbh50">6.1 布局与任务</a><a class="l3" href="#wbh51">6.2 Shape-1 编译及复核</a><a class="l2" href="#wbh52">7 Architecture-1 实现</a><a class="l3" href="#wbh53">7.1 几何与迭代</a><a class="l3" href="#wbh54">7.2 单实例合并</a><a class="l2" href="#wbh55">8 分区设计、跨区实现与候选事务</a><a class="l3" href="#wbh56">8.1 作用域和装配</a><a class="l3" href="#wbh57">8.2 地形和跨区物件</a><a class="l3" href="#wbh58">8.3 修改与预览</a><a class="l2" href="#wbh59">9 构件索引与审核事务</a><a class="l3" href="#wbh60">9.1 Components-1</a><a class="l3" href="#wbh61">9.2 编辑顺序</a><a class="l3" href="#wbh62">9.3 发布与投影</a><a class="l2" href="#wbh63">10 构建恢复、投影和局部增设</a><a class="l3" href="#wbh64">10.1 失败返回</a><a class="l3" href="#wbh65">10.2 空间与替代</a><a class="l3" href="#wbh66">10.3 分批投影与房间追加</a><a class="l2" href="#wbh67">11 Urban-1 城市生成与 Render-1 反馈</a><a class="l3" href="#wbh68">11.1 片区和地块</a><a class="l3" href="#wbh69">11.2 设计任务与投影</a><a class="l3" href="#wbh70">11.3 选择及交付</a><a class="l2" href="#wbh71">12 Relief-1 与 Quality-1</a><a class="l2" href="#wbh72">13 Relief-2、Elevation-1 与 Quality-2</a><a class="l2" href="#wbh73">14 Interior-1 逐层规划与复核</a><a class="l2" href="#wbh74">15 District-1 与 Render-4</a><a class="l2" href="#wbh75">16 静态建筑的测量、重建与复核</a><a class="l2" href="#wbh76">整场方案编辑与复核（C2.13）</a><a class="l2" href="#wbh77">Site-1 城市场地生成（C2.13）</a><a class="l2" href="#wbh78">户外组合场地（C2.13）</a><a class="l2" href="#wbh79">城市建筑技能与分区委派（C2.13）</a><a class="l2" href="#wbh80">组合建筑分区与复查（C2.13）</a><a class="l2" href="#wbh81">C2.13 家具表面追加物品 Surface-1</a><a class="l2" href="#wbh82">C2.13 组与街区的分级修改 GroupEdit-1</a><a class="l2" href="#wbh83">C2.13 传统聚落与跨区设施 Settlement-1</a><a class="l2" href="#wbh84">C2.14 建筑参数预检</a><a class="l2" href="#wbh85">C2.15 组合方案与分室绑定</a><a class="l2" href="#wbh86">C2.16 空间规划与中断恢复</a><a class="l2" href="#wbh87">C2.17 跨区设施与单栋重规划</a><a class="l2" href="#wbh88">C2.18 聚落形态与浮台</a><a class="l2" href="#wbh89">C2.19 舱间连接与聚落细节</a><a class="l2" href="#wbh90">C2.20 标准生成与复查</a><a class="l2" href="#wbh91">C2.21 分组建造与清单复核</a></nav></aside>
 <main><article><section class="sheet"><h1>World Builder 详细设计规约</h1>
 <p class="history"><strong>修订历史:</strong></p>
 <div class="table revision" data-cols="9"><table>
@@ -401,6 +401,72 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 <td>—</td>
 <td>C2.15</td>
 <td>组合方案可行性与分室绑定</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-24</td>
+<td>—</td>
+<td>C2.16</td>
+<td>空间规划与中断恢复</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-24</td>
+<td>—</td>
+<td>C2.17</td>
+<td>跨区设施与单栋重规划</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-24</td>
+<td>—</td>
+<td>C2.18</td>
+<td>聚落形态与浮台</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-24</td>
+<td>—</td>
+<td>C2.19</td>
+<td>舱间连接与聚落细节</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-24</td>
+<td>—</td>
+<td>C2.20</td>
+<td>标准生成与复查</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td class="date">2026-<wbr>12-24</td>
+<td>—</td>
+<td>C2.21</td>
+<td>分组建造与清单复核</td>
 <td>—</td>
 <td>—</td>
 <td>—</td>
@@ -1243,6 +1309,18 @@ output = exports/lab.glb
 <p>Architecture-1 使用米制外廓。capacity 按屋面占高计算可满足层高至少 2.8 米的最大层数，最多 16 层。正面开间为奇数，侧面单独枚举。0 层表示屋面不可用。校验失败返回具体限制，由原分支按现有次数预算重新设计。</p>
 <h2 id="wbh85">C2.15 组合方案与分室绑定</h2>
 <p>组合方案校验要求至少一种屋面能容纳一层且正侧开间集合均非空。subdesign.layout 仅去除完整 owner 和其后的分隔符，保留楼层及嵌套房间路径。components.attach 对绑定结果立即检查父子关系、叶节点与索引分区。错误提供路径和父级。</p>
+<h2 id="wbh86">C2.16 空间规划与中断恢复</h2>
+<p>Checkpoint 对通过校验的提案和场地种子计算摘要并原子写入。恢复时以角色、动作、指令、上下文、任务及意图摘要查找提案。匹配后重新验证和构建几何，缺失时调用模型，F 重新复核。城市路网最多尝试四种稀疏程度，保留原主跨并重新计算索引。</p>
+<h2 id="wbh87">C2.17 跨区设施与单栋重规划</h2>
+<p>以街道缓冲区排除桥墩落点，按七至二十二米跨度搜索连续序列。渠线两侧各留三点六米。露天广场与建筑前庭分别处理铺面高度。建造提案连续两次校验失败后，可向 A 请求一次局部建议。保留原任务、布局和外廓，仍由 E 提交完整方案。</p>
+<h2 id="wbh88">C2.18 聚落形态与浮台</h2>
+<p>从俯视图采样院心，按两幅斜视图中的遮挡像素识别背景楼。浮台依据相邻边生成栈桥，以邻接图检查连通性。重新布局后清除旧缓存并重新渲染。</p>
+<h2 id="wbh89">C2.19 舱间连接与聚落细节</h2>
+<p>Habitat-1 采用东、北、上坐标，单位米。相邻舱中心距 26，接口距中心 8，通道长 10，轴高 2.8。SceneCheck 将实例顶点变换到世界坐标，按五位小数比较两端各 16 个共点，再检查全网可达和每段唯一归属。连接仅约束静态外观。Settlement-1 以短边的 45% 和 47.7% 为水壕内外半径。水壕门桥与贯穿河桥分别计数。</p>
+<h2 id="wbh90">C2.20 标准生成与复查</h2>
+<p>Urban-1 用去除实例序号后的完整地标规格索引设计，展开时保留各实例的平移和数量。建筑宽深下限各 6 米，静态外观高度下限 2 米。标准模式下，地标在两个视角均投影至少 8 像素且可见比例均低于 28%，并识别到普通建筑遮挡时，额外尝试一次调整，保留较优轮次。F 可附最多 3 条建议，每条至多 200 字，不改变通过条件。</p>
+<h2 id="wbh91">C2.21 分组建造与清单复核</h2>
+<p>Urban-1 先按地标名称、类型、尺寸、分区与饰面扣减复核清单中的可用数量。传统街区按占地安排建筑，复原清单顺序后逐项建造。分组响应按编号校验，记录 batch_validation，局部失败交回原建造流程。F 复核收到同款建筑的编号与坐标，超过八栋时附最易受遮挡的八条视线记录。WIR-C2 和 GLB 导出接口不变。</p>
 </section></article></main>
 <dialog aria-label="图形预览"><button>关闭</button><img alt="大图"></dialog>
 <script>
