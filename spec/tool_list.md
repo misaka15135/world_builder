@@ -343,3 +343,7 @@ Urban-1 的方案可选精细复查。标准模式复用相同规格的建筑设
 ## C2.23 重点建筑设计与轮廓复查
 
 城镇地标参照 Architecture-Reference-1。单翼可选主体 rect、round、octagon、portico 或 terrace，支持 vault 桶拱与 shell 扇形曲面。各翼沿用整栋外廓百分数，世界场景采用米制、东向 X、北向 Y、上向 Z。旧版本不保证能重算新形制。
+
+## C2.24 以建筑案例指导室内分配
+
+Interior-2 使用本地案例和 Shapely 平面连通检查。运行 .venv\Scripts\python.exe -m pytest tests/test_interior_design.py tests/test_interiors.py，核对来源、开口、尺寸、家具分组、逐层恢复与旧项目重算。真实项目另查 WIR 中的楼层实测和剖视结果。

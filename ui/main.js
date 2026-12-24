@@ -670,6 +670,49 @@ function select(id) {
         );
       }
     }
+    if (structure?.interiorStudy) {
+      const { decision, sources } = structure.interiorStudy;
+      const floorNotes = Object.entries(
+        structure.evidence?.interiorLevels || {},
+      ).flatMap(([level, record]) =>
+        (record.spaces || []).map((room) => {
+          const missing = Object.values(room.missing).reduce(
+            (a, b) => a + b,
+            0,
+          );
+          const count = Object.values(room.placed).reduce((a, b) => a + b, 0);
+          return esc(
+            level.slice(5) +
+              "F · " +
+              room.room +
+              " · " +
+              room.areaM2 +
+              " m² · " +
+              count +
+              " 组" +
+              (missing ? " · 未放入 " + missing + " 组" : ""),
+          );
+        }),
+      );
+      p.innerHTML += section(
+        "<b>室内空间分配</b>" +
+          pairs({
+            生成时的设计依据: decision,
+            参考: sources.map((r) => r.title).join("、") || "自行推断",
+          }) +
+          detail("查看房间面积与成套家具", floorNotes.join("<br>")) +
+          (sources.length
+            ? detail(
+                "案例来源与空间做法",
+                sources
+                  .map((r) =>
+                    pairs({ 案例: r.title, 做法: r.principle, 来源: r.url }),
+                  )
+                  .join(""),
+              )
+            : ""),
+      );
+    }
     if (editable(o) && (!s.candidate || s.view === "candidate")) {
       if (structure?.subdivision) {
         const rooms = Object.entries(structure.subdivision)

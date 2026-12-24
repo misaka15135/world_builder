@@ -6,7 +6,7 @@ from copy import deepcopy
 
 import numpy as np
 
-from wb import architecture
+from wb import architecture, interior_design
 from wb.common import Invalid, canonical, digest, fields, require, uid
 from wb.geometry import validate_mesh
 from wb.parametric.kit import COLORS, World
@@ -537,7 +537,7 @@ def environment(run, p, text):
                 run,
                 role,
                 "propose",
-                f'设计场地，返回 {{"surface":"tiles","wall":"panels"}}。surface 可取 {SURFACES}，wall 室内取 {WALLS[:-1]} 室外必须为 none。地面高程0。',
+                f'只设计建筑外部场地或独立开敞室内的边界。返回 {{"surface":"tiles","wall":"{"panels" if indoor else "none"}"}}。surface 可取 {SURFACES}，wall 本次只可取 {WALLS[:-1] if indoor else ("none",)}。地面高程0。',
                 dict(intent=text, environment=p["environment"], size=p["size"]),
                 site,
                 alternative=lambda exc: site(
@@ -590,6 +590,7 @@ def generate(flow, text, p):
     from wb.review import review
 
     def check(draft):
+        interior_design.check_ownership(flow.run.intent, draft)
         return size_site(draft, validate(draft))
 
     p, text = review(flow, text, p, summary, check)
@@ -653,7 +654,18 @@ def generate(flow, text, p):
             if regional
             else ""
         ),
-        dict(intent=text, plan=p, site=site, palette=palette, **guide_ctx),
+        dict(
+            intent=text,
+            plan=p,
+            site=site,
+            palette=palette,
+            **guide_ctx,
+            **(
+                dict(interiorExamples=interior_design.notes())
+                if p["environment"] == "indoor"
+                else {}
+            ),
+        ),
         layout,
         alternative=layout_recovery,
     )
@@ -749,6 +761,8 @@ def generate(flow, text, p):
         part = {k: item}
         if "building" in item["features"]:
             require(flow.builder is not None, "Blender 未检测，精细建筑暂不可用")
+            if interior_design.standalone(run.intent) and len(specs) == 1:
+                item = dict(item, requireInterior=True)
             owner = by_key[k][0]
             scope = task
             before = set(run.tasks)

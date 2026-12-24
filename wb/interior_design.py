@@ -1,0 +1,327 @@
+"""Interior-2. Local precedent notes and furniture planning in room-local metres."""
+
+from collections import Counter
+from functools import lru_cache
+
+import shapely as sh
+
+from .common import fields, require
+
+# Independent design exercises. No copied measurements, assets or runtime requests.
+SOURCES = {
+    "oodi": (
+        "赫尔辛基 Oodi 中央图书馆",
+        "https://oodihelsinki.fi/en/what-is-oodi/architecture/",
+        "按活动强度组织空间，入口层承担集散、服务与交谈，工作间隔开噪声，安静阅读靠上层或远端。",
+    ),
+    "plural": (
+        "Plural 与 Totalstudio 书店咖啡馆",
+        "https://www.archdaily.com/200839/bookshop-and-coffee-bar-plural-totalstudio",
+        "两侧沿墙做连续陈列，中部留灵活公共区域。把办公储藏压缩在边缘，让出主要活动面积。",
+    ),
+    "smith": (
+        "伯明翰 Smith & Pepper 工场",
+        "https://www.birminghammuseums.org.uk/museum-of-the-jewellery-quarter/highlights/guided-tour",
+        "生产围绕操作台与工具展开，物料管理、订单和包装另设后勤空间，避免访客穿越生产工位。",
+    ),
+    "maggie": (
+        "爱丁堡 Maggie’s 中心",
+        "https://www.maggies.org/about-us/buildings-and-architecture/edinburgh/",
+        "用共享桌和开敞会客区组织交流，另设有隐私的安静小室。把面向庭院的位置留给停留者。",
+    ),
+    "monticello": (
+        "蒙蒂塞洛住宅",
+        "https://www.monticello.org/what-is-monticello/an-iconic-house/rooms-furnishings",
+        "从入口厅到会客厅形成公共序列，用餐与茶叙相邻，寝居和个人工作空间避开来客动线。",
+    ),
+    "gainsborough": (
+        "盖恩斯伯勒古庄园",
+        "https://www.english-heritage.org.uk/visit/places/gainsborough-old-hall/things-to-do/",
+        "聚餐大厅和备餐后勤需要近接。按宴会、集会或起居用途决定主厅留空与长桌方向。",
+    ),
+    "bauhaus": (
+        "德绍包豪斯校舍",
+        "https://bauhaus-dessau.de/en/venues/bauhaus-building/",
+        "按制作、授课、集体活动、住宿分别成组。工作室争取立面采光，集中布置共用设施。",
+    ),
+    "jefferson": (
+        "美国国会图书馆杰斐逊楼主阅览室",
+        "https://loc.gov/lcm/pdf/LCM_2019_0506.pdf#page=2",
+        "让读者先辨认服务点，阅览桌按组布置，保持主通道连续。用桌面照明、书柜与座席形成阅读单元。",
+    ),
+}
+
+
+def notes():
+    return {key: title + " · " + idea for key, (title, _, idea) in SOURCES.items()}
+
+
+def standalone(intent):
+    return bool(
+        intent and intent.get("interior") and intent.get("scope") in ("object", "room")
+    )
+
+
+def check_ownership(intent, plan):
+    if not standalone(intent):
+        return
+    rows = plan.get("items", [])
+    if not isinstance(rows, list) or not any(
+        isinstance(r, dict)
+        and isinstance(r.get("features"), dict)
+        and "building" in r["features"]
+        for r in rows
+    ):
+        return
+    require(
+        plan.get("environment") == "outdoor" and len(rows) == 1,
+        "这是单体内部。完整建筑只提交一个 building，置于 outdoor，保留尺寸、楼层和家具要求到 detail，室内家具不能落到楼外。若只做单个开敞空间则用 indoor 且不含 building",
+    )
+
+
+def study(data):
+    fields(data, "sources decision technology")
+    refs = data["sources"]
+    require(
+        isinstance(refs, list)
+        and len(refs) <= 2
+        and all(isinstance(k, str) and k in SOURCES for k in refs)
+        and len(set(refs)) == len(refs),
+        "空间依据只能引用所给案例编号，最多两个，不匹配用空数组",
+    )
+    require(
+        isinstance(data["decision"], str) and 0 < len(data["decision"].strip()) <= 1600,
+        "空间设计说明需为 1 至 1600 字",
+    )
+    require(
+        data["technology"] in ("traditional", "modern"),
+        "设备条件须为 traditional 或 modern",
+    )
+    return dict(
+        decision=data["decision"],
+        technology=data["technology"],
+        sources=[
+            dict(id=k, title=SOURCES[k][0], url=SOURCES[k][1], principle=SOURCES[k][2])
+            for k in refs
+        ],
+    )
+
+
+def widths(row, span):
+    """Proportional widths with a minimum. Only bind rooms below the minimum."""
+    result = [3.4] * len(row)
+    free = list(range(len(row)))
+    while free:
+        unit = span / sum(row[i][1] for i in free)
+        limited = [i for i in free if unit * row[i][1] < 3.4]
+        if not limited:
+            for i in free:
+                result[i] = unit * row[i][1]
+            break
+        span -= 3.4 * len(limited)
+        free = [i for i in free if i not in limited]
+    return result
+
+
+def depth_share(north, south):
+    """Default double-row depth follows relative programme weights."""
+
+    def total(row):
+        return sum(
+            r[1]
+            for r in row
+            if isinstance(r, list)
+            and len(r) >= 2
+            and type(r[1]) in (int, float)
+            and 1 <= r[1] <= 10
+        )
+
+    n, s = total(north), total(south)
+    return max(0.2, min(0.8, n / (n + s))) if n and s else 0.5
+
+
+# Conservative projected envelopes include chairs, trim and handles.
+SIZES = {
+    "archive": (1.94, 0.66),
+    "locker": (1.94, 0.70),
+    "kitchen": (1.98, 1.12),
+    "bed": (2.12, 2.18),
+    "desk": (1.88, 1.48),
+    "screen": (1.88, 1.48),
+    "reception": (1.88, 1.48),
+    "lab": (1.88, 0.88),
+    "meeting": (1.90, 2.08),
+    "dining": (1.90, 2.08),
+    "reading": (3.18, 2.08),
+    "divider": (1.94, 0.60),
+    "stage": (1.84, 1.38),
+    "altar": (1.84, 1.38),
+    "lounge": (1.98, 1.90),
+    "fitness": (1.08, 2.10),
+    "garden": (1.98, 1.16),
+}
+BACK = ("archive", "locker", "kitchen", "bed", "stage")
+
+
+def accessible(width, depth, footprints):
+    """Can the entrance reach a use side of every conservative footprint?"""
+    radius = 0.36
+    free = sh.box(0.5, 0.5, width - 0.5, depth - 0.5)
+    start = sh.Point(width / 2, 0.55)
+    targets = []
+    obstacles = []
+    for (l, f, r, t), kind, turn in footprints:
+        obstacles.append(sh.box(l - radius, f - radius, r + radius, t + radius))
+        if kind in ("archive", "locker", "kitchen", "reception", "stage"):
+            # Storage, lecterns and counters must present a usable face.
+            x = r if turn == 1 else l if turn == -1 else (l + r) / 2
+            targets.append(sh.Point(x, (f + t) / 2 if turn else f))
+        else:
+            targets.append(sh.box(l, f, r, t))
+    reach = next(
+        (
+            g
+            for g in sh.get_parts(free.difference(sh.union_all(obstacles)))
+            if g.contains(start)
+        ),
+        None,
+    )
+    return reach is not None and bool(sh.dwithin(reach, targets, 0.53).all())
+
+
+# x, y and quarter turns relative to the entrance. Positive local y faces the back.
+def placements(room, cap):
+    return list(
+        _arrange(
+            tuple(room["boundsM"]),
+            room["arrangement"],
+            room["northDoor"],
+            (room["fixture"], *room["suite"]),
+            tuple(room.get("quantities", ())),
+            cap,
+        )
+    )
+
+
+@lru_cache(maxsize=256)
+def _arrange(bounds, mode, north, kits, quantities, cap):
+    counts = quantities or (1,) * len(kits)
+    request = tuple(zip(kits, counts))
+    best = _place(bounds, mode, north, request, cap)
+    if len(best) >= min(sum(counts), cap) or len(set(kits)) <= 1:
+        return best
+
+    # A small desk can take the only usable edge for a communal table.
+    # Retry the same programme by envelope area and by wall dependence.
+    def area(entry):
+        w, d = SIZES[entry[0]]
+        return w * d
+
+    large = sorted(request, key=area, reverse=True)
+    alternatives = (
+        large,
+        sorted(large, key=lambda x: x[0] not in BACK),
+        sorted(request, key=lambda x: x[0] not in BACK),
+    )
+    for order in dict.fromkeys(map(tuple, alternatives)):
+        if order == request:
+            continue
+        trial = _place(bounds, mode, north, order, cap)
+        if len(trial) > len(best) and Counter(k for k, *_ in best) <= Counter(
+            k for k, *_ in trial
+        ):
+            best = trial
+        if len(best) >= min(sum(counts), cap):
+            break
+    return best
+
+
+def _place(bounds, mode, north, request, cap):
+    a, b, d, e = bounds
+    width, depth = d - a, e - b
+    mid = width / 2
+    placed = []
+    footprints = []
+    occupied = [(mid - 0.7, 0, mid + 0.7, 1.5)]
+    # Place one of each requested kit before repetitions. Extra floor area
+    # does not imply extra demand for desks, lecterns or display stands.
+    kinds = [
+        kind for j in range(max(n for _, n in request)) for kind, n in request if j < n
+    ]
+    failed = set()
+    for i, kind in enumerate(kinds):
+        if len(placed) >= cap:
+            break
+        if kind in failed:
+            continue
+        w, h = SIZES[kind]
+        options = []
+        # Front is at -Y. Turn side-wall units so their fronts face inward.
+        for turn in (0, 1, -1):
+            sx, sy = (h, w) if turn else (w, h)
+            left, right = 0.20 + sx / 2, width - 0.20 - sx / 2
+            low, high = 0.22 + sy / 2, depth - 0.22 - sy / 2
+            if right < left or high < low:
+                continue
+            rear = kind in BACK
+            side = (rear or kind in ("desk", "lab")) and mode == "perimeter"
+            anchor = (
+                high
+                if rear
+                else low + 1.36
+                if kind == "reception"
+                else (low + high) / 2
+            )
+            xs = [left, right, mid]
+            ys = [high, low, (low + high) / 2, anchor]
+            for l, f, r, t in occupied:
+                xs.extend([l - 0.38 - sx / 2, r + 0.38 + sx / 2])
+                ys.extend([f + 0.78 + sy / 2, t + 0.78 + sy / 2])
+            if turn:
+                xs = [left if turn == 1 else right]
+            for x in sorted(set(xs)):
+                for y in sorted(set(ys)):
+                    if not (left <= x <= right and low <= y <= high):
+                        continue
+                    l, f, r, t = x - sx / 2, y - sy / 2, x + sx / 2, y + sy / 2
+                    if any(
+                        not (
+                            r + 0.17 <= u
+                            or l >= s + 0.17
+                            or t + 0.17 <= v
+                            or f >= q + 0.17
+                        )
+                        for u, v, s, q in occupied
+                    ):
+                        continue
+                    # Keep a continuous approach at least to the rear furniture.
+                    if (
+                        mode in ("paired", "perimeter")
+                        and width >= 5.5
+                        and f < depth - 2.45
+                        and l < mid + 0.56
+                        and r > mid - 0.56
+                    ):
+                        continue
+                    edge = min(x - left, right - x)
+                    score = abs(y - anchor) + (
+                        edge if mode in ("paired", "perimeter") else abs(x - mid)
+                    )
+                    if turn:
+                        score += -3 if side else 3.5
+                        score += abs(y - depth / 2) * 0.1
+                    if mode == "offset":
+                        score += abs(x - (left if i % 2 else right))
+                    options.append((score, x, y, turn, (l, f, r, t)))
+        for _, x, y, turn, rect in sorted(options):
+            candidate = (rect, kind, turn)
+            if accessible(width, depth, [*footprints, candidate]):
+                occupied.append(rect)
+                footprints.append(candidate)
+                placed.append((kind, a + x, e - y if north else b + y, turn))
+                break
+        else:
+            failed.add(kind)
+            if not placed and kind == "reading":
+                kinds.insert(i + 1, "meeting")
+    return tuple(placed)

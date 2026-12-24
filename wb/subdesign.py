@@ -206,18 +206,21 @@ def furnish(c, rooms, z):
         for edge in [a, d] if r.get("firstInRow", not i) else [d]:
             box("partition", "cream", edge, y, h / 2, 0.10, e - b, h)
         # Clip front wall to avoid jamb and adjacent partition overlap.
-        for s in (-1, 1):
+        opening = r.get("opening", "door")
+        gap = 2.4 if opening == "wide" else 1.04
+        for s in () if opening == "open" else (-1, 1):
             box(
                 "partition",
                 "cream",
-                x + s * (w - 0.1 + 1.04) / 4,
+                x + s * (w - 0.1 + gap) / 4,
                 b + 0.05,
                 h / 2,
-                (w - 0.1 - 1.04) / 2,
+                (w - 0.1 - gap) / 2,
                 0.10,
                 h,
             )
-        box("header", col, x, b + 0.05, (h + 2.1) / 2, 1.04, 0.10, h - 2.1)
+        if opening != "open":
+            box("header", col, x, b + 0.05, (h + 2.1) / 2, gap, 0.10, h - 2.1)
         door, side = (e, -1) if reverse else (b, 1)
         c.rays.append(
             ["room", (x, door - side * 0.12, z + 1.4), (x, door + side * 0.4, z + 1.4)]
@@ -230,9 +233,19 @@ def furnish(c, rooms, z):
         for u in (a + 0.085, d - 0.085):
             box("skirting", "walnut", u, y + 0.05, 0.09, 0.07, e - b - 0.3, 0.18)
             box("frieze", col, u, y + 0.05, h - 0.17, 0.07, e - b - 0.3, 0.21)
-        for s in (-1, 1):
-            box("doorcase", "walnut", x + s * 0.57, b - 0.03, 1.05, 0.1, 0.06, 2.1)
-        box("doorcase", "walnut", x, b - 0.03, 2.18, 1.28, 0.06, 0.16)
+        if opening != "open":
+            for s in (-1, 1):
+                box(
+                    "doorcase",
+                    "walnut",
+                    x + s * (gap / 2 + 0.05),
+                    b - 0.03,
+                    1.05,
+                    0.1,
+                    0.06,
+                    2.1,
+                )
+            box("doorcase", "walnut", x, b - 0.03, 2.18, gap + 0.24, 0.06, 0.16)
         if "suite" in r:
             interiors.furnish(c, r, z)
             if r.get("extras"):

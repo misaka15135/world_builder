@@ -8,7 +8,7 @@ from collections import Counter
 from copy import deepcopy
 from time import monotonic
 
-from . import architecture, object_edit, static_building
+from . import architecture, interior_design, object_edit, static_building
 from .common import Invalid, canonical, digest, fields, number, require, uid, vector
 from .composition import flow as composition
 from .composition.plan import GUIDE as COMPOSE_GUIDE
@@ -392,6 +392,7 @@ class CreationFlow:
                     require(isinstance(it, dict), "原型须为对象")
                     if it.get("problem") == "":
                         it.pop("problem")
+                interior_design.check_ownership(run.intent, r)
 
                 # Do not turn an explicitly approximate site into a hard boundary
                 # or invent a height restriction from a two-axis outdoor size.
@@ -478,6 +479,14 @@ class CreationFlow:
 size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0,0,0]。fixedDrop 只在用户明确指定下垂时为 true。灯仅支持黄铜环形吊灯，未要求可为 0，仍保留默认 ring 参数。如需 namedLamps 中的灯，ring 必须取对应参数，填写 lampCount。家具 tool 可选 shelf, desk, chair, box, cylinder 或命名资产编号。颜色取 {COLORS}。数量准确。其他简单物品可用 box 表达。矛盾或不能满足的硬要求写入 problem。""",
             dict(
                 intent=text,
+                **(
+                    dict(
+                        interiorExamples=interior_design.notes(),
+                        spatialIntent=run.intent,
+                    )
+                    if run.intent and run.intent.get("interior")
+                    else {}
+                ),
                 namedLamps=[
                     dict(id=k, name=a["name"], ring=a["parameters"])
                     for k, a in self.catalog.items()

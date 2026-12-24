@@ -28,7 +28,8 @@ class CellBudgetExceeded(Invalid):
 EXAMPLE = "用 Blender 精细建模一座中世纪城堡建筑群，固定场地 76×66×24 米，石板广场。只做外观，所有建筑都要有真实门窗洞口、石质线脚。北部正中一座 20×16×16 米的四层主堡，石灰岩和城垛，南向主入口。东西两侧共四座 8×8×14 米的三层方形哨塔，城垛顶。南侧两座 14×10×10 米的两层红色坡屋顶兵营。保留南侧中央宽 6 米深 36 米净高 4 米的通道。"
 INTERIOR = "只为选中的主堡生成四层内部，保持外立面、门窗和屋顶不变。加上木楼板、东侧贯通各层的楼梯、栏杆。一层宴会厅，二层图书室，三层议事厅，四层卧室。其他建筑不变。"
 ADJUST = "只把选中主堡的第三层改为图书室，其他楼层、楼梯、外观和其他建筑不变。"
-PLAN_GUIDE = """全场地面、石板广场、道路铺装由 B 提供，严禁为整场铺地创建独立原型。若用户要求建筑、城堡、楼房、塔楼、门窗开洞或多层内部，使用 compose。每类需要精细建筑建模的原型只能填 features={"building":1}，门窗、屋顶、层数和内外细节写入detail。按单栋外包尺寸建造矩形建筑，外廓按可分配空间确定，不限制单栋最大边长，精细室内建议宽深至少6米，1至16层，每层至少2.8米，坡顶另需预留屋顶空间。整体按用户指定尺度。建筑可与普通原型同场。"""
+PLAN_GUIDE = """全场地面、石板广场、道路铺装由 B 提供，严禁为整场铺地创建独立原型。若用户要求建筑、城堡、楼房、塔楼、门窗开洞或多层内部，使用 compose。每类需要精细建筑建模的原型只能填 features={"building":1}，门窗、屋顶、层数和内外细节写入detail。按单栋外包尺寸建造矩形建筑，外廓按可分配空间确定，不限制单栋最大边长，精细室内建议宽深至少8米，每层净宽留出楼梯及侧廊约4.45米，每间至少3.4米，1至16层，每层至少2.8米，坡顶另需预留屋顶空间。整体按用户指定尺度。
+完整建筑或跨楼层室内必须用 outdoor 场地承载 building。每栋内部功能与陈设全写入该栋 detail，交由楼层设计师建造，不得作为并列落地原型，未要求的场外通道填 [0,0,0]。若只需单个开敞室内环境，可选 indoor，直接列家具，不再嵌套一栋房屋。参考 interiorExamples 的空间组织方法，禁止额外套用参考案例里的设施。"""
 GUIDE = (
     """你是建筑师 E，选择 Blender 工具和参数。只给出 {"levels":3,"bays":5,"sides":3,"door":true,"windows":true,"trim":"classic","roof":"battlement","wall":"limestone","accent":"stone","roofColor":"tile","floor":"oak","stairs":"east","rooms":[]}。levels 为1至16的整层数，按高度安排层数。高塔优先采用多层立面，非重点建筑不必生成内部，仅外观预算4800个实体，有内部时共享9600个实体，优先保留层数和功能。bays 为正背面每层开间数(1,3,5,7,9)，正中底层门占一个开间。sides 为每侧1至8开间。每开间至少1.45米，最大化细节。door、windows 分别选择真实入口及窗洞。trim 线脚 none/simple/classic，roof 选 flat/hip 坡顶/battlement 城垛。wall、accent、roofColor、floor 是材质。stairs 是楼梯位置 east/west。只做外观时 rooms=[]，有内部时 rooms 按楼层从低到高列出用途，每层一个英文值，hall 大厅、banquet 宴会、library 图书室、council 议事、bedroom 卧室、empty 空房。内部自动组合楼板、楼梯、栏杆与对应陈设。所有字段都要提供。材质仅可选 """
     + ", ".join(COLORS)
@@ -1126,6 +1127,8 @@ def design(
                 if r["fixture"] != result["fixture"]:
                     result.pop("suite", None)
                     result.pop("arrangement", None)
+                    for k in ("placement", "technology", "quantities"):
+                        result.pop(k, None)
                 return result
 
             floors = {
@@ -1307,10 +1310,35 @@ def design(
         if program:
             recipe["interiorVersion"] = interiors.VERSION
             recipe["purpose"] = program["purpose"]
+            if "study" in program:
+                recipe["interiorStudy"] = program["study"]
+                for level, row in evidence["interiorLevels"].items():
+                    missing = interiors.unfulfilled(
+                        program["study"], level, row["groups"]
+                    )
+                    if missing:
+                        row["missingRequested"] = missing
+                        run.warnings.append(
+                            f"{item['name']} · {level} 用户点名物件未建齐 "
+                            + str(missing)
+                        )
+                    for space in row.get("spaces", []):
+                        if space["missing"]:
+                            run.warnings.append(
+                                f"{item['name']} · {level} · {space['room']} 有家具未放入，详见室内分配记录 "
+                                + str(space["missing"])
+                            )
+                run.log(
+                    "interior_allocation",
+                    task=task.id,
+                    levels=evidence["interiorLevels"],
+                )
         elif prior and prior.get("interiorVersion") and floors:
             recipe.update(
                 interiorVersion=prior["interiorVersion"], purpose=prior["purpose"]
             )
+            if "interiorStudy" in prior:
+                recipe["interiorStudy"] = prior["interiorStudy"]
         if prior:
             before = prior["plan"]
             delta = {k for k in p if p[k] != before[k]}
@@ -1364,7 +1392,7 @@ def design(
         ctx.update(approved=requested)
         guide += "。本次仅实现 approved 中的完整建筑，严格逐项返回 approved，不能调整其余属性。"
     if whole_interior:
-        guide += " 本次必须重建带内部的建筑，外廓由系统锁定，禁止返回 size 或 sizeM。door=true，rooms=[] 为占位，下一步由你根据净区逐层分室并布置家具，本轮无需 fittings。高塔优先平顶和16层，建议 bays=5、sides=3、simple 线脚，保留足够室内预算。原材质名仅为风格参考。"
+        guide += " 本次必须建造带内部的建筑，外廓由系统锁定，禁止返回 size 或 sizeM。door=true，rooms=[] 为占位，下一步由你根据净区逐层分室并布置家具，本轮无需 fittings。以用户和确认稿指定的层数为准，不必用完层数上限。原材质名仅为风格参考。"
     elif size[0] >= 16 and size[1] >= 12:
         guide += ' 若 rooms 非空，除完整配方外必须增加 fittings 字段，按每层用途自主选择组合工具，例 [["beams","lamps","runner","banners"],["beams","desks","lamps","runner"]]。长度等于rooms长度。可选 beams梁柱、lamps吊灯、runner地毯、desks书桌椅、banners挂旗(需beams)、chests储物箱(宴会、议事禁用)。选择丰富且协调的细节，不要添加其他关键字。'
     if (

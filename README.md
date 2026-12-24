@@ -1,6 +1,6 @@
 # World Builder
 
-World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.23**。
+World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.24**。
 
 [快速启动](#快速启动) · [使用指南](#使用指南) · [文件树](#文件树) · [版本更新手册](#版本更新手册) · [待解决问题](#待解决问题) · [历史版本与使用示例](HISTORY.md)
 
@@ -87,7 +87,7 @@ world_builder/
    git fetch origin
    git switch -c codex/improve-export origin/simplification4class
    ```
-2. **统一版本**　应用版本只在 [wb/__init__.py](wb/__init__.py) 的 `VERSION` 定义。下一次增量从 C2.24 开始。窗口标题、任务报告和打包脚本共用该值。同步更新本页当前版本、启动文件名、设计索引和四份规约修订表，历史记录保留原号。只有数据契约变化才调整 WIR、工具或适配器版本并补迁移测试。
+2. **统一版本**　应用版本只在 [wb/__init__.py](wb/__init__.py) 的 `VERSION` 定义。下一次增量从 C2.25 开始。窗口标题、任务报告和打包脚本共用该值。同步更新本页当前版本、启动文件名、设计索引和四份规约修订表，历史记录保留原号。只有数据契约变化才调整 WIR、工具或适配器版本并补迁移测试。
 3. **验证代码**　更新依赖并构建前端。执行下列检查，核对失败用例。对生成逻辑另用已配置的 DeepSeek 实测至少一个历史失败案例和一个未见题材，记录原文、工具路线、失败阶段、实际渲染与重开结果。把“生成成功”和“题材达标”分开记录。
 
 ```powershell
@@ -111,7 +111,7 @@ node spec/tools/docs/print.cjs
 ```powershell
 & .\tools\package.ps1
 # 将下面的目录名替换为本次实际构建名，重复打包时包括时间戳
-$name = 'WorldBuilder-C2.23'
+$name = 'WorldBuilder-C2.24'
 Compress-Archive -LiteralPath ".\dist\$name" -DestinationPath ".\dist\$name-win64.zip"
 Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
 ```
@@ -134,6 +134,8 @@ Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
    在 PR 中写明版本、改动范围、验收结果、已知问题和便携包位置（如有）。评审后继续向同一工作分支推送，GitHub 会更新原 PR。
 
 ## 待解决问题
+
+**C2.24 室内设计**　选中带室内的分层建筑，展开“室内空间分配”查看参考案例、各室面积、成套家具和缺项。新方案按用途分配面积，分别设计每层开口、家具数量与摆放。门前和柜前有通行检查，但部分专业设施仍由通用工作台代替。详见[室内设计与限制](spec/design/26-interior-precedents.md)。
 
 **C2.23 重点建筑**　标准模式也为每类地标单独检索资料与设计体量。新增十条建筑参考，支持圆厅、八角楼、通透柱廊、退台和曲面屋盖。打开场景的“建造技能 · 生成时”可核对每栋建筑引用的原理。相近的轮廓会交给代理复查，普通住宅和同款建筑仍可能重复。详见[地标设计与限制](spec/design/25-landmark-design.md)。
 

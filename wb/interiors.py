@@ -1,12 +1,13 @@
-"""Interior-1. Functional floor programmes and room layouts in local ENU metres."""
+"""Interior-2. Functional floor programmes and room layouts in local ENU metres."""
 
 import re
 from collections import Counter
 
-from .common import canonical, digest, fields, number, require, uid
+from . import interior_design as space_design
+from .common import Invalid, canonical, digest, fields, number, require, uid
 from .parametric.kit import COLORS
 
-VERSION = "Interior-1"
+VERSION = "Interior-2"
 THEMES = ("hall", "council", "banquet", "library", "bedroom")
 KITS = {
     "desk": "工作台与台灯",
@@ -18,13 +19,53 @@ KITS = {
     "meeting": "会议桌椅",
     "lab": "实验台仪器",
     "reception": "接待柜台",
-    "screen": "显示终端",
+    "screen": "电子显示终端，仅限现代设备",
     "garden": "室内种植池",
     "fitness": "健身器材",
     "kitchen": "操作台与灶具",
     "locker": "储物柜",
     "stage": "演讲台",
+    "reading": "六座共用长桌与读写席",
+    "divider": "落地屏风、视线隔断",
 }
+
+
+def available(study):
+    if study and study["technology"] == "traditional":
+        return {k: v for k, v in KITS.items() if k not in ("screen", "fitness")}
+    return KITS
+
+
+def requirements(rows, text, count, study):
+    """Only literal excerpts can promote a furnishing to a floor obligation."""
+    if not isinstance(rows, list):
+        return []
+    valid = []
+    for r in rows[:24]:
+        if not isinstance(r, dict) or set(r) != {"level", "quote", "kit", "count"}:
+            continue
+        if (
+            type(r["level"]) is int
+            and 1 <= r["level"] <= count
+            and type(r["count"]) is int
+            and 1 <= r["count"] <= 200
+            and isinstance(r["quote"], str)
+            and 0 < len(r["quote"].strip()) <= 100
+            and r["quote"] in text
+            and isinstance(r["kit"], str)
+            and r["kit"] in available(study)
+            and r not in valid
+        ):
+            valid.append(r)
+    return valid
+
+
+def unfulfilled(study, level, actual):
+    needed = Counter()
+    for r in study.get("requirements", []):
+        if "level" + str(r["level"]) == level:
+            needed[r["kit"]] += r["count"]
+    return dict(needed - Counter(actual))
 
 
 def requested(text, plan, size, *, existing=False):
@@ -61,6 +102,11 @@ def requested(text, plan, size, *, existing=False):
         inside
         and (
             global_scope
+            or (
+                not existing
+                and plan["rooms"]
+                and re.search(r"室内|内部|家具|陈设", text)
+            )
             or plan["levels"] >= 3
             and re.search(
                 r"自行设计|自主|自动|规划|添加内部|生成内部|设计内部|精细|精美|丰富|多层|避免重复",
@@ -72,10 +118,12 @@ def requested(text, plan, size, *, existing=False):
     )
 
 
-def space(size, stairs):
+def space(size, stairs, levels=None):
     x, y = (size[0] - 1.16) / 2, (size[1] - 1.16) / 2
     # Leave a continuous lateral passage beyond the stair rail even after setback.
     left, right = -x + 0.12, x - 0.12
+    if levels == 1:
+        return [round(v, 6) for v in (left, -y + 1.65, right, y - 0.18)]
     if stairs == "west":
         left += 3.05
     else:
@@ -84,18 +132,22 @@ def space(size, stairs):
 
 
 def programme(run, propose, task, text, item, p, pitch):
-    bounds = space(item["size"], p["stairs"])
+    bounds = space(item["size"], p["stairs"], p["levels"])
     a, b, d, e = bounds
     count = p["levels"]
     require(d - a >= 3.4 and e - b >= 4.8, "自主分室需要至少 3.4 × 4.8 米净区")
 
-    def check(data):
-        fields(data, "purpose floors")
+    def check(data, prior_study=None):
+        requested_kits = data.pop("requirements", [])
+        fields(data, "purpose floors study" if "study" in data else "purpose floors")
         rows = data["floors"]
-        require(
-            isinstance(data["purpose"], str) and 0 < len(data["purpose"].strip()) <= 64,
-            "请明确建筑用途",
-        )
+        purpose = data["purpose"]
+        require(isinstance(purpose, str) and purpose.strip(), "建筑用途须为非空文字")
+        if len(purpose) > 64:
+            # Keep the complete per-floor brief and user intent. A verbose
+            # display label alone must not make the parent discard a building.
+            run.log("interior_short_title", task=task.id, characters=len(purpose))
+            purpose = item["name"][:64]
         require(
             isinstance(rows, list) and len(rows) == count,
             f"从底向上恰好提交 {count} 层",
@@ -116,23 +168,44 @@ def programme(run, propose, task, text, item, p, pitch):
                 duplicates.append(i)
             else:
                 names.add(key)
-        return duplicates, dict(
-            version=VERSION, purpose=data["purpose"], floors=rows, regionM=bounds
-        )
+        result = dict(version=VERSION, purpose=purpose, floors=rows, regionM=bounds)
+        if prior_study:
+            result["study"] = prior_study
+        elif "study" in data or getattr(run.model, "plan_relations", False):
+            try:
+                result["study"] = space_design.study(data.get("study"))
+            except Invalid as exc:
+                # The annotation is optional. Never discard valid floors or
+                # fabricate a reference because a note exceeded its contract.
+                run.log("interior_reference_omitted", task=task.id, reason=str(exc))
+                result["study"] = dict(
+                    sources=[],
+                    technology="traditional",
+                    decision="未取得可核对的案例说明，按用户需求和各层净区分配，不自动添加现代设备。",
+                )
+            result["study"]["requirements"] = requirements(
+                requested_kits, text, count, result["study"]
+            )
+        return duplicates, result
 
     duplicates, program = propose(
         run,
         "E",
         "delegate",
         '你是整栋建筑的室内总设计师。根据建筑用途、原始需求、净区以及垂直交通规划完整功能链。返回 {"purpose":"建筑用途","floors":[{"name":"具体功能名","theme":"hall"}]}。'
-        "floors 按从下到上顺序，长度严格等于 levels。name 描述每层独立功能，禁止用楼层编号冒充差异。theme 只是兼容分类，用 hall 公共、council 会议工作、banquet 餐饮、library 学习研究、bedroom 住宿五类之一，可重复。"
-        "首层考虑接待，顶层结合景观。不要机械复制住宅或空层，不指定房间布局，由下级 E 细化。明确要求的楼层用途优先。",
+        "purpose 仅写建筑用途短标题，最多64字，具体决策写入 study。floors 按从下到上顺序，长度严格等于 levels。name 在32字内描述每层独立功能，禁止用楼层编号冒充差异。theme 只是兼容分类，用 hall 公共、council 会议工作、banquet 餐饮、library 学习研究、bedroom 住宿五类之一，可重复。"
+        "明确要求的楼层用途优先。每栋另加 study 字段，格式为 "
+        '{"sources":["案例编号"],"decision":"简述主次面积、邻接、私密动线与家具位置，建议150字内","technology":"traditional"}。'
+        '与 study 同级另给 requirements 数组。逐一摘录用户 intent 明确点名的家具、隔断和设备，按本栋分配到楼层。每项 {"level":整数层号,"quote":"用户原文短语","kit":"capabilities中的英文键","count":至少需要几组}。只列明确要求且可表达的实物，不推断附属家具。无点名物件填空数组。'
+        "从 precedents 中选0至2个有用案例，只借鉴空间原理，不照搬用途、设备和层数。无合适案例用空数组，自行推断。technology 按场景时代选择，现代建筑选 modern，历史建筑选 traditional。只按现有工具 capabilities 规划陈设，不要承诺无法交付的设备。由下级 E 决定具体分室。",
         dict(
             intent=text,
             building=item["name"],
             detail=item.get("detail", ""),
             sizeM=item["size"],
             levels=count,
+            precedents=space_design.notes(),
+            capabilities=KITS,
             regionM=bounds,
             usableM2=round((d - a) * (e - b), 2),
             clearHeightM=round(pitch - 0.16, 4),
@@ -153,7 +226,9 @@ def programme(run, propose, task, text, item, p, pitch):
             rows = list(program["floors"])
             for i, entry in zip(duplicates, replacements):
                 rows[i - 1] = entry
-            remaining, updated = check(dict(purpose=program["purpose"], floors=rows))
+            remaining, updated = check(
+                dict(purpose=program["purpose"], floors=rows), program.get("study")
+            )
             require(not remaining, f"第{remaining}层功能仍重复，必须分配不同服务")
             return updated
 
@@ -173,11 +248,13 @@ def programme(run, propose, task, text, item, p, pitch):
             task,
         )
         run.log("floor_repair", levels=duplicates, task=task.id)
+    if "study" in program:
+        run.log("interior_references", task=task.id, **program["study"])
     return program
 
 
-def divide(level, title, spec, bounds):
-    fields(spec, "level north south")
+def divide(level, title, spec, bounds, study=None):
+    fields(spec, "level north south" + (" northShare" if "northShare" in spec else ""))
     require(type(spec["level"]) is int and spec["level"] == level, f"需要第 {level} 层")
     a, b, d, e = bounds
     north, south = spec["north"], spec["south"]
@@ -190,19 +267,42 @@ def divide(level, title, spec, bounds):
         and len(north) + len(south) <= 5,
         "核对每排房间上限，每层至少一间且最多五间",
     )
-    require(not south or level > 1 and e - b >= 11.4, "首层或浅进深只可设置北排")
-    middle = (b + e) / 2
+    share = spec.get(
+        "northShare", space_design.depth_share(north, south) if study else 0.5
+    )
+    require(number(share, 0.2, 0.8), "北排进深比例 northShare 取0.2至0.8")
+    require(
+        not south or e - b >= (10 if study else 11.4) and (level > 1 or study),
+        "浅进深或旧版首层只可设置北排",
+    )
+    floor_min = 4.1 if study else 4.8
+    middle = (
+        b
+        + 0.9
+        + max(floor_min, min(e - b - 1.8 - floor_min, (e - b - 1.8) * (1 - share)))
+    )
     rooms = []
-    for row, lo, hi, reverse in [
-        (north, middle + 0.9 if south else b, e, False),
-        (south, b, middle - 0.9, True),
-    ]:
+    spans = [(north, middle + 0.9 if south else b, e, False, a, d)]
+    if south and level == 1:
+        # Keep a direct connection between the outside door and cross passage.
+        sides = [(x, y) for x, y in ((a, -0.9), (0.9, d)) if y - x >= 3.4]
+        require(
+            len(south) <= len(sides),
+            "入口两侧可容纳的南排房间不足，请减少南排或只设北排",
+        )
+        if len(south) == 1:
+            sides = [max(sides, key=lambda ab: ab[1] - ab[0])]
+        for entry, (x, y) in zip(south, sides):
+            spans.append(([entry], b, middle - 0.9, True, x, y))
+    elif south:
+        spans.append((south, b, middle - 0.9, True, a, d))
+    for row, lo, hi, reverse, left, right in spans:
         for entry in row:
             require(
-                isinstance(entry, list) and len(entry) == 5,
-                "每间按名称、权重、材质、布置、家具数组提交",
+                isinstance(entry, list) and len(entry) in (5, 6, 7),
+                "每间按名称、权重、材质、布置、家具数组、各组数量、开口提交",
             )
-            name, weight, col, layout, kits = entry
+            name, weight, col, layout, kits = entry[:5]
             if isinstance(kits, list):
                 unknown = [k for k in kits if not isinstance(k, str) or k not in KITS]
                 require(
@@ -219,24 +319,38 @@ def divide(level, title, spec, bounds):
                 and number(weight, 1, 10)
                 and isinstance(col, str)
                 and col in COLORS
-                and layout in ("axial", "paired", "offset")
+                and layout in ("axial", "paired", "offset", "perimeter")
                 and isinstance(kits, list)
                 and 1 <= len(kits) <= 4
                 and all(isinstance(k, str) and k in KITS for k in kits),
                 f"第 {level} 层房间名称、权重、材质或家具工具无效，核对清单",
             )
-        start = a
-        for index, (name, weight, col, layout, kits) in enumerate(row):
-            end = (
-                d
-                if index + 1 == len(row)
-                else round(
-                    start
-                    + 3.4
-                    + (d - a - 3.4 * len(row)) * weight / sum(t[1] for t in row),
-                    6,
+            if study and study["technology"] == "traditional":
+                require(
+                    set(kits) <= available(study).keys(),
+                    "历史室内不可用显示终端或电动器械。屏风和视线隔断请用 divider，其他工具见 kits。",
                 )
-            )
+            if len(entry) == 7:
+                require(
+                    entry[6] in ("door", "open", "wide"), "开口只选 door、wide 或 open"
+                )
+                require(
+                    "bed" not in kits or entry[6] == "door",
+                    "寝居空间须保留分隔与常规门洞",
+                )
+            if len(entry) >= 6:
+                counts = entry[5]
+                require(
+                    isinstance(counts, list)
+                    and len(counts) == len(kits)
+                    and all(type(n) is int and 1 <= n <= 16 for n in counts)
+                    and sum(counts) <= 16,
+                    "每种工具对应一个正整数数量，每间总计最多16组",
+                )
+        start = left
+        widths = space_design.widths(row, right - left)
+        for index, (name, weight, col, layout, kits, *amounts) in enumerate(row):
+            end = right if index + 1 == len(row) else round(start + widths[index], 6)
             rooms.append(
                 dict(
                     id=f"level{level}/room{len(rooms) + 1}",
@@ -249,6 +363,19 @@ def divide(level, title, spec, bounds):
                     arrangement=layout,
                     northDoor=reverse,
                     firstInRow=index == 0,
+                    **(
+                        dict(
+                            placement=VERSION,
+                            technology=study["technology"] if study else "modern",
+                            quantities=amounts[0] if amounts else [1] * len(kits),
+                            opening=amounts[1] if len(amounts) > 1 else "door",
+                        )
+                        if study
+                        or amounts
+                        or layout == "perimeter"
+                        or "reading" in kits
+                        else {}
+                    ),
                 )
             )
             start = end
@@ -262,6 +389,8 @@ def signature(rooms):
             tuple(round(x, 1) for x in r["boundsM"]),
             r["fixture"],
             tuple(r["suite"]),
+            tuple(r.get("quantities", ())),
+            r.get("opening", "door"),
             r["arrangement"],
         )
         for r in rooms
@@ -273,18 +402,23 @@ def layout(run, propose, task, owner, text, item, p, program):
     previous = set()
     a, b, d, e = program["regionM"]
     rows = program["floors"]
-    for off in range(0, len(rows), 4):
+    step = 1 if program.get("study") else 4
+    for off in range(0, len(rows), step):
         assigned = {
-            str(i + 1): r["name"] for i, r in enumerate(rows) if off <= i < off + 4
+            str(i + 1): r["name"] for i, r in enumerate(rows) if off <= i < off + step
         }
         t = run.part(
             task,
             owner,
             "band" + str(off + 1),
-            f"{item['name']} · {off + 1}–{off + len(assigned)} 层空间与陈设",
+            f"{item['name']} · 第 {off + 1} 层空间与陈设"
+            if step == 1
+            else f"{item['name']} · {off + 1}–{off + len(assigned)} 层空间与陈设",
         )
 
-        def check(data, assigned=assigned):
+        feasible = []
+
+        def check(data, assigned=assigned, feasible=feasible):
             fields(data, "floors")
             batch = data["floors"]
             require(
@@ -294,7 +428,9 @@ def layout(run, propose, task, owner, text, item, p, program):
             output = {}
             seen = previous.copy()
             for (level, name), spec in zip(assigned.items(), batch):
-                rooms = divide(int(level), name, spec, program["regionM"])
+                rooms = divide(
+                    int(level), name, spec, program["regionM"], program.get("study")
+                )
                 sig = signature(rooms)
                 require(
                     sig not in seen,
@@ -302,31 +438,84 @@ def layout(run, propose, task, owner, text, item, p, program):
                 )
                 seen.add(sig)
                 output["level" + level] = rooms
+            if program.get("study"):
+                shortfalls = {}
+                required_missing = 0
+                for floor, rooms in output.items():
+                    actual = Counter()
+                    for room in rooms:
+                        placement = groups(room, 16)
+                        actual.update(k for k, *_ in placement)
+                        require(
+                            placement,
+                            room["name"]
+                            + " 无可通行的家具布置，请调整比例或改用紧凑家具",
+                        )
+                        missing = missing_groups(room, [k for k, *_ in placement])
+                        if missing:
+                            shortfalls[room["id"] + " " + room["name"]] = dict(missing)
+                    required = unfulfilled(program["study"], floor, actual)
+                    if required:
+                        shortfalls[floor + " 用户点名家具缺失"] = required
+                        required_missing += sum(required.values())
+                if shortfalls:
+                    feasible.append(
+                        (
+                            (
+                                required_missing,
+                                sum(sum(row.values()) for row in shortfalls.values()),
+                            ),
+                            output,
+                        )
+                    )
+                    require(
+                        len(feasible) > 1,
+                        "分室后保留通道无法放入 "
+                        + str(shortfalls)
+                        + "，请调整房间比例、家具朝向或非必要数量，保留用户要求",
+                    )
+                    return min(feasible, key=lambda v: v[0])[1]
             return output
+
+        def fallback(exc, feasible=feasible):
+            if not feasible:
+                raise exc
+            return min(feasible, key=lambda v: v[0])[1]
 
         batch = propose(
             run,
             "E",
             "delegate",
-            '你是分区室内设计师。根据本组 assigned 的每层用途、实际宽深、楼梯和人流，为各层选择不同的分区比例和家具组合。只返回 {"floors":[{"level":1,"north":[["接待",4,"walnut","axial",["reception","lounge","garden"]]],"south":[]}]}。'
-            "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空；设置南排时中间留1.8米走廊。首层或 doubleRow=false 不设南排。每排最多 maxPerRow 间，每层合计不超过5间。大进深交替使用整厅和双排房间，按用途变化。"
-            "每间严格五项数组：房间名、宽度权重1至10、材质、排列(axial纵列/paired双列/offset错列)、1至4个工具组成的数组。依次为主家具和配套家具，优先多样组合，禁止只改配色或名称。工具和材质只能使用清单英文键。",
+            '你只负责 assigned 指定的楼层。必须把 study.requirements 中本层的物件实际列入最相关的房间，优先摆放。其他楼层的任务和已完成的空间见 allUses 与 completed，不要在本层无故重复。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
+            "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空。doubleRow=false 时只能使用北排。双排中间留1.8米走廊，可加 northShare 指北排占可用进深比例0.2到0.8，每排至少4.1米。首层南排受入口影响最多 entranceRooms 间。每排最多 maxPerRow 间，每层合计不超过5间。走廊、楼梯和入口通道已经预留，不要再为它们分室。按实际进深选择单双排，避免长条小隔间。"
+            "服从用户及 study 的空间决策。每间七项数组：房间名、面积权重1至10、材质、排列(perimeter沿墙向内/axial中央聚焦/paired中部通道/offset错列)、1至4种工具组成的数组、对应数量数组（正整数，合计至多16组）、面向通道的开口（开放公共空间选open、较宽门洞选wide、寝居和私密房间选door）。按服务人数、实用面积与家具尺寸合理选择数量，保留活动余地。小办公室或私用空间不应复制大量工位。工具按重要程度排序。主空间权重要大于后勤小室，单间至少3.4米宽。若一大一小只有两间，优先放同排，主厅和小室按实际面积需求分配宽度。长桌选reading。工具和材质只能使用清单英文键。历史空间禁用现代器件。",
             dict(
                 intent=text,
                 purpose=program["purpose"],
                 assigned=assigned,
+                completed={
+                    k: [r["name"] for r in group] for k, group in result.items()
+                },
+                study=program.get("study"),
+                entranceRooms=int(-a >= 4.3) + int(d >= 4.3)
+                if program.get("study")
+                else 0,
                 allUses=[r["name"] for r in rows],
                 stairs=p["stairs"],
                 netWidthM=round(d - a, 3),
                 netDepthM=round(e - b, 3),
                 maxPerRow=min(4, int((d - a + 1e-6) / 3.4)),
-                doubleRow=e - b >= 11.4,
-                kits=KITS,
+                doubleRow=e - b >= (10 if program.get("study") else 11.4),
+                kits=available(program.get("study")),
+                furnitureM={
+                    k: space_design.SIZES[k] for k in available(program.get("study"))
+                },
                 colors=list(COLORS),
                 previous=[[r["fixture"] for r in group] for group in result.values()],
             ),
             check,
             t,
+            alternative=fallback,
         )
         previous.update(signature(group) for group in batch.values())
         result.update(batch)
@@ -347,7 +536,7 @@ def redistribute(build, current, floors, limits, run, on_limit):
         for k, rooms in floors.items()
     }
     used = {
-        k: sum(len(list(positions(r, limits[k]))) for r in floors[k])
+        k: sum(len(groups(r, limits[k])) for r in floors[k])
         for k in floors
         if k in limits
     }
@@ -412,33 +601,79 @@ def positions(room, cap):
         yield x, (e - dist if room["northDoor"] else b + dist)
 
 
+def groups(room, cap):
+    if room.get("placement") == VERSION:
+        return space_design.placements(room, cap)
+    # Existing projects must rebuild with the original coordinates and paths.
+    kinds = [room["fixture"], *room["suite"]]
+    return [
+        (kinds[i % len(kinds)], x, y, 0)
+        for i, (x, y) in enumerate(positions(room, cap))
+    ]
+
+
 def furnish(c, room, z):
-    """Compose bounded groups, each with a local 2.1 by 2.2 metre footprint."""
+    """Place furniture around each room's functional anchors."""
     kinds = [room["fixture"], *room["suite"]]
     require(all(k in KITS for k in kinds), "室内陈设工具未登记")
     col = room["color"]
-    points = list(positions(room, c.repeat_limits.get(c.layer, 16)))
-    # Spread primary and accessory groups evenly after a density adjustment.
-    for i, (x, y) in enumerate(points):
-        kind = kinds[i % len(kinds)]
+    updated = room.get("placement") == VERSION
+    for kind, x, y, turn in groups(room, c.repeat_limits.get(c.layer, 16)):
         c.index.item(kind)
         c.counts["furnitureGroups"] += 1
         sign = -1 if room["northDoor"] else 1
 
-        def block(tool, mat, dx, dy, bottom, w, d, h, x=x, y=y, sign=sign):
+        def block(
+            tool,
+            mat,
+            dx,
+            dy,
+            bottom,
+            w,
+            d,
+            h,
+            x=x,
+            y=y,
+            sign=sign,
+            turn=turn,
+            kind=kind,
+        ):
+            if updated:
+                if kind in ("desk", "reception", "screen"):
+                    dy -= 0.30
+                if turn:
+                    dx, dy, w, d = -turn * dy, turn * dx, d, w
             c.box(tool, mat, x + dx, y + sign * dy, z + bottom + h / 2, w, d, h)
 
-        if kind in ("meeting", "dining", "desk", "lab", "screen", "reception"):
+        if kind in (
+            "meeting",
+            "dining",
+            "desk",
+            "lab",
+            "screen",
+            "reception",
+            "reading",
+        ):
             bar = kind in ("reception", "lab")
             ht = 0.96 if bar else 0.76
-            block("top", col, 0, 0, ht, 1.86, 0.86, 0.08)
+            length = 3.12 if kind == "reading" else 1.86
+            block("top", col, 0, 0, ht, length, 0.86, 0.08)
             for s in (-1, 1):
-                block("leg", "walnut", s * 0.79, 0, 0, 0.13, 0.74, ht)
+                block(
+                    "leg",
+                    "walnut",
+                    s * (1.42 if kind == "reading" else 0.79),
+                    0,
+                    0,
+                    0.13,
+                    0.74,
+                    ht,
+                )
             if bar:
                 block("panel", "steel", 0, -0.31, 0.08, 1.44, 0.08, ht - 0.08)
                 block("binding", "brass", 0, -0.36, ht - 0.18, 1.44, 0.02, 0.04)
-            if kind in ("dining", "meeting"):
-                for s in (-1, 1):
+            if kind in ("dining", "meeting", "reading"):
+                for s in (-2, 0, 2) if kind == "reading" else (-1, 1):
                     for t in (-1, 1):
                         block("chair", "walnut", s * 0.47, t * 0.78, 0, 0.40, 0.4, 0.44)
                         block(
@@ -476,11 +711,23 @@ def furnish(c, room, z):
                 block("folio", "paper", -0.38, 0, ht + 0.08, 0.48, 0.32, 0.032)
                 block("base", "brass", 0.41, 0.1, ht + 0.08, 0.3, 0.24, 0.04)
                 block("stem", "bronze", 0.41, 0.1, ht + 0.12, 0.05, 0.05, 0.30)
-                if kind == "desk":
+                if kind == "desk" or (updated and kind == "reception"):
                     block("shade", "opal", 0.41, 0.1, ht + 0.42, 0.46, 0.3, 0.18)
                 else:
                     block("frame", "ink", 0.41, 0.1, ht + 0.42, 0.84, 0.1, 0.48)
                     block("display", "sky", 0.41, 0.16, ht + 0.42, 0.76, 0.02, 0.4)
+        elif kind == "divider":
+            for s in (-1, 1):
+                block("base", col, s * 0.88, 0, 0, 0.14, 0.56, 0.10)
+                block("frame", col, s * 0.88, 0, 0.10, 0.10, 0.12, 1.82)
+            for height in (0.23, 1.76):
+                block("frame", col, 0, 0, height, 1.66, 0.10, 0.08)
+            block("panel", "linen", 0, 0, 0.31, 1.66, 0.036, 1.45)
+            for side in (-1, 1):
+                for i in range(-2, 3):
+                    block(
+                        "binding", col, i * 0.30, side * 0.031, 0.31, 0.038, 0.026, 1.45
+                    )
         elif kind == "lounge":
             block("base", "walnut", 0, 0.48, 0, 1.96, 0.88, 0.29)
             block("backrest", col, 0, 0.82, 0.29, 1.96, 0.2, 0.68)
@@ -570,8 +817,9 @@ def furnish(c, room, z):
             block("binding", "brass", 0, 0, 0.99, 1.12, 0.94, 0.07)
             if kind == "stage":
                 block("folio", "paper", 0, 0, 1.06, 0.42, 0.36, 0.05)
-                block("stem", "iron", 0.42, 0, 1.06, 0.04, 0.04, 0.4)
-                block("microphone", "ink", 0.42, 0, 1.46, 0.06, 0.2, 0.06)
+                if not updated or room["technology"] == "modern":
+                    block("stem", "iron", 0.42, 0, 1.06, 0.04, 0.04, 0.4)
+                    block("microphone", "ink", 0.42, 0, 1.46, 0.06, 0.2, 0.06)
             else:
                 for k in range(3):
                     block(
@@ -593,6 +841,15 @@ def furnish(c, room, z):
     c.box("opal", "opal", x, y, ceiling - 0.34, 0.94, 0.36, 0.08)
 
 
+def missing_groups(room, actual):
+    requested = Counter()
+    for kind, n in zip(
+        [room["fixture"], *room["suite"]], room.get("quantities", [1] * 4)
+    ):
+        requested[kind] += n
+    return requested - Counter(actual)
+
+
 def audit(c):
     rows = {}
     seen = set()
@@ -600,6 +857,7 @@ def audit(c):
         if not any("suite" in r for r in rooms):
             continue
         counts = Counter()
+        spaces = []
         for r in rooms:
             ids = c.room_parts[r["id"]]
             units = {c.index.paths[i][len(r["id"]) + 1 :].split("/")[0] for i in ids}
@@ -609,6 +867,18 @@ def audit(c):
             if "suite" in r:
                 require(groups, "室内缺少实体家具 " + r["id"])
             counts.update(groups)
+            if r.get("placement") == VERSION and "suite" in r:
+                a, b, d, e = r["boundsM"]
+                missing = missing_groups(r, groups)
+                spaces.append(
+                    dict(
+                        room=r["name"],
+                        opening=r.get("opening", "door"),
+                        areaM2=round((d - a) * (e - b), 2),
+                        placed=dict(Counter(sorted(groups))),
+                        missing=dict(missing),
+                    )
+                )
         # Compare actual layer-local shapes, independent of paint, name and elevation.
         geometry = [
             (v[1], v[3], v[4], *v[6:9])
@@ -621,5 +891,7 @@ def audit(c):
         rows[level] = dict(
             use=rooms[0].get("purpose", ""), groups=dict(counts), unique=key not in seen
         )
+        if spaces:
+            rows[level]["spaces"] = spaces
         seen.add(key)
     return rows
