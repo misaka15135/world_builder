@@ -47,6 +47,67 @@ SPACES = """ 另加 spaces 数组，用户明确要求的本栋各具名房间�
 
 
 SPACES += """ 同层明确多间同名房时只报一行，增加 number 字符串逐字摘录表示间数的数字，quote 含该数量。禁止把楼层号、人数、家具数或多种房间总数当作同名房间数。"""
+SPACES += """ 修饰语支配一组并列房间时，每项 quote 均摘录含修饰语和完整并列项的同一原文，separate 按整个并列范围判断。出现新修饰语、转折或明确例外时分别判断，不要把同层所有房间都视为同一组。"""
+
+
+def review_separation(run, task, text, rows):
+    """Resolve mixed separation flags without dropping existing or named constraints."""
+    if len({r["separate"] for r in rows}) < 2:
+        return
+    reply = run.ask(
+        "A",
+        "propose",
+        '依据原话独立核对修饰范围。只交 {"extend":[{"index":1,"quote":"完整连续原文"}],"uncertain":[]}。'
+        "仅当并列结构中同一个独立分隔要求明确覆盖了 separate 为 false 的其他房间，才在 extend 补上对应序号。"
+        "quote 必须覆盖修饰语和完整并列组，禁止把相邻、不同分句、普通并置或例外误作共同要求。仅含糊时把相关原文放入 uncertain 字符串数组，不修改。不需要改动时两个数组均为空。",
+        dict(intent=text, rooms=[dict(index=i, **r) for i, r in enumerate(rows, 1)]),
+    )
+    fields(reply, "extend uncertain")
+    updates, uncertain = reply["extend"], reply["uncertain"]
+    require(
+        isinstance(updates, list)
+        and len(updates) <= len(rows)
+        and isinstance(uncertain, list)
+        and len(uncertain) <= len(rows)
+        and all(
+            isinstance(q, str) and 0 < len(q) <= 180 and q in text for q in uncertain
+        ),
+        "分隔范围须有原文依据",
+    )
+    changes = {}
+    for update in updates:
+        fields(update, "index quote")
+        i, q = update["index"], update["quote"]
+        require(
+            type(i) is int and 1 <= i <= len(rows) and i not in changes,
+            "分隔范围序号无效",
+        )
+        room = rows[i - 1]
+        require(
+            not room["separate"]
+            and isinstance(q, str)
+            and q in text
+            and len(q) <= 180
+            and room["name"] in q
+            and room.get("number", "") in q
+            and (not room.get("band") or room["quote"] in q)
+            and any(
+                r["level"] == room["level"]
+                and r["separate"]
+                and r["name"] in q
+                and r["name"] not in room["name"]
+                for r in rows
+            ),
+            "新增分隔要求须与已确认的同层分室共同引用",
+        )
+        changes[i] = q
+    run.log(
+        "separation_review", task=task.id, original=[dict(r) for r in rows], **reply
+    )
+    for i, q in changes.items():
+        rows[i - 1].update(quote=q, separate=True)
+    for q in uncertain:
+        run.warnings.append("请核对分室修饰范围 · " + q)
 
 
 def quoted_rooms(text, quote, name, raw):
@@ -246,6 +307,34 @@ def check_ownership(scope, named, items):
         )
 
 
+def check_group_counts(rows):
+    """Return ambiguous duplicate unquantified kit requests to E for clarification."""
+    seen = {}
+    for row in rows:
+        if row["exact"] or row["count"] != 1 or row.get("independent"):
+            continue
+        key = tuple(
+            row.get(k)
+            for k in (
+                "level",
+                "room",
+                "quote",
+                "kit",
+                "anchor",
+                "band",
+                "mount",
+                "detail",
+                "singleRow",
+            )
+        )
+        if key in seen:
+            raise Invalid(
+                f"「{seen[key]}」与「{row['noun']}」同句同室同位置，重复申请 {row['kit']}。"
+                "如为同一组合的部件，只保留一行；确需多组时合并为一行并按原文填写组数。不能表达的独立物件列入 unsupported。"
+            )
+        seen[key] = row["noun"]
+
+
 def extract(
     run,
     propose,
@@ -378,6 +467,8 @@ def extract(
             row.pop("clause")
             if dict(row, quote=clause) not in found:
                 found.append(dict(row, quote=clause))
+        if getattr(getattr(run, "model", None), "floor_review", False):
+            check_group_counts(found)
         suites = [
             (r["level"], r["room"], r["quote"]) for r in found if r["kit"] == "washroom"
         ]

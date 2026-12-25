@@ -270,6 +270,33 @@ class CreationFlow:
                 )
             if self.component_evidence:
                 context["componentEdit"] = self.component_evidence
+            pending = []
+            if not target:
+                live = {o["assetRef"] for o in value.data["objects"]}
+                observations = []
+                for event in run.events:
+                    if (
+                        event["event"] != "floor_evidence"
+                        or event["assetHash"] not in live
+                    ):
+                        continue
+                    record = dict(event["review"])
+                    quality = record.pop("assessment", {})
+                    if record.get("revision") == 0 or quality.get("decision") in (
+                        "uncertain",
+                        "repair",
+                    ):
+                        reason = (
+                            "试案未采纳，需复核入口视线"
+                            if record.get("revision") == 0
+                            else quality["reason"]
+                        )
+                        pending.append(
+                            event["building"] + " · 首层抽查待复核 · " + reason[:320]
+                        )
+                    observations.append(dict(record, building=event["building"]))
+                if observations:
+                    context["floorObservations"] = observations[:2]
             if run.warnings:
                 context["confirmedAlternatives"] = list(run.warnings)
             while True:
@@ -298,6 +325,7 @@ class CreationFlow:
                         break
             with run.lock:
                 run.check()
+                run.warnings.extend(pending)
                 candidate = pr.offer(run.base, value, target, run.id, source)
                 if run.checkpoint:
                     run.checkpoint.clear()

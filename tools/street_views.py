@@ -9,30 +9,11 @@ import numpy as np
 from wb import VERSION
 from wb.common import canonical, require
 from wb.project import ProjectFile
+from wb.projection import clip as clip
+from wb.projection import shade
+from wb.projection import view as view
 from wb.scene import points, world
-from wb.urban.observer import paint, png
-
-
-def clip(tri, colors, near=0.17):
-    """Cut crossing faces at the near plane without losing the triangles underfoot."""
-    mask = tri[:, :, 2] >= near
-    keep = mask.all(axis=1)
-    pieces = []
-    tint = []
-    for i in np.flatnonzero(mask.any(axis=1) & ~keep):
-        polygon = []
-        for j in range(3):
-            a, b = tri[i, j - 1], tri[i, j]
-            if mask[i, j - 1] != mask[i, j]:
-                polygon.append(a + (b - a) * ((near - a[2]) / (b[2] - a[2])))
-            if mask[i, j]:
-                polygon.append(b)
-        for j in range(2, len(polygon)):
-            pieces.append([polygon[0], polygon[j - 1], polygon[j]])
-            tint.append(colors[i])
-    if not pieces:
-        return tri[keep], colors[keep]
-    return np.concatenate((tri[keep], pieces)), np.concatenate((colors[keep], tint))
+from wb.urban.observer import png
 
 
 def surfaces(scene):
@@ -44,13 +25,6 @@ def surfaces(scene):
         m = scene.assets[o["assetRef"]].mesh
         xyz = points(matrices[o["id"]], np.asarray(m["positions"]).reshape(-1, 3))
         tri = xyz[np.asarray(m["indices"]).reshape(-1, 3)]
-        n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-        diffuse = np.maximum(
-            0,
-            n
-            @ np.array([-0.42, -0.55, 0.72])
-            / np.maximum(np.linalg.norm(n, axis=1), 1e-9),
-        )
         overrides = o["geometry"].get("partColors", {})
         colors = [
             mats[overrides.get(str(p["first"]), o["materialSlots"][p["slot"]])][
@@ -59,43 +33,7 @@ def surfaces(scene):
             for p in m["parts"]
         ]
         rgb = np.repeat(colors, [p["count"] // 3 for p in m["parts"]], axis=0)
-        lit = np.clip(rgb * (0.55 + 0.72 * diffuse[:, None]), 0, 1)
-        yield o, tri, ((lit ** (1 / 2.2)) * 255).astype(np.uint8)
-
-
-def view(meshes, eye, aim, width=720, hfov=78, span=None):
-    height = round(width * 0.60)
-    ids = np.zeros((height, width), dtype=np.int32)
-    depth = np.full_like(ids, -np.inf, dtype=float)
-    glow = np.zeros_like(ids, dtype=bool)
-    rgb = np.empty((height, width, 3), dtype=np.uint8)
-    rgb[:] = [184, 214, 235]
-    direction = np.subtract(aim, eye, dtype=float)
-    direction /= np.linalg.norm(direction)
-    right = np.cross(direction, [0, 0, 1])
-    if np.linalg.norm(right) < 1e-7:
-        right = np.array([1.0, 0.0, 0.0])
-    right /= np.linalg.norm(right)
-    basis = np.stack([right, np.cross(right, direction), direction], axis=1)
-    for i, (_, tri, colors) in enumerate(meshes, 1):
-        frame = (tri - eye) @ basis
-        if span:
-            frame[:, :, :2] *= width / span
-            frame[:, :, 2] *= -1
-        else:
-            frame, colors = clip(frame, colors)
-            if not len(frame):
-                continue
-            frame[:, :, 2] = 1 / frame[:, :, 2]
-            frame[:, :, :2] *= (
-                frame[:, :, 2:] * width / (2 * np.tan(np.radians(hfov / 2)))
-            )
-        frame[:, :, :2] += [width / 2, height / 2]
-        paint(frame, colors, i, depth, rgb, ids, glow, np.zeros(len(colors), bool))
-    counts = np.bincount(ids.ravel())
-    return rgb[::-1], {
-        meshes[i - 1][0]["id"]: int(counts[i]) for i in np.flatnonzero(counts) if i
-    }
+        yield o, tri, shade(tri, rgb)
 
 
 def road_height(meshes, xy):

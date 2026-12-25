@@ -1531,6 +1531,44 @@ def design(
                     diagnostic=str(exc)[:300],
                     change="梯井、书柜向内退 0.30 m，重新生成并复测",
                 )
+        review = None
+        if (
+            not prior
+            and program
+            and floors.get("level1")
+            and p["door"]
+            and not (
+                ports
+                or (street and street.get("fitout"))
+                or sheltered
+                or retained
+                or item.get("retainedExterior")
+            )
+            and item["count"] == 1
+            and not getattr(run, "edit_target", None)
+            and getattr(run.model, "floor_review", False)
+        ):
+            from . import floor_review
+
+            try:
+                (c, asset, slots, evidence), review = floor_review.inspect(
+                    flow,
+                    task,
+                    owner or item["id"],
+                    text,
+                    item,
+                    program.get("study", {}),
+                    (c, asset, slots, evidence),
+                )
+                floors, entry_design = c.subdivision, c.arrival
+            except Invalid as exc:
+                run.check()
+                if str(exc).startswith(("拒绝", "动作未获授权", "鉴权", "访问被拒")):
+                    raise
+                floor_review.report(run, task, "incomplete", reason=str(exc)[:200])
+                run.warnings.append(
+                    item["name"] + " · 首层抽查未完成 · " + str(exc)[:180]
+                )
         require(
             evidence["triangles"] * item["count"] <= 2400000, "建筑原型超出实例预算"
         )
@@ -1629,6 +1667,14 @@ def design(
         furniture_brief.report(c, recipe, run)
         run.stage = f"E · {item['name']} · 绑定构件与楼层"
         asset = components.attach(c, asset)
+        if review:
+            run.log(
+                "floor_evidence",
+                task=task.id,
+                assetHash=asset.id,
+                building=item["name"],
+                review=review,
+            )
         run.log("geometry_check", task=task.id, object=item["id"], **evidence)
         return recipe, (asset, slots)
 

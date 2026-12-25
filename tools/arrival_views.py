@@ -16,6 +16,7 @@ from wb.common import canonical, require
 from wb.parametric.kit import surface
 from wb.project import ProjectFile
 from wb.scene import points, table, world
+from wb.sight import entry_cameras, room_camera
 from wb.urban.observer import png
 
 
@@ -83,18 +84,14 @@ def capture(folder, destination, target, without_arrival=False):
 
     save("street", [4, y - 10, 1.65], [0, y, 2.5], 78, False)
     save("portal", [2.9, y - 5.5, 1.65], [0, y, 2.14])
-    save("threshold", [0, y - 1.90, 1.65], [0, y + 3, 1.53], 86)
+    for name, args in entry_cameras(d).items():
+        if name == "threshold" or recipe["plan"]["rooms"]:
+            save(name, *args)
     if recipe["plan"]["rooms"]:
-        save("passage", [0, y + 0.74, 1.81], [0, y + 5, 1.55], 90)
-        for side, name in [(-1, "west"), (1, "east")]:
-            save(name, [0, y + 0.94, 1.81], [side * 4.6, y + 3.8, 1.28], 86)
         for i, r in enumerate(recipe.get("subdivision", {}).get("level1", []), 1):
             if "entrySlots" in r:
                 continue
-            x0, y0, x1, y1 = r["boundsM"]
-            x = (x0 + x1) / 2
-            door = y1 + 0.48 if r["northDoor"] else y0 - 0.48
-            save(f"room{i}", [x, door, 1.76], [x, (y0 + y1) / 2, 1.13], 78)
+            save(f"room{i}", *room_camera(r))
     (destination / "views.json").write_bytes(canonical(info))
 
 

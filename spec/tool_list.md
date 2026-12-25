@@ -463,3 +463,7 @@ Studio-1 和 BenchPiece-1 负责工位与在制件。tools.studio_report 只读�
 ## C2.53 公共建筑的主入口、等候与导向
 
 tools.arrival_views 按目标建筑获取街景、门槛及室内透视。--without-arrival 仅在内存中重建同方案的普通入口。tools.lit_views 支持原始 ArrivalViews-1 相机，诊断图不写回 WIR。WIR-C2，右手 ENU，米、弧度。能力限制见[设计说明](design/55-arrival.md)。
+
+## C2.54 首层实物抽查与局部返工
+
+FloorReview-1 的 parts 返回首层逐室实建零件。dimensions 量取室内实物组包围盒，doorway 加测门外可见像素。Sight-1 的 scan、forward、threshold 按稳定实物组查询投影、可见像素及主要遮挡者。Projection-1 与 StreetViews-1 共用透视和深度规则。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/56-floor-review.md)。

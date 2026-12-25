@@ -202,7 +202,8 @@ def programme(run, propose, task, text, item, p, pitch, *, street_front=None):
             purpose = item["name"][:64]
         require(
             isinstance(rows, list) and len(rows) == count,
-            f"从底向上恰好提交 {count} 层",
+            f"从底向上恰好提交 {count} 层，floors 为数组，每层仅一项，不能按房间拆项。本次收到 "
+            + (f"{len(rows)} 项" if isinstance(rows, list) else "非数组"),
         )
         duplicates = []
         names = set()
@@ -246,7 +247,7 @@ def programme(run, propose, task, text, item, p, pitch, *, street_front=None):
         "delegate",
         '你是整栋建筑的室内总设计师。根据建筑用途、原始需求、净区以及垂直交通规划完整功能链。返回 {"purpose":"建筑用途","floors":[{"name":"具体功能名","theme":"hall"}]}。'
         "purpose 仅写建筑用途短标题，最多64字，具体决策写入 study。floors 按从下到上顺序，长度严格等于 levels。name 在32字内描述每层独立功能，禁止用楼层编号冒充差异。theme 只是兼容分类，用 hall 公共、council 会议工作、banquet 餐饮、library 学习研究、bedroom 住宿五类之一，可重复。"
-        "明确要求的楼层用途优先。每栋另加 study 字段，格式为 "
+        f"本楼只交 {count} 个楼层对象。同层所有房间合成一个功能标题，房间清单由下一步单独设计。明确要求的楼层用途优先。每栋另加 study 字段，格式为 "
         '{"sources":["案例编号"],"decision":"简述主次面积、邻接、私密动线与家具位置，建议150字内","technology":"traditional"}。'
         "从 precedents 中选0至2个有用案例，只借鉴空间原理，不照搬用途、设备和层数。无合适案例用空数组，自行推断。technology 按场景时代选择，现代建筑选 modern，历史建筑选 traditional。手工制作或使用木材本身不能说明是历史年代，结合学校、社区和原话指定时代选择设施。只按现有工具 capabilities 规划陈设，不要承诺无法交付的设备。由下级 E 决定具体分室。",
         dict(
@@ -320,6 +321,18 @@ def programme(run, propose, task, text, item, p, pitch, *, street_front=None):
                 street_scope=item.get("streetScope"),
             )
             if requested_spaces:
+                if getattr(run.model, "floor_review", False):
+                    try:
+                        furniture_brief.review_separation(
+                            run, task, text, requested_spaces
+                        )
+                    except Invalid as exc:
+                        run.check()
+                        if str(exc).startswith(
+                            ("拒绝", "动作未获授权", "鉴权", "访问被拒")
+                        ):
+                            raise
+                        run.warnings.append("分隔范围复核未完成 · " + str(exc)[:120])
                 study["spaces"] = requested_spaces
         if getattr(run.model, "occupancy_brief", False):
             study = program["study"]
