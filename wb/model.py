@@ -14,6 +14,10 @@ SERVICE = "WorldBuilder.C2.DeepSeek"
 DEFAULT_MODEL = "deepseek-flash"
 
 
+class InvalidModelReply(Invalid):
+    """Provider output could not be decoded. Authorization failures are separate."""
+
+
 class InvalidReviewReply(Invalid):
     """F returned a response that cannot be interpreted as a decision."""
 
@@ -220,7 +224,7 @@ class ModelClient:
         except (KeyError, TypeError, json.JSONDecodeError):
             if checking:
                 raise InvalidReviewReply("F 回复无法解析为 JSON 对象") from None
-            raise Invalid("模型回复格式错误") from None
+            raise InvalidModelReply("模型回复格式错误") from None
         finally:
             receipt["seconds"] = round(monotonic() - start, 3)
             conn.close()

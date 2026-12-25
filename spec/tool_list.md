@@ -491,3 +491,7 @@ Movement-1 仅面向首层 E。movement_bases 记录网格、组件和通行依�
 ## C2.60 首层分区协商与指定路线复核
 
 Journey-1 使用首层 WIR 分室边界与 Access-1 的同一条实测路径。journey_proposal、journey_reservation、journey_bindings、journey_layout、journey_revision、journey_resolution 与 journey_final 分别记录提议、预留、绑定、边界测量、改案、处置和最终复核。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/62-journey.md)。
+
+## C2.61 多面装配与实物接触复核
+
+AssemblyLayout-3 可选六面与两轴，freeUV 是其他支件不变时的单轴终点区间。blockedFaces 表示该面法向厚度不足。Assembly-2 保留零件编号、接触与网格边界证据。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/63-faces.md)。

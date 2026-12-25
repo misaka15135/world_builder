@@ -297,3 +297,21 @@ def test_oversized_activity_input_cannot_disappear_as_success():
             initial,
         )
     assert not run.calls
+
+
+def test_padded_empty_access_scope_does_not_discard_real_content():
+    empty = dict(
+        quote="",
+        accessOnly=False,
+        observer="",
+        activity="",
+        alternatives=[],
+        auxiliary=[],
+        assumptions=[],
+    )
+    run = Replay(empty, dict(empty, activity="找东西"))
+    run.model = SimpleNamespace(access_review=True)
+    assert activity.plan(run, TASK, "新建空间") is None
+    assert run.events[0][0] == "activity_empty_fields"
+    with pytest.raises(Invalid):
+        activity.plan(run, TASK, "新建空间")

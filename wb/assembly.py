@@ -1,13 +1,14 @@
-"""Assembly-1. Editable box assemblies in an ENU room. Metres, local +Y towards wall."""
+"""Assembly-1/2. Editable box assemblies in an ENU room. Metres, local +Y towards wall."""
 
 from collections import Counter, defaultdict
 
-from wb import assembly_layout
+from wb import assembly_faces, assembly_layout
 from wb.common import fields, number, require, vector
 from wb.furnishing import existing_faces, reachable, use_face, wall_candidates
 from wb.parametric.kit import COLORS, EDIT_COLORS
 
-VERSION = "Assembly-1"
+VERSION = "Assembly-2"
+LEGACY = "Assembly-1"
 PALETTE = (
     "limestone",
     "jade",
@@ -62,7 +63,7 @@ def sites(c, room):
     landing = e - 1.5 if room.get("northDoor") else b
     reserved.append((mid - 0.75, landing, mid + 0.75, landing + 1.5))
     found = {}
-    for w, h in [(1.3, 0.65), (0.85, 0.58), (0.55, 0.45)]:
+    for w, h in [(1.85, 1.25), (1.60, 0.9), (1.3, 0.65), (0.85, 0.58), (0.55, 0.45)]:
         for x, y, dx, dy, side in wall_candidates(room, (w, h), "assembly"):
             if side in found:
                 continue
@@ -86,26 +87,43 @@ def sites(c, room):
     return list(found.values())
 
 
-def check_contact(part, base):
-    x, y, z, w, d, h = part
-    a, b, t, dx, dy, dz = base
-    require(
-        abs(z - h / 2 - t - dz / 2) <= 3e-6
-        and abs(x - a) <= dx / 2 + 1e-6
-        and abs(y - b) <= dy / 2 + 1e-6,
-        "部件中心须在支承面内并贴合",
-    )
+def face_of(row):
+    return row[7] if len(row) == 10 else "top"
 
 
-def positions(parts, limit):
+def check_mount(row, cell, previous):
+    face = face_of(row)
+    if row[1]:
+        return assembly_faces.check_contact(cell, previous[row[1] - 1], face)
+    require(face == "top" and abs(cell[2] - cell[5] / 2) <= 3e-6, "底部零件必须落地")
+    return round(cell[3] * cell[4], 8)
+
+
+def check_clear(index, part, previous):
+    for j, other in enumerate(previous, 1):
+        require(
+            any(
+                abs(part[k] - other[k]) >= (part[k + 3] + other[k + 3]) / 2 - 1e-6
+                for k in (0, 1, 2)
+            ),
+            f"第{index}件与第{j}件重叠",
+        )
+
+
+def positions(parts, limit, version=None):
     require(isinstance(parts, list) and 3 <= len(parts) <= 24, "装配需要3至24个零件")
+    if version is None:
+        version = (
+            VERSION if isinstance(parts[0], list) and len(parts[0]) == 10 else LEGACY
+        )
     result = []
     for index, row in enumerate(parts, 1):
         require(
-            isinstance(row, list) and len(row) == 8,
-            "每件须填名称、支承序号、横纵偏移、宽深高和材料",
+            isinstance(row, list) and len(row) == {VERSION: 10, LEGACY: 8}.get(version),
+            "装配行与版本不符",
         )
-        name, on, x, y, w, d, h, color = row
+        name, on, x, y, w, d, h = row[:7]
+        color = row[-1]
         require(
             isinstance(name, str)
             and 0 < len(name.strip()) <= 24
@@ -119,23 +137,19 @@ def positions(parts, limit):
             f"第{index}件的材料、尺寸或支承编号无效",
         )
         bottom = 0 if on == 0 else result[on - 1][2] + result[on - 1][5] / 2
+        if version == VERSION:
+            require(number(row[8], 0, 1.95), "部件中心高度无效")
+            bottom = row[8] - h / 2
         part = (x, y, bottom + h / 2, w, d, h)
         require(
             abs(x) + w / 2 <= limit[0] / 2 + 1e-6
             and abs(y) + d / 2 <= limit[1] / 2 + 1e-6
+            and bottom >= -1e-6
             and bottom + h <= limit[2] + 1e-6,
             f"第{index}件超出可用空间",
         )
-        if on:
-            check_contact(part, result[on - 1])
-        for j, other in enumerate(result, 1):
-            require(
-                any(
-                    abs(part[k] - other[k]) >= (part[k + 3] + other[k + 3]) / 2 - 1e-6
-                    for k in (0, 1, 2)
-                ),
-                f"第{index}件与第{j}件重叠",
-            )
+        check_mount(row, part, result)
+        check_clear(index, part, result)
         result.append(part)
     return result
 
@@ -143,7 +157,7 @@ def positions(parts, limit):
 def build(c, room, z, assembly):
     fields(assembly, "version name site parts")
     require(
-        assembly["version"] == VERSION
+        assembly["version"] in (LEGACY, VERSION)
         and isinstance(assembly["name"], str)
         and 0 < len(assembly["name"].strip()) <= 32,
         "装配版本或名称无效",
@@ -171,11 +185,10 @@ def build(c, room, z, assembly):
     index.start_room(room)
     index.unit = index.numbered(room["id"], "assembly", assembly["name"])
     for row, (u, v, h, w, d, t) in zip(
-        assembly["parts"], positions(assembly["parts"], site["limitM"])
+        assembly["parts"],
+        positions(assembly["parts"], site["limitM"], assembly["version"]),
     ):
-        dx, dy = {"north": (u, v), "south": (-u, -v), "west": (-v, u), "east": (v, -u)}[
-            side
-        ]
+        dx, dy = assembly_faces.turn(side, u, v)
         if side in ("west", "east"):
             w, d = d, w
         c.box("module", row[-1], x + dx, y + dy, z + h, w, d, t, 0.002)
@@ -185,43 +198,37 @@ def build(c, room, z, assembly):
 
 
 def verify(c):
-    """Recheck vertical support after all overrides, including one selected leaf."""
+    """Recheck face contact after all overrides, including one selected leaf."""
     for level, rooms in c.subdivision.items():
         for room in rooms:
             for k, assembly in enumerate(room.get("assemblies", []), 1):
+                floor = 0.16 + (int(level[5:]) - 1) * c.pitch
                 cells = [
-                    c.cells[i][3:9]
+                    assembly_faces.local_cell(c.cells[i][3:9], assembly["site"], floor)
                     for i in c.index.members(room["id"] + f"/assembly{k}")
                 ]
                 require(len(cells) == len(assembly["parts"]), "零件数量变化")
-                for row, cell in zip(assembly["parts"], cells):
-                    if row[1]:
-                        check_contact(cell, cells[row[1] - 1])
-                    else:
-                        require(
-                            abs(
-                                cell[2]
-                                - cell[5] / 2
-                                - 0.16
-                                - (int(level[5:]) - 1) * c.pitch
-                            )
-                            < 3e-6,
-                            "底部零件必须落地",
-                        )
+                for i, (row, cell) in enumerate(zip(assembly["parts"], cells)):
+                    check_mount(row, cell, cells)
+                    if assembly["version"] == VERSION:
+                        check_clear(i + 1, cell, cells[:i])
+                        require(cell[2] - cell[5] / 2 >= -3e-6, "零件穿过地面")
 
 
 REVIEW = """独立复核匿名实物。图片如有依次为门口原案、新案及新件近景。boxesM 每行为静态实心长方体的中心XYZ、三轴尺寸、材料，建筑局部东、北、上，米。localM 每行是从使用者看向墙面的横向中心、纵向中心、底高、宽、深、顶高，向右、向后为正，单位米。按实测坐标区分前后、左右、高低。没有曲面或可动结构。只交 {"decision":"adopt","reason":"直接可量的作用及限制","status":"uncertain"}。只有既有实物未受损且实测尺寸、朝向和外形对目标活动有可辨认的具体改善，才选 adopt。普通方块无法辨认用途时选 reject。status 独立评估整个活动，缺证或仅部分改善填 uncertain，确有直接依据才填 supported。"""
-VERIFY = """忽略设计者意图和物件名称，独立审核新增实物。boxesM 是静态实心长方体的中心XYZ、三轴尺寸、材料，局部东、北、上，米。localM 每行是从使用者看向墙面的横向中心、纵向中心、底高、宽、深、顶高，向右、向后为正，单位米。按实测坐标区分前后、左右、高低。没有曲面或可动结构。仅交 pass 布尔和 issues 字符串数组。依据真实尺度与结构，判断是否为用户要求提供了可辨认的实际改善，不得猜测未见内容物。仅复核增量。"""
+VERIFY = """忽略设计者意图和物件名称，独立审核新增实物。boxesM 是静态实心长方体的中心XYZ、三轴尺寸、材料，局部东、北、上，米。localM 每行是从使用者看向墙面的横向中心、纵向中心、底高、宽、深、顶高，向右、向后为正，单位米。按实测坐标区分前后、左右、高低。没有曲面或可动结构。仅交 pass 布尔和 issues 字符串数组。依据真实尺度与结构，判断是否为用户要求提供了可辨认的实际改善，不得猜测未见内容物。仅复核此组增量，核实尺寸、真实接触与使用面的可辨作用，不用该组证明无关分室，全楼另行复核。"""
 
 
 IDENTIFY = """不提供房名和任务目标。仅凭这一组局部实物，交 {"observed":"外形、尺寸和最容易辨认的实物用途","unknown":"无法证明的属性"}，各限160字。每件均为静态实心长方体。localM 每行是横向中心、纵向中心、底高、宽、深、顶高，向右、向后为正，单位米，materials 为同序材料。不知道的写不确定。"""
-EVIDENCE_RULE = """ supportOn 对每件实测顶面支承，编号从1起，0为地面。frontRectM 是本组正面0.9米深的平面范围，blockedBy 是其中侵入的低位实物组。 blind 是不知用途的独立观察。与原话不同时，核对实物中是否有可量的依据消除疑点。不得从所求功能推断不存在的形状和动作。若需要未见结构才能解释改善，必须否决。"""
+EVIDENCE_RULE = """ 楼内首层地面在 Z=0.16 米，localM 的底高相对地面。supportOn 对每件实测接触父件，supportFaces 给出接触面、楼内朝向和包围盒接触面积（平方米），不证明承重或运动，编号从1起，0为地面。frontRectM 是本组正面0.9米深的平面范围，blockedBy 是其中侵入的低位实物组。 blind 是不知用途的独立观察。与原话不同时，核对实物中是否有可量的依据消除疑点。不得从所求功能推断不存在的形状和动作。若需要未见结构才能解释改善，必须否决。"""
 
 
-def identify(run, task, step, detail, frame):
+def identify(run, task, step, detail, frame, oblique=None):
     if getattr(run, "approved_changes", None):
         return None
     images = [frame] if getattr(run.model, "vision", False) else None
+    if images and oblique is not None:
+        images.append(oblique)
     reply = run.ask(
         "Q",
         "assess",
@@ -281,7 +288,7 @@ def inspect_parts(c, asset, path, site):
     return boxes, local
 
 
-def closeup(run, task, built, path, site, step):
+def closeup(run, task, built, path, site, step, multi=False):
     from wb import sight
 
     c, asset, slots, _ = built
@@ -289,15 +296,34 @@ def closeup(run, task, built, path, site, step):
     dx, dy = {"north": (0, -1), "south": (0, 1), "west": (1, 0), "east": (-1, 0)}[
         site["wall"]
     ]
-    camera = ([x + 1.35 * dx, y + 1.35 * dy, 1.48], [x, y, 1.09], 90)
+    distance = max(1.35, site["limitM"][1] / 2 + 0.9)
+    camera = ([x + distance * dx, y + distance * dy, 1.48], [x, y, 1.09], 90)
     pieces = sight.partition(c, asset, slots, path)
     view, frame = sight.measure(pieces, path, camera)
     boxes, local = inspect_parts(c, asset, path, site)
     evidence = dict(
         boxesM=boxes, localM=local, cameraMdeg=camera, widthPx=sight.WIDTH, **view
     )
+    frames = dict(detail=frame)
+    if multi:
+        lateral = site["limitM"][0] * 0.45
+        center = [
+            (
+                min(b[j] - b[j + 3] / 2 for b in boxes)
+                + max(b[j] + b[j + 3] / 2 for b in boxes)
+            )
+            / 2
+            for j in range(3)
+        ]
+        oblique = (
+            [x + distance * dx - lateral * dy, y + distance * dy + lateral * dx, 1.3],
+            center,
+            106,
+        )
+        profile, frames["oblique"] = sight.measure(pieces, path, oblique)
+        evidence["oblique"] = dict(cameraMdeg=oblique, **profile)
     if hasattr(run, "capture"):
-        run.capture(f"sight-{task.id}-{step}", dict(detail=frame))
+        run.capture(f"sight-{task.id}-{step}", frames)
     run.log(
         "assembly_detail",
         task=task.id,
@@ -306,11 +332,11 @@ def closeup(run, task, built, path, site, step):
         assetHash=asset.id,
         **evidence,
     )
-    return evidence, frame
+    return evidence, frame, frames.get("oblique")
 
 
-def contact_evidence(path, wall, observation, detail):
-    """Measure top contacts and a 0.90 m standing strip from packed room geometry."""
+def contact_evidence(path, wall, observation, detail, parts=None):
+    """Measure contacts and a 0.90 m standing strip from packed room geometry."""
     groups = {r["path"]: r for r in observation["groups"]}
     target = groups[path]
     rect = (*target["minM"][:2], *target["maxM"][:2])
@@ -324,7 +350,25 @@ def contact_evidence(path, wall, observation, detail):
     ]
     cells = detail["localM"]
     support = []
-    for i, (x, y, z, w, d, _) in enumerate(cells):
+    faces = []
+    measured = []
+    if parts is not None:
+        require(len(cells) == len(parts), "零件数量变化")
+    for i, (x, y, z, w, d, high) in enumerate(cells):
+        if parts is not None:
+            row = parts[i]
+            cell = (x, y, (z + high) / 2, w, d, high - z)
+            area = check_mount(row, cell, measured)
+            measured.append(cell)
+            support.append([row[1]])
+            faces.append(
+                dict(
+                    face=face_of(row),
+                    normalBuilding=assembly_faces.normal(wall, face_of(row)),
+                    areaM2=area,
+                )
+            )
+            continue
         on = (
             [0]
             if abs(z) <= 3e-6
@@ -339,17 +383,28 @@ def contact_evidence(path, wall, observation, detail):
         require(on, "装配实测支承缺失")
         support.append(on)
     return dict(
-        supportOn=support, frontRectM=[round(t, 5) for t in face], blockedBy=blocked
+        supportOn=support,
+        supportFaces=faces,
+        frontRectM=[round(t, 5) for t in face],
+        blockedBy=blocked,
     )
 
 
 def review_increment(run, task, step, data, images):
     """Retry a malformed response once. Never retry a valid rejection."""
     from wb.common import Invalid
+    from wb.model import InvalidModelReply
 
     guide = REVIEW + EVIDENCE_RULE
     for turn in (1, 2):
-        decision = run.ask("Q", "assess", guide, data, images=images)
+        try:
+            decision = run.ask("Q", "assess", guide, data, images=images)
+        except InvalidModelReply as exc:
+            if turn == 2:
+                raise
+            run.log("assembly_format", task=task.id, step=step, reason=str(exc))
+            guide += " 上次未能解析，请只返回有效的 JSON 对象，理由限 160 字。"
+            continue
         try:
             fields(decision, "decision reason status")
             require(
@@ -372,8 +427,12 @@ def matches(parts, detail):
         return False
     for row, local, box in zip(parts, detail["localM"], detail["boxesM"]):
         x, y, bottom, w, d, top = local
-        if row[-1] != box[-1] or any(
-            abs(a - b) > 3e-6 for a, b in zip(row[2:7], [x, y, w, d, top - bottom])
+        if (
+            (len(row) == 10 and abs(row[8] - (bottom + top) / 2) > 3e-6)
+            or row[-1] != box[-1]
+            or any(
+                abs(a - b) > 3e-6 for a, b in zip(row[2:7], [x, y, w, d, top - bottom])
+            )
         ):
             return False
     return True
@@ -406,8 +465,15 @@ def design_trial(c, key, offers, proposal):
     )
     floors = deepcopy(c.subdivision)
     target = next(r for r in floors["level1"] if r["id"] == key)
+    parts = proposal["parts"]
+    positions(parts, site["limitM"])
     target["assemblies"] = [
-        dict(version=VERSION, site=site, name=proposal["name"], parts=proposal["parts"])
+        dict(
+            version=VERSION if len(parts[0]) == 10 else LEGACY,
+            site=site,
+            name=proposal["name"],
+            parts=parts,
+        )
     ]
     trial = architecture.Construction(
         c.p,
@@ -491,6 +557,17 @@ def improve(flow, parent, owner, ctx, initial, summary):
             "待复用组不在场地内",
         )
         gap = dict(checks[key], activity=route["activity"], quote=route["quote"])
+        if not source and gap["status"] == "supported":
+            reason = "建造代理指出实物缺口，独立复核前暂不认定满足 · " + route["reason"]
+            summary = update_review(summary, ctx["rooms"], gap, "uncertain", reason)
+            gap = dict(gap, status="uncertain", reason=reason[:300])
+            run.log(
+                "assembly_dispute",
+                task=task.id,
+                room=key,
+                before=checks[key],
+                after=gap,
+            )
         if source:
             summary = update_review(
                 summary, ctx["rooms"], gap, "uncertain", "指定装配尚未核对一致性"
@@ -517,7 +594,7 @@ def improve(flow, parent, owner, ctx, initial, summary):
 ROUTE = """你是首层的建造代理，选择最需要试装的地点。根据用户原话、各室实物与 Q 的疑点独立判断，优先补足明确指定的实物和活动。通用柜台与特定内容物不同，不能只凭 Q 初步判定或房名猜测已完成。不要把自拟附加功能当作必需品。只交 {"id":"candidates中的房间编号","quote":"用户原话连续片段","activity":"原话支持的具体活动","source":"","reason":"选择此处的实物依据"}。如用户要求沿用项目实物，必须选用户指定的房间和其中匹配的 reusable 编号填入 source，普通场景留空。若无需或无法通过新增单组独立静态长方体装配改善，交 {"skip":"原因"}。"""
 
 
-REUSE = """ reusable 是同一工程已确认且能放入当前场地的设施。parts 为名称、支承编号、中心横纵米数、宽深高米、材料。用户要求沿用已有设施时优先复用匹配实物，交 {"reuse":"已有编号","wall":"可用墙面","purpose":"使用与接近方式"}，可在 walls 中另选位置和朝向。完整保留该组实际尺寸和材料，不能用其替代其他功能。"""
+REUSE = """ reusable 是同一工程已确认且能放入当前场地的设施。parts 为名称、支承编号、中心横纵米数、宽深高米、可选的贴装面及中心高米、材料。用户要求沿用已有设施时优先复用匹配实物，交 {"reuse":"已有编号","wall":"可用墙面","purpose":"使用与接近方式"}，可在 walls 中另选位置和朝向。完整保留该组实际尺寸和材料，不能用其替代其他功能。"""
 
 
 def reusable(value, offers):
@@ -541,7 +618,21 @@ def reusable(value, offers):
                     c, value.assets[obj["assetRef"]], path, kit["site"]
                 )
                 parts = [
-                    [row[0], row[1], x, y, w, d, round(top - bottom, 6), box[-1]]
+                    [
+                        row[0],
+                        row[1],
+                        x,
+                        y,
+                        w,
+                        d,
+                        round(top - bottom, 6),
+                        *(
+                            [face_of(row), round((bottom + top) / 2, 6)]
+                            if len(row) == 10
+                            else []
+                        ),
+                        box[-1],
+                    ]
                     for row, box, (x, y, bottom, w, d, top) in zip(
                         kit["parts"], boxes, local
                     )
@@ -595,8 +686,19 @@ def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), sourc
         brief["reusable"] = [k for k in catalog if k["id"] == source]
     run.log("assembly_request", task=task.id, version=VERSION, **brief)
     tried = set()
+    resume = None
     for step in (1, 2):
-        proposal = run.ask("E", "propose", guide, brief, task)
+        if resume is not None:
+            proposal = resume
+            run.log(
+                "assembly_resume",
+                task=task.id,
+                step=step,
+                baseStep=step - 1,
+                proposal=proposal,
+            )
+        else:
+            proposal = run.ask("E", "propose", guide, brief, task)
         run.log("assembly_proposal", task=task.id, step=step, proposal=proposal)
         if isinstance(proposal, dict) and set(proposal) == {"skip"}:
             break
@@ -666,7 +768,11 @@ def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), sourc
             run.check()
             if str(exc).startswith(("拒绝", "动作未获授权", "鉴权", "访问被拒")):
                 raise
-            brief = dict(brief, previous=proposal, error=str(exc)[:200])
+            if isinstance(exc, assembly_layout.Unresolved) and step == 1:
+                resume = exc.proposal
+                brief = dict(brief, resumeMounts=True)
+            else:
+                brief = dict(brief, previous=proposal, error=str(exc)[:200])
             run.log("assembly_rejected", task=task.id, step=step, reason=str(exc)[:200])
             continue
         current = next(r for r in sight.inventory(c) if r["id"] == key)
@@ -677,8 +783,10 @@ def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), sourc
             run, task, *built[:3], current, "doorway", suffix=f"{step}-after"
         )
         path = key + "/assembly1"
-        detail, frame = closeup(run, task, built, path, site, step)
-        contacts = contact_evidence(path, site["wall"], after, detail)
+        detail, frame, oblique = closeup(
+            run, task, built, path, site, step, len(parts[0]) == 10
+        )
+        contacts = contact_evidence(path, site["wall"], after, detail, parts)
         run.log(
             "assembly_contact",
             task=task.id,
@@ -701,7 +809,7 @@ def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), sourc
             intent=ctx["intent"],
             roomId=key,
             reusedAsMeasured=bool(source),
-            blind=identify(run, task, step, detail, frame),
+            blind=identify(run, task, step, detail, frame, oblique),
             activity=gap["activity"],
             before=before,
             after=after,

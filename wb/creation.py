@@ -268,6 +268,10 @@ class CreationFlow:
                     reserved=value.data["constraints"],
                     settings=value.data["settings"],
                 )
+            from . import assembly_faces
+
+            for observed in assembly_faces.world_evidence(value):
+                run.log("assembly_world", **observed)
             if self.component_evidence:
                 context["componentEdit"] = self.component_evidence
             pending = []

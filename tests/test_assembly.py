@@ -378,7 +378,10 @@ def test_site_decision_can_challenge_supported_room_and_respects_quotes(monkeypa
             summary,
         )
 
-    decide()
+    _, pending = decide()
+    assert pending["assessment"]["decision"] == "uncertain"
+    assert pending["assessment"]["checks"][0]["status"] == "uncertain"
+    assert checks[0]["status"] == "supported"
     assert selected == [first]
     choice["quote"] = "伪造引文"
     with pytest.raises(Invalid):

@@ -34,6 +34,20 @@ def plan(run, task, text):
     if getattr(run.model, "journey_review", False):
         guide += ' 只有明确要求行走或观察时才提取活动。仅指定分区方位、入口左右、靠门设置某物时只交 {"quote":""}。'
     reply = run.ask("A", "propose", guide, dict(intent=text))
+    if (
+        enabled
+        and isinstance(reply, dict)
+        and reply.get("quote") == ""
+        and set(reply)
+        <= set(
+            "quote accessOnly activity observer alternatives auxiliary assumptions".split()
+        )
+        and all(v in ("", [], None) for k, v in reply.items() if k != "accessOnly")
+        and type(reply.get("accessOnly", False)) is bool
+    ):
+        if len(reply) > 1:
+            log(run, task, "empty_fields", fields=sorted(reply))
+        reply = {"quote": ""}
     if reply == {"quote": ""}:
         log(run, task, "scope", hard=None)
         return None
