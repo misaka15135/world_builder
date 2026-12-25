@@ -39,7 +39,7 @@ def review(run, context):
         else "复核提供的全部硬要求、引用和实测。在 arguments 中填写布尔值 pass 和字符串数组 issues。存在未满足项时 pass 为 false，issues 列出具体冲突。装饰肋及吊索是原创选择，无需资料证明。通道和南门为不可见保留空间，净高是下限，bottomM >= minimumM 即合格。投影重叠但满足净高的物体已记录在 checks，无需再列出，不属于冲突。请按本地实测结论核实缺失要求。drop_m 已量至灯具最低点，底部Z=挂点Z-drop_m，环水平，绝不再扣半径。旧配方可保留。"
     )
     if context.get("floorObservations"):
-        guide += " 独立复核首层 floorObservations，核对 query 引用、实物目标和原话。floorParts 给出首层各房间实建零件，逐室核对能否开展对应活动，不能用房名或通用家具证明专门用途，也不要强制未点名的特定器具。views 的 visiblePx 为实际可见像素，projectedPx 为取消遮挡后的面积。scan 允许进门正看和左右转头，forward 仅看 passage，threshold 门外，verify 为补充眼点。零像素不可判可见，少量像素不能证明可辨。查视线时同时区分看见几何和看见点名的内容物，不能用另一类内容物充数。"
+        guide += " 独立复核首层 floorObservations，核对 query 引用、实物目标和原话。floorParts 给出首层各房间实建零件，逐室核对能否开展对应活动，不能用房名或通用家具证明专门用途，也不要强制未点名的特定器具。views 的 visiblePx 为实际可见像素，projectedPx 为取消遮挡后的面积。scan 允许进门正看和左右转头，forward 仅看 passage，threshold 门外，verify 为补充眼点。零像素不可判可见，少量像素不能证明可辨。查视线时同时区分看见几何和看见点名的内容物，不能用另一类内容物充数。若有 addition，supplement 是追加前的补证，addition.observed 和 floorParts 是当前实物。detail.boxesM 依次为静态长方体的中心XYZ、三轴尺寸、材料，局部东、北、上，单位米。不能推断存在未见的机械功能。"
     if context.get("evidence", {}).get("streetPath"):
         guide += " streetPath.driftM 是实建主街平面横移米数，正值沿街左偏，负值右偏。riseM 是沿轴正方向向东或向北的终点减起点高程。streetGrade 的 pointsM 为里程和高程，沿线门前台地平坦，坡段相接。requestedM 是建议值，原话未指定数值时按实测方向和有无纵坡核对，不能把建议值当作硬要求。streetLots 的 doorstep 在 meshMatched 为真时，backedBenches 为实建门外靠背长凳数，planters 为花箱数。pocket 是街侧独立休憩空间。streetBearings 的 actual 是楼栋中心相对主街的真实侧别，uphill 为实测上坡方向，down 则与之相反，原话、实测优先于楼名。restArea.meshMatched 为真时含花池和实测坐凳组。"
     if context.get("evidence", {}).get("streetInteriors"):

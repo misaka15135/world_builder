@@ -155,6 +155,7 @@ def apply(recipe, path, change, *, wall=None):
             room.pop("arrangement", None)
             for k in (
                 "placement",
+                "assemblies",
                 "technology",
                 "quantities",
                 "anchors",

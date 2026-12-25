@@ -521,6 +521,10 @@ def apply_overrides(c):
             require(min(cell[6:9]) > 0.001, "构件过薄")
 
     verify(c, contacts)
+    if any(r.get("assemblies") for rows in c.subdivision.values() for r in rows):
+        from . import assembly
+
+        assembly.verify(c)
 
 
 def signatures(c):

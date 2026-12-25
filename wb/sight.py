@@ -137,7 +137,7 @@ def room_camera(room):
     return [x, door, 1.76], [x, (b + e) / 2, 1.13], 78
 
 
-def room_probe(run, task, c, asset, slots, room, tool):
+def room_probe(run, task, c, asset, slots, room, tool, *, suffix="probe"):
     """Measure packed component groups; optionally sample the door view."""
     keys = {u["path"] for u in room["groups"]}
     require(
@@ -172,7 +172,7 @@ def room_probe(run, task, c, asset, slots, room, tool):
         observation.update(cameraMdeg=pose, widthPx=WIDTH, visiblePx=pixels)
         frame = png(rgb)
         if hasattr(run, "capture"):
-            run.capture(f"sight-{task.id}-probe", dict(doorway=frame))
+            run.capture(f"sight-{task.id}-{suffix}", dict(doorway=frame))
         if getattr(run.model, "vision", False):
             frames = [frame]
     run.log(

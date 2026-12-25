@@ -858,6 +858,12 @@ class Construction:
                         f"{j + 1}F · {rooms[0]['purpose']}"
                     )
                 subdesign.furnish(self, rooms, z + 0.16)
+                for room in rooms:
+                    if room.get("assemblies"):
+                        from . import assembly
+
+                        for kit in room["assemblies"]:
+                            assembly.build(self, room, z + 0.16, kit)
                 if not j and self.arrival:
                     arrival.furnish(self, rooms)
                 continue
@@ -1321,6 +1327,7 @@ def design(
                     result.pop("arrangement", None)
                     for k in (
                         "placement",
+                        "assemblies",
                         "technology",
                         "quantities",
                         "anchors",

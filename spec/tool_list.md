@@ -467,3 +467,7 @@ tools.arrival_views 按目标建筑获取街景、门槛及室内透视。--with
 ## C2.54 首层实物抽查与局部返工
 
 FloorReview-1 的 parts 返回首层逐室实建零件。dimensions 量取室内实物组包围盒，doorway 加测门外可见像素。Sight-1 的 scan、forward、threshold 按稳定实物组查询投影、可见像素及主要遮挡者。Projection-1 与 StreetViews-1 共用透视和深度规则。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/56-floor-review.md)。
+
+## C2.55 按活动试装新设施
+
+Assembly-1 支持首层单室一次新增一组 3 至 24 件的静态长方体。结构由 E 决定，工具按支承关系分栏。可见像素只用于排除缺证视角。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/57-assembly.md)。

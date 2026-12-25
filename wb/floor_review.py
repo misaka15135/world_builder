@@ -329,7 +329,23 @@ def inspect(flow, task, owner, text, item, study, initial):
         if extra:
             evidence["supplement"] = extra
         report(run, task, "assessment", result=result, imageCount=0)
-        return initial, dict(query=request, assessment=result, **evidence)
+        summary = dict(query=request, assessment=result, **evidence)
+        if getattr(run.model, "assembly_design", False):
+            from . import assembly
+
+            try:
+                return assembly.improve(flow, task, owner, ctx, initial, summary)
+            except Invalid as exc:
+                run.check()
+                if str(exc).startswith(("拒绝", "动作未获授权", "鉴权", "访问被拒")):
+                    raise
+                run.log(
+                    "assembly_rollback",
+                    task=task.id,
+                    reason=str(exc)[:200],
+                    retainedHash=asset.id,
+                )
+        return initial, summary
     else:
         views, frames = sight.observe(run, task, c, asset, slots, target, 0)
         evidence = dict(
