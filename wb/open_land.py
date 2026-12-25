@@ -4,7 +4,7 @@ import math
 import random
 from collections import Counter
 
-from . import land_fittings
+from . import land_fittings, planting
 from .common import canonical, digest, require, uid
 from .parametric.kit import Mesh, World, rot
 from .review import review
@@ -19,7 +19,7 @@ ZONES = dict(
     free=(0.5, 0.5),
 )
 USES = "park wild forest meadow crop paddy orchard rock wetland sand yard".split()
-FIELDS = """areas 每项严格为 {"name":"短名","use":"用途","zone":"方位","share":0.18}。use 取 park 公园、wild 荒郊、forest 自然林、meadow 草地、crop 行作旱田、paddy 水稻田、orchard 成行果树园、sand 沙地沙丘、rock 岩地、wetland 湿地。zone 取 west east north south center free。share 为可用地块的面积比例数字。"""
+FIELDS = """areas 每项严格为 {"name":"短名","use":"用途","zone":"方位","share":0.18}。use 取 park 公园、wild 荒郊、forest 自然林、meadow 草地、crop 行作旱田、paddy 水稻田、orchard 成行园艺植物（包括藤架、果树和灌木）、sand 沙地沙丘、rock 岩地、wetland 湿地。zone 取 west east north south center free。share 为可用地块的面积比例数字。"""
 BRIEF = (
     """从原文提取用户明确要求有独立占地的非建筑片区，返回 {"areas":[]}。没有独立空地要求返回空数组。不要推测添加任何区域。忽略零星绿化、背景、建筑、山坡地形、江河道路，灌溉设施归入农田。每项额外加 quote 为原文连续证据，最多6项，各占0.02到0.65，总和≤0.8，大面积需求注意比例。"""
     + FIELDS
@@ -30,7 +30,7 @@ PLAN = (
 尺寸为米整数，宽深60到600，高30到200，给山坡和树木留足高度。form 取 valley 谷地、plain 平原、ridge 山脊、hills 丘陵。水系单选 stream 蜿蜒溪流、pond 水塘、none 无。axis 为 x 或 y。列1至6种地表区域，share 各0.02到1，总和约1，溪流另算。按场景需要组合地表，不能凭空增添人工设施。"""
     + FIELDS
 )
-DETAIL = """只为分到的用地设计其内部，输出 {"trees":"pine/broad/mixed/palm/none 五选一","density":0.6,"rocks":0.15,"path":false,"rows":7}。density 树木密度和 rocks 裸岩密度分别为0到1的数字，rows 为3至12的整数，耕地专用。没有植被时 trees=none。果园必须选树种，palm 为棕榈类。path 为步道布尔值，公园、耕地或果园可选，若要求田间道路请在涉及的每块田园填 true。田地和果园可增加 irrigation 布尔值表示明渠，水田始终有灌渠和水面。田间明渠不需要生成外海或大河。"""
+DETAIL = """只为分到的用地设计其内部，输出 {"trees":"pine/broad/mixed/palm/none 五选一","density":0.6,"rocks":0.15,"path":false,"rows":7}。density 树木密度和 rocks 裸岩密度分别为0到1的数字，rows 为3至12的整数，耕地专用。没有植被时 trees=none。独立乔木果园必须选树种，palm 为棕榈类。path 为步道布尔值，公园、耕地或果园可选，若要求田间道路请在涉及的每块田园填 true。田地和果园可增加 irrigation 布尔值表示明渠，水田始终有灌渠和水面。田间明渠不需要生成外海或大河。"""
 SHAPE = """为已确认地貌设置地势起伏和曲流，返回 {"rise":0.65,"bend":0.28,"width":0.08}。rise 为起伏占场地高度的比例，0.01到0.75，平原宜小、峡谷宜大。bend 为轴线横摆占半幅比例0到0.45，width 为溪面占场地宽度比例0.03到0.22，无水也填默认值。"""
 
 
@@ -238,6 +238,7 @@ def design(run, propose, root, text, areas, site):
             "E",
             "build",
             DETAIL
+            + (planting.GUIDE if a["use"] in ("crop", "orchard") else "")
             + land_fittings.COVER
             + (
                 " 仅在用户要求通行的目标分区设置 path=true，含林地和草甸。其余区默认 false。各分区可独立生成步道，不保证跨区相连。"
@@ -251,7 +252,9 @@ def design(run, propose, root, text, areas, site):
                 else ""
             ),
             dict(intent=text, site=site, area=a, allAreas=areas),
-            check_yard if a["use"] == "yard" else check_detail,
+            check_yard
+            if a["use"] == "yard"
+            else lambda r, use=a["use"]: planting.validate(check_detail(r), use),
             task,
             recovery_title="E · " + a["name"],
         )
@@ -343,6 +346,16 @@ def field(m, rng, x, y, z, w, d, a):
     for side in (-1, 1):
         m.box("sand", (x + side * w * 0.47, y, z + 0.12), (0.06 * w, d, 0.24))
         m.box("olive", (x, y + side * d * 0.47, z + 0.12), (0.88 * w, 0.06 * d, 0.24))
+    if not wet and planting.specialized(a["detail"]):
+        return planting.rows(
+            m,
+            rng,
+            a["detail"],
+            lambda u, v: (x + (u - 0.5) * 0.86 * w, y + (v - 0.5) * 0.86 * d, z + 0.07),
+            w * 0.86,
+            d * 0.86,
+            rows,
+        )
     if wet:
         m.box("ochre", (x - w * 0.32, y, z + 0.11), (0.035 * w, 0.88 * d, 0.22))
     for i in range(rows):
@@ -444,6 +457,15 @@ def sand_drift(m, rng, w, d):
     return dict(sandAreaM2=round(w * d, 2))
 
 
+def is_orchard(a):
+    habit = a["detail"].get("habit")
+    return (
+        habit == "tree"
+        or a["use"] == "orchard"
+        and habit not in ("row", "bush", "cordon", "climber")
+    )
+
+
 def orchard(m, rng, a, w, d):
     detail = a["detail"]
     species = detail["trees"] if detail["trees"] != "none" else "broad"
@@ -487,13 +509,13 @@ def plot(a, seed):
     if a["use"] == "yard":
         yard(m, t, 16, 16, rng)
         return m
-    if a["use"] == "orchard":
+    if is_orchard(a):
         orchard(m, rng, a, 16, 16)
         return m
     if a["use"] == "sand":
         sand_drift(m, rng, 16, 16)
         return m
-    if a["use"] in ("paddy", "crop"):
+    if a["use"] in FARMS:
         field(m, rng, 0, 0, 0, 16, 16, a)
         return m
     path = a["use"] == "park" and t["path"]
@@ -937,32 +959,49 @@ def district(a, seed, w, d):
     stats = Counter()
     if a["use"] == "yard":
         return m, yard(m, t, w, d, rng)
-    if a["use"] == "orchard":
+    if is_orchard(a):
         return m, orchard(m, rng, a, w, d)
     if a["use"] == "sand":
         return m, sand_drift(m, rng, w, d)
-    if a["use"] in ("crop", "paddy"):
+    if a["use"] in FARMS:
         nx = max(1, min(9, int(w / 20)))
         ny = max(1, min(8, int(d / 30)))
         wet = a["use"] == "paddy" or t.get("irrigation", False)
         strip = min(2, d * 0.08) if wet else 0
         if wet:
             m.box("water", (0, (d - strip) / 2, 0.035), (w, strip, 0.07))
-            stats["channelLengthM"] = round(w + nx * (d - strip), 2)
-        dx, dy = w / nx, (d - strip) / ny
+
+        path = min(1.8, d * 0.12) if t["path"] else 0
+        if path:
+            m.box("ochre", (0, (path - d) / 2, 0.06), (w, path, 0.12))
+            stats["pathSpanM"] = round(w, 3)
+        dx, dy = w / nx, (d - strip - path) / ny
+        if wet:
+            stats["channelLengthM"] = round(w + nx * (d - strip - path), 2)
         for i in range(nx):
             x = (i + 0.5) * dx - w / 2
             if wet:
                 m.box(
                     "water",
-                    (x - dx * 0.46, -strip / 2, 0.035),
-                    (0.08 * dx, d - strip, 0.07),
+                    (x - dx * 0.46, (path - strip) / 2, 0.035),
+                    (0.08 * dx, d - strip - path, 0.07),
                 )
             for j in range(ny):
-                field(
-                    m, rng, x + dx * 0.04, (j + 0.5) * dy - d / 2, 0, dx * 0.92, dy, a
+                extra = field(
+                    m,
+                    rng,
+                    x + dx * 0.04,
+                    path + (j + 0.5) * dy - d / 2,
+                    0,
+                    dx * 0.92,
+                    dy,
+                    a,
                 )
+                if extra:
+                    stats.update(extra)
                 stats["fields"] += 1
+        if stats["trellisLengthM"]:
+            stats["trellisLengthM"] = round(stats["trellisLengthM"], 3)
         return m, dict(stats)
     path = t["path"]
     color = dict(rock="stone", wild="olive", wetland="sage").get(a["use"], "grass")

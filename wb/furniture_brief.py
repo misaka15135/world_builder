@@ -83,7 +83,12 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
         require(isinstance(rows, list) and len(rows) <= 24, "实物最多24项")
         found = []
         for row in rows:
-            fields(row, "clause noun kit count exact level room anchor")
+            fields(
+                row,
+                "clause noun kit count exact level room anchor"
+                + (" singleRow" if "singleRow" in row else ""),
+            )
+            require(type(row.get("singleRow", False)) is bool, "singleRow 只允许布尔值")
             clause = clauses.get(str(row["clause"]), "")
             noun, room, anchor = row["noun"], row["room"], row["anchor"]
             require(
@@ -141,7 +146,7 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
         GUIDE.replace(
             "无法表达的相对关系和特殊位置", "无法表达的特殊位置（垂直叠放等）"
         )
-        + " 同室两件不同工具间的相邻、分离、并排、对齐、面向、正前方由后续专人复核，均列入 items，anchor 按实际墙面要求或 any，禁止写入 unsupported。楼层一直沿用至出现新楼层。房间本身和活动人数、座位数、并行组数由其他任务负责，不能作为家具 noun 或 count。noun 不可和 room 相同。未明确所在房间的柜台等只填 noun，room 为空。"
+        + " 同类多件明确要求并排成一行或一列时在对应物件增加 singleRow=true，同时保留靠墙方位。不要把同行列为 unsupported。其余不加。 同室两件不同工具间的相邻、分离、并排、对齐、面向、正前方由后续专人复核，均列入 items，anchor 按实际墙面要求或 any，禁止写入 unsupported。楼层一直沿用至出现新楼层。房间本身和活动人数、座位数、并行组数由其他任务负责，不能作为家具 noun 或 count。noun 不可和 room 相同。未明确所在房间的柜台等只填 noun，room 为空。"
         + (SPACES if requested_spaces is not None else "")
         if getattr(getattr(run, "model", None), "room_relations", False)
         else GUIDE,
@@ -248,6 +253,9 @@ def assign(rooms, rows, level):
         )
         if anchors:
             room["anchors"] = anchors
+        for r in needed:
+            if r.get("singleRow") and r["count"] > 1:
+                room.setdefault("singleRow", []).append(r["kit"])
 
 
 def units(c):
@@ -272,6 +280,7 @@ def units(c):
                     kit=kind,
                     level=int(level[5:]),
                     room=room["name"],
+                    centerM=[(x + u) / 2, (y + v) / 2],
                     gaps=dict(west=x - a, east=d - u, north=e - v, south=y - b),
                     entrance=level == "level1"
                     and "entrySlots" in room
@@ -279,6 +288,15 @@ def units(c):
                     and 1.45 <= min(abs(x), abs(u)) <= 2
                     and x * u > 0,
                 )
+
+
+def in_line(items):
+    """Measure a single axis-aligned row of actual furniture in the same room."""
+    if len(items) < 2 or len({v["path"].rsplit("/", 1)[0] for v in items}) > 1:
+        return False
+    return any(
+        max(axis) - min(axis) <= 0.08 for axis in zip(*(v["centerM"] for v in items))
+    )
 
 
 def measure(c, rows):
@@ -316,8 +334,12 @@ def measure(c, rows):
             )
         )
         count = len(all_units if anchor == "entrance" else in_scope)
+        aligned = not r.get("singleRow") or in_line(
+            [v for v in in_scope if v["path"] in hits]
+        )
         checks.append(
             dict(
+                **(dict(rowAligned=aligned) if r.get("singleRow") else {}),
                 quote=r["quote"],
                 kit=kind,
                 level=r["level"],
@@ -327,7 +349,9 @@ def measure(c, rows):
                 matched=hits,
                 total=len(all_units),
                 excess=max(0, count - limit) if r["exact"] else 0,
-                passed=len(hits) == r["count"] and (not r["exact"] or count <= limit),
+                passed=aligned
+                and len(hits) == r["count"]
+                and (not r["exact"] or count <= limit),
             )
         )
     return checks
@@ -358,7 +382,13 @@ def report(c, recipe, run):
         capacity = audit(c, study["capacity"], list(units(c)))
         recipe["evidence"]["capacityChecks"] = capacity
         for row in capacity:
-            if not row["passed"]:
+            if (
+                not row["passed"]
+                and row.get("rowAligned") is False
+                and row["actual"] >= row["amount"]
+            ):
+                run.warnings.append("未排成单行 · " + row["quote"])
+            elif not row["passed"]:
                 run.warnings.append(
                     f"同时使用容量不足 · {row['quote']} · 实际 {row['actual']}/{row['amount']}"
                 )
@@ -366,7 +396,9 @@ def report(c, recipe, run):
     if checks:
         recipe["evidence"]["furnitureChecks"] = checks
     for row in checks:
-        if not row["passed"]:
+        if row.get("rowAligned") is False and len(row["matched"]) == row["count"]:
+            run.warnings.append("未排成单行 · " + row["quote"])
+        elif not row["passed"]:
             run.warnings.append(
                 f"原要求「{row['quote']}」位置或数量有偏差，符合 {len(row['matched'])}/{row['count']} 组，全栋同类 {row['total']} 组"
             )

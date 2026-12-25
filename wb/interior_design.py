@@ -202,6 +202,8 @@ def accessible(width, depth, footprints):
 def placements(room, cap):
     if "entrySlots" in room:
         return [tuple(row) for row in room["entrySlots"][:cap]]
+    if "lineSlots" in room:
+        return [tuple(row) for row in room["lineSlots"][:cap]]
     if "serviceSlots" in room:
         return [tuple(row) for row in room["serviceSlots"][:cap]]
     rows = _arrange(
@@ -239,6 +241,114 @@ def placements(room, cap):
 SMALL = {"reception": (1.32, 0.74), "dining": (1.34, 1.86), "meeting": (1.34, 1.86)}
 
 
+def line_kinds(room):
+    """Explicit repetitions on one wall or one line constrain the whole set."""
+    fixed = Counter((k, side) for k, side in room.get("anchors", []) if side != "any")
+    return (
+        set(room.get("singleRow", []))
+        | {
+            r["kit"]
+            for r in room.get("capacity", [])
+            if r.get("singleRow") and r["groups"] > 1
+        }
+        | {k for (k, _), n in fixed.items() if n > 1}
+    )
+
+
+def line_misses(room, rows):
+    failed = []
+    for kind in line_kinds(room):
+        points = [(x, y) for k, x, y, _ in rows if k == kind]
+        if len(points) > 1 and all(
+            max(vals) - min(vals) > 0.08 for vals in zip(*points)
+        ):
+            failed.append(kind)
+    return sorted(failed)
+
+
+def fit_line(room):
+    """Reserve a complete row before filling the remaining space with other kits."""
+    lines = line_kinds(room)
+    if len(lines) != 1:
+        return False
+    kind = next(iter(lines))
+    counts = Counter()
+    for k, n in zip([room["fixture"], *room["suite"]], room["quantities"]):
+        counts[k] += n
+    n = counts.pop(kind, 0)
+    if n < 2:
+        return False
+    anchors = room.get("anchors", [])
+    sides = {side for k, side in anchors if k == kind and side != "any"}
+    if len(sides) > 1:
+        return False
+    north = room["northDoor"]
+    a, b, d, e = room["boundsM"]
+    w, h = d - a, e - b
+    facing = {
+        "north": 2 if north else 0,
+        "south": 0 if north else 2,
+        "east": -1,
+        "west": 1,
+    }
+    turns = [facing[next(iter(sides))]] if sides else [0, 1, -1]
+    sizes = [SIZES[kind]]
+    if kind == "workbench":
+        sizes.extend([(1.33, 0.78), (1.16, 0.78)])
+    best = None
+    for index, (width, depth) in enumerate(sizes):
+        for turn in turns:
+            side = abs(turn) == 1
+            span, across = (h, w) if side else (w, h)
+            step = (span - 0.22) / n
+            if step < width + 0.17 - 1e-6 or across < depth + 1.25:
+                continue
+            offset = 0.21 + depth / 2
+            offset = offset if turn in (1, 2) else across - offset
+            footprints = []
+            slots = []
+            dx, dy = (depth / 2, width / 2) if side else (width / 2, depth / 2)
+            for j in range(n):
+                mid = 0.11 + step * (j + 0.5)
+                x, y = (offset, mid) if side else (mid, offset)
+                slots.append((kind, a + x, e - y if north else b + y, turn))
+                footprints.append(((x - dx, y - dy, x + dx, y + dy), kind, turn))
+            if any(
+                f < 1.5 and l < w / 2 + 0.7 and r > w / 2 - 0.7
+                for (l, f, r, _), _, _ in footprints
+            ):
+                continue
+            if not accessible(w, h, footprints):
+                continue
+            if counts:
+                slots = _place(
+                    room["boundsM"],
+                    room["arrangement"],
+                    north,
+                    tuple(counts.items()),
+                    16,
+                    [(k, wall) for k, wall in anchors if k != kind],
+                    initial=(slots, footprints),
+                )
+            if best is None or len(slots) > len(best[0]):
+                best = slots, index
+    if best is None:
+        return False
+    prior = Counter(v[0] for v in placements(room, 16))
+    actual = Counter(v[0] for v in best[0])
+    if any(
+        actual[k] < min(prior[k], total)
+        for k, total in Counter(k for k, _ in anchors).items()
+    ):
+        return False
+    room["lineSlots"] = [list(v) for v in best[0]]
+    if best[1]:
+        room["compactBench"] = True
+        if best[1] == 2:
+            room["shortTop"] = True
+    return True
+
+
 def recover_width(rooms):
     """Shift one shared divider only when a required activity gains actual places."""
 
@@ -248,14 +358,18 @@ def recover_width(rooms):
             max(0, req["groups"] - groups[req["kit"]])
             for req in room.get("capacity", ())
         )
+        for kind in line_kinds(room):
+            demand += max(
+                0, sum(k == kind for k, _ in room.get("anchors", [])) - groups[kind]
+            )
         errors = sum(
             max(0, n - groups[k])
             for k, n in zip([room["fixture"], *room["suite"]], room["quantities"])
         )
-        return demand, errors
+        return demand + len(line_misses(room, placements(room, 16))), errors
 
     for i, room in enumerate(rooms):
-        if not room.get("capacity") or not score(room)[0]:
+        if not (room.get("capacity") or line_kinds(room)) or not score(room)[0]:
             continue
         prior = score(room)
         best = None
@@ -267,7 +381,7 @@ def recover_width(rooms):
             edge = 2 if i < j else 0
             if a[1::2] != b[1::2] or a[edge] != b[2 - edge]:
                 continue
-            slack = b[2] - b[0] - 3.4
+            slack = b[2] - b[0] - (2.8 if line_kinds(room) else 3.4)
             if slack <= 0.01:
                 continue
             for shift in sorted({slack, min(slack, 0.35), min(slack, 0.7)}):
@@ -279,8 +393,10 @@ def recover_width(rooms):
                     a[edge] + (shift if edge else -shift), 6
                 )
                 for candidate in (left, right):
+                    candidate.pop("lineSlots", None)
                     candidate.pop("serviceSlots", None)
                     candidate.pop("compactBench", None)
+                    candidate.pop("shortTop", None)
                     fit_service(candidate)
                 result = score(left)
                 if (
@@ -303,6 +419,8 @@ def fit_service(room):
     """Use compact equipment only after a full-size activity has lost places."""
     kinds = [room["fixture"], *room["suite"]]
     amounts = room.get("quantities", [])
+    if line_kinds(room) and fit_line(room):
+        return
     compact = dict(SMALL, workbench=(1.33, 0.78))
     if not room.get("capacity") or not set(kinds) & compact.keys() or sum(amounts) > 6:
         return
@@ -567,13 +685,18 @@ def _arrange(
     return best
 
 
-def _place(bounds, mode, north, request, cap, anchors=(), *, packing=None):
+def _place(
+    bounds, mode, north, request, cap, anchors=(), *, packing=None, initial=None
+):
     a, b, d, e = bounds
     width, depth = d - a, e - b
     mid = width / 2
     placed = []
     footprints = []
     occupied = [(mid - 0.7, 0, mid + 0.7, 1.5)]
+    if initial:
+        placed, footprints = map(list, initial)
+        occupied.extend(v[0] for v in footprints)
     # Place one of each requested kit before repetitions. Extra floor area
     # does not imply extra demand for desks, lecterns or display stands.
     reserved = Counter(k for k, _ in anchors)

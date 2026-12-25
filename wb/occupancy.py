@@ -54,7 +54,12 @@ def parse(reply, text, levels, kits):
     result = []
     seen = set()
     for r in rows:
-        fields(r, "quote number unit level room kit")
+        fields(
+            r,
+            "quote number unit level room kit"
+            + (" singleRow" if "singleRow" in r else ""),
+        )
+        require(type(r.get("singleRow", False)) is bool, "singleRow 必须是布尔值")
         q, n, unit, level, room, k = (
             r[f] for f in ("quote", "number", "unit", "level", "room", "kit")
         )
@@ -148,6 +153,7 @@ def extract(run, propose, task, text, name, floors, kits):
         "E",
         "delegate",
         GUIDE
+        + " 若原话明确要求多个工位并排成单行，在对应项添加 singleRow=true，quote 包含排列原话。其余不加。"
         + " 同一活动既规定人数又规定分桌组数时，提交两项，分别用 people 和 stations，二者使用相同的完整引文、房间、楼层和能满足每桌人数的同一个工具。禁止将分桌数另算成额外的小桌。"
         + " number 必须逐字取自 numberOptions，严禁改写。room 只从 intent 摘录，不能照抄规划的楼层用途，未给房名用空串。",
         dict(
@@ -250,13 +256,20 @@ def audit(c, needs, units):
         matched = groups.get(room, {})
         used.update(matched)
         actual = sum(matched.values())
+        aligned = True
+        if req.get("singleRow") and req["groups"] > 1:
+            from .furniture_brief import in_line
+
+            aligned = in_line([v for v in units if v["path"] in matched])
         checks.append(
             dict(
                 req,
+                **(dict(rowAligned=aligned) if req.get("singleRow") else {}),
                 location=room,
                 actual=actual,
                 matched=list(matched),
-                passed=actual >= req["amount"]
+                passed=aligned
+                and actual >= req["amount"]
                 and len(matched) == req.get("tableCount", len(matched)),
             )
         )

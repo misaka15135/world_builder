@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import numpy as np
 
-from . import components, land_fittings, open_land
+from . import components, land_fittings, open_land, planting
 from .common import canonical, digest, fields, require, uid
 from .geometry import Asset
 from .parametric.kit import surface
@@ -126,7 +126,9 @@ def edit(flow, text, data, obj, path):
                 row["use"] in open_land.USES and row["use"] != "yard",
                 "选择一种允许的地表用途",
             )
-            detail = open_land.check_detail(row["detail"])
+            detail = planting.validate(
+                open_land.check_detail(row["detail"]), row["use"]
+            )
             after = areas[index] = dict(current, use=row["use"], detail=detail)
         require(after != current, "本区设计没有变化")
         model, state = build(
@@ -144,7 +146,11 @@ def edit(flow, text, data, obj, path):
     guide = (
         '只改主水面材质，返回 {"color":"water","problem":""}。color 可选 water、teal、navy、blue。无法调整河道位置和宽度，未实现项列入 problem。'
         if index is None
-        else EDIT + open_land.FIELDS + open_land.DETAIL + land_fittings.COVER
+        else EDIT
+        + open_land.FIELDS
+        + open_land.DETAIL
+        + land_fittings.COVER
+        + planting.GUIDE
     )
     asset, slots, state, after, problem = propose(
         run,
@@ -221,10 +227,11 @@ def edit_district(flow, text, data, selected, obj, i, block, current, report):
         None, "局部用地 · " + obj["name"], [target], data["settings"]["layoutRef"]
     )
     guide = (
-        '只修改这块独立场地，保留位置、面积和其他分区。返回 {"use":"用途","detail":{},"problem":""}。detail 返回修改后的完整设计，未指定字段保持原值。不能实现的要求必须写入 problem。'
+        '只修改这块独立场地，保留位置、面积和其他分区。返回 {"use":"用途","detail":{},"problem":""}。detail 返回修改后的完整设计，未指定字段保持原值。不能实现的要求必须写入 problem。全部可满足时 problem 必须为空，删除用户明确要求取消的设施不算缺项，不要在 problem 描述已完成的操作。'
         '若仅整体平移、旋转、缩放或者替换材质，单独返回 {"instance":true}。'
         + open_land.FIELDS
         + open_land.DETAIL
+        + planting.GUIDE
         + land_fittings.COVER
         + " 也可选 yard 表示空场、围合场地或露天生产用地，带围栏时必须使用 yard。"
         + land_fittings.YARD
@@ -248,6 +255,7 @@ def edit_district(flow, text, data, selected, obj, i, block, current, report):
             use == "yard" or detail.get("edge", "open") == "open",
             "带围护的场地须使用 yard",
         )
+        planting.validate(detail, use)
         after = dict(current, use=use, detail=detail)
         model, stats = open_land.district(after, src["seed"] + i, width, depth)
         asset, slots = model.pack(f"open_{i}", "compose")

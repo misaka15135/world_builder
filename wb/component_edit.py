@@ -1,6 +1,7 @@
 """Scoped Components-1 edits. Only the owner can publish a replacement instance."""
 
 import re
+from collections import Counter
 from copy import deepcopy
 
 import numpy as np
@@ -16,7 +17,7 @@ change 只写需改字段。任何层级可用 color(材质)、moveM(相对建�
 若统一修改一类直接子件，优先用 change.childKind 填 children 中该类的 kind。禁止将底座、包边、框架、面板等不同种类混为一类。明确指定多个不同子件时，change.child 可以是完整 id 数组，最多12个，不得使用通配符或只改一部分。核对每件 materials，避免提交与原来相同的颜色。
 选中楼层给其中一间房增设物品时，必须给 change.child 填对应房间 id，同级填 add，不能重划楼层。roomContents 列出已有家具，若需靠近某家具，可在 add 中相应物品上增加 near 字段，值为本房间家具完整 id，不要捏造路径。
 已分室房间还可用 name、fixture(archive书架、desk桌椅、bed床、fireplace壁炉、altar展台、empty空房)、layout(rows整齐等距、paired双列、default原布局)、detail(true精细书脊包边或桌灯，false简洁)。只改布局与细节时不能改用途和名称。楼层可用 rooms 数组重新分室，1–4项，每项含 name fixture color weight(1至10)。不要混用楼层和房间字段。
-分室房间追加独立陈设（不替换其他物品）时用 change.add 数组，每件 {"kind":"lamp","color":"brass","side":"west"}，kind 选 bench 长凳、lamp 落地灯、desk 书桌、chair 椅子、rack 带书的书架、cabinet 有门的储物柜或器材柜、sideboard 带餐具的矮柜、single 单人床、bed 双人床、fireplace 壁炉。side 选 north/south/east/west/center/free，程序自动找空位，一次最多8件。按原话提交完整数量，放不下时系统另给可行方案，不要自行替换种类或删减。空间是否够用由程序实测，不得猜测空间不足而填 problem。
+分室房间追加独立陈设（不替换其他物品）时用 change.add 数组，每种 {"kind":"lamp","color":"brass","side":"west","count":1}，同种同位置要求合成一项，count 是新增件数整数，默认1，color 只从 furnishingColors 选择，kind 选 bench 长凳、lamp 落地灯、desk 书桌、chair 椅子、rack 带书的书架、cabinet 有门的储物柜或器材柜、sideboard 带餐具的矮柜、single 单人床、bed 双人床、fireplace 壁炉。side 选 north/south/east/west/center/free，程序自动找空位，每间累计最多32件。按原话提交完整数量，放不下时系统另给可行方案，不要自行替换种类或删减。空间是否够用由程序实测，不得猜测空间不足而填 problem。
 书桌等有独立桌面的家具组追加物品用 change.surface 数组，每件 {"kind":"book","color":"wine"}，kind 可选 book 书、lamp 台灯、tray 托盘。几本书给3件不同颜色的书。可同时给 change.color 更改家具主体，褐色可用 walnut。直接针对家具组，不要选桌面子件。不能省略用户要求的新增物品。
 related 默认为空。只有用户要求联动或解决必要接口冲突时，才在 related 添加 {"path":"邻接节点id","change":{"color":"oak"}}，必须来自 neighbors，交所属 E 单独审核。不要把内部路由或授权问题交给用户。仅不可能满足的物理条件写入 problem。"""
 REVIEW = """你是此次修改的责任 E。jointPlan 是完整联动方案，每个节点会分别审核一次。本次仅裁决 scope 内的 change，其他节点由各自的责任 E 处理。依据用户要求、实际作用域和构件变化审核方案，判断是否必要、是否误改其他范围。仅返回 {"approved":true,"reason":"简短理由"}。审核相关外部节点时须确认用户要求的联动或连接需要，否则拒绝。几何穿插由本地独立复测。"""
@@ -151,7 +152,10 @@ def apply(recipe, path, change, *, wall=None):
                 "capacity",
                 "equipment",
                 "activityBanks",
+                "lineSlots",
+                "singleRow",
                 "serviceSlots",
+                "shortTop",
                 "compactBench",
             ):
                 room.pop(k, None)
@@ -323,6 +327,8 @@ def edit(flow, text, data, obj, path):
         selected=nodes[path],
         room=room,
         children=children,
+        furnishingColors=sorted(COLORS) if room_ids else [],
+        floorFinish=prior["plan"].get("floor"),
         roomContents=[
             dict(id=k, name=n["name"])
             for k, n in nodes.items()
@@ -342,7 +348,7 @@ def edit(flow, text, data, obj, path):
         data["settings"]["layoutRef"],
     )
 
-    from .furnishing import COMPACT, LABELS, named_wall
+    from .furnishing import COMPACT, LABELS, best_prefix, expand, named_wall
 
     wall = named_wall(text)
     feasible = {}
@@ -404,11 +410,30 @@ def edit(flow, text, data, obj, path):
                 "关联对象必须来自限定的邻接列表",
             )
             changes[k] = other["change"]
+        for target_path, patch in changes.items():
+            if (
+                isinstance(patch, dict)
+                and "add" in patch
+                and room_at(prior, target_path)
+            ):
+                patch["add"] = expand(patch["add"])
         recipe = deepcopy(prior)
         for k, patch in changes.items():
             apply(
                 recipe, k, patch, wall=wall if k == selected and not relaxed else None
             )
+            if "add" in patch and room_at(recipe, k):
+                from .interiors import contrast
+
+                floor = recipe["plan"].get("floor")
+                if (
+                    floor
+                    and floor not in text.lower()
+                    and finish_brief.FINISH_NAMES.get(floor, "") not in text
+                    and not finish_brief.requested(text)
+                ):
+                    extras = room_at(recipe, k)["extras"]
+                    contrast(extras[-len(patch["add"]) :], floor, text)
         finish_brief.check(text, [v["color"] for v in changes.values() if "color" in v])
         additive = (
             len(changes) == 1 and set(change) == {"add"} and room_at(prior, selected)
@@ -435,16 +460,16 @@ def edit(flow, text, data, obj, path):
             # Every alternative must pass the same geometry and scope checks.
             if not partial and additive:
                 requested_add = (selected, [v["kind"] for v in change["add"]])
-                for n in range(len(change["add"]) - 1, max(feasible, default=0), -1):
-                    try:
-                        candidate = plan(
-                            dict(change=dict(child=selected, add=change["add"][:n])),
-                            partial=True,
-                        )
-                    except Invalid:
-                        continue
-                    feasible[n] = candidate
-                    break
+                prefix = best_prefix(
+                    change["add"],
+                    max(feasible, default=0),
+                    lambda rows: plan(
+                        dict(change=dict(child=selected, add=rows)), partial=True
+                    ),
+                    wall,
+                )
+                if prefix:
+                    feasible[prefix[0]] = prefix[1]
                 if wall and not feasible and off_wall is None:
                     try:
                         off_wall = plan(
@@ -515,7 +540,10 @@ def edit(flow, text, data, obj, path):
             raise exc
         n = max(feasible, default=0)
 
-        names = "、".join(LABELS[k] for k in requested_add[1][:n])
+        names = "、".join(
+            LABELS[k] if amount == 1 else f"{LABELS[k]} × {amount}"
+            for k, amount in Counter(requested_add[1][:n]).items()
+        )
         note = (
             f"本次可新增 {n}/{len(requested_add[1])} 件（{names}），保留已有物品"
             if n
@@ -606,6 +634,7 @@ def edit(flow, text, data, obj, path):
                 scope=path,
                 after=changes,
                 affected=len(changed),
+                **(dict(acceptedAlternative=concession) if concession else {}),
                 reviews=reviews,
             )
         ),
@@ -652,6 +681,14 @@ def edit(flow, text, data, obj, path):
         blocked=evidence["blocked"],
         overlaps=evidence["overlaps"],
     )
+    if concession and requested_add:
+        accepted = next(iter(changes.values()))["add"]
+        details["acceptedAlternative"] = dict(
+            note=concession,
+            requestedCount=len(requested_add[1]),
+            acceptedCount=len(accepted),
+            acceptedKinds=[r["kind"] for r in accepted],
+        )
     if room:
         details["room"] = room_at(recipe, path)
         details["tools"] = evidence["rooms"].get(path, {}).get("tools", [])

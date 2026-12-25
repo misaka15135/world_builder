@@ -194,10 +194,18 @@ def brief(p):
 def districts(r, p):
     fields(r, "districts")
     ds = r["districts"]
-    require(isinstance(ds, list) and 2 <= len(ds) <= 5, "需要2至5个分区")
+    minimum = 1 if p.get("rural") else 2
+    require(
+        isinstance(ds, list) and minimum <= len(ds) <= 5, f"需要{minimum}至5个建筑分区"
+    )
+    independent = {a["name"] for a in p.get("openAreas", [])}
     for d in ds:
         fields(d, "name center heightM plot")
         title(d["name"])
+        require(
+            d["name"] not in independent,
+            "露天用地已经独立分区，不能再分配住宅或建筑代理",
+        )
         require(
             vector(d["center"], 2, 0, 100),
             f"分区 {d['name']} 的中心坐标须在 0 到 100 之间",

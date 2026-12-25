@@ -8,6 +8,12 @@ from .parametric.kit import COLORS, EDIT_COLORS, FINISH_NAMES
 GUIDE = " 指定材质须保持材料种类。finish 中的目标用于用户指定改材质的部件。light_ 与 dark_ 只改变明度。不能通过改用其他材料制造差异。"
 
 
+def contrasting(col):
+    red, green, blue = bytes.fromhex(COLORS[col])
+    lightness = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    return ("dark_" if lightness >= 123 else "light_") + col
+
+
 def requested(text):
     # Ambiguous, conditional and multiple assignments still go to the planner.
     found = set()

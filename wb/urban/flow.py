@@ -604,11 +604,26 @@ def generate(flow, text):
             run,
             "A",
             "propose",
-            vernacular.MOBILITY + vernacular.PATTERN,
-            dict(intent=text, areas=areas),
+            vernacular.MOBILITY,
+            dict(intent=text),
             lambda row: vernacular.mobility(row, text),
             alternative=lambda _: dict(mobility="unknown", quote=""),
         )
+        if era["mobility"] != "motor":
+
+            def no_scale(exc):
+                run.warnings.append("未能核对聚落规模，请检查住宅数量与路网")
+                return None
+
+            era["rural"] = propose(
+                run,
+                "A",
+                "propose",
+                vernacular.PATTERN,
+                dict(intent=text, areas=areas),
+                lambda row: vernacular.settlement(row, text),
+                alternative=no_scale,
+            )
         run.log("street_mobility", **era)
         traits = vernacular.resolve_mobility(traits, era)
         rural = era.get("rural")
@@ -671,7 +686,7 @@ def generate(flow, text):
         )
     if rural:
         channel_guide += (
-            " 此处采用乡野聚落规模，步行小径为主，civic.preindustrial=true 表示使用步行街巷，非时代判定。普通住宅按组团生成，未指定场地时宽深宜 160–360 米。"
+            " 此处采用乡野聚落规模，步行小径为主，civic.preindustrial=true 表示使用步行街巷，非时代判定。普通住宅（包含点名屋型或数量的背景民居）均已计入 homes，禁止在 landmarks 重复添加。未指定场地时宽深宜 160–360 米。"
             + canonical(rural).decode()
         )
 
@@ -953,13 +968,21 @@ def generate(flow, text):
 
     def prepare(role):
         if role == "B":
+            zoning = plan.LAND
+            if areas:
+                zoning += " openAreas 已分配独立用地和建造代理，不属于背景建筑。districts 中每个区都要建房，不要把农田、林地、公园或空地本身列为建筑分区。"
+            if p.get("rural"):
+                zoning = (
+                    zoning.replace("2–5 个分区", "1–5 个分区")
+                    + " 仅列实际建设背景住宅的组团，直接复用指定住宅类型。少量同类住宅可以只设一个分区。地标已经独立建造，不必再设地标专用区。"
+                )
             return propose(
                 run,
                 "B",
                 "propose",
-                (plan.LAND + " 本场步行聚落，普通住宅约1至3层，避免高楼，地标单列。")
+                (zoning + " 本场步行聚落，普通住宅约1至3层，避免高楼，地标单列。")
                 if period
-                else plan.LAND,
+                else zoning,
                 ctx,
                 lambda r: plan.districts(r, p),
                 recovery_title="B · 城市分区",

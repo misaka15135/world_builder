@@ -4,6 +4,8 @@ from collections import Counter
 from functools import lru_cache
 from math import ceil, dist
 
+from . import planting
+
 FARMS = ("paddy", "crop", "orchard")
 
 
@@ -73,7 +75,11 @@ def terrace(mesh, rng, points, area, plant):
     at = sampler(points)
     detail = area["detail"]
     wet = area["use"] == "paddy"
-    orchard = area["use"] == "orchard"
+    orchard = (
+        detail.get("habit") == "tree"
+        or area["use"] == "orchard"
+        and detail.get("habit") != "row"
+    )
     irrigate = wet or detail.get("irrigation", False)
     trail = detail["path"]
     across = min(dist(points[j][:2], points[j + 2][:2]) for j in (0, 3, 6))
@@ -143,7 +149,36 @@ def terrace(mesh, rng, points, area, plant):
         start = 0.158 if irrigate else 0.045
         usable = 0.95 - start
         rows = max(1, round(detail["rows"] / n))
-        if orchard:
+        if not wet and planting.specialized(detail):
+
+            def locate(
+                u,
+                v,
+                l=l,
+                width=width,
+                front=front,
+                depth=depth,
+                start=start,
+                usable=usable,
+                z=z,
+            ):
+                x, y, _ = at(
+                    l + width * (start + usable * u), front + depth * (0.06 + 0.88 * v)
+                )
+                return x, y, z + 0.08
+
+            stats.update(
+                planting.rows(
+                    mesh,
+                    rng,
+                    detail,
+                    locate,
+                    across * width * usable,
+                    along * depth * 0.88,
+                    rows,
+                )
+            )
+        elif orchard:
             cols = min(rows, max(1, int(across / n / 4)))
             count = max(1, min(5, int(along / 4)))
             height = min(6, across * width * usable / cols, along * depth / count)

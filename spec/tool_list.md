@@ -379,3 +379,7 @@ LandRegions-2 记录步道长度、最大坡度和浅池数。Section-1 增加�
 ## C2.32 有顶作业空间、露天场地与聚落
 
 LandFittings-1 建造静态围护、入口缺口、浅池及近地植被。DistrictLand-1 保存单一场地的实际设计与测量。WIR-C2 使用局部右手 ENU 米制坐标、平方米和弧度。暂不支持成组多地块拆分、动态门扇或水文模拟。详见[专题 34](design/34-covered-work-and-land.md)。
+
+## C2.33 种植形态与室内成排布置
+
+Planting-1 基于平地或梯田表面布置作物与支撑。Placement-1 可一次追加 1 至 32 件房间陈设，每间累计至多 32 件。桌面单次上限仍为 8 件。WIR-C2 局部右手 ENU，米、平方米和弧度。静态几何不模拟植物生长或人员运动。详见[专题 35](design/35-planting-and-indoor-rows.md)。

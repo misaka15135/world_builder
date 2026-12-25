@@ -52,8 +52,35 @@ def named_wall(text):
     return next(iter(selected)) if len(selected) == 1 else None
 
 
+def expand(rows):
+    """Normalize repeated room furnishings before checking or comparing candidate plans."""
+    require(
+        isinstance(rows, list) and 1 <= len(rows) <= 32, "add 须为 1 至 32 项的数组"
+    )
+    result = []
+    for row in rows:
+        require(isinstance(row, dict), "每项陈设给出 kind、side 和 color")
+        item = dict(row)
+        count = item.pop("count", 1)
+        require(
+            type(count) is int and count > 0 and count + len(result) <= 32,
+            "count 必须为正整数，展开后最多 32 件",
+        )
+        result.extend(item.copy() for _ in range(count))
+    return result
+
+
 def extend(room, rows, wall=None):
-    require(isinstance(rows, list) and 1 <= len(rows) <= 8, "每次可添加 1 至 8 件陈设")
+    require(
+        isinstance(rows, list) and 1 <= len(rows) <= 32, "每次可添加 1 至 32 件陈设"
+    )
+    grouped = len(rows) >= 3 and all(
+        isinstance(r, dict)
+        and r.get("kind") == "chair"
+        and r.get("side") == "free"
+        and "near" not in r
+        for r in rows
+    )
     items = room.setdefault("extras", [])
     require(len(items) + len(rows) <= 32, "每间最多追加 32 件陈设")
     for row in rows:
@@ -69,13 +96,22 @@ def extend(room, rows, wall=None):
                 "邻近目标必须是本房间的家具组",
             )
         require(
-            row["kind"] in SIZES
-            and row["color"] in COLORS
-            and row["side"] in ("north", "south", "east", "west", "center", "free"),
-            "陈设类型、方位或材质无效",
+            isinstance(row["kind"], str) and row["kind"] in SIZES,
+            f"kind={str(row['kind'])[:32]} 不可用，只选 {list(SIZES)}",
+        )
+        require(
+            isinstance(row["color"], str) and row["color"] in COLORS,
+            f"color={str(row['color'])[:32]} 不可用，只从 furnishingColors 选择",
+        )
+        require(
+            row["side"] in ("north", "south", "east", "west", "center", "free"),
+            "side 只选 north、south、east、west、center、free，未指定选 free",
         )
         # Existing projects without this field keep their original layout.
         item = dict(row)
+        if grouped:
+            item["seatRows"] = True
+            item["rowOffsetM"] = 1.14
         if room.get("placement"):
             item["approach"] = True
         if wall and item["side"] == wall:
@@ -90,6 +126,26 @@ def extend(room, rows, wall=None):
             ),
             "原话指定靠墙，请使用 side=" + wall,
         )
+
+
+def best_prefix(rows, minimum, build, wall=None):
+    """Placement is sequential. Removing a suffix leaves all earlier fixed positions intact."""
+    lo, hi = minimum + 1, len(rows) - 1
+    # A wall requirement must still be met by the proposed prefix.
+    if wall:
+        first = next((i for i, r in enumerate(rows, 1) if r["side"] == wall), len(rows))
+        lo = max(first, lo)
+    best = None
+    while lo <= hi:
+        n = (lo + hi) // 2
+        try:
+            candidate = build(rows[:n])
+        except Invalid:
+            hi = n - 1
+        else:
+            best = (n, candidate)
+            lo = n + 1
+    return best
 
 
 def reachable(room, boxes, front=None):
@@ -107,6 +163,25 @@ def reachable(room, boxes, front=None):
             turn = 2 - turn
         units[-1] = (units[-1][0], "archive", turn)
     return accessible(d - a, e - b, units)
+
+
+def seat_candidates(room, offset=1.14):
+    """Reserve an aisle at the entrance, facing away from the door."""
+    a, b, d, e = room["boundsM"]
+    mid = (a + d) / 2
+    margin = 0.77 if offset == 1.02 else 0.84
+    columns = min(16, int(((d - a) / 2 - margin) / 0.83))
+    rows = min(32, int((e - b - 0.85) / 1.42) + 1)
+    for j in range(rows):
+        inset = 1.12 + 1.42 * j
+        if inset > e - b - 0.60:
+            break
+        for i in range(columns):
+            for sign in (-1, 1):
+                yield (
+                    mid + sign * (offset + 0.83 * i),
+                    b + inset if room["northDoor"] else e - inset,
+                )
 
 
 def place(c, r, z, start):
@@ -136,6 +211,10 @@ def place(c, r, z, start):
     occupied.extend(box for k, box in boxes.items() if base_z[k] < 2.15)
     for idx, row in enumerate(r.get("extras", []), 1):
         kind, col, side = row["kind"], row["color"], row["side"]
+        if row.get("contrastFloor") == col == c.p.get("floor"):
+            from .finish_brief import contrasting
+
+            col = contrasting(col)
         dimensions = COMPACT[kind] if row.get("compact") else SIZES[kind]
         w, h = dimensions
         wall = side if row.get("wall") else None
@@ -169,6 +248,24 @@ def place(c, r, z, start):
             )
         else:
             coords.sort(key=lambda p: (p[0] - tx) ** 2 + (p[1] - ty) ** 2)
+        if row.get("seatRows"):
+            # Keep a free approach in front of each seat and any existing counter.
+            coords = []
+            for x, y in seat_candidates(r, row.get("rowOffsetM", 1.02)):
+                front = (
+                    (y - h / 2 - 0.78, y + h / 2)
+                    if r["northDoor"]
+                    else (y - h / 2, y + h / 2 + 0.78)
+                )
+                if all(
+                    x + w / 2 <= l
+                    or x - w / 2 >= u
+                    or front[1] <= low
+                    or front[0] >= high_y
+                    for l, low, u, high_y in occupied
+                ):
+                    coords.append((x, y))
+            wall = "north" if r["northDoor"] else "south"
         approach = row.get("approach")
         options = (
             (x, y, obstacles)

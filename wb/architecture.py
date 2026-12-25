@@ -1155,6 +1155,11 @@ def design(
                         "technology",
                         "quantities",
                         "anchors",
+                        "lineSlots",
+                        "singleRow",
+                        "shortTop",
+                        "compactBench",
+                        "serviceSlots",
                         "relations",
                         "capacity",
                     ):

@@ -40,6 +40,8 @@ def review(run, context):
         guide += " 本次仅审核选中组。componentEdit.operations 记录各类成员的授权操作、实际变化数和重新建模数。历史规划及视图不反映本次修改，未变成员可能已符合要求。"
     if context.get("settings", {}).get("generator") == "OpenLand-1":
         guide += " 新纯景观各区的独立步道看 trailLengthM 与 trailCells，maxTrailGrade 为最陡中心段的高差除以水平距离。pools 为湿地浅水池，reedClumps 为芦苇丛。步道与田路证据分开。"
+    if context.get("componentEdit", {}).get("acceptedAlternative"):
+        guide += " 本次增设已由用户在选项和修改预览中确认让步，当前验收以 componentEdit.acceptedAlternative 为准。只按 acceptedCount 和 acceptedKinds 对照 operations 实际增设数量及种类，requestedCount 及 intent 原数量仅为历史目标。仍须核查其他未被放宽的明确要求。"
     if context.get("componentEdit", {}).get("upgrade"):
         guide += " 本次只审核选中实例的重建。原城市规划和视图为历史背景，当前以 componentEdit 为准。sizeM 是原定向包围盒实际尺寸，maxCornerErrorM 为世界坐标八角点最大偏差，容差0.00001米。retained.coreM 是主楼内可用尺寸，外观继承，室内按楼层查看，不要求穿透外墙。新网格已按米建模，实例缩放已相应换算。"
     if context.get("settings", {}).get("generator") == "Urban-1":

@@ -6,6 +6,7 @@ from collections import Counter
 from . import furniture_brief, occupancy
 from . import interior_design as space_design
 from .common import Invalid, canonical, digest, fields, number, require, uid
+from .finish_brief import contrasting
 from .parametric.kit import COLORS, FINISH_NAMES
 
 VERSION = "Interior-2"
@@ -310,7 +311,7 @@ def min_width(study, level, span):
             req["level"] == level
             and req.get("room") != spaces[0]["name"]
             and spaces[0]["name"] not in req.get("quote", "")
-            for req in study.get("capacity", [])
+            for req in [*study.get("capacity", []), *study.get("requirements", [])]
         )
     ):
         required += 1
@@ -556,7 +557,9 @@ def layout(run, propose, task, owner, text, item, p, program):
                     if max(room.get("quantities", [0])) >= 4:
                         room["activityBanks"] = True
                     space_design.fit_service(room)
-                if study.get("capacity"):
+                if study.get("capacity") or any(
+                    space_design.line_kinds(r) for r in rooms
+                ):
                     space_design.recover_width(rooms)
                 if study and getattr(run.model, "room_relations", False):
                     for room in rooms:
@@ -604,6 +607,9 @@ def layout(run, propose, task, owner, text, item, p, program):
                     for room in rooms:
                         placement = groups(room, 16)
                         actual.update(k for k, *_ in placement)
+                        for kit in space_design.line_misses(room, placement):
+                            shortfalls[room["id"] + " 需同一行排列 " + kit] = {kit: 1}
+                            required_missing += 1
                         for req in room.get("capacity", []):
                             missing_groups_count = req["groups"] - sum(
                                 k == req["kit"] for k, *_ in placement
@@ -639,7 +645,7 @@ def layout(run, propose, task, owner, text, item, p, program):
                         len(feasible) >= (3 if required_missing else 2),
                         "分室后保留通道无法放入 "
                         + str(shortfalls)
-                        + "，请调整房间比例、家具朝向或非必要数量，保留用户要求。容量不足时合并未点名的附属空间，减少分室，为主要房间留出两列设备和中间通道。",
+                        + "，请调整房间比例、家具朝向或非必要数量，保留用户要求。单行安排时优先扩大对应方向净宽，窄房间可减少可选陈设，不可取消具名房间。容量不足时合并未点名的附属空间，减少分室，为主要房间留出两列设备和中间通道。",
                     )
                     return min(feasible, key=lambda v: v[0])[1]
             return output
@@ -661,7 +667,7 @@ def layout(run, propose, task, owner, text, item, p, program):
                 intent=text,
                 purpose=program["purpose"],
                 capacityRule="study.capacity 若存在，必须在指定 level 和房间放入至少 groups 组对应 kit。与点名实物共用，不要二次累加。按人数和同时活动组数分配面积，先保障工位和通行再考虑装饰。",
-                spaceRule="study.spaces 每项在指定层各占一间，房名严格使用 name，separate=true 必须用 door。若只命名了独立后勤房且容量指向另一主活动，同排另列主活动区，主活动区优先用 open。点名家具优先与使用它的具名空间合设，禁止为柜台等挤掉必需房间。若容量与具名房间同层，应把每个名称原样列入 north。同一活动的分桌与人数共用一套桌椅，不能放入额外活动组。小空间公共活动可用 open。",
+                spaceRule="study.spaces 每项在指定层各占一间，房名严格使用 name，separate=true 必须用 door。若只命名了独立后勤房且点名物品或容量指向另一主活动，同排另列主活动区，主活动区优先用 open。点名家具优先与使用它的具名空间合设，禁止为柜台等挤掉必需房间。若容量与具名房间同层，应把每个名称原样列入 north。同一活动的分桌与人数共用一套桌椅，不能放入额外活动组。小空间公共活动可用 open。",
                 finishRule="除非用户要求同色，家具与地面要有明度差，避免桌面融入地面。",
                 floorFinish=p.get("floor"),
                 assigned=assigned,
@@ -807,9 +813,7 @@ def furnish(c, room, z):
     require(all(k in KITS for k in kinds), "室内陈设工具未登记")
     col = room["color"]
     if room.get("contrastFloor") == col == c.p.get("floor"):
-        red, green, blue = bytes.fromhex(COLORS[col])
-        lightness = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-        col = ("dark_" if lightness >= 123 else "light_") + col
+        col = contrasting(col)
     updated = room.get("placement") == VERSION
     for kind, x, y, turn in groups(room, c.repeat_limits.get(c.layer, 16)):
         small = ("serviceSlots" in room and kind in space_design.SMALL) or (
@@ -836,7 +840,8 @@ def furnish(c, room, z):
             small=small,
         ):
             if kind == "workbench" and room.get("compactBench"):
-                dx, w = dx * 0.61, w * 0.61
+                scale = 0.53 if room.get("shortTop") else 0.61
+                dx, w = dx * scale, w * scale
                 dy, d = dy * 0.75, d * 0.75
             if updated:
                 if kind in ("desk", "reception", "screen") and not small:
