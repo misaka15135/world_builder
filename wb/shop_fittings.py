@@ -22,6 +22,11 @@ def sample(put, f, i, u, v, z):
 
 
 def window(panel, f, u, low, width, high, index, col):
+    if (f.get("exhibit") or {}).get("parts"):
+        from . import exhibit
+
+        if exhibit.window(panel, f["exhibit"], u, low, width, high, col):
+            return
     if not f["models"] or width < 0.68:
         return
     count = min(4, max(1, int(width / 0.52)))
@@ -104,6 +109,16 @@ def bags(put, u, v, z):
 
 
 def station(put, f, i, op, col):
+    if op in ("precision", "pigment"):
+        from . import shop_stations
+
+        desk(put, col)
+        if op == "precision":
+            seat(put, col, False)
+            shop_stations.precision(put)
+        else:
+            shop_stations.pigment(put)
+        return
     if op in ("browse", "exhibit", "mechanic", "pour"):
         from . import shop_stations
 

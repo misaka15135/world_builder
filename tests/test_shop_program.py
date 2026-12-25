@@ -115,7 +115,8 @@ def test_reserved_floor(size, side):
     [
         (list(shop.STATIONS)[:5], "work"),
         (list(shop.STATIONS)[5:9], "retail"),
-        (list(shop.STATIONS)[9:], "retail"),
+        (list(shop.STATIONS)[9:12], "retail"),
+        (list(shop.STATIONS)[12:], "retail"),
     ],
 )
 def test_rebuild_and_measure(ops, mode):
@@ -150,7 +151,7 @@ def test_rebuild_and_measure(ops, mode):
     path = next(
         k
         for k in m["components"]["spans"]
-        if k.endswith(("/mirrorGlass1", "/shear1", "/pegboard1"))
+        if k.endswith(("/mirrorGlass1", "/shear1", "/pegboard1", "/brewer1"))
     )
     del m["components"]["spans"][path]
     assert street_life.measure(m, front)["units"] == len(ops) - 1
@@ -219,3 +220,39 @@ def test_invalid_profile(layer):
                 ]
             )
         )
+
+
+def test_layered_display_binding():
+    from wb import exhibit
+
+    r = recipe((10, 8, 4.2), "left", ["exhibit", "sort"])
+    f = r["streetFront"]["fitout"]
+    f["exhibit"] = exhibit.validate(
+        dict(
+            sizeMM=[1200, 900, 180],
+            parts=[
+                ["环", "ring", "ink", 0, 0, 400, 300],
+                ["体", "waist", "oak", 420, 0, 800, 750],
+                ["边", "rise", "red", 0, 0, 320, 600],
+                ["轴", "fall", "steel", 800, 0, 1200, 900],
+                ["钮", "oval", "gold", 210, 280, 275, 350],
+            ],
+        ),
+        "展品",
+    )
+    projection = exhibit.projection(f["exhibit"])
+    assert len(projection) == 36 and all(len(row) == 48 for row in projection)
+    assert set("".join(projection)) == set(".ABCDE")
+    assert f["exhibit"]["layers"] == [0, 0, 1, 0, 2]
+    c = components.restore(r)
+    preflight(c)
+    asset, _, _ = architecture.realize(
+        c, geometry.BlenderBuilder(geometry.detect()), lambda: True
+    )
+    m = components.attach(c, asset).mesh
+    assert (
+        components.binding(components.restore(r), m)["spans"]
+        == m["components"]["spans"]
+    )
+    measured = street_life.measure(m, r["streetFront"])
+    assert measured["units"] == measured["plannedUnits"] == 2

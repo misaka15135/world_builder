@@ -92,6 +92,8 @@ class ModelClient:
     frontage_design = True
     street_blocks = True
     street_design = True
+    street_bearings = True
+    link_scope = True
     street_life = True
     trade_floor = True
     shop_program = True

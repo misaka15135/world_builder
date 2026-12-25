@@ -709,6 +709,8 @@ def generate(flow, text, p):
         choice = None
     linked = skywalk.layout(p, specs, choice) if choice else None
     if linked:
+        if getattr(run.model, "link_scope", False):
+            skywalk.assign(run, linked[0], specs, text, propose)
         court = forecourt.design(run, text, linked, specs, propose)
         if court:
             linked[0]["forecourt"] = court

@@ -15,10 +15,12 @@ STATIONS = {
     "consult": "咨询与登记，桌面、纸笔、台账与坐凳",
     "sort": "分拣与挑选，双层陈列托盘和样品",
     "work": "一般操作与修整，工作面、抽屉和备料格，无维修工具",
-    "mechanic": "手工机械维修，工具挂板、扳手组、锤子、钳具和零件盘，不含电器或整车",
+    "precision": "精密小件观察、拆装和检修，台式放大镜、分件盘、镊子、精密旋具、软垫和可坐工作位",
+    "pigment": "绘画用品展示和选购，多排画笔、颜料罐和试色卡",
+    "mechanic": "大件手工机械维修，工具挂板、扳手组、锤子、钳具和零件盘，不含电器或整车",
     "pour": "现代冷热饮品制作，冲调机、出液嘴、把手、磨料器、杯和碟",
     "browse": "书刊、图册或唱片选购，满架彩色书脊和翻阅用摊开书页",
-    "exhibit": "大件或精细成品选购，立式带衬板展台，按实物另建0.35至1.50米全尺寸商品，适合有独特轮廓的高件，不适合包装小件",
+    "exhibit": "大件或精细成品选购，带衬板的立体展示模型，按商品外形设计。适合有独特轮廓的长件、宽件和高件，不适合包装小件",
 }
 COUNTERS = {
     "pickup": "交接台与账册",
@@ -27,9 +29,9 @@ COUNTERS = {
 }
 GUIDE = """你负责本栋经营空间复案。专用设备库没有合适成套设备。若是单层开放店铺、对客作业或销售空间，须按本户业务在 stations 选通用实物，分别组织操作线和顾客区。不可因缺少专机而放弃可行的工作台、接待、展示与收纳。独立房间、明确空壳、多层、非营业用途或无法保留用户明确数量才交 {"use":"none"}，走通用分室。只就本栋判断，勿带入邻栋。
 适用时交 {"use":"shop","line":["工位编号"],"side":"left","counter":"柜台编号","seats":整数,"samples":"主要实物名称","display":"group","island":"open"}。
-line 从临街到后场排列 1 至 maxUnits 个独立操作位，可重复，按实际工作顺序和人数选择互补活动，勿用不相干设备凑数。side 为进门后的工位墙 left 或 right。另一侧有靠前柜台 counters、0至maxSeats个等候座、靠后多层收纳架。seats 仅计额外等候座。samples 写一至两种本业典型小件实物（商品、耗材或样品），供后续设计展示，最多32字符。选不同的主货品，不要用包装、支座替代商品，明确不展示时留空。display 选 group 重点展示或 dense 密集陈列。island 选 open 留空或在 canIsland 时增加中部低柜，retail 选 sales 用于挑选陈列，操作间可选 bench 备料整理，有坐式工位时加岛须 canSeatedIsland。岛台位于操作线一侧，顾客区和中线仍畅通。原话中点名的动作和物品优先于推测工序，按可见实物核对，商品不可缩小成玩具。原尺寸商品超过窗台小件上限时，必须至少一处 exhibit 实物展台，samples 改填可用的小型配套物品。没有配套小件留空。不可将试用、制作、清洗等工位替换为一般咨询或包装。"""
+line 从临街到后场排列 1 至 maxUnits 个独立操作位，可重复，按实际工作顺序和人数选择互补活动，勿用不相干设备凑数。side 为进门后的工位墙 left 或 right。另一侧有靠前柜台 counters、0至maxSeats个等候座、靠后多层收纳架。seats 仅计额外等候座。samples 写一至两种本业典型小件实物（商品、耗材或样品），供后续设计展示，最多32字符。选不同的主货品，不要用包装、支座替代商品，明确不展示时留空。display 选 group 重点展示或 dense 密集陈列。island 选 open 留空或在 canIsland 时增加中部低柜，retail 选 sales 用于挑选陈列，操作间可选 bench 备料整理，有坐式工位时加岛须 canSeatedIsland。岛台位于操作线一侧，顾客区和中线仍畅通。精细观察和拆装按小型手工具设计，不能用大型机械维修台替代。原话中点名的动作和物品优先于推测工序，按可见实物核对，商品不可缩小成玩具。原尺寸商品超过窗台小件上限时，必须至少一处 exhibit 实物展台，samples 改填可用的小型配套物品。没有配套小件留空。不可将试用、制作、清洗等工位替换为一般咨询或包装。"""
 SAMPLE_GUIDE = """为本店自行设计一至两件有辨识度的小型商品、耗材或成品，放在窗台、陈列柜和备货架。只画 samples 中实际物品，按真实尺度，不要机器、文字或人。提交 {"models":[{"name":"实物名称","layers":[["round","色号",宽,深,高,数量]]}]}。
-每件用2到6层表现从底到顶的截面变化。每层6项，形体选 round 椭圆柱、bulb 鼓腹椭球、box 倒角块。颜色取 colors。宽深高为本层整体包围框的整数毫米，宽24至320，深12至280，高6至300。数量1至4，沿宽度平分横排，占同一层，自动留缝，单格宽至少20。各层自动居中落在下层，保持接触与稳固，避免上重下轻或悬空。每件总高至多380毫米。形体和材料应能表现用途，用层间差异塑造轮廓、边口、支座和部件。"""
+每件用2到6层表现从底到顶的截面变化。每层6项，形体选 round 椭圆柱、bulb 鼓腹椭球、box 倒角块。颜色取 colors。宽深高为本层整体包围框的整数毫米，宽8至320，深4至280，高3至300。数量1至4，沿宽度平分横排，占同一层，自动留缝，多件时单格宽至少10。各层自动居中落在下层，保持接触与稳固，避免上重下轻或悬空。每件总高至多380毫米。形体和材料应能表现用途，用层间差异塑造轮廓、边口、支座和部件。"""
 COLORS = "walnut oak maple ivory ink teal cobalt wine ochre red orange bronze gold silver steel lime leaf pine cream honey clay rose sky jade linen plum white black".split()
 
 
@@ -76,7 +78,7 @@ def validate(r, item, cap):
             cap["canIsland"]
             and (
                 cap["canSeatedIsland"]
-                or not {"mirror", "consult"}.intersection(r["line"])
+                or not {"mirror", "consult", "precision"}.intersection(r["line"])
             ),
             "中部净宽不足，保留工位，把 island 改为 open",
         )
@@ -113,21 +115,21 @@ def profiles(reply):
                 "每层须有形状、色号、宽深高和数量",
             )
             shape, color, w, d, h, n = layer
-            if type(w) == type(n) == int and 1 <= n <= 4 and w < 20 * n:
+            if type(w) == type(n) == int and 1 <= n <= 4 and n > 1 and w < 10 * n:
                 require(
                     False,
-                    f"第{i + 1}层是{n}件，总宽{w}毫米太小。请将本层数量改为1并核对相邻层支承，或增大宽度到{20 * n}毫米以上。",
+                    f"第{i + 1}层是{n}件，总宽{w}毫米太小。请将本层数量改为1并核对相邻层支承，或增大宽度到{10 * n}毫米以上。",
                 )
             require(
                 shape in ("box", "round", "bulb")
                 and color in COLORS
                 and all(type(v) is int for v in (w, d, h, n))
-                and 24 <= w <= 320
-                and 12 <= d <= 280
-                and 6 <= h <= 300
+                and 8 <= w <= 320
+                and 4 <= d <= 280
+                and 3 <= h <= 300
                 and 1 <= n <= 4
-                and w >= 20 * n,
-                f"第{i + 1}层 {str(layer)[:90]} 无效。用 box、round 或 bulb，颜色取给定色号。整数毫米宽24至320、深12至280、高6至300，数量1至4，宽至少为数量的20倍。薄件请叠放为一叠，不要做单页。",
+                and (n == 1 or w >= 10 * n),
+                f"第{i + 1}层 {str(layer)[:90]} 无效。用 box、round 或 bulb，颜色取给定色号。整数毫米宽8至320、深4至280、高3至300，数量1至4，多件宽至少为数量的10倍。薄件请叠放为一叠，不要做单页。",
             )
             if i:
                 prev = layers[i - 1]
@@ -155,10 +157,32 @@ def select(run, task, row, item, text, propose):
 
     brief = row.get("brief", {})
     retail = brief.get("operation") == "goods"
+    oversize = False
+    if (
+        retail
+        and brief.get("product")
+        and getattr(getattr(run, "model", None), "street_bearings", False)
+    ):
+        from . import exhibit
+
+        whd = exhibit.envelope(run, task, brief, propose)
+        if whd:
+            oversize = any(a > b for a, b in zip(whd, [320, 280, 380]))
+            cap.update(goodsWidthDepthHeightMM=whd, requiresExhibit=oversize)
+            run.log(
+                "product_size",
+                lot=row["id"],
+                product=brief["product"],
+                sizeMM=whd,
+                requiresExhibit=oversize,
+            )
+        else:
+            run.warnings.append(row["id"] + " · 未核对代表商品尺寸，需复核展示比例")
     stations = {
         k: v
         for k, v in STATIONS.items()
-        if not retail or k not in ("mechanic", "bake", "rinse", "pour", "prep")
+        if not retail
+        or k not in ("mechanic", "precision", "bake", "rinse", "pour", "prep")
     }
     local_item = (
         dict(name=item["name"], sizeM=row["sizeM"], order=brief) if retail else item
@@ -168,6 +192,10 @@ def select(run, task, row, item, text, propose):
         f = validate(reply, item, cap)
         if not f:
             return
+        require(
+            not oversize or "exhibit" in f["line"],
+            "代表商品尺寸超过小件模型容量，须在 line 保留 exhibit 工位，可换掉一般工作台。",
+        )
         require(
             all(k in stations for k in f["line"]),
             "按顾客选购设计。只能使用 stations 中的实物，销售成品不推测生产或维修。",
@@ -205,7 +233,12 @@ def select(run, task, row, item, text, propose):
         run,
         "E",
         "propose",
-        GUIDE,
+        GUIDE
+        + (
+            " 代表商品体量超过小件陈列上限，line 必须选择 exhibit。配套样品为可选项。"
+            if oversize
+            else ""
+        ),
         dict(
             intent=text,
             building=local_item,
@@ -220,14 +253,50 @@ def select(run, task, row, item, text, propose):
     if not f:
         return
     if "exhibit" in f["line"]:
-        from . import shop_stations
+        from . import exhibit, shop_stations
+
+        layered = getattr(getattr(run, "model", None), "street_bearings", False)
+        product = brief.get("product") or item["name"]
 
         def missed(exc):
-            run.warnings.append(row["id"] + " · 全尺寸商品未通过，展台留空")
+            run.warnings.append(row["id"] + " · 商品造型未通过，展台留空")
             return None
 
         def check_model(reply):
-            model = shop_stations.sections(reply, brief.get("product") or item["name"])
+            if layered:
+                model = exhibit.validate(reply, product)
+                size = exhibit.fit(
+                    model, 0.688 if model["sizeMM"][0] <= 680 else 1.418, 1.49, 0.42
+                )
+                require(
+                    exhibit.count_drawn(model, size) == len(model["parts"]),
+                    "立式展台等比缩放后有部件薄于1.1毫米，细件稍加厚或合并",
+                )
+                verdict = run.ask(
+                    "F",
+                    "check",
+                    "核实展示模型轮廓。sizeMM 是实际宽高和展示进深，parts 依次为名称、立体轮廓、色、真实投影的左下右上位置，原点左下，坐标已换算为毫米。waist 是双弧收腰体，ring 是空心圆环，ovalRing 是椭圆环，rise 从左下到右上，fall 从左上到右下。边界框只是范围，程序会按指定曲线生成实体。depthLayers 越大越靠近观者，叠放属正常。preview 为正面等比例方格采样，从上到下，点为空白，A 至 X 对应 parts 顺序。采样遗漏细件时以毫米数据为准。按实物主要部件比例、相对位置与可识别外观核对，不把无法从单视角验证的推测当作缺陷。否决整体轮廓不符、严重错位或缺少关键结构的提案，只描述相对位置与调整方向，可按实际毫米说明。不要要求单侧弧形、明确的弯折器物绝对轴对称。不苛求不可见部位和细部、可运转性、完整三维实体或真实厚度。只返回 pass 布尔值和 issues 字符串数组。",
+                    dict(
+                        product=product,
+                        sizeMM=model["sizeMM"],
+                        parts=exhibit.physical(model),
+                        depthLayers=model["layers"],
+                        preview=exhibit.projection(model),
+                    ),
+                )
+                passed = verdict["pass"] and not verdict["issues"]
+                run.log(
+                    "product_review",
+                    lot=row["id"],
+                    accepted=passed,
+                    issues=verdict["issues"][:2],
+                    model=model,
+                )
+                require(
+                    passed, "修正商品比例和形体。" + " ".join(verdict["issues"])[:240]
+                )
+                return model
+            model = shop_stations.sections(reply, product)
             verdict = run.ask(
                 "F",
                 "check",
@@ -253,10 +322,10 @@ def select(run, task, row, item, text, propose):
             run,
             "E",
             "propose",
-            shop_stations.GUIDE,
+            exhibit.GUIDE if layered else shop_stations.GUIDE,
             dict(
                 building=item["name"],
-                product=brief.get("product") or item["name"],
+                product=product,
                 colors=COLORS,
             ),
             check_model,
@@ -329,6 +398,8 @@ PARTS = {
     "consult": dict(counter=1, book=1, pen=1, stool=1),
     "sort": dict(tray=2, leg=2, rim=4),
     "work": dict(counter=1, drawer=2, handle=2, bin=2),
+    "precision": dict(counter=1, lens=1, tweezer=2, fineDriver=4, organizer=1, stool=1),
+    "pigment": dict(counter=1, paintBrush=8, paintPot=8, swatch=6),
     "mechanic": dict(counter=1, pegboard=1, wrench=4, hammerHead=1, toolGrip=2, tray=1),
     "pour": dict(counter=1, brewer=1, nozzle=2, cup=3, hopper=1),
     "browse": dict(shelf=3, spine=21, page=2, readingBoard=1),
@@ -343,6 +414,34 @@ def measure(kinds, groups, f, centers):
         key = path.rsplit("/", 1)[-1]
         if name.startswith("station_"):
             op = name.removeprefix("station_")
+            if op == "exhibit" and f.get("exhibit", {}) and "parts" in f["exhibit"]:
+                from . import exhibit
+
+                m = f["exhibit"]
+                copies = 2 if m["sizeMM"][0] <= 680 else 1
+                if (
+                    g["lining"]
+                    and g["stockPlinth"] == copies
+                    and sum(
+                        g[k]
+                        for k in (
+                            "stockBox",
+                            "dialSide",
+                            "hoopSide",
+                            "riseBarSide",
+                            "fallBarSide",
+                            "waistSide",
+                        )
+                    )
+                    >= len(m["parts"]) * copies
+                ):
+                    units[key] = dict(
+                        activity=STATIONS[op],
+                        centerM=centers[path],
+                        copies=copies,
+                        model=exhibit.representative(m),
+                    )
+                continue
             if op == "exhibit" and (
                 not f.get("exhibit")
                 or sum(g[k] for k in ("stockBox", "stockBulb", "stockRound"))

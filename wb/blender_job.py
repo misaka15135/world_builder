@@ -52,6 +52,14 @@ def rod(label, a, b, r, slot=1):
 UPRIGHT = {
     "cup",
     "hopper",
+    "lens",
+    "lensMount",
+    "fineDriver",
+    "microPart",
+    "paintBrush",
+    "paintPot",
+    "ferrule",
+    "bristle",
     "stockRound",
     "stockBulb",
     "wheelPlate",
@@ -129,6 +137,63 @@ def radial(bm, kind, w, d, h, r):
             bm.faces.new((center, end[j - 1], end[j]))
 
 
+def relief(bm, kind, w, d, h):
+    """Extrude the principal product profile along the wall normal."""
+    sideways = kind.endswith("Side")
+    tool = kind.removesuffix("Side")
+    span, depth = (d, w) if sideways else (w, d)
+
+    def vertex(u, v, q):
+        x, z, y = (u - 0.5) * span, (v - 0.5) * h, (q - 0.5) * depth
+        return bm.verts.new((y, x, z) if sideways else (x, y, z))
+
+    def join(a, b):
+        for j in range(len(a)):
+            bm.faces.new((a[j - 1], a[j], b[j], b[j - 1]))
+
+    if tool == "hoop":
+        rings = [
+            [
+                vertex(
+                    0.5 + radius * math.cos(i * math.tau / 24),
+                    0.5 + radius * math.sin(i * math.tau / 24),
+                    q,
+                )
+                for i in range(24)
+            ]
+            for radius, q in ((0.5, 0), (0.5, 1), (0.436, 1), (0.436, 0))
+        ]
+        for j in range(len(rings)):
+            join(rings[j - 1], rings[j])
+        return
+    if tool == "waist":
+        curve = [
+            (0.25, 0),
+            (0.389, 0.035),
+            (0.473, 0.117),
+            (0.5, 0.23),
+            (0.474, 0.326),
+            (0.397, 0.425),
+            (0.333, 0.501),
+            (0.319, 0.593),
+            (0.383, 0.717),
+            (0.386, 0.836),
+            (0.32, 0.949),
+            (0.18, 1),
+        ]
+        plane = [(0.5 + x, z) for x, z in curve] + [
+            (0.5 - x, z) for x, z in reversed(curve)
+        ]
+    else:
+        plane = [(0, 0), (0.092, 0), (1, 0.908), (1, 1), (0.908, 1), (0, 0.092)]
+        if tool == "fallBar":
+            plane = [(1 - u, z) for u, z in plane]
+    a, b = ([vertex(x, z, q) for x, z in plane] for q in (0, 1))
+    bm.faces.new(a)
+    bm.faces.new(b)
+    join(a, b)
+
+
 def architecture():
     """Generate bevelled solids in metres. Ray cast against the final BMesh triangles."""
     import bmesh
@@ -142,7 +207,17 @@ def architecture():
         profile = (
             tool
             if tool in UPRIGHT
-            or tool.removesuffix("Side") in ("cog", "dial", "roller", "flange")
+            or tool.removesuffix("Side")
+            in (
+                "cog",
+                "dial",
+                "roller",
+                "flange",
+                "waist",
+                "hoop",
+                "riseBar",
+                "fallBar",
+            )
             else ""
         )
         gable = tool if tool in ("gable", "crossGable") else ""
@@ -150,7 +225,15 @@ def architecture():
         if key not in cache:
             bm = bmesh.new()
             if profile:
-                radial(bm, profile, w, d, h, r)
+                if profile.removesuffix("Side") in (
+                    "waist",
+                    "hoop",
+                    "riseBar",
+                    "fallBar",
+                ):
+                    relief(bm, profile, w, d, h)
+                else:
+                    radial(bm, profile, w, d, h, r)
                 bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
             else:
                 bmesh.ops.create_cube(bm, size=1)

@@ -9,6 +9,7 @@ from tools.street_views import road_height, surfaces
 from wb import shop_stations
 from wb.common import Invalid
 from wb.composition import (
+    bearings,
     block,
     courts,
     doorstep,
@@ -292,3 +293,79 @@ def test_semantic_product_layers_keep_real_scale():
     assert product["layers"] == [l[1:] for l in parts]
     with pytest.raises(Invalid):
         shop_stations.sections(dict(parts=[l[1:] for l in parts]), "缺部件名")
+
+
+@pytest.mark.parametrize(
+    "direction,axis,side",
+    [
+        ("west", "x", "north"),
+        ("east", "x", "north"),
+        ("north", "y", "west"),
+        ("south", "y", "west"),
+    ],
+)
+@pytest.mark.parametrize("change", ["up", "down"])
+def test_compass_from_intent_and_world(direction, axis, side, change):
+    plan, specs, street, rows, props = case("x", 3)
+    text = f"going {direction} {change}, {side} house and seating"
+    request = dict(
+        toward=direction,
+        change=change,
+        route=f"{direction} {change}",
+        locations={"h_2": [side, side + " house"]},
+        space="garden",
+        place="seating",
+        edge=side,
+    )
+    a = bearings.verified(request, ["h_1", "h_2"], text)
+    rows[0]["brief"] = dict(entry="garden", outside="seating")
+    street, lines = bearings.apply(street, {v["side"]: [v] for v in rows}, a)
+    assert lines[1][0]["id"] == "h_2" and lines[-1][0]["brief"]["entry"] == "none"
+    b, p, poses = block.fit(plan, specs, street, lines[1] + lines[-1], props)
+    assert b["axis"] == axis and b["pocket"]["request"]["side"] == 1
+    expected = (direction in ("east", "north")) == (change == "up")
+    assert b["riseM"] * (1 if expected else -1) > 0
+    world = World("地块与路边休憩地", p["size"], "方位核对")
+    world.namespace = "compose"
+    courts.add(world, b, dict(surface="grass"))
+    scene = world.scene()
+    SceneCheck().run(scene)
+    obs = {o["id"]: o for o in scene.data["objects"]}
+    for lot in b["lots"]:
+        key = lot["id"]
+        lot["objectId"] = key
+        obs[key] = dict(transform=dict(translationM=poses["h"][lot["index"]][:3]))
+    result = bearings.measure(b, obs, True)
+    assert result["slopeMatched"] and result["restArea"]["benches"] == 2
+    assert result["lots"][0]["actual"] == side and all(
+        t["matched"] for t in result["lots"]
+    )
+    obs["h_2"] = obs["h_1"]
+    obs[b["pocket"]["objectId"]]["assetRef"] = "changed"
+    changed = bearings.measure(b, obs, False)
+    assert not changed["slopeMatched"] and not changed["restArea"]["meshMatched"]
+    assert not changed["lots"][0]["matched"]
+
+
+def test_bearing_conflicts_and_fixed_site():
+    text = "east up, east side garden"
+    req = dict(
+        toward="east",
+        change="up",
+        route="east up",
+        locations={},
+        space="rest",
+        place="garden",
+        edge="east",
+    )
+    with pytest.raises(Invalid):
+        bearings.verified(req, [], text)
+    with pytest.raises(Invalid):
+        bearings.verified(dict(req, edge="none", route="fake"), [], text)
+    p, specs, street, rows, props = case("x", 0)
+    street["bearings"] = bearings.verified(
+        dict(req, edge="none", change="none"), [], text
+    )
+    p.update(fixedSite=True, size=[14, 46, 10])
+    b, _, _ = block.fit(p, specs, street, rows, props)
+    assert not b.get("pocket") and b["street"]["bearings"]["place"] == "garden"

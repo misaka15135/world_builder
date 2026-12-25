@@ -438,6 +438,14 @@ def compact_review(value, evidence, changes, target):
                     else dict(meshMatched=False)
                 )
 
+            if "bearings" in alignment["street"]:
+                from wb.composition import bearings
+
+                compact["streetBearings"] = bearings.measure(
+                    alignment,
+                    street_objects,
+                    compact.get("streetGrade", {}).get("meshMatched", False),
+                )
             for o in objs:
                 front = o["geometry"].get("architecture", {}).get("streetFront", {})
                 if front.get("fitout"):

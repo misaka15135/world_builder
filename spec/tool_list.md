@@ -447,3 +447,7 @@ ShopProgram-1、TradeFloor-3 支持组合工位与分层样品。FloorLoad-3、W
 ## C2.49 坡街、门前设施与店内实物
 
 StreetBrief-1、StreetGrade-1、Doorstep-1、StreetEdge-1、ShopProgram-2 提供街道分户复核、纵坡、门前设施、坡旁台地和营业工位。展品层用整数毫米。WIR-C2，右手 ENU，米、弧度。仅支持静态几何。见[设计与限制](design/51-graded-streets.md)。
+
+## C2.50 街道方位、商品造型与多排步廊
+
+StreetBearings-1、ShopProgram-2、Exhibit-2 与 Skywalk-1 支持街区方位复核、精密工位、靠板展品及平行直排架空连接。WIR-C2，右手 ENU，米、弧度，商品尺寸另用毫米。静态几何的能力边界见[设计说明](design/52-bearings-and-exhibits.md)。

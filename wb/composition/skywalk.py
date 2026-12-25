@@ -14,10 +14,10 @@ PORT_OFFSET = 1.38
 LIP = 0.16
 DECK = 0.32
 
-PLAN = """ 如有楼间架空步行联系，按实际端点拆分，每栋楼和每跨桥各是一项 count=1，切勿把同款楼合并。仅处理平地，同一排按相邻楼间各一跨安排，同排楼高和层高宜一致。空中步廊逐跨独列，id 依次用 walkspan_1、walkspan_2 等短编号，楼用 b1、b2 等，name 明确写出两栋楼名，features={"box":1}，mount 暂填 floor，后续按两楼板标高抬升。桥的 size 严格按净跨、桥宽、含板总高顺序，未指定时约 12 至 20 米、3 至 4 米、3.4 至 4 米。端楼宽深宜各至少 14 米，留足室内楼梯空间。若无明确跨数，同类多楼只连接相邻两栋，避免新增地面步道原型。不要自行添加其他联系或无关单体。"""
+PLAN = """ 如有楼间架空步行联系，按实际端点拆分，每栋楼和每跨桥各是一项 count=1，切勿把同款楼合并。仅处理平地，明确的多排分别规划，同一排按相邻楼间各一跨安排，同排楼高和层高宜一致。空中步廊逐跨独列，id 依次用 walkspan_1、walkspan_2 等短编号，楼用 b1、b2 等，name 明确写出两栋楼名，features={"box":1}，mount 暂填 floor，后续按两楼板标高抬升。桥的 size 严格按净跨、桥宽、含板总高顺序，未指定时约 12 至 20 米、3 至 4 米、3.4 至 4 米。端楼宽深宜各至少 14 米，留足室内楼梯空间。明确所有相邻楼需要连接时每排跨数为本排楼数减一。若无明确跨数和相邻关系，同类多楼只连接相邻两栋，避免新增地面步道原型。不要自行添加其他联系或无关单体。"""
 GUIDE = """你是跨楼连接设计师 D。A 已提交架空步廊原文引据。按 inventory 内的整数序号 no 设计相接次序、楼层和构造。交 {"axis":"x","order":[1,3,2],"profiles":[[1,3,"parapet",["房名"]],[2,3,"flat",[]]],"spans":[[3,2,"truss","steel",2.4]]}。
-order 是楼、桥、楼交替的整数序列，按西至东 x 或南至北 y。相邻楼可接力，链内有 2 至 5 栋楼。无关的楼不得加入 order。
-profiles 列全部建筑含独立楼，不含桥。每栋仅一行 [no,清单层数,屋面,独有分室要求]。屋面选 flat 或 parapet，同排宜同层高。独有分室要求只含原文逐字列出的本栋独立房名，原文没有点名的用 []，不得把其他楼的房间复制过来。
+order 每排是楼、桥、楼交替的整数序列，按西至东 x 或南至北 y。相邻楼可接力，链内有 2 至 5 栋楼。多排请用嵌套数组，每一排各交一个数组。x 轴时先南排后北排；y 轴时先东排后西排。同一栋或同一跨不能重复。不要跨排相接。无关的楼不得加入 order。bridgeNos 为已确定的桥序号，必须逐个放入 order 的桥位和 spans 的第一列，切勿用端楼编号或桥的相对序号代替。buildingNos 是楼的序号，只放在 profiles 和 order 的楼位。
+profiles 列全部建筑含独立楼，不含桥。每栋仅一行 [no,清单层数,屋面,独有分室要求]。屋面选 flat 或 parapet，同排宜同层高。独有分室要求只含原文逐字列出的本栋独立房名，提取最小完整名称，不要把数量、独立、楼层、方位定语包含在房名中，原文没有点名的用 []，不得把其他楼的房间复制过来。
 spans 每跨一行 [no,连接层,桥型,骨架材质,框架间距米]。连接层至少2。桥型 truss 有顶斜撑、canopy 有顶框架、open 无顶。材质 steel、slate、bronze 或 stone。间距1.6到3.8。序号、层数仅用整数，不使用清单 id 或楼名代替。"""
 
 
@@ -50,10 +50,32 @@ def unpack(data, specs, program, text):
         n, level, style, frame, pitch = row
         require(key(n) not in links, "每跨仅列一次")
         links[key(n)] = dict(level=level, type=style, frame=frame, pitch=pitch)
-    chain = [key(n) for n in data["order"]]
+    order = data["order"]
+    require(isinstance(order, list) and order, "按每排楼、桥、楼交替列出序号")
+    declared = [k for k in specs if k.startswith("walkspan_")]
+    require(
+        set(declared) <= links.keys(),
+        f"spans 各行第一项须包括桥编号 {[ids.index(k) + 1 for k in declared]}。请对照 bridgeNos，不用楼号",
+    )
+    if isinstance(order[0], list):
+        require(all(isinstance(row, list) for row in order), "多排分别提交序号数组")
+        groups = [[key(n) for n in row] for row in order]
+    else:
+        groups = [[]]
+        for n in order:
+            k = key(n)
+            if groups[-1] and groups[-1][-1] not in links and k not in links:
+                groups.append([])
+            groups[-1].append(k)
+    chain = [k for row in groups for k in row]
+    bridge_ids = {k for row in groups for k in row[1::2]}
+    require(
+        bridge_ids == links.keys() and all(len(row) in (3, 5, 7, 9) for row in groups),
+        "每排楼桥交替，以楼起止，所有跨须在 spans 和 order 中一一对应",
+    )
     for k in links:
         # A bridge in both lists is still just a bridge if its chain slot agrees.
-        if k in chain[1::2]:
+        if k in bridge_ids:
             buildings.pop(k, None)
     for k in list(buildings):
         if "building" not in specs[k]["features"] and k not in chain:
@@ -71,6 +93,7 @@ def unpack(data, specs, program, text):
         ),
         text,
         specs,
+        explicit=groups if len(groups) > 1 else None,
     )
 
 
@@ -83,7 +106,7 @@ def applies(run):
     )
 
 
-def check(reply, text, specs):
+def check(reply, text, specs, *, explicit=None):
     fields(reply, "quote axis chain buildings links")
     if reply["quote"] == "":
         require(
@@ -94,21 +117,28 @@ def check(reply, text, specs):
     q = reply["quote"]
     line = reply["chain"]
     buildings, links = reply["buildings"], reply["links"]
+    require(isinstance(line, list), "order 须提交编号数组")
+    groups = explicit if explicit is not None else [line]
+    require(
+        1 <= len(groups) <= 4
+        and all(len(group) in (3, 5, 7, 9) for group in groups)
+        and [k for group in groups for k in group] == line
+        and sum(len(group) // 2 for group in groups) <= 4,
+        "仅支持最多四跨、每排二至五栋楼",
+    )
+    span_ids = [k for group in groups for k in group[1::2]]
     require(
         isinstance(q, str) and q.strip() and q in text and reply["axis"] in ("x", "y"),
         "联系引文或轴向错误",
     )
     require(
         isinstance(line, list)
-        and len(line) in (3, 5, 7, 9)
         and all(isinstance(k, str) and k in specs for k in line)
         and len(set(line)) == len(line),
         "一排须按原型 id 交替列出两至五栋楼和楼间步廊，不得重复",
     )
     target = [
-        k
-        for k, v in specs.items()
-        if "building" in v["features"] and k not in line[1::2]
+        k for k, v in specs.items() if "building" in v["features"] and k not in span_ids
     ]
     require(
         isinstance(links, dict) and isinstance(buildings, dict),
@@ -119,15 +149,15 @@ def check(reply, text, specs):
         "所有 walkspan_ 跨必须落实到独立连接",
     )
     require(
-        set(links) == set(line[1::2]),
-        f"links 键必须是 {line[1::2]}，实际 {list(links)}",
+        set(links) == set(span_ids),
+        f"links 键必须是 {span_ids}，实际 {list(links)}",
     )
     require(
         set(buildings) == set(target),
         f"buildings 的键必须是 {target}，实际 {list(buildings)}。楼名只用于读取原话，键使用 id。",
     )
     require(
-        set(line[::2]) <= set(buildings),
+        set(line) - set(span_ids) <= set(buildings),
         f"chain 顺序须为楼、桥、楼交替，chain 现为 {line}，楼为 {target}",
     )
     require(all(v["count"] == 1 for v in specs.values()), "楼间步廊须逐栋逐跨独立列项")
@@ -156,7 +186,18 @@ def check(reply, text, specs):
     for key in links:
         fields(links[key], "level type frame pitch")
         require(type(links[key]["level"]) is int, "连接层为整数")
-    rows = anchored_rows(reply, specs)
+    if explicit is not None:
+        for line in groups:
+            for j, k in enumerate(line[1::2]):
+                endpoints = set(line[2 * j : 2 * j + 3 : 2])
+                for label in (specs[k]["name"], specs[k].get("detail", "")):
+                    names = {n for n in buildings if specs[n]["name"] in label}
+                    if len(names) == 2 and len({specs[n]["name"] for n in names}) == 2:
+                        require(names == endpoints, k + " 的具名端楼必须与分排相符")
+                        break
+        rows = groups
+    else:
+        rows = anchored_rows(reply, specs)
     for a, key, b in (r[i - 1 : i + 2] for r in rows for i in range(1, len(r), 2)):
         for end in (a, b):
             w, d, _ = specs[end]["size"]
@@ -286,6 +327,12 @@ def decide(run, p, text, specs, propose):
             intent=text,
             quote=program["gallery"],
             requestedSpans=program["links"],
+            bridgeNos=[i for i, k in enumerate(specs, 1) if k.startswith("walkspan_")],
+            buildingNos=[
+                i
+                for i, v in enumerate(specs.values(), 1)
+                if "building" in v["features"]
+            ],
             inventory=[
                 dict(
                     no=i + 1,
@@ -408,6 +455,53 @@ def describe(p, decision, summary):
     return out
 
 
+def assign(run, network, specs, text, propose):
+    """Separate user-specified rooms and objects from generated port details."""
+    nodes = network["buildings"]
+    owners = {
+        k: dict(name=specs[k]["name"], rooms=v["rooms"]) for k, v in nodes.items()
+    }
+
+    def check(r):
+        fields(r, "inside")
+        quotes = r["inside"]
+        require(
+            isinstance(quotes, dict) and quotes.keys() == owners.keys(),
+            "逐栋列出室内原话，无明确要求填空数组",
+        )
+        for key, words in quotes.items():
+            require(
+                isinstance(words, list)
+                and len(words) <= 16
+                and all(
+                    isinstance(q, str) and q.strip() and len(q) <= 200 and q in text
+                    for q in words
+                ),
+                key + " 需要用户连续引文",
+            )
+            require(
+                all(any(name in q for q in words) for name in nodes[key]["rooms"]),
+                key + " 的原文引语缺少已确认分室",
+            )
+        return quotes
+
+    quotes = propose(
+        run,
+        "D",
+        "propose",
+        "只分配原话明确要求的各栋楼内空间、家具、使用活动、数量及方位，保留楼层与分室限定。返回 inside 对象，用 owners 中每个 id 为键，值为该楼的连续原话短句数组。共同要求逐栋引用，只给有室内要求的楼摘录。跨楼接口、连接楼层、楼名、楼栋数量、建筑方位、外部要求不属室内，无要求交空数组。不要推测家具或附加尺寸。",
+        dict(intent=text, owners=owners),
+        check,
+        alternative=lambda exc: None,
+    )
+    if quotes is None:
+        run.log("link_scope_deferred")
+        return
+    for key, words in quotes.items():
+        nodes[key]["inside"] = words
+    run.log("link_scope", quotes=quotes)
+
+
 def brief(text, key, network):
     b = network["buildings"][key]
     local = (
@@ -415,6 +509,8 @@ def brief(text, key, network):
         if b["brief"]
         else "本栋要求：" + "、".join(b["rooms"])
     )
+    if "inside" in b:
+        local = "。".join(b["inside"])
     return local, dict(
         districtRooms=b["rooms"],
         districtLevels=b["levels"],

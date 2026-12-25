@@ -46,16 +46,29 @@ def pave(m, deck, a, b, l, r, z0, z1):
             )
 
 
-def propose(block, height, pose):
+def propose(block, height, pose, area=None):
     """Reserve at most one use on the first unoccupied shelf of the shorter row."""
     from .block import offset
 
     rows = block["lots"]
     if not block.get("path"):
         return
-    for lot in rows:
+    options = rows
+    if area:
+        options = [
+            dict(
+                id="street",
+                side=area["side"],
+                column=area["column"] - 1,
+                pocket=area["use"],
+                planting=block["street"].get("planting", "none"),
+            )
+        ]
+    for lot in options:
         use = lot.get("pocket", "none")
-        if use == "none" or lot["planting"] == "none":
+        if area and lot["planting"] == "none":
+            use = "rest"
+        if use == "none" or (not area and lot["planting"] == "none"):
             continue
         side = lot["side"]
         column = lot["column"] + 1
@@ -70,11 +83,12 @@ def propose(block, height, pose):
         width = min(12, b - a - 1)
         v = block["centerM"] + offset(path, u) + side * (block["walkM"] + width * q / 2)
         free = (block["acrossM"] - v if side == 1 else v) - block["rearM"]
-        depth = min(12, free - 0.85)
+        depth = min(12, free - (1.25 if area else 0.85))
         if width < 6 or depth < 6 or height - z < (4.85 if use == "garden" else 1.35):
             lot["deferredPocket"] = lot.pop("pocket")
             return
         block["pocket"] = dict(
+            **(dict(request=area) if area else {}),
             version=VERSION,
             decisionLot=lot["id"],
             use=use,

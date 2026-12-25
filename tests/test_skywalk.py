@@ -227,3 +227,57 @@ def test_two_named_pairs_and_front_clearance(axis):
     v = w.scene()
     assert len([o for o in v.data["objects"] if o["kind"] == "court_tree"]) == 5
     SceneCheck().run(v)
+
+
+@pytest.mark.parametrize("order", [[[1, 3, 2], [4, 6, 5]], [1, 3, 2, 4, 6, 5]])
+def test_independent_ordered_rows(order):
+    p, specs, orig = cases()
+    specs.update(
+        c=dict(specs["a"], name="主馆"),
+        d=dict(specs["b"], name="辅馆"),
+        walkspan_2=dict(specs["s"], name="主馆至辅馆"),
+    )
+    data = dict(
+        axis="x",
+        order=order,
+        profiles=[[i, 3, "flat", []] for i in (1, 2, 4, 5)],
+        spans=[[3, 2, "truss", "steel", 2], [6, 2, "canopy", "stone", 3]],
+    )
+    program = dict(gallery=orig["quote"], links=2)
+    r = skywalk.unpack(data, specs, program, TEXT)
+    design, _, positions = skywalk.layout(p, specs, r)
+    assert design["rows"] == [["a", "s", "b"], ["c", "walkspan_2", "d"]]
+    assert positions["c"][0][1] > positions["a"][0][1] and positions["s"][0][2] > 2
+    for wrong in (
+        [[1, 3, 4], [2, 6, 5]],
+        [[1, 3, 2], [2, 6, 5]],
+        [[1, 3, 2], [4, 6]],
+        [[1, 3, 2]],
+    ):
+        with pytest.raises(Invalid):
+            skywalk.unpack(dict(data, order=wrong), specs, program, TEXT)
+    with pytest.raises(Invalid):
+        skywalk.unpack(dict(data, spans=data["spans"][:1]), specs, program, TEXT)
+
+
+def test_assign_original_interiors():
+    from types import SimpleNamespace
+
+    _, specs, row = cases()
+    row["buildings"]["b"]["brief"] = "连廊入口需要照明"
+
+    def propose(run, role, action, guide, ctx, check, alternative):
+        for bad in [
+            dict(a=[], b=[]),
+            dict(a=["档案室"], b=["照明"]),
+            dict(a=["档案室"]),
+        ]:
+            with pytest.raises(Invalid):
+                check(dict(inside=bad))
+        return check(dict(inside=dict(a=["办公楼内有档案室"], b=[])))
+
+    skywalk.assign(
+        SimpleNamespace(log=lambda *a, **kw: None), row, specs, TEXT, propose
+    )
+    assert skywalk.brief(TEXT, "a", row)[0] == "办公楼内有档案室"
+    assert skywalk.brief(TEXT, "b", row)[0] == ""

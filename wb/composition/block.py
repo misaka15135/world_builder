@@ -7,6 +7,7 @@ from wb.common import canonical, digest, fields, number, require, uid
 from wb.tasks import parallel
 
 from . import (
+    bearings,
     doorstep,
     landscape,
     recovery,
@@ -247,6 +248,10 @@ def plan(run, p, site, specs, text, propose):
         street.setdefault("driftM", 0)
         if getattr(run.model, "street_design", False):
             street = street_brief.reconcile(run, street, lines, specs, text, propose)
+            if getattr(run.model, "street_bearings", False):
+                street, lines = bearings.reconcile(
+                    run, street, lines, specs, text, propose
+                )
     root = run.delegate(
         None, "沿街地块分配", ["fronts"], digest(canonical([p, street]))
     )
@@ -326,6 +331,7 @@ def plan(run, p, site, specs, text, propose):
                 if "driftM" in street
                 and street.get("planting", "none") != "none"
                 and len(rows) < len(lines[-side])
+                and street.get("bearings", {}).get("space", "none") == "none"
                 else ""
             )
             + (
@@ -375,6 +381,8 @@ def plan(run, p, site, specs, text, propose):
             run.warnings.append(lot["id"] + " · 门前设施未能布置，保留原型与出入空间")
     run.deliver(root, root.brief(), {"fronts": digest(canonical(lots))}, uid())
     result = fit(p, specs, street, lots, props)
+    if result and bearings.reserve(street, lots) and not result[0].get("pocket"):
+        run.warnings.append("街道没有足够用地或净高，未建独立休憩空间")
     if result and "grade" in result[0]:
         profile = result[0]["grade"]
         run.log("street_grade", **profile)
@@ -396,10 +404,16 @@ def fit(p, specs, street, lots, props):
     turn = street["corner"] or street["service"]
     apron = 7 if turn else 1
     n = max(v["column"] for v in lots) + 1
+    area = bearings.reserve(street, lots)
+    if area:
+        n = max(n, area["column"] + 1)
     gap = 4
     min_front = 2 * max([0] + [v["sizeM"][0] for v in props]) + 2.2
     widths = [
-        max(min_front, max(r["sizeM"][0] + 2.4 for r in lots if r["column"] == j))
+        max(
+            [min_front, 9 if area and j == area["column"] else 0]
+            + [r["sizeM"][0] + 2.4 for r in lots if r["column"] == j]
+        )
         for j in range(n)
     ]
     extras = max([0] + [v["sizeM"][1] for v in props])
@@ -409,6 +423,8 @@ def fit(p, specs, street, lots, props):
         verge = max(verge, 2.8)
     minimum = sum(widths) + (n - 1) * gap + apron + 1
     tallest = max(o["size"][2] for o in specs.values())
+    if area:
+        tallest = max(tallest, 5.65 if area["use"] == "garden" else 1.4)
     reach, delta = street_grade.reserve(street, p, along, minimum, h - tallest - 0.125)
     minimum += 2 * reach
     drift = street.get("driftM", 0)
@@ -441,12 +457,28 @@ def fit(p, specs, street, lots, props):
         )
         for s in (1, -1)
     }
+    if area:
+        side = area["side"]
+        margins[side] = max(margins[side], walk + rear + 9.3)
     if drift:
         for s in (-1, 1):
             margins[s] += abs(drift) / 2 + abs(grade) * max(
                 [0] + [r["sizeM"][0] / 2 + 0.85 for r in lots if r["side"] == s]
             )
-    if p["fixedSite"] and (along < minimum or across < sum(margins.values())):
+    if p["fixedSite"] and (
+        along < minimum or across < sum(margins.values()) or tallest + 0.125 > h
+    ):
+        if area:
+            restored = fit(
+                p,
+                specs,
+                dict(street, bearings=dict(street["bearings"], space="none")),
+                [{k: v for k, v in l.items() if k != "pocket"} for l in lots],
+                props,
+            )
+            if restored:
+                restored[0]["street"] = street
+            return restored
         return None
     along = max(along, minimum)
     across = max(across, sum(margins.values()))
@@ -574,7 +606,7 @@ def fit(p, specs, street, lots, props):
         block.update(grade=longitudinal, riseM=rise)
     if "driftM" in street:
         block["path"] = path
-        streetscape.propose(block, h, pose)
+        streetscape.propose(block, h, pose, area)
         street_edge.plan(block, h, pose)
     return block, dict(p, size=size), pos
 
