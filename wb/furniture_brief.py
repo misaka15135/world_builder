@@ -3,7 +3,7 @@
 import re
 from collections import Counter, defaultdict
 
-from . import work_surfaces
+from . import occupancy, work_surfaces
 from .common import Invalid, fields, require
 from .interior_design import SIZES
 
@@ -46,11 +46,34 @@ def in_band(room, req):
 SPACES = """ 另加 spaces 数组，用户明确要求的本栋各具名房间各一行 {"name":"房名原文","level":1,"separate":true,"quote":"连续原文"}。name 仅摘录房间名词，不带数量、方位或独立等形容词。separate 仅当明确要求独立分室、带门或私密时为 true，quote 包含相关原话。若原话明确说房间在前区或后区，该房间的 spaces 项也必须写 band=front 或 rear，即使没有家具。只列有明确房名的房间，不把整栋、家具、活动、共用区域或推测空间当成房间。未要求返回 []。"""
 
 
+SPACES += """ 同层明确多间同名房时只报一行，增加 number 字符串逐字摘录表示间数的数字，quote 含该数量。禁止把楼层号、人数、家具数或多种房间总数当作同名房间数。"""
+
+
+def quoted_rooms(text, quote, name, raw):
+    # Check digit boundaries in the source, even when the quote clips a digit.
+    pattern = re.compile(
+        r"(?<![0-9零一二三四五六七八九十百两])"
+        + re.escape(raw)
+        + r"(?:\s*[间个座处]|\s+(?=[a-zA-Z]))[^，。；,;、]{0,24}?"
+        + re.escape(name),
+        re.I,
+    )
+    return any(
+        pattern.search(text, span.start(), span.end())
+        for span in re.finditer(re.escape(quote), text)
+    )
+
+
 def spaces(rows, text, levels):
     require(isinstance(rows, list) and len(rows) <= 40, "具名空间清单最多40项")
     seen = set()
     for row in rows:
-        fields(row, "level name separate quote" + band_fields(row))
+        fields(
+            row,
+            "level name separate quote"
+            + band_fields(row)
+            + (" number" if "number" in row else ""),
+        )
         name, level, quote = row["name"], row["level"], row["quote"]
         require(
             isinstance(name, str)
@@ -66,6 +89,15 @@ def spaces(rows, text, levels):
             "房名须摘录自需求引文，不可由用途推测，同层同名合为一项",
         )
         seen.add((level, name))
+        if "number" in row:
+            raw = row["number"]
+            require(
+                isinstance(raw, str)
+                and 1 <= occupancy.count(raw) <= 40
+                and quoted_rooms(text, quote, name, raw),
+                "同名房间的 number 须逐字摘录 quote 中的间数，未指明多间就省略",
+            )
+            row["count"] = occupancy.count(raw)
     return rows
 
 
@@ -76,18 +108,26 @@ def space_checks(subdivision, requirements):
         key = "level" + str(req["level"])
         if key not in subdivision:
             continue
-        room = next(
-            (
-                r
-                for r in subdivision[key]
-                if r["name"] == req["name"]
-                and not r.get("entrySlots")
-                and in_band(r, req)
-            ),
-            None,
+        matches = [
+            r
+            for r in subdivision[key]
+            if r["name"] == req["name"] and not r.get("entrySlots") and in_band(r, req)
+        ]
+        valid = [
+            r["id"]
+            for r in matches
+            if not req["separate"] or r.get("opening") == "door"
+        ]
+        valid = list(dict.fromkeys(valid))
+        ok = len(valid) >= req.get("count", 1)
+        checks.append(
+            dict(
+                req,
+                location=matches[0]["id"] if matches else None,
+                passed=ok,
+                **(dict(locations=valid) if "count" in req else {}),
+            )
         )
-        ok = bool(room and (not req["separate"] or room.get("opening") == "door"))
-        checks.append(dict(req, location=room["id"] if room else None, passed=ok))
     return checks
 
 
@@ -165,7 +205,18 @@ def check_benches(rows):
                 )
 
 
-def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=None):
+def extract(
+    run,
+    propose,
+    task,
+    text,
+    name,
+    floors,
+    kits,
+    *,
+    requested_spaces=None,
+    street_front=None,
+):
     source, reserved = getattr(run, "entry_reservation", (None, []))
     if source != text:
         reserved = []
@@ -288,6 +339,11 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
         + " 同类多件明确要求并排成一行或一列时在对应物件增加 singleRow=true，同时保留靠墙方位。不要把同行列为 unsupported。其余不加。 同室两件不同工具间的相邻、分离、并排、对齐、面向、正前方由后续专人复核，均列入 items，anchor 按实际墙面要求或 any，禁止写入 unsupported。楼层一直沿用至出现新楼层。房间本身和活动人数、座位数、并行组数由其他任务负责，不能作为家具 noun 或 count。noun 不可和 room 相同。未明确所在房间的柜台等只填 noun，room 为空。"
         + " doorReservations 是先前入口试排时抽取的原话与件数，同一批实物保持 anchor=entrance。若明确要求入口两边分别设置，应分别标记 entrance；不要把入口关系写入 unsupported。"
         + DEPTH
+        + (
+            " streetFront 是外立面工序。沿街橱窗、雨篷、招牌、外窗、门套等外侧建筑构造不得列入室内物件或 unsupported。明确点名的室内陈列柜、展柜才用 altar，不能因临街面已有陈列忽略室内柜。"
+            if street_front
+            else ""
+        )
         + (SPACES if requested_spaces is not None else "")
         if getattr(getattr(run, "model", None), "room_relations", False)
         else GUIDE,
@@ -295,6 +351,7 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
             intent=text,
             doorReservations=reserved,
             benchProcesses=work_surfaces.PROCESSES,
+            streetFront=street_front or {},
             building=name,
             clauses=clauses,
             floors=floors,

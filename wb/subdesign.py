@@ -7,9 +7,9 @@ from .parametric.kit import COLORS
 FACES = ("plain", "crown", "book", "cross", "gear", "shield", "scales")
 FIXTURES = ("desk", "archive", "bed", "altar", "empty", "fireplace")
 STRATEGY = """
-除基础字段外增加 strategy={"importance":"landmark","facade":"book","delegate":[1,2]}。
+除基础字段外增加 strategy={"importance":"standard","facade":"plain","delegate":[1,2]}。
 strategy 可加 elevation 选择立面深化构造，学院与古典建筑用 pilasters 分段壁柱，办公楼用 fins 遮阳竖翼，高科技夜景用 illuminated 发光饰带，简洁外观用 plain。地标建议选用深化构造。依据用户要求、语义重要性和重复数独立决定：background 配角简化，standard 常规，landmark 地标必须有语义立面。
-facade 选 plain 素面、crown 王冠、book 书卷、cross 医疗、gear 工坊、shield 盾徽、scales 秤。外观限定时 rooms=[] 且 delegate=[]。
+facade 为顶层双幅徽旗，普通建筑一律 plain 素面。只有明确需要徽旗才选 crown 王冠、book 书卷、cross 医疗、gear 齿轮、shield 盾徽、scales 秤。地标也可选 plain 配合 elevation。外观限定时 rooms=[] 且 delegate=[]。
 有内部时用 rooms 规定楼层主题，并在 delegate 列出需要下级 E 规划细分房间的层号(1起)。重要建筑默认深入设计，有明确分室要求必须委派。只需大通间的楼层自行完成。宽至少6米，进深至少7米才能分室。"""
 SUBDIVIDE = """你是父级委派的空间设计 E。按 brief、楼层主题和用户要求，在指定净区内从西到东分配功能。
 返回 {"rooms":[{"name":"档案室","weight":2,"fixture":"archive","color":"oak","delegate":false},{"name":"研究室","weight":3,"fixture":"desk","color":"teal","delegate":true}]}。
@@ -219,10 +219,27 @@ def furnish(c, rooms, z):
                 v = mirror - v
             c.box(tool, mat, u, v, z + dz, sx, sy, sz)
 
-        for edge in [a, d] if r.get("firstInRow", not i) else [d]:
-            box("partition", "cream", edge, y, h / 2, 0.10, e - b, h)
-        # Clip front wall to avoid jamb and adjacent partition overlap.
         opening = r.get("opening", "door")
+        # Only the public, entrance-facing edge of an open shop bay is low.
+        # Keep the corridor, furniture margins and the other rooms intact.
+        low_edge = None
+        if (
+            reverse
+            and c.layer == "level1"
+            and opening == "open"
+            and c.frontage.get("mode") == "retail"
+            and "altar" in [r["fixture"], *r.get("suite", [])]
+        ):
+            low_edge = next((v for v in (a, d) if abs(v) == 0.9), None)
+        for edge in [a, d] if r.get("firstInRow", not i) else [d]:
+            wall_height = 0.76 if edge == low_edge else h
+            box(
+                "partition", "cream", edge, y, wall_height / 2, 0.10, e - b, wall_height
+            )
+            if edge == low_edge:
+                box("coping", col, edge, y, 0.80, 0.10, e - b, 0.08)
+                box("header", col, edge, y, h - 0.14, 0.10, e - b, 0.28)
+        # Clip front wall to avoid jamb and adjacent partition overlap.
         gap = 2.4 if opening == "wide" else 1.04
         for s in () if opening == "open" else (-1, 1):
             box(
@@ -247,9 +264,10 @@ def furnish(c, rooms, z):
         start = len(c.cells)
         kind = r["fixture"]
         # Keep the doorway, stairs and side passages clear even in narrow rooms.
-        for u in (a + 0.085, d - 0.085):
+        for edge, u in ((a, a + 0.085), (d, d - 0.085)):
             box("skirting", "walnut", u, y + 0.05, 0.09, 0.07, e - b - 0.3, 0.18)
-            box("frieze", col, u, y + 0.05, h - 0.17, 0.07, e - b - 0.3, 0.21)
+            if edge != low_edge:
+                box("frieze", col, u, y + 0.05, h - 0.17, 0.07, e - b - 0.3, 0.21)
         if opening != "open":
             for s in (-1, 1):
                 box(

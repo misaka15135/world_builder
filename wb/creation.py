@@ -503,7 +503,7 @@ class CreationFlow:
             + COMPOSE_GUIDE
             + architecture.PLAN_GUIDE
             + (
-                " floorLoad 已按点名家具与入口、前后分区、中廊试排核算。除非原文明确限制，单栋 items[0].size 的宽深分别不小于 floorLoad.widthM 和 depthM，场地要能容纳外廓。"
+                " floorLoad 估算入口、前后分区或同层分室所需外廓。roomsByLevel 为各层明确房间数，横向已考虑楼梯与侧廊。除非原文明确限制，单栋 items[0].size 的宽深分别不小于 floorLoad.widthM 和 depthM，场地要能容纳外廓。每层至多5间，更多时明确报告限制。"
                 if estimate
                 else ""
             )

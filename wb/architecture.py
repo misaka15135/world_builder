@@ -6,7 +6,7 @@ from math import ceil
 
 import numpy as np
 
-from . import components, furniture_brief, interiors, subdesign
+from . import components, frontage, furniture_brief, interiors, roofline, subdesign
 from .common import Invalid, canonical, digest, fields, require, vector
 from .geometry import validate_mesh
 from .parametric.kit import COLORS, Mesh
@@ -30,9 +30,10 @@ INTERIOR = "只为选中的主堡生成四层内部，保持外立面、门窗�
 ADJUST = "只把选中主堡的第三层改为图书室，其他楼层、楼梯、外观和其他建筑不变。"
 PLAN_GUIDE = """全场地面、石板广场、道路铺装由 B 提供，严禁为整场铺地创建独立原型。若用户要求建筑、城堡、楼房、塔楼、门窗开洞或多层内部，使用 compose。每类需要精细建筑建模的原型只能填 features={"building":1}，门窗、屋顶、层数和内外细节写入detail。按单栋外包尺寸建造矩形建筑，外廓按可分配空间确定，不限制单栋最大边长，精细室内建议宽深至少8米，每层净宽留出楼梯及侧廊约4.45米，每间至少3.4米，1至16层，每层至少2.8米，坡顶另需预留屋顶空间。整体按用户指定尺度。
 确认前先按使用人数、分室数、家具实际占地与通道反推外廓，用户指定尺寸优先，不要为不同用途机械沿用相同尺寸。interiorKitM 是每组家具宽深（米），应加操作余地。多层楼净宽扣除4.45米，进深扣约3米。前后分区时按两排可用深度之和另加1.8米中廊，每排应能放下本排完整家具与通道。首层前区被入口分成左右两侧，较宽侧净宽仅为总宽的一半减1.6米，前区并列陈设要按此留足宽度。连续工作席、多人阅读等按各组占地加实际通行空间，不能只按房间最小边长决定尺度。室内外留白也应与用途相称。
-完整建筑或跨楼层室内必须用 outdoor 场地承载 building。每栋内部功能与陈设全写入该栋 detail，交由楼层设计师建造，不得作为并列落地原型，未要求的场外通道填 [0,0,0]。若只需单个开敞室内环境，可选 indoor，直接列家具，不再嵌套一栋房屋。参考 interiorExamples 的空间组织方法，禁止额外套用参考案例里的设施。"""
+完整建筑或跨楼层室内必须用 outdoor 场地承载 building。每栋内部功能与陈设全写入该栋 detail，交由楼层设计师建造，不得作为并列落地原型，未要求的场外通道填 [0,0,0]。若只需单个开敞室内环境，可选 indoor，直接列家具，不再嵌套一栋房屋。参考 interiorExamples 的空间组织方法，禁止额外套用参考案例里的设施。
+建筑 detail 是用户要确认的建造范围。完整保留用户要求。用户未指定的细节交给下级设计，不在确认稿额外承诺特定房间方位、开口、设备或精确构造。工具范围只有单体正中主入口、窗洞、室内朝通道的开口和 interiorKitM 等可用家具，未支持的特殊实物保留需求并注明待核对。"""
 GUIDE = (
-    """你是建筑师 E，选择 Blender 工具和参数。只给出 {"levels":3,"bays":5,"sides":3,"door":true,"windows":true,"trim":"classic","roof":"battlement","wall":"limestone","accent":"stone","roofColor":"tile","floor":"oak","stairs":"east","rooms":[]}。levels 为1至16的整层数，按高度安排层数。高塔优先采用多层立面，非重点建筑不必生成内部，仅外观预算4800个实体，有内部时共享9600个实体，优先保留层数和功能。bays 为正背面每层开间数(1,3,5,7,9)，正中底层门占一个开间。sides 为每侧1至8开间。每开间至少1.45米，最大化细节。door、windows 分别选择真实入口及窗洞。trim 线脚 none/simple/classic，roof 选 flat/hip 坡顶/battlement 城垛。wall、accent、roofColor、floor 是材质。stairs 是楼梯位置 east/west。只做外观时 rooms=[]，有内部时 rooms 按楼层从低到高列出用途，每层一个英文值，hall 大厅、banquet 宴会、library 图书室、council 议事、bedroom 卧室、empty 空房。内部自动组合楼板、楼梯、栏杆与对应陈设。所有字段都要提供。材质仅可选 """
+    """你是建筑师 E，选择 Blender 工具和参数。只给出 {"levels":3,"bays":5,"sides":3,"door":true,"windows":true,"trim":"classic","roof":"flat","wall":"limestone","accent":"stone","roofColor":"tile","floor":"oak","stairs":"east","rooms":[]}。levels 为1至16的整层数，按高度安排层数。高塔优先采用多层立面，非重点建筑不必生成内部，仅外观预算4800个实体，有内部时共享9600个实体，优先保留层数和功能。bays 为正背面每层开间数(1,3,5,7,9)，正中底层门占一个开间。sides 为每侧1至8开间。每开间至少1.45米，沿街展示、作业和住宅需要真实入口与窗户，适合时用至少3个开间，零售优先保留每开间2.3米以上。door、windows 分别选择真实入口及窗洞。trim 线脚 none/simple/classic，roof 选 flat 简洁平顶、parapet 女儿墙与分段压顶（沿街商住的平顶优先）、monitor 带连续高侧窗的抬高屋脊（需要顶部采光、通风的作业或展览空间）、hip 坡顶、battlement 城垛。只有防御、堡垒语义或用户指定才用城垛。坡顶层高不足时先考虑 parapet，仍不足用 flat。立面标志无依据选 plain。wall、accent、roofColor、floor 是材质。stairs 是楼梯位置 east/west。只做外观时 rooms=[]，有内部时 rooms 按楼层从低到高列出用途，每层一个英文值，hall 大厅、banquet 宴会、library 图书室、council 议事、bedroom 卧室、empty 空房。内部自动组合楼板、楼梯、栏杆与对应陈设。所有字段都要提供。材质仅可选 """
     + ", ".join(COLORS)
 )
 KEYS = (
@@ -44,7 +45,12 @@ ROOMS = ("hall", "banquet", "library", "council", "bedroom", "empty")
 
 def roof_caps(size):
     w, d, h = size
-    return {"flat": 0.28, "battlement": 1.12, "hip": min(h * 0.24, min(w, d) * 0.31)}
+    return {
+        "flat": 0.28,
+        "battlement": 1.12,
+        "hip": min(h * 0.24, min(w, d) * 0.31),
+        **roofline.CAPS,
+    }
 
 
 def capacity(size):
@@ -76,7 +82,7 @@ def validate(p, size):
     )
     require(
         p["trim"] in ("none", "simple", "classic")
-        and p["roof"] in ("flat", "hip", "battlement")
+        and p["roof"] in ("flat", "hip", "battlement", *roofline.CAPS)
         and p["stairs"] in ("east", "west"),
         "线脚、屋顶或梯位无效",
     )
@@ -129,6 +135,7 @@ class Construction:
         repeat_limits=None,
         sheltered=False,
         deck_inset=0.03,
+        street_front=None,
     ):
         self.pitch = validate(p, size)
         self.sheltered = sheltered
@@ -145,6 +152,7 @@ class Construction:
         )
         self.cell_limit = SHELL_BUDGET + (INTERIOR_BUDGET if p["rooms"] else 0)
         self.elevation = elevation
+        self.frontage = street_front or {}
         self.subdivision = subdivision or {}
         self.overrides = overrides or {}
         self.index = components.Index()
@@ -222,6 +230,9 @@ class Construction:
                         side,
                         u,
                     )
+                if not side and not j and self.frontage:
+                    frontage.bay(self, panel, point, span, step, u, door, i)
+                    continue
                 # The clear band between bays stays outside apertures and cornices.
                 aperture = self.index.front
                 if (
@@ -436,6 +447,8 @@ class Construction:
                                 0.21,
                             )
             self.index.front = face
+            if not side and not j and self.frontage:
+                continue
             if p["trim"] != "none":
                 for dz, thick, depth in [(0.062, 0.124, 0.16), (0.148, 0.048, 0.21)]:
                     if not j and not side and p["door"]:
@@ -462,7 +475,7 @@ class Construction:
                             depth,
                             thick,
                         )
-        if side == 0:
+        if side == 0 and not (self.frontage and p["levels"] == 1):
             subdesign.heraldry(self, panel, step, self.motif)
         if p["roof"] == "battlement":
             count = max(4, round(length * 1.5))
@@ -836,9 +849,16 @@ class Construction:
         z = self.pitch * p["levels"]
         w, d, h = self.size
         self.layer = "roof"
-        self.box("cornice", p["accent"], 0, 0, z + 0.06, w - 0.18, d - 0.18, 0.12)
-        cap_color = p["roofColor"] if p["roof"] == "flat" else p["accent"]
-        self.box("cornice", cap_color, 0, 0, z + 0.20, w, d, 0.16, 0.02)
+        if p["roof"] == "monitor":
+            roofline.monitor(self, z)
+        else:
+            self.box("cornice", p["accent"], 0, 0, z + 0.06, w - 0.18, d - 0.18, 0.12)
+            cap_color = (
+                p["roofColor"] if p["roof"] in ("flat", "parapet") else p["accent"]
+            )
+            self.box("cornice", cap_color, 0, 0, z + 0.20, w, d, 0.16, 0.02)
+        if p["roof"] == "parapet":
+            roofline.parapet(self, z)
         if p["roof"] == "hip":
             self.box(
                 "hip",
@@ -941,6 +961,8 @@ def realize(c, builder, active):
         layers={k: digest(canonical(v)) for k, v in layer_records.items()},
     )
     asset.parameters = dict(size=c.size, version=VERSION)
+    if c.frontage:
+        report["streetFront"] = frontage.measure(c)
     if levels := interiors.audit(c):
         report["interiorLevels"] = levels
     from .geometry import Asset
@@ -1050,6 +1072,9 @@ def design(
         ):
             p.update(rooms=["hall"] * p["levels"], door=True)
         pitch = validate(p, size)
+        street = (prior or {}).get("streetFront", {})
+        if not (p["windows"] and p["door"] and p["bays"] >= 3):
+            street = {}
         program = programme
         if (
             not prior
@@ -1062,7 +1087,21 @@ def design(
                 )
             )
         ):
-            program = interiors.programme(run, propose, task, text, item, p, pitch)
+            if (
+                getattr(run.model, "frontage_design", False)
+                and not (sheltered or item.get("retainedExterior"))
+                and p["windows"]
+                and p["door"]
+                and p["bays"] >= 3
+                and task.depth < 6
+                and len(run.tasks) < 95
+            ):
+                street = frontage.design(
+                    run, propose, task, owner or item["id"], text, item, p, pitch
+                )
+            program = interiors.programme(
+                run, propose, task, text, item, p, pitch, street_front=street
+            )
             p["rooms"] = [v["theme"] for v in program["floors"]]
         if item.get("requireInterior"):
             require(p["rooms"], "改造方案必须提供逐层内部")
@@ -1229,6 +1268,7 @@ def design(
                     decision.get("elevation", "plain"),
                     dict(caps),
                     sheltered=sheltered,
+                    street_front=street,
                 ).make()
 
             while True:
@@ -1340,6 +1380,8 @@ def design(
             overrides=c.overrides,
             evidence=evidence,
         )
+        if street:
+            recipe["streetFront"] = street
         if sheltered:
             recipe["sheltered"] = True
             recipe["deckInsetM"] = 0.03

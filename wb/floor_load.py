@@ -1,4 +1,4 @@
-"""FloorLoad-1. Estimate a two-band brief before A proposes the envelope. ENU m."""
+"""FloorLoad-2. Estimate room rows and furniture before confirming a shell. ENU m."""
 
 import math
 from collections import Counter
@@ -6,11 +6,54 @@ from collections import Counter
 from .common import fields, require
 from .interior_design import SIZES, placements
 
-GUIDE = """你只核对建筑入口至后部的空间需求，不设计外观。仅返回 {"fixed":"","front":[],"rear":[]}。用户已指定外廓、面积、尺寸或必须沿用已有场地时，fixed 逐字摘录该限制，不再估算。其余情况若同一底层明确分前后两区，把原话点名的底层家具分别列入前区 front 或后区 rear。每项为 {"quote":"含实物和数量的原文","kit":"家具键","count":1}。只列明确需求，未指定数量填1，成组桌椅算一组。原话指明在门口或紧靠总入口的物件也属于前区，计入 front 并给对应每项增加 door=true。入口并列物品不能遗漏。普通前区不填 door。不要把房间当家具，不能根据用途猜数量。没有前后分区就都留空。"""
+GUIDE = """在确认建筑外廓前，分别核对每层分室数量与底层前后区的实物，不设计外观。仅返回 {"fixed":"","front":[],"rear":[],"roomLoad":[]}，四个字段均必填。用户已指定外廓、面积、尺寸或必须沿用已有场地时，fixed 逐字摘录该限制，不再估算。指定层数不是固定尺寸。其余情况若同一底层明确分前后两区，把原话点名的底层家具分别列入前区 front 或后区 rear。每项为 {"quote":"含实物和数量的原文","kit":"家具键","count":1}。只列明确需求，未指定数量填1，成组桌椅算一组。原话指明在门口或紧靠总入口的物件也属于前区，计入 front 并给对应每项增加 door=true。入口并列物品不能遗漏。普通前区不填 door。不要把房间当家具，不能根据用途猜数量。没有前后分区就都留空。"""
+
+
+ROOM_GUIDE = """ roomLoad 独立于 front、rear。按楼层统计用户逐字指定的具名房间数，先核对 partition 中全部房间。每项 {"level":1,"count":3,"quote":"该层分室要求连续原文"}。
+同一房名指多间时按实际间数计。楼梯、走廊、家具、开放活动区、推测房间不计。每个有具名房间的楼层都要报，即使没有家具或前后区。只有未明确具名房间或有固定尺寸时才可为空。
+用户仅指定层数不属于固定尺寸。外窗、门和遮阳构造不占室内家具位置。"""
+
+
+def room_demand(rows, text):
+    require(isinstance(rows, list) and len(rows) <= 16, "roomLoad 按楼层提交，最多16层")
+    result = {}
+    for row in rows:
+        fields(row, "level count quote")
+        level, n, quote = row["level"], row["count"], row["quote"]
+        require(
+            type(level) is int
+            and 1 <= level <= 16
+            and level not in result
+            and type(n) is int
+            and 1 <= n <= 40
+            and isinstance(quote, str)
+            and quote.strip()
+            and quote in text,
+            "各层仅报一次，给出实际房间数和连续原文",
+        )
+        if n >= 3:
+            result[level] = n
+    return result
+
+
+def reserve_rooms(budget, demand):
+    if not demand:
+        return budget
+    peak = max(demand.values())
+    # Allow one straight row and the stair strip. Five rooms require two rows.
+    width = math.ceil(4.45 + 3.4 * min(peak, 4))
+    depth = 14 if peak >= 5 else 10
+    hint = dict(budget or {})
+    hint.update(
+        widthM=max(width, hint.get("widthM", 0)),
+        depthM=max(depth, hint.get("depthM", 0)),
+        roomsByLevel={str(k): v for k, v in demand.items()},
+    )
+    return hint
 
 
 def load(row, text):
-    fields(row, "fixed front rear")
+    fields(row, "fixed front rear" + (" roomLoad" if "roomLoad" in row else ""))
     require(
         isinstance(row["fixed"], str) and row["fixed"] in text, "固定外廓依据须摘录原话"
     )
@@ -111,9 +154,16 @@ def advise(run, propose, text):
     ):
         return None
     door = []
+    demand = {}
 
     def checked(r):
+        require(
+            isinstance(r, dict) and "roomLoad" in r,
+            "缺少 roomLoad，请逐层核对同层房间总数。无具名房间时交空数组",
+        )
         data = load(r, text)
+        if not r["fixed"]:
+            demand.update(room_demand(r["roomLoad"], text))
         if data:
             door[:] = [dict(item) for item in r["front"] if item.get("door")]
         return data
@@ -122,13 +172,15 @@ def advise(run, propose, text):
         run,
         "A",
         "propose",
-        GUIDE,
-        dict(intent=text, kits=list(SIZES)),
+        GUIDE + ROOM_GUIDE,
+        dict(intent=text, partition=run.intent["partition"], kits=list(SIZES)),
         checked,
         alternative=lambda _: None,
     )
-    budget = estimate(rows)
+    budget = reserve_rooms(estimate(rows), demand)
     run.entry_reservation = (text, door if budget else [])
     if budget:
         run.log("floor_load", **budget)
+    else:
+        run.log("floor_load_skipped", reason="未形成可用容量建议")
     return budget

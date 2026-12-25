@@ -14,10 +14,11 @@ def review(run, context):
     if context.get("settings", {}).get("generator") == "OpenLand-1":
         spatial += " 纯景观不要求建筑或车行路网。measurements 记录实建地表。树木、岩石和水面整合在地表网格。roads 只统计车行道路。田间土路看 pathLengthM，pathGroups 为不跨水的连续片数。channelLengthM 仅为田间沟渠长度，不代表通水。terraceReliefM 是田面高差，reliefM 是地形高差，streamWanderM 是河心横摆。若原话要求山地、层叠、弯曲、沟渠或小路，对应实测为零或缺失时应指出。"
     if context.get("settings", {}).get("generator") == "Compose-1":
+        spatial += " streetFront 实测 openingsM 是首层临街窗宽，shadedBays 是带篷开间数，displayParts 为外窗展品部件数，indoorCounters 为室内陈列柜数。entryView 是从门内单点到每个柜面四角的包围盒遮挡抽查。clearCorners 表示未遮挡角点数，零表示视线尚未证实。不可由此断言整柜可见或动线可达。"
         spatial += " capacityChecks 按实建桌面、座位、工作台分室统计，people 是可用人数，stations 为独立活动组数，不能按工具组数代替人数。"
         spatial += " spaceChecks 按实际分室编号核对明确房名与独立门洞。缺少指定空间时不得以家具达标或设计说明代替。"
         spatial += " relationChecks 为同室家具实测，quote 非空是原话，空串为推断偏好。gapM 为实物组平面包围盒净距。"
-        spatial += "plan.fixedSite 为 false 时，允许场地超过估算尺寸以容纳构件，保留明确要求的原型尺寸和净空。reserved 为空即无附加保留空间。如含 componentEdit，依据当前实例和改动测量判断目标，初始 plan 仅用于追溯。rows 表示按正交等距行列排布，spine 是书脊烫金，frame 是包边，sign 是标牌。建筑 measured.rooms 是各室中心陈设在建筑局部坐标中的实测包围盒，altar 对应 display_dais 展台。"
+        spatial += "plan.fixedSite 为 false 时，允许场地超过估算尺寸以容纳构件，保留明确要求的原型尺寸和净空。reserved 为空即无附加保留空间。如含 componentEdit，依据当前实例和改动测量判断目标，初始 plan 仅用于追溯。rows 表示按正交等距行列排布，spine 是书脊烫金，frame 是包边，sign 是标牌。建筑 measured.rooms 是各室中心陈设在建筑局部坐标中的实测包围盒，altar 通常为 display_dais 展台，零售首层可为 displayCounter 陈列柜。"
     spatial += " relationChecks 中 quote 为空的条目是代理推断的偏好，不能据此认定违反用户要求。用户接受的部分新增只复核接受范围，原缺额在提示中保留。"
     if context.get("settings", {}).get("generator") == "Urban-1":
         spatial += " openAreas 的 channelLengthM 是用地内部已经建出的沟渠长度，不是沿河码头，不要求另有 waterfront 记录。vented 具有隔潮墩、临空仓室、板条护面、出货门与阶梯，只表达构造，未模拟空气流动。stilt 是实建架空层和楼梯，tower 是带环廊的小塔。features 中 court 要求围合露天院心，highPoint 是在主厅旁突出的小塔。以实建翼楼和用地测量为准。"

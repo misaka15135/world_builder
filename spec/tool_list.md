@@ -403,3 +403,7 @@ ContourFarm-1 在连片用地内建分层田面、田埂、供水沟和石阶。
 ## C2.38 工作台工序、实物核查与固定视图
 
 BenchProcess-1 提供裁切、装配与手绘的静态在制件和工具。GameViews-1 从已提交的 WIR-C2 派生建筑与构件局部视图。右手 ENU，米、弧度，不模拟受力或实时照明。参见[设计与限制](design/40-work-surfaces.md)。
+
+## C2.39 沿街首层、顶部采光与分室容量
+
+Frontage-1 生成沿街开间与静态展品。Roofline-1 支持连续女儿墙及架高采光顶。FloorLoad-2 估算分室容量。GameViews-2 从 WIR-C2 派生首层分离图。建筑局部右手 ENU，米、弧度。窗格为开放洞口，视线抽查无法证明可行走。参见[设计与限制](design/41-frontage.md)。

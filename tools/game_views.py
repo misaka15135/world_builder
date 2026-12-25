@@ -1,6 +1,7 @@
-"""GameViews-1. Fixed local ENU metre frames for WIR-C2 building comparisons."""
+"""GameViews-2. Fixed local ENU metre frames for WIR-C2 building comparisons."""
 
 import argparse
+import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -29,6 +30,9 @@ def capture(source, destination, target, component=None, wide=False):
     )
     footprint = [24, 24] if wide else [16, 18]
     frames = [("house", "", [*footprint, 10])]
+    front = "structure/facade/south/level1"
+    if any(path.startswith(front + "/") for path in spans):
+        frames.append(("front", front, [footprint[0], 2, 5]))
     levels = sorted({k.split("/")[0] for k in spans if k.startswith("level")})
     for level in levels:
         require(level[5:].isdigit(), "楼层编号无效")
@@ -36,7 +40,7 @@ def capture(source, destination, target, component=None, wide=False):
     if component:
         frames.append(("detail", component, [2.45, 1.4, 2]))
     manifest = dict(
-        tool="GameViews-1",
+        tool="GameViews-2",
         renderer="Render-2",
         version=VERSION,
         sourceHash=doc["contentHash"],
@@ -78,6 +82,14 @@ def capture(source, destination, target, component=None, wide=False):
         for suffix, top in (("top", True), ("side", False)):
             rgb = render(view, top, lambda: None, cache, width=620, reverse=not top)[0]
             (destination / f"{label}-{suffix}.png").write_bytes(png(rgb))
+        if label in ("detail", "house"):
+            # Keep the camera and the scale fixed. Rotate the selected geometry
+            # around its local vertical, retaining triangle winding.
+            rear = (xyz - center) * [-1, -1, 1] + np.array(size) / 2
+            cache = {ref: (rear, faces[mask], slots[mask])}
+            rgb = render(view, False, lambda: None, cache, width=620, reverse=True)[0]
+            (destination / f"{label}-back.png").write_bytes(png(rgb))
+            manifest["views"][-1]["backRotationRad"] = math.pi
     (destination / "views.json").write_bytes(canonical(manifest))
 
 
