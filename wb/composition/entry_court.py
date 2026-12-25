@@ -9,7 +9,7 @@ from . import courts
 from .block import PALETTE
 
 VERSION = "EntryCourt-1"
-GUIDE = """ 对单栋独立建筑，若用户原话明确要求附着在主入口外的门廊、侧翼、庭院或花架，在 zones 同级加 entryCourt。没有要求时不要加。格式 {"gate":"open","wing":"porch","hand":"right","setbackM":3.8,"color":"oak","quote":"需求引文"}。quote 为 intent 中相关连续原文。gate 选 open 无围栏、wall 院墙、hedge 绿篱、picket 木栅。wing 选 porch 柱廊与顶盖、bay 侧屋、pergola 花架或 none。hand 是从外面看向正门时附体偏左 left 或偏右 right。setbackM 是3至6米的门前净地块进深，color 选 courtPalette。只能依附主立面，后院或其他位置不可改为前院。"""
+GUIDE = """ 对单栋独立建筑，若用户原话明确要求附着在主入口外的门廊、侧翼、庭院或花架，在 zones 同级加 entryCourt。只要求明确入口朝向、入口醒目或室内前厅时不要加 entryCourt，由建筑师设计门套与引导。没有附体要求时省略该键。格式 {"gate":"open","wing":"porch","hand":"right","setbackM":3.8,"color":"oak","quote":"需求引文"}。quote 为 intent 中相关连续原文。gate 选 open 无围栏、wall 院墙、hedge 绿篱、picket 木栅。wing 选 porch 柱廊与顶盖、bay 侧屋、pergola 花架或 none。hand 是从外面看向正门时附体偏左 left 或偏右 right。setbackM 是3至6米的门前净地块进深，color 选 courtPalette。只能依附主立面，后院或其他位置不可改为前院。"""
 
 
 def eligible(run, p, site, specs):
@@ -41,7 +41,7 @@ def fit(row, text, plan, specs, poses):
         row["gate"] in ("open", "wall", "hedge", "picket")
         and row["wing"] in ("porch", "pergola", "bay", "none")
         and row["hand"] in ("left", "right"),
-        "核对入口附体种类、颜色、方位和进深",
+        "gate 仅 open、wall、hedge、picket。wing 仅 porch、pergola、bay、none。hand 仅 left、right。没有指定入口外附体时删除 entryCourt",
     )
     q = row["quote"]
     require(

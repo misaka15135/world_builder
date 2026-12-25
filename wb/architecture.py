@@ -6,7 +6,15 @@ from math import ceil
 
 import numpy as np
 
-from . import components, frontage, furniture_brief, interiors, roofline, subdesign
+from . import (
+    arrival,
+    components,
+    frontage,
+    furniture_brief,
+    interiors,
+    roofline,
+    subdesign,
+)
 from .common import Invalid, canonical, digest, fields, require, vector
 from .geometry import validate_mesh
 from .parametric.kit import COLORS, Mesh
@@ -137,6 +145,7 @@ class Construction:
         deck_inset=0.03,
         street_front=None,
         sky_ports=None,
+        entry_design=None,
     ):
         self.pitch = validate(p, size)
         self.sheltered = sheltered
@@ -154,6 +163,18 @@ class Construction:
         self.cell_limit = SHELL_BUDGET + (INTERIOR_BUDGET if p["rooms"] else 0)
         self.elevation = elevation
         self.frontage = street_front or {}
+        self.arrival = entry_design or {}
+        if self.arrival:
+            require(
+                p["windows"]
+                and p["door"]
+                and p["bays"] >= 3
+                and (size[0] - 0.52) / p["bays"] >= 2
+                and self.pitch >= 3
+                and not self.frontage
+                and not sheltered,
+                "改动与入口通廊不兼容",
+            )
         self.sky_ports = sky_ports or {}
         self.subdivision = subdivision or {}
         self.overrides = overrides or {}
@@ -245,6 +266,9 @@ class Construction:
                     )
                 if not side and not j and self.frontage:
                     frontage.bay(self, panel, point, span, step, u, door, i)
+                    continue
+                if not side and not j and self.arrival:
+                    arrival.bay(self, panel, point, span, step, u, door, i)
                     continue
                 # The clear band between bays stays outside apertures and cornices.
                 aperture = self.index.front
@@ -460,7 +484,7 @@ class Construction:
                                 0.21,
                             )
             self.index.front = face
-            if not side and not j and self.frontage:
+            if not side and not j and (self.frontage or self.arrival):
                 continue
             if p["trim"] != "none" and not connected:
                 for dz, thick, depth in [(0.062, 0.124, 0.16), (0.148, 0.048, 0.21)]:
@@ -834,6 +858,8 @@ class Construction:
                         f"{j + 1}F · {rooms[0]['purpose']}"
                     )
                 subdesign.furnish(self, rooms, z + 0.16)
+                if not j and self.arrival:
+                    arrival.furnish(self, rooms)
                 continue
             self.index.start_room(
                 dict(
@@ -998,6 +1024,8 @@ def realize(c, builder, active):
         layers={k: digest(canonical(v)) for k, v in layer_records.items()},
     )
     asset.parameters = dict(size=c.size, version=VERSION)
+    if c.arrival:
+        report["arrival"] = arrival.evidence(c)
     if c.frontage:
         report["streetFront"] = frontage.measure(c)
     if levels := interiors.audit(c):
@@ -1331,6 +1359,40 @@ def design(
                 for k, v in retained.items()
                 if not any(components.within(k, root) for root in reset)
             }
+        entry_design = (prior or {}).get("arrival", {})
+        if (
+            not prior
+            and program
+            and not street
+            and not ports
+            and not sheltered
+            and not item.get("retainedExterior")
+            and task.depth < 6
+            and len(run.tasks) < 95
+            and getattr(run.model, "arrival_design", False)
+            and (p["levels"] > 1 or decision["facade"] == "plain")
+        ):
+            entry_design = arrival.design(
+                run,
+                propose,
+                task,
+                owner or item["id"],
+                text,
+                item,
+                p,
+                program.get("study", {}),
+                floors,
+                pitch,
+            )
+        if entry_design and prior and (replan == 1 or program):
+            current = arrival.survey(size, p, floors.get("level1", []))
+            entry_design = dict(entry_design)
+            entry_design.pop("route", None)
+            if current != entry_design.get("pockets"):
+                entry_design = dict(entry_design, stations=[], pockets=current)
+                run.warnings.append(
+                    item["name"] + " · 入口余量已改变，撤下原等候区独立家具"
+                )
         initial = prior.get("clearanceM", 0) if prior else 0
         old_rooms = prior["plan"]["rooms"] if prior else []
         limits = {}
@@ -1373,6 +1435,7 @@ def design(
                     sheltered=sheltered,
                     street_front=street,
                     sky_ports=ports,
+                    entry_design=entry_design,
                 ).make()
 
             while True:
@@ -1484,6 +1547,8 @@ def design(
             overrides=c.overrides,
             evidence=evidence,
         )
+        if entry_design:
+            recipe["arrival"] = entry_design
         if ports:
             recipe["skyPorts"] = ports
         if street:

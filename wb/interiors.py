@@ -433,16 +433,20 @@ def divide(level, title, spec, bounds, study=None):
                 f"第 {level} 层 {name} 的材质 {str(col)[:50]} 不在 colors 中",
             )
             require(
-                isinstance(name, str)
-                and 0 < len(name.strip()) <= 32
-                and number(weight, 1, 10)
-                and isinstance(col, str)
-                and col in COLORS
-                and layout in ("axial", "paired", "offset", "perimeter")
-                and isinstance(kits, list)
-                and 1 <= len(kits) <= 4
-                and all(isinstance(k, str) and k in KITS for k in kits),
-                f"第 {level} 层房间名称、权重、材质或家具工具无效，核对清单",
+                isinstance(name, str) and 0 < len(name.strip()) <= 32,
+                f"第{level}层房名用1至32字",
+            )
+            require(
+                number(weight, 1, 10),
+                f"第{level}层 {name} 第二项为1至10数字权重，不填面积，当前 {str(weight)[:28]}",
+            )
+            require(
+                layout in ("axial", "paired", "offset", "perimeter"),
+                f"第{level}层 {name} 第四项排列只能是 axial、paired、offset、perimeter，当前 {str(layout)[:28]}",
+            )
+            require(
+                isinstance(kits, list) and 1 <= len(kits) <= 4,
+                f"第{level}层 {name} 第五项须用含1至4个家具工具的数组，纯通道留给系统，不要提交空房。",
             )
             if study and study["technology"] == "traditional":
                 require(
@@ -615,7 +619,12 @@ def layout(run, propose, task, owner, text, item, p, program):
                     distinct_rooms(rooms, item["districtRooms"])
                 contrast(rooms, p.get("floor"), text)
                 if getattr(getattr(run, "model", None), "room_relations", False):
-                    check_room_names(rooms, study.get("requirements", []))
+                    check_room_names(
+                        rooms,
+                        study.get("requirements", []),
+                        spaces=study.get("spaces", []),
+                        level=int(level),
+                    )
                 furniture_brief.assign(rooms, study.get("requirements", []), int(level))
                 occupancy.reserve(rooms, study, int(level))
                 for room in rooms:
@@ -643,7 +652,11 @@ def layout(run, propose, task, owner, text, item, p, program):
                 ):
                     if not need["passed"]:
                         required_missing += 1
-                        shortfalls["缺少具名房间 " + need["name"]] = {
+                        shortfalls[
+                            "房名须逐字为「"
+                            + need["name"]
+                            + "」，不得加后缀，按要求分隔"
+                        ] = {
                             "door" if need["separate"] else "room": need.get("count", 1)
                             - len(need.get("locations", []))
                         }
@@ -794,7 +807,7 @@ def layout(run, propose, task, owner, text, item, p, program):
             run,
             "E",
             "delegate",
-            '你只负责 assigned 指定的楼层。若有 streetScope，原话中属于 others 各栋的需求不得加入本栋。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，reservedAtEntry 中的成品已经落位，分室清单不要再重复这些物件。只有入口负责的功能无需另建同用途的分室。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
+            '你只负责 assigned 指定的楼层。若有 streetScope，原话中属于 others 各栋的需求不得加入本栋。先逐一复制 study.spaces 中本层每个 name 作为精确房名，不得在名称前后加字，separate 为 true 时必须用 door。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，reservedAtEntry 中的成品已经落位，分室清单不要再重复这些物件。只有入口负责的功能无需另建同用途的分室。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
             '有 workbench 的房间提交八项，如 ["作业区",5,"oak","paired",["workbench"],[4],"open","frame"]。第八项按真实工艺选台面附具：clamp 夹具、frame 立架、spindles 纱线锭架、trays 分类料盒、winch 卷筒与手摇柄、gears 齿轮组和指针表盘（参考镂空钟的金属传动与可读刻度面关系）、none 空台。机械展示优先 workbench 和可见附具，不能只用展台和房名代替。不同工位各有分工时第八项按台逐一写成数组，长度须与操作台总数相同，例如一个卷绕设备与两张空台共用三个位，附具各只安装一次。保留台面前部操作空间。'
             "制作和教学空间注意首层南排只用半幅，单独放一间会让另一半空置。无强制前后分区时，大开间优先只用 north 一间 open，把讲解和收纳设备留在同室。另需独立库房时宜同排并列在 north，主活动区至少占净面积六成，工作台及台上附具跟着使用者，不要分配给库房。若必须双排，可在南排两侧分组布置。工作台若要求同一室内多个方向，集中到同一个 north 房间，定向交给室内分组设计，禁止在 south 重复建造。小型制作间勿额外增加会议桌、阅览桌，独立库房只存放材料和工具。"
             "核对 confirmedDetail 中本层约定的房间、门洞和家具。已确认带门的房间用 door。与用户原话冲突时优先用户原话。"
@@ -916,12 +929,26 @@ def distinct_rooms(rooms, required):
     return claimed
 
 
-def check_room_names(rooms, requirements):
-    """Do not allocate a separate room to a named piece of furniture."""
+def check_room_names(rooms, requirements, *, spaces=(), level=None):
+    """A named object alone is not a room. A confirmed enclosed use can share its name."""
     items = {r["noun"] for r in requirements if r.get("noun")}
+    explicit = {s["name"] for s in spaces if s["level"] == level and s["separate"]}
     for room in rooms:
+        name = room["name"].strip()
+        if name in items and name in explicit and room.get("opening") == "door":
+            kits = {room["fixture"], *room.get("suite", [])}
+            require(
+                any(
+                    r.get("level") == level
+                    and r.get("noun") == name
+                    and r.get("kit") in kits
+                    for r in requirements
+                ),
+                name + " 同时指定为独立房间和物件，请保留 door 并在本室放入对应家具",
+            )
+            continue
         require(
-            room["name"].strip() not in items,
+            name not in items,
             room["name"] + " 是点名家具，请合入本层实际使用它的功能房间，不可独立分室",
         )
 

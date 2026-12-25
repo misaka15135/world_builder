@@ -1,4 +1,4 @@
-"""LightViews-1. Re-light street, lot or valley perspective cameras.
+"""LightViews-1. Re-light street, lot, valley or arrival perspective cameras.
 
 Diagnostic only. WIR-C2 world ENU metres, camera angles in degrees.
 """
@@ -22,8 +22,9 @@ from wb.scene import points, world
 def prepare(doc, scene, manifest, names):
     require(doc["contentHash"] == manifest["sourceHash"], "相机记录与源 WIR 版本不符")
     require(
-        manifest["tool"] in ("StreetViews-1", "LotViews-1", "ValleyViews-1"),
-        "选择街道、逐户或山谷透视相机",
+        manifest["tool"]
+        in ("StreetViews-1", "LotViews-1", "ValleyViews-1", "ArrivalViews-1"),
+        "选择街道、逐户、山谷或门厅透视相机",
     )
     data = scene.data
     mats = data["materials"]
@@ -39,8 +40,14 @@ def prepare(doc, scene, manifest, names):
         )
         v = manifest["views"][name]
         require(v.get("hfovDeg") and 1 < v["hfovDeg"] < 170, "仅支持透视相机")
-        target = name.rsplit("-", 1)[0] if v.get("isolated") else None
-        require(not target or target in matrices, "无法匹配室内目标")
+        target = None
+        if v.get("isolated"):
+            target = (
+                manifest["target"]
+                if manifest["tool"] == "ArrivalViews-1"
+                else name.rsplit("-", 1)[0]
+            )
+            require(target in matrices, "无法匹配室内目标")
         views.append(
             dict(
                 name=name,

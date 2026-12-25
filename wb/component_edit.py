@@ -110,6 +110,10 @@ def apply(recipe, path, change, *, wall=None):
     if "rooms" in patch:
         require(len(patch) == 1, "请仅提交楼层分室方案")
         partition(recipe, path, patch["rooms"])
+        if path == "level1" and recipe.get("arrival"):
+            entry = recipe["arrival"]
+            entry.update(pockets=[], stations=[])
+            entry.pop("route", None)
         for k in list(overrides):
             if parts.within(k, path):
                 del overrides[k]

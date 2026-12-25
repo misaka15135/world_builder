@@ -459,3 +459,7 @@ Studio-1 和 BenchPiece-1 负责工位与在制件。tools.studio_report 只读�
 ## C2.52 地形采样、群落设计与连廊落位
 
 模型通过结构化字段选择生境中心和连廊地块。tools.stand_views 在内存中关闭群落和并田，使用 tools.valley_views 的同源相机。tools.lit_views 支持山谷透视机位。tools.district_views 另存已兑现候廊的穿行与外望。WIR-C2，右手 ENU，米、弧度。能力限制见[设计说明](design/54-stands.md)。
+
+## C2.53 公共建筑的主入口、等候与导向
+
+tools.arrival_views 按目标建筑获取街景、门槛及室内透视。--without-arrival 仅在内存中重建同方案的普通入口。tools.lit_views 支持原始 ArrivalViews-1 相机，诊断图不写回 WIR。WIR-C2，右手 ENU，米、弧度。能力限制见[设计说明](design/55-arrival.md)。
