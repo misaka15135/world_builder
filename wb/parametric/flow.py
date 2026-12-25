@@ -421,11 +421,19 @@ def compact_review(value, evidence, changes, target):
                     compact.setdefault("streetInteriors", []).append(
                         dict(
                             id=o["id"],
+                            name=o["name"],
                             **street_life.measure(
                                 value.assets[o["assetRef"]].mesh, front
                             ),
                         )
                     )
+            if alignment.get("path"):
+                compact["streetPath"] = dict(
+                    alignment["path"],
+                    axis=alignment["axis"],
+                    riseM=alignment["riseM"],
+                    pocket=alignment.get("pocket"),
+                )
             compact["streetLots"] = [
                 dict(
                     instance=r["objectId"],

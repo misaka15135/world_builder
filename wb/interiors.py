@@ -257,6 +257,7 @@ def programme(run, propose, task, text, item, p, pitch, *, street_front=None):
             precedents=space_design.notes(),
             capabilities=KITS,
             streetFront=street_front or {},
+            **({"streetScope": item["streetScope"]} if item.get("streetScope") else {}),
             regionM=bounds,
             usableM2=round((d - a) * (e - b), 2),
             clearHeightM=round(pitch - 0.16, 4),
@@ -315,6 +316,7 @@ def programme(run, propose, task, text, item, p, pitch, *, street_front=None):
                 available(study),
                 requested_spaces=requested_spaces,
                 street_front=street_front,
+                street_scope=item.get("streetScope"),
             )
             if requested_spaces:
                 study["spaces"] = requested_spaces

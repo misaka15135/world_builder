@@ -911,6 +911,19 @@ def generate(flow, text, p):
             if interior_design.standalone(run.intent) and len(specs) == 1:
                 item = dict(item, requireInterior=True)
             if street:
+                if getattr(run.model, "trade_floor", False):
+                    item = dict(
+                        item,
+                        streetScope=dict(
+                            owner=item["name"],
+                            scope=item.get("detail", ""),
+                            others=[
+                                o["name"]
+                                for key, o in specs.items()
+                                if key != k and "building" in o["features"]
+                            ],
+                        ),
+                    )
                 fronts = [lot for lot in design["lots"] if lot["key"] == k]
                 if len(fronts) == 1:
                     item = dict(

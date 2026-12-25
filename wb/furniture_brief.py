@@ -205,6 +205,17 @@ def check_benches(rows):
                 )
 
 
+def check_ownership(scope, named, items):
+    """Reject a sibling's building label read as a room inside this shop."""
+    for name in [r["name"] for r in named] + [r["room"] for r in items]:
+        if len(name) < 2 or name in scope["owner"] or name in scope["scope"]:
+            continue
+        require(
+            not any(o.endswith(name) for o in scope["others"]),
+            f"「{name}」是独立邻栋，不得列入本栋房间。只列本栋内部原话具名空间。",
+        )
+
+
 def extract(
     run,
     propose,
@@ -216,6 +227,7 @@ def extract(
     *,
     requested_spaces=None,
     street_front=None,
+    street_scope=None,
 ):
     source, reserved = getattr(run, "entry_reservation", (None, []))
     if source != text:
@@ -321,6 +333,8 @@ def extract(
         apply_reservations(found, reserved)
         if requested_spaces is not None:
             named = spaces(data.get("spaces", []), text, len(floors))
+            if street_scope:
+                check_ownership(street_scope, named, found)
             check_room_references(found, named)
             requested_spaces[:] = named
         return found, omitted
@@ -345,11 +359,17 @@ def extract(
             else ""
         )
         + (SPACES if requested_spaces is not None else "")
+        + (
+            " streetScope 列出本栋与邻栋的边界，仅处理 owner 楼内的原话要求。others 的楼名、设备及内部要求不属于本栋，楼名本身不是楼内房名。scope 用于辨认归属，不得从中补造原话引文。共同要求仍适用。只返回 items、unsupported、spaces 三个字段，不提交 streetScope 或推理。"
+            if street_scope
+            else ""
+        )
         if getattr(getattr(run, "model", None), "room_relations", False)
         else GUIDE,
         dict(
             intent=text,
             doorReservations=reserved,
+            **({"streetScope": street_scope} if street_scope else {}),
             toolingRule="台上工具或在制品与台位可以在原文相邻分句。若用途明确并有适合的 benchProcesses，原工作台一行填写 mount 与 detail，detail 引用工具原词，不重复列入 unsupported。只在确实不能表达时列入缺项。",
             benchProcesses=work_surfaces.PROCESSES,
             streetFront=street_front or {},

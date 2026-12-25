@@ -6,6 +6,7 @@ import numpy as np
 
 from wb.parametric.kit import Mesh
 
+from . import streetscape
 from .landscape import strip
 
 
@@ -38,12 +39,22 @@ def surfaces(block, surface):
                 return
             if lane:
                 strip(land, "stone", a, b, l, r, z0 - 0.06, z1 - 0.06, -0.22)
-                strip(road, col, a, b, l, r, z0, z1, z0 - 0.06, z1 - 0.06)
+                if (
+                    block.get("path", {}).get("version") == streetscape.VERSION
+                    and col in ("stone", "paving")
+                    and block["alongM"] <= 100
+                    and abs(r - l) <= 10
+                ):
+                    streetscape.pave(road, col, a, b, l, r, z0, z1)
+                else:
+                    strip(road, col, a, b, l, r, z0, z1, z0 - 0.06, z1 - 0.06)
             else:
                 strip(land, col, a, b, l, r, z0, z1, -0.22)
 
         if not a and block["turn"]:
             band(deck, 0, depth, True)
+            if "path" in block and deck != "road":
+                continue
             # The through crossing follows the primary sidewalk.
             for direction in (-1, 1):
                 for j in range(7):
@@ -86,6 +97,8 @@ def surfaces(block, surface):
                     [a + (i + 0.5) * (b - a) / n, v, z0 + 0.005],
                     [0.5 * (b - a) / n, 0.09, 0.01],
                 )
+    if block.get("path", {}).get("driftM"):
+        land, road = skew(land, block), skew(road, block)
     if block["axis"] == "y":
         for mesh in (land, road):
             for group in mesh.blocks.values():
@@ -93,6 +106,21 @@ def surfaces(block, surface):
                     vertices[:, [0, 1]] = np.c_[depth - vertices[:, 1], vertices[:, 0]]
                     normals[:, [0, 1]] = np.c_[-normals[:, 1], normals[:, 0]]
     return land, road
+
+
+def skew(mesh, block):
+    """Displace road and sidewalk together, leaving both service lanes fixed."""
+    from .block import offset
+
+    m = Mesh()
+    for color, groups in mesh.blocks.items():
+        for points, faces, _ in groups:
+            moved = points.copy()
+            for v in moved:
+                if abs(v[1] - block["centerM"]) <= block["walkM"] + 1e-6:
+                    v[1] += offset(block["path"], v[0])
+            m.add(color, moved, faces)
+    return m
 
 
 def rear_yard(box, row, hand, y):
@@ -210,6 +238,11 @@ def court(row):
             fence(1.21, half - 1.36, s, False)
             fence(0.34, back + depth - 0.34, s, True)
     # Small paving joints avoid a continuous carpet running through the house.
+    extension = row.get("apronM", 0)
+    if extension:
+        # Cover the shallow triangular gap to the slanted sidewalk at both edges.
+        reach = extension * (1 + 0.82 / (width / 2 + 0.85))
+        box("limestone", 0, -reach / 2, 0, 1.64, reach, 0.055)
     n = ceil(back / 0.64)
     for i in range(n):
         box(
@@ -391,6 +424,12 @@ def add(world, block, site):
         kind="road",
         name="街面与交叉口" if block["turn"] else "沿街车道",
     )
+    if pocket := block.get("pocket"):
+        world.define("pocket", streetscape.build(pocket))
+        x, y, z, yaw = pocket["pose"]
+        pocket["objectId"] = world.put(
+            "pocket", [x, y, z], "site", yaw=yaw, kind="forecourt", name="街角休憩地"
+        )
     for i, tree in enumerate(block["trees"]):
         key = f"verge_{i}"
         world.define(key, planting(tree["kind"], tree["heightM"]))
@@ -417,6 +456,7 @@ def add(world, block, site):
         widthM=block["street"]["widthM"],
         riseM=block["riseM"],
         profileM=block["shelves"],
+        **({"path": block["path"]} if "path" in block else {}),
         sidewalkM=1.45,
         crossStreet=block["turn"],
         rearLanesM=block["rearM"],

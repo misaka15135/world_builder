@@ -6,7 +6,7 @@ from wb import street_life
 from wb.common import canonical, digest, fields, number, require, uid
 from wb.tasks import parallel
 
-from . import landscape, recovery
+from . import landscape, recovery, streetscape
 
 VERSION = "StreetBlock-1"
 
@@ -15,10 +15,12 @@ STREET = """你是道路与地块规划师 D。决定建筑是否适合沿同一
 axis 为主街正向 x 东或 y 北。widthM 宽4至9米。corner 表示在主街起点设相交次街，service 表示需要从次街接通两侧后勤巷。只有主街时两项均为 false。riseM 是顺主街从低到高的地形总升高量，平地取0，坡地按需要给0至8米，实际按坡段长度限幅。deck 为 road、paving 或 stone。planting 选适合气候与时代的路侧植物，palm 棕榈、broadleaf 阔叶、pine 针叶。指定数量的树、禁树或不适合绿化时选 none。
 sides 覆盖每个原型 id。沿街正向行进时，left 左侧、right 右侧、both 分列两侧。面向街道的设施与树木分配在步行道外缘，建筑留出主入口。街角服务建筑优先靠近路口。按原文而非设计师推测判断道路、坡度与运货需求。"""
 
+PATH_GUIDE = """ 街道朝向和高程分别设计。另交 driftM 表示主街末端相对起点的横向偏移（米），正向行进时向左为正，向右为负，范围 -20 到20。正交、明确方位或固定场地取0。原话需要斜向走街、偏轴街巷时按街长的约一至两成给非零横移，可正可负。仅有坡度则用 riseM。传统步行街按实际材料选 stone 或 paving，road 含现代车道线和路口斑马线。道路规划必须考虑两侧后门如何进货，后勤运输不能只靠门前人行道。"""
+
 ROW = """你是街道一侧的独立环境建筑师 E。只为 lots 中本侧地块逐一作决定。不能改动其他侧或跨街公共设施。按给出的顺序每户交一行，只返回 {"lots":[["地块id","home","wall","porch","left",3.5,"lowHip",3,"teal","none","hood"]]}。
 各列依次为地块id、首层用途、院界、入口附体、附体偏向、前退距米、屋顶、正面开间数、门窗材质、展品、遮篷。
 用途 home 居住窗板，retail 顾客服务橱窗，work 作业高窗，plain 沿用原方案。院界 wall 矮墙、picket 木栅、hedge 植篱、open 无院。要求带院时必须有院界。附体可用 porch 门廊、pergola 花架、bay 侧翼小屋、none 无附体。偏向 left 或 right 按从街看向该栋的方向。前退距 1.5到5米，有院至少3米，附体至少3米。临街商铺通常不设院界。
-屋顶 keep 保留建筑师方案，或正面山墙 gable、侧面山墙 crossGable、浅四坡 lowHip、四坡 hip、女儿墙 parapet、平顶 flat。开间取 allowedBays 中整数，0 保持原样。房高、室内或明确要求优先，冲突时保留建筑师方案。门窗色从 palette 选。展品仅 retail 可按真实商品选 pots 陶罐、frames 画板、cases 提包、dials 时钟、folios 书册；服务行业禁止用以上商品替代设备。非销售型服务使用 none，店内专业服务设备另由室内设计步骤安排。仅明确要求室外滚筒时用 drums 在开放前场建造设备（仅 retail 或 work，院界 open，退距至少 3 米，附体 none）。遮篷 hood、cloth、none。优先体现街角与中段、进货面与生活面之间的差别，除非要求统一，同侧住宅混合使用不同方向的山墙与四坡顶。相邻同类建筑避免重复相同的院界、附体、退距与轮廓组合。"""
+屋顶 keep 保留建筑师方案，或正面山墙 gable、侧面山墙 crossGable、浅四坡 lowHip、四坡 hip、女儿墙 parapet、平顶 flat。开间取 allowedBays 中整数，0 保持原样。房高、室内或明确要求优先，冲突时保留建筑师方案。门窗色从 palette 选。展品仅 retail 可按真实商品选 pots 陶罐、frames 画板、cases 提包、dials 时钟、folios 书册；制作与零售并存时按临街展示要求选 retail。服务行业禁止用以上商品替代设备。非销售型服务使用 none，店内专业服务设备另由室内设计步骤安排。仅明确要求室外滚筒时用 drums 在开放前场建造设备（仅 retail 或 work，院界 open，退距至少 3 米，附体 none）。遮篷 hood、cloth、none。优先体现街角与中段、进货面与生活面之间的差别，除非要求统一，同侧住宅混合使用不同方向的山墙与四坡顶。相邻同类建筑避免重复相同的院界、附体、退距与轮廓组合。"""
 
 
 def eligible(run, p, site, specs, text):
@@ -56,7 +58,8 @@ def distribute(r, specs, text):
     fields(
         r,
         "kind axis widthM corner service riseM deck sides"
-        + (" planting" if "planting" in r else ""),
+        + (" planting" if "planting" in r else "")
+        + (" driftM" if "driftM" in r else ""),
     )
     require(
         r["kind"] == "street"
@@ -65,6 +68,7 @@ def distribute(r, specs, text):
         and type(r["corner"]) is bool
         and type(r["service"]) is bool
         and number(r["riseM"], 0, 8)
+        and number(r.get("driftM", 0), -20, 20)
         and r.get("planting", "none") in ("none", "palm", "broadleaf", "pine")
         and r["deck"] in ("road", "stone", "paving"),
         "核对街道方向、宽度、坡差与材质",
@@ -73,6 +77,10 @@ def distribute(r, specs, text):
         not landscape.transverse_axes(text)
         or r["axis"] not in landscape.transverse_axes(text),
         "主街必须沿原话指定的行进方向",
+    )
+    require(
+        not r.get("driftM") or not landscape.transverse_axes(text),
+        "明确正交方向时 driftM 取 0",
     )
     sides = r["sides"]
     require(
@@ -202,6 +210,10 @@ def decisions(reply, lots):
         )
         if yard != "none":
             row["yard"] = yard
+    pocket = reply.get("pocket", "none")
+    require(pocket in ("none", "rest", "garden"), "核对临街空地用途")
+    if pocket != "none" and result:
+        result[-1]["pocket"] = pocket
     return result
 
 
@@ -212,7 +224,7 @@ def plan(run, p, site, specs, text, propose):
         run,
         "D",
         "propose",
-        STREET,
+        STREET + (PATH_GUIDE if getattr(run.model, "trade_floor", False) else ""),
         dict(intent=text, site=site, plan=p),
         lambda r: distribute(r, specs, text),
         alternative=lambda exc: None,
@@ -265,6 +277,13 @@ def plan(run, p, site, specs, text, propose):
             "E",
             "propose",
             ROW
+            + (
+                streetscape.GUIDE
+                if "driftM" in street
+                and street.get("planting", "none") != "none"
+                and len(rows) < len(lines[-side])
+                else ""
+            )
             + (
                 " 沿街背后有后勤巷，另交 yards 对象，为本侧每个地块 id 指定静态后院用途。work 和 retail 按物流选 loading 带棚卸货位，home 结合气候与住户选择 drying 晾晒架或 arbor 格栅凉棚。邻户按需要变化。未使用或不符合时代选 none。"
                 if street["service"] and getattr(run.model, "street_life", False)
@@ -344,6 +363,20 @@ def fit(p, specs, street, lots, props):
         for s in (1, -1)
     }
     minimum = sum(widths) + (n - 1) * gap + apron + 1
+    drift = street.get("driftM", 0)
+    grade = 0
+    if drift and p["fixedSite"]:
+        return None
+    if drift:
+        # Both sides keep rectangular lots. The clear apron bridges the skew
+        # between the front gate and the street-normal setback at each end.
+        length = max(minimum, along) - apron
+        drift = max(-length * 0.24, min(length * 0.24, drift))
+        grade = drift / length
+        for s in (-1, 1):
+            margins[s] += abs(drift) / 2 + abs(grade) * max(
+                [0] + [r["sizeM"][0] / 2 + 0.85 for r in lots if r["side"] == s]
+            )
     if p["fixedSite"] and (along < minimum or across < sum(margins.values())):
         return None
     along = max(along, minimum)
@@ -355,6 +388,8 @@ def fit(p, specs, street, lots, props):
         return None
     h = max(h, tallest + 0.125 + rise)
     size = [along, across, h] if axis == "x" else [across, along, h]
+
+    path = dict(version=streetscape.VERSION, startM=apron, endM=along, driftM=drift)
 
     def pose(u, v, z, side):
         angle = 0 if side == 1 else pi
@@ -372,21 +407,29 @@ def fit(p, specs, street, lots, props):
         a, b, z = shelves[lot["column"]]
         s = lot["side"]
         u = (a + b) / 2
-        v = centre + s * (walk + lot["setbackM"] + lot["sizeM"][1] / 2)
+        gapM = abs(grade) * (lot["sizeM"][0] / 2 + 0.85) if drift else 0
+        curb = centre + offset(path, u) + s * (walk + gapM)
+        if drift:
+            lot["apronM"] = gapM
+        v = curb + s * (lot["setbackM"] + lot["sizeM"][1] / 2)
         pos[lot["key"]][lot["index"]] = pose(u, v, z, s)
         edge = across - centre if s == 1 else centre
         lot["rearDepthM"] = (
-            round(edge - walk - lot["setbackM"] - lot["sizeM"][1] - rear, 6)
+            round(
+                edge - s * (curb - centre) - lot["setbackM"] - lot["sizeM"][1] - rear, 6
+            )
             if rear
             else 0
         )
-        lot["gatePose"] = pose(u, centre + s * walk, z, s)
+        lot["gatePose"] = pose(u, curb, z, s)
         if lot.get("yard") and lot["rearDepthM"] < 3.4:
             lot["deferredYard"] = lot.pop("yard")
     # Place curbside objects on flat strips. Preserve an unobstructed gate axis.
     occupied = {s: [] for s in (1, -1)}
     for row in sorted(props, key=lambda r: -r["sizeM"][0]):
         w, d, _ = row["sizeM"]
+        if drift and d + abs(grade) * w > verge - 0.12:
+            return None
         candidates = []
         for s in (row["side"], -row["side"]):
             if s != row["side"] and street["sides"][row["key"]] != "both":
@@ -409,7 +452,9 @@ def fit(p, specs, street, lots, props):
             return None
         _, j, s, u, z = min(candidates)
         occupied[s].append((u, w))
-        pos[row["key"]][row["index"]] = pose(u, centre + s * (half + verge / 2), z, s)
+        pos[row["key"]][row["index"]] = pose(
+            u, centre + offset(path, u) + s * (half + verge / 2), z, s
+        )
     trees = []
     for lot in lots:
         a, b, z = shelves[lot["column"]]
@@ -426,7 +471,9 @@ def fit(p, specs, street, lots, props):
             trees.append(
                 dict(
                     kind=planting,
-                    pose=pose(u, centre + s * (half + verge / 2), z, s),
+                    pose=pose(
+                        u, centre + offset(path, u) + s * (half + verge / 2), z, s
+                    ),
                     heightM=round(3.0 + ((3 * lot["column"] + s) % 5) * 0.32, 2),
                 )
             )
@@ -447,15 +494,31 @@ def fit(p, specs, street, lots, props):
         turn=turn,
         riseM=shelves[-1][2] - shelves[0][2],
     )
+    if "driftM" in street:
+        block["path"] = path
+        streetscape.propose(block, h, pose)
     return block, dict(p, size=size), pos
 
 
-def corridors(block):
+def offset(path, u):
+    """Lateral offset in metres along the street before the axis transform."""
+    if not path or not path["driftM"]:
+        return 0
+    fraction = (u - path["startM"]) / (path["endM"] - path["startM"])
+    return path["driftM"] * (max(0, min(1, fraction)) - 0.5)
+
+
+def corridors(block, bounds=None):
     d = block["acrossM"]
     length = block["alongM"]
     half = block["street"]["widthM"] / 2
     v = block["centerM"]
-    rects = [(0, v - half, length, v + half)]
+    # For a slanted segment, intersect the longitudinal object interval
+    # before taking the lateral envelope. A whole-road AABB rejects tree pits.
+    i = int(block["axis"] == "y")
+    a, b = (bounds[0][i], bounds[1][i]) if bounds is not None else (0, length)
+    lo, hi = sorted(offset(block.get("path"), u) for u in (a, b))
+    rects = [(0, v + lo - half, length, v + hi + half)]
     if block["turn"]:
         rects.append((0, 0, 7, d))
     if rear := block["rearM"]:

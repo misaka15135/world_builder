@@ -435,3 +435,7 @@ Passage-1 核查静态渡运，BankWalk-1 记录岸路。Watershed-2、Reach-2 �
 ## C2.46 沿街营业厅、后巷作业与共岸容量
 
 StreetLife-2 设计并实测开放营业厅设备，RearLane-1 按后院用途增加静态设施，Reach-3 联合分配溪谷地格。LotViews-1 只读输出 PNG 和相机清单。源 WIR-C2，右手 ENU，米、弧度，视场角用度。未模拟机械、照明与全程通行。见[设计及限制](design/48-street-life.md)。
+
+## C2.47 沿街工序、斜向街面与同机位光照
+
+TradeFloor-2 组合手工工位，StreetPath-2 联动斜街、铺装与空地。LightViews-1 读取同源透视机位并派生固定光照图。WIR-C2，右手 ENU，米、弧度，镜头视角为度。当前仅支持纯色材质，灯具不保证发光。 见[设计与限制](design/49-trade-and-street-path.md)。

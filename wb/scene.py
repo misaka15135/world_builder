@@ -295,6 +295,7 @@ class SceneCheck:
         cfg = scene["settings"]
         extent = cfg["sizeM"]
         plan = cfg.get("parametric", {}).get("plan", {})
+        skew_street = None
         if plan.get("terrain"):
             from .composition.landscape import reserved
 
@@ -309,6 +310,8 @@ class SceneCheck:
                 from .composition.block import corridors as street_corridors
 
                 corridors = list(street_corridors(alignment))
+                if alignment.get("path", {}).get("driftM"):
+                    skew_street = alignment
         require(vector(extent, 3, 0.01), "房间尺寸无效")
         for k in styles:
             seen = set()
@@ -429,13 +432,18 @@ class SceneCheck:
                     sizeM=extent,
                 )
             if corridors and o["kind"].startswith("item_"):
+                reserved_boxes = (
+                    street_corridors(skew_street, (lo, hi))
+                    if skew_street
+                    else corridors
+                )
                 require(
                     not any(
                         lo[0] < x1 - 1e-6
                         and hi[0] > x0 + 1e-6
                         and lo[1] < y1 - 1e-6
                         and hi[1] > y0 + 1e-6
-                        for x0, y0, _, x1, y1, _ in corridors
+                        for x0, y0, _, x1, y1, _ in reserved_boxes
                     ),
                     i + " 侵占坡地、河岸或公共路线",
                 )

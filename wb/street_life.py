@@ -1,5 +1,6 @@
 """StreetLife-2. Open rooms and shop equipment inside street lots. Local metres."""
 
+from . import trade_floor
 from .common import fields, require
 
 VERSION = "StreetLife-2"
@@ -18,16 +19,18 @@ def limits(size):
 
 def select(run, task, row, item, text, propose):
     budget = limits(row["sizeM"])
+    craft = getattr(getattr(run, "model", None), "trade_floor", False)
     if (
         not budget
         or row["mode"] not in ("work", "retail")
-        or row["goods"] not in ("none", "drums")
+        or (not craft and row["goods"] not in ("none", "drums"))
     ):
         return
 
-    def validate(r):
-        if r.get("use") == "none":
-            return None
+    if craft:
+        budget.update(trade_floor.capacity(row["sizeM"]))
+
+    def service(r):
         fields(
             r,
             "use line side waiting pickup quote"
@@ -47,13 +50,6 @@ def select(run, task, row, item, text, propose):
                 type(r[k]) is int and 1 <= r[k] <= budget[b],
                 f"{k} 为 1 至 {budget[b]} 的整数",
             )
-        q = r["quote"]
-        require(
-            isinstance(q, str)
-            and 1 <= len(q.strip()) <= 96
-            and any(q in item.get(k, "") for k in ("name", "detail")),
-            "quote 须引自本户用途",
-        )
         if r["pickup"] and r.get("handoff") == "front":
             require(
                 row["sizeM"][0] >= 8.15,
@@ -62,6 +58,33 @@ def select(run, task, row, item, text, propose):
             return dict(r, version=VERSION, counterOffsetM=1.60)
         return dict(r, version=VERSION)
 
+    def validate(r):
+        if r.get("use") == "none":
+            fields(r, "use")
+            if craft and hasattr(run, "log"):
+                run.log(
+                    "equipment_declined",
+                    lot=row["id"],
+                    building=item["name"],
+                    fallback="generic",
+                )
+            return None
+        q = r.get("quote")
+        require(
+            isinstance(q, str)
+            and 1 <= len(q.strip()) <= 96
+            and any(q in item.get(k, "") for k in ("name", "detail")),
+            "quote 须引自本户用途",
+        )
+        f = (
+            trade_floor.validate(r, budget)
+            if craft and r.get("use") == "craft"
+            else service(r)
+        )
+        if craft:
+            trade_floor.review(run, row, item, text, f)
+        return f
+
     def fallback(exc):
         run.warnings.append(row["id"] + " · 沿街设备设计未通过，保留普通内部")
 
@@ -69,7 +92,7 @@ def select(run, task, row, item, text, propose):
         run,
         "E",
         "propose",
-        GUIDE,
+        trade_floor.GUIDE if craft else GUIDE,
         dict(intent=text, lot=row, building=item, **budget),
         validate,
         task,
@@ -240,6 +263,9 @@ def furnish(c, j, z):
     s = -1 if f["side"] == "left" else 1
     col = c.frontage["color"]
     x = s * (c.x - 0.60)
+    if f["use"] == "craft":
+        trade_floor.furnish(c, s, z, f, col)
+        return True
     n = f["line"]
     for i in range(n):
         station(c, s, x, (i - (n - 1) / 2) * 0.92, z, f["use"], col, i)
@@ -338,6 +364,17 @@ def measure(mesh, front):
     )
     if f["use"] == "home":
         report.update(kitchens=tools["hob"], tables=tools["table"])
+    elif f["use"] == "craft":
+        report.update(
+            **trade_floor.measure(kinds, groups),
+            throughBandM=0.9 if back and not narrow else 0,
+            stock={
+                k: tools[k]
+                for k in ("stockBar", "stockSheet", "rollerSide", "vessel")
+                if tools[k]
+            },
+            stools=tools["stool"],
+        )
     else:
         unit_kind, parts = {
             "wash": ("washer", dict(washerCase=1, rollerSide=1, controls=1)),
@@ -354,6 +391,13 @@ def measure(mesh, front):
             assemblies=dict(
                 kind=unit_kind,
                 eachAtLeast=parts,
+                plannedGroups=f["line"],
+                completeGroups=len(matches),
+                missingGroups=max(0, f["line"] - len(matches)),
+                partsPerGroup={
+                    key.split("/")[-1]: {part: groups[key][part] for part in parts}
+                    for key in matches
+                },
                 groups=[key.split("/")[-1] for key in matches],
             ),
             counters=tools["counter"],

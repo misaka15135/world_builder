@@ -304,7 +304,14 @@ def classify(run, text, propose):
         getattr(run.model, "street_life", False)
         and result["scope"] == "site"
         and result["route"] == "compose"
-        and result["network"] == "streets"
+        and (
+            result["network"] == "streets"
+            or (
+                getattr(run.model, "trade_floor", False)
+                and result["network"] == "optional"
+                and any(link["mode"] in ("road", "walk") for link in result["links"])
+            )
+        )
         and not result.get("frontageCount")
         and result["special"] == "none"
     ):

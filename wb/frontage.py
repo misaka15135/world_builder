@@ -185,7 +185,14 @@ def bay(c, panel, point, span, step, u, door, index):
             0.02,
             0.026,
         )
-    if door and mode != "home" and row.get("fitout"):
+    if row.get("fitout", {}).get("use") == "craft":
+        from . import trade_floor
+
+        if door:
+            trade_floor.emblem(panel, u, high, row["fitout"], col)
+        else:
+            trade_floor.window(panel, row["fitout"], u, low, width, high, index, col)
+    elif door and mode != "home" and row.get("fitout"):
         from . import street_life
 
         if row["fitout"]["version"] == street_life.VERSION:
@@ -354,7 +361,15 @@ def measure(c):
                 door = cell
             elif tool == "sill":
                 widths.append(cell[6])
-            elif tool in ("sampleCase", "folio", "sampleFrame", "clockCase", "vessel"):
+            elif tool in (
+                "sampleCase",
+                "folio",
+                "sampleFrame",
+                "clockCase",
+                "vessel",
+                "sampleBox",
+                "sampleBolt",
+            ):
                 goods += 1
         elif path.startswith("level1/") and tool == "displayCounter":
             counters.append((path, cell))

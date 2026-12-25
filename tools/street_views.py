@@ -159,10 +159,18 @@ def capture(source, destination, span=100):
     save("plan", [w / 2, d / 2, h + 100], [w / 2, d / 2, 0], True)
     save("overview", [w / 2 + 42, d / 2 - 80, 58], [w / 2, d / 2, 3], True)
     for j, fraction in enumerate((0.08, 0.37, 0.68), 1):
-        xy = [w * fraction, cross] if horizontal else [cross, d * fraction]
+        from wb.composition.block import offset
+
+        path = network.get("path")
+        u = (w if horizontal else d) * fraction
+        drift = offset(path, u)
+        shift = offset(path, u + 15) - drift
+        xy = [u, cross + drift] if horizontal else [cross - drift, u]
         eye = [*xy, road_height(meshes, xy) + 1.65]
         save(
-            f"street{j}", eye, np.add(eye, [15, 0, 0.9] if horizontal else [0, 15, 0.9])
+            f"street{j}",
+            eye,
+            np.add(eye, [15, shift, 0.9] if horizontal else [-shift, 15, 0.9]),
         )
     buildings = [o for o, _, _ in meshes if "architecture" in o["geometry"]]
     freq = Counter(o["kind"] for o in buildings)
