@@ -523,3 +523,7 @@ Portable-1 和 SampleReview-1 支持实测台面空区、构件贴面、椭圆�
 ## C2.68 跨室任务分派与复验
 
 Responsibility-1 支持交接前的实物分派。SampleReview-2 复用同实例观察，SampleTools-1 提供尺寸反馈与可选支承变更。BenchPiece-2 在制件输入为整数毫米，最多 12 台、合计 108 件。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/70-responsibility.md)。
+
+## C2.69 同一试案的多视角复验
+
+CrossReview-1 记录镜头选择、实景可见掩膜、支承、遮挡与同机位差异。ShelfLayout-1 在原层板内调整横向净间距、靠位和后退量，保留件数和地址。侧面镜头不代表可站立。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/71-cross-review.md)。
