@@ -15,12 +15,31 @@ def limits(size):
     )
 
 
+LAYOUT = "ShelfLayout-1"
+
+
+def ranges(row):
+    width, depth, _ = row["sizeM"]
+    n = row["across"]
+    max_gap = (1.66 - width * n) / (n - 1) if n > 1 else 0
+    return dict(
+        gapM=[0.04 if n > 1 else 0, round(max_gap, 6)],
+        insetM=[0, round(0.45 - depth, 6)],
+        offset=[-1, 1],
+    )
+
+
 def cells(rows):
     require(isinstance(rows, list) and 1 <= len(rows) <= 4, "每柜指定一至四个层位")
     used = set()
     result = []
     for row in rows:
-        fields(row, "shelf source sizeM material across layers offset")
+        custom = isinstance(row, dict) and "layout" in row
+        fields(
+            row,
+            "shelf source sizeM material across layers offset"
+            + (" layout" if custom else ""),
+        )
         k, source, size, mat, n, m, offset = (
             row[t] for t in "shelf source sizeM material across layers offset".split()
         )
@@ -46,11 +65,37 @@ def cells(rows):
             f"第{k}层最多横排{a}列、每列{b}件",
         )
         w, d, h = size
+        gap, inset = 0.04, 0
+        if custom:
+            layout = row["layout"]
+            fields(layout, "version gapM insetM")
+            gap, inset = layout["gapM"], layout["insetM"]
+            bounds = ranges(row)
+            require(
+                layout["version"] == LAYOUT
+                and number(gap, *bounds["gapM"])
+                and number(inset, *bounds["insetM"]),
+                "层间排布超出层板净空",
+            )
+        span = 1.66 - n * w - (n - 1) * gap
         for i in range(n):
-            x = (i - (n - 1) / 2) * (w + 0.04) + offset * (1.70 - n * (w + 0.04)) / 2
+            x = (i - (n - 1) / 2) * (w + gap) + offset * span / 2
+            if not custom:
+                # Preserve original coordinates bit-for-bit on WIR reopen.
+                x = (i - (n - 1) / 2) * (w + 0.04) + offset * (
+                    1.70 - n * (w + 0.04)
+                ) / 2
             for j in range(m):
                 result.append(
-                    (mat, x, -0.26 + d / 2, 0.15 + (k - 1) * 0.46 + j * h, w, d, h)
+                    (
+                        mat,
+                        x,
+                        -0.26 + d / 2 + inset,
+                        0.15 + (k - 1) * 0.46 + j * h,
+                        w,
+                        d,
+                        h,
+                    )
                 )
     require(len(result) <= MAX_UNITS, "每柜总件数超过64")
     return result

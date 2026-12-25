@@ -143,7 +143,13 @@ def observe(run, task, built, kit, place, paths, stage, *, previous=None):
             imageCount=0,
             views=views,
         )
-        return dict(previous, reused=True, imageCount=0)
+        return dict(
+            previous,
+            assetHash=asset.id,
+            previousHash=previous["assetHash"],
+            reused=True,
+            imageCount=0,
+        )
     answer = read_blind(run, task, guide, evidence, images, stage)
     visible = [
         i

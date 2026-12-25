@@ -104,6 +104,39 @@ def bind_scope(answer, text):
     return dict(answer, surroundings=parts)
 
 
+def quoted_span(answer, text, plan):
+    """Preserve features the reviewer already quoted after a subject in one main clause."""
+    if not isinstance(answer, dict) or not isinstance(answer.get("quotes"), list):
+        return answer
+    obj = answer.get("objectQuote")
+    main = plan["mainQuote"]
+    names = answer["quotes"]
+    if (
+        not isinstance(obj, str)
+        or not obj.strip()
+        or not names
+        or len(names) > 8
+        or not all(isinstance(s, str) and s.strip() and s in main for s in names)
+        or main.count(obj) != 1
+        or text.count(main) != 1
+    ):
+        return answer
+    extra = [s for s in names if s not in obj]
+    if not extra or any(main.count(s) != 1 for s in extra):
+        return answer
+    start = main.index(obj)
+    if any(main.index(s) < start for s in extra):
+        return answer
+    end = max(main.index(s) + len(s) for s in extra)
+    span = main[start:end]
+    if any(sep in span for sep in "。；！？;!?\n") or text.count(span) != 1:
+        return answer
+    aux = plan["auxQuote"]
+    if aux and any(s in aux for s in extra):
+        return answer
+    return dict(answer, objectQuote=span)
+
+
 def scope(run, task, text, plan):
     guide = SCOPE
     for attempt in (1, 2):
@@ -114,7 +147,10 @@ def scope(run, task, text, plan):
             dict(intent=text, mainQuote=plan["mainQuote"], auxQuote=plan["auxQuote"]),
         )
         try:
-            result = bind_scope(answer, text)
+            expanded = quoted_span(answer, text, plan)
+            result = bind_scope(expanded, text)
+            if expanded != answer:
+                log(run, task, "span", reply=answer, bound=expanded["objectQuote"])
         except Invalid as exc:
             log(
                 run,

@@ -431,7 +431,7 @@ def verify_stock(built, stock, pickup):
     return measured, selected
 
 
-def station(run, task, built, travelled, selected, role="collect"):
+def station(run, task, built, travelled, selected, role="collect", *, suffix="use"):
     leg = travelled[role]
     if leg["status"] != "reached":
         return {}
@@ -461,7 +461,7 @@ def station(run, task, built, travelled, selected, role="collect"):
     )
     record, png = sight.measure(pieces, path, pose)
     if hasattr(run, "capture"):
-        run.capture(f"exchange-{task.id}-use", dict(standing=png))
+        run.capture(f"exchange-{task.id}-{suffix}", dict(standing=png))
     return dict(cameraMdeg=pose, **record)
 
 
@@ -474,7 +474,7 @@ def proposal(run, task, guide, data, stage):
 
 
 def adjustments(response, capacity=shelf_stock.MAX_UNITS):
-    """Single-row reductions for a measured overflow, no deletion or auto-execution."""
+    """Single-row or shared limits for a measured overflow, no deletion or auto-execution."""
     if (
         not isinstance(response, dict)
         or not isinstance(response.get("rows"), list)
@@ -511,6 +511,33 @@ def adjustments(response, capacity=shelf_stock.MAX_UNITS):
                         )
                     )
                     break
+    # Some cabinets cannot fit even if one entire row is removed. Offer a
+    # common column or stack limit without dropping any occupied shelf.
+    for bay in sorted({row[0] for row in rows} - {v["replace"][0] for v in offers}):
+        group = [(i, row) for i, row in enumerate(rows, 1) if row[0] == bay]
+        total = sum(row[3] * row[4] for _, row in group)
+        if total <= capacity:
+            continue
+        for idx in (3, 4):
+            for cap in range(max(r[idx] for _, r in group) - 1, 0, -1):
+                count = sum(min(r[idx], cap) * r[7 - idx] for _, r in group)
+                if count <= capacity:
+                    edits = []
+                    for i, row in group:
+                        if row[idx] > cap:
+                            updated = list(row)
+                            updated[idx] = cap
+                            edits.append(dict(line=i, replace=updated))
+                    offers.append(
+                        dict(
+                            ref=len(offers) + 1,
+                            **edits[0],
+                            also=edits[1:],
+                            before=total,
+                            after=count,
+                        )
+                    )
+                    break
     return offers
 
 
@@ -536,7 +563,8 @@ def reduce_order(response, options, repair):
     )
     rows = deepcopy(response["rows"])
     for selected in choices:
-        rows[selected["line"] - 1] = selected["replace"]
+        for edit in [selected, *selected.get("also", [])]:
+            rows[edit["line"] - 1] = edit["replace"]
     return dict(response, rows=rows, reason=repair["reason"])
 
 
@@ -570,7 +598,7 @@ def exchange(
     samples, points, cabinets = inventory(
         initial, plan, study, summary.get("existing", {}).get("choice", {}).get("path")
     )
-    from . import assembly, portable
+    from . import assembly, cross_review, portable
 
     locations = [dict(path=k, **v) for k, v in cabinets.items()]
     room = next(r for r in c.subdivision["level1"] if r["id"] == plan["aux"])
@@ -703,9 +731,9 @@ def exchange(
             repair = proposal(
                 run,
                 aux,
-                '某处超出总件数预算。对照原提案和物料用途，自主选择一条单行修正，其他行保持原样。只交 {"pick":引用整数ref,"reason":"取用与数量依据"}。不合适交 {"reject":"原因"}。'
+                '某处超出总件数预算。对照原提案和物料用途，自主选择一个引用修正。also 是同柜随该选择一起修改的其他行，未列出的行不变。只交 {"pick":引用整数ref,"reason":"取用与数量依据"}。不合适交 {"reject":"原因"}。'
                 if len(overflow) == 1
-                else '有多个柜超过实物预算。按 overflow 中的位置号逐柜在 options 中选择一个 ref。replace 首个整数是位置号。只交 {"picks":[各柜所选ref整数],"reason":"各柜取用与数量依据"}。不合适交 {"reject":"原因"}。',
+                else '有多个柜超过实物预算。按 overflow 中的位置号逐柜在 options 中选择一个 ref。replace 首个整数是位置号。also 是同柜同时修改的其他行。只交 {"picks":[各柜所选ref整数],"reason":"各柜取用与数量依据"}。不合适交 {"reject":"原因"}。',
                 dict(proposal_data, options=options, overflow=overflow),
                 "adjustment",
             )
@@ -753,230 +781,389 @@ def exchange(
         if pickup in c.index.nodes
         else dict(verified=False, reason="旧柜无对应层板")
     )
-    built = (trial, *realize(trial, flow.builder, run.active))
-    check_trial(
-        initial, built, study, added=[plan["aux"] + "/exchangeRack1"] if site else []
-    )
-    if model:
-        log(
-            run,
-            aux,
-            "instances",
-            model=model,
-            kit=kit,
-            stock=stock,
-            site=site,
-            trialHash=built[1].id,
+    cross = early and getattr(run.model, "cross_review", False)
+    frames_for_copies = frames if model else {}
+    previous = None
+    for _ in (1, 2):
+        built = (trial, *realize(trial, flow.builder, run.active))
+        check_trial(
+            initial,
+            built,
+            study,
+            added=[plan["aux"] + "/exchangeRack1"] if site else [],
         )
-    pair_proof = {}
-    features = {}
-    receive = {}
-    if model:
-        measured, selected = portable.verify_pair(built, model, kit, pickup)
-        _, support, paths = next(
-            t for t in portable.addresses(kit) if t[1]["support"] == pickup
+        if previous:
+            require(previous["built"][1].id != built[1].id, "交接改案未改变实物网格")
+        if model:
+            log(
+                run,
+                aux,
+                "instances",
+                model=model,
+                kit=kit,
+                stock=stock,
+                site=site,
+                trialHash=built[1].id,
+            )
+        route = travel(built, point, pickup, width)
+        pair_proof = {}
+        instance = {}
+        frames_for_check = list(room_images)
+        measured, selected = (
+            portable.verify_pair(built, model, kit, pickup)
+            if model
+            else verify_stock(built, stock, pickup)
         )
-        pair_proof = dict(
-            main=sample_review.observe(
+        if previous:
+            # Check the actual same-pose delta before any renewed visual judgment.
+            instance = cross_review.inspection(
+                run, aux, built, stock, kit, selected, dict(route=route), previous
+            )
+            require("cameraMdeg" in instance, "取用面改案不可达")
+        features = {}
+        receive = {}
+        if model:
+            _, support, paths = next(
+                t for t in portable.addresses(kit) if t[1]["support"] == pickup
+            )
+            pair_proof = dict(
+                main=sample_review.observe(
+                    run,
+                    main,
+                    built,
+                    model,
+                    model["placements"][0],
+                    model["sourcePaths"],
+                    "revised" if previous else "joint",
+                    previous=previous["pair"]["main"]
+                    if previous
+                    else proof
+                    if early
+                    else None,
+                ),
+                aux=sample_review.observe(
+                    run,
+                    aux,
+                    built,
+                    kit,
+                    support,
+                    paths,
+                    "revised" if previous else "joint",
+                    previous=previous["pair"]["aux"] if previous else None,
+                ),
+            )
+            if previous:
+                agreed["1"].update(parts=model["parts"], blind=pair_proof["main"])
+            if not early:
+                scope = sample_review.scope(run, main, text, plan)
+            quotes = scope["quotes"]
+            if quotes:
+                features = dict(
+                    main=previous["features"]["main"]
+                    if previous and pair_proof["main"].get("reused")
+                    else sample_review.features(
+                        run, main, quotes, pair_proof["main"], model["sourcePaths"]
+                    ),
+                    aux=sample_review.features(
+                        run, aux, quotes, pair_proof["aux"], paths
+                    ),
+                )
+        after = access.shared_state(built, width)
+        lost = [
+            p
+            for p, v in before["neighbors"].items()
+            if v and not after["neighbors"].get(p)
+        ]
+        use = station(
+            run, aux, built, route, selected, suffix="revised" if previous else "use"
+        )
+        if model:
+            receive = station(
                 run,
                 main,
                 built,
-                model,
-                model["placements"][0],
+                route,
                 model["sourcePaths"],
-                "joint",
-                previous=proof if early else None,
-            ),
-            aux=sample_review.observe(run, aux, built, kit, support, paths, "joint"),
-        )
-        if not early:
-            scope = sample_review.scope(run, main, text, plan)
-        quotes = scope["quotes"]
-        if quotes:
-            features = dict(
-                main=sample_review.features(
-                    run, main, quotes, pair_proof["main"], model["sourcePaths"]
-                ),
-                aux=sample_review.features(run, aux, quotes, pair_proof["aux"], paths),
+                "receive",
+                suffix="revised" if previous else "use",
             )
-    else:
-        measured, selected = verify_stock(built, stock, pickup)
-    after = access.shared_state(built, width)
-    lost = [
-        p for p, v in before["neighbors"].items() if v and not after["neighbors"].get(p)
-    ]
-    route = travel(built, point, pickup, width)
-    use = station(run, aux, built, route, selected)
-    if model:
-        receive = station(run, main, built, route, model["sourcePaths"], "receive")
-    current = {r["id"]: r for r in sight.inventory(trial)}
-    post = observe(run, aux, built, current[plan["aux"]], path, "after")
-    # Render the same measured post-edit poses in the baseline, including empty sites.
-    comparison = {}
-    pieces = sight.partition(*initial[:3], point.rpartition("/")[0])
-    changed = sight.partition(*built[:3], path)
-    before_frames = {}
-    for key, view in post["views"].items():
-        if "cameraMdeg" not in view:
-            continue
-        eye, aim, fov = view["cameraMdeg"]
-        a, _ = sight.raster(pieces, eye, aim, sight.WIDTH, fov)
-        b, _ = sight.raster(changed, eye, aim, sight.WIDTH, fov)
-        before_frames[key] = sight.png(a)
-        comparison[key] = int((a != b).any(axis=2).sum())
-    if hasattr(run, "capture") and before_frames:
-        run.capture(f"exchange-{aux.id}-original", before_frames)
-    for which, task in (("main", main), ("aux", aux)):
-        _, frames = sight.room_probe(
-            run, task, *built[:3], current[plan[which]], "doorway", suffix="trial"
+        current = {r["id"]: r for r in sight.inventory(trial)}
+        post = observe(
+            run,
+            aux,
+            built,
+            current[plan["aux"]],
+            path,
+            "revised" if previous else "after",
         )
-        if frames:
-            room_images.extend(frames)
-    # Every occupied bay must have its own approach, even if only one is the agreed pickup.
-    approaches = {}
-    for bay, recipe in stock.items():
-        level = recipe["rows"][0]["shelf"]
-        trip = (
-            route
-            if bay == path
-            else travel(built, point, bay + "/shelf" + str(level), width)
+        # Render the same measured post-edit poses in the baseline, including empty sites.
+        comparison = {}
+        pieces = sight.partition(*initial[:3], point.rpartition("/")[0])
+        changed = sight.partition(*built[:3], path)
+        before_frames = {}
+        for key, view in post["views"].items():
+            if "cameraMdeg" not in view:
+                continue
+            eye, aim, fov = view["cameraMdeg"]
+            a, _ = sight.raster(pieces, eye, aim, sight.WIDTH, fov)
+            b, _ = sight.raster(changed, eye, aim, sight.WIDTH, fov)
+            before_frames[key] = sight.png(a)
+            comparison[key] = int((a != b).any(axis=2).sum())
+        if hasattr(run, "capture") and before_frames and not previous:
+            run.capture(f"exchange-{aux.id}-original", before_frames)
+        for which, task in (("main", main), ("aux", aux)):
+            _, frames = sight.room_probe(
+                run,
+                task,
+                *built[:3],
+                current[plan[which]],
+                "doorway",
+                suffix="revised" if previous else "trial",
+            )
+            if frames:
+                frames_for_check.extend(frames)
+        # Every occupied bay must have its own approach, even if only one is the agreed pickup.
+        approaches = {}
+        for bay, recipe in stock.items():
+            level = recipe["rows"][0]["shelf"]
+            trip = (
+                route
+                if bay == path
+                else travel(built, point, bay + "/shelf" + str(level), width)
+            )
+            approaches[bay] = dict(
+                verified=trip["verified"],
+                collect=trip["collect"],
+                lengthM=trip.get("lengthM"),
+            )
+        log(run, aux, "approaches", results=approaches)
+        doors = {
+            p: after["neighbors"].get(p, False) for p in (plan["main"], plan["aux"])
+        }
+        facts = dict(
+            approaches=approaches,
+            pairedSamples=pair_proof,
+            binding=binding,
+            sampleScope=scope,
+            features=features,
+            receiveView=receive,
+            original=initial[1].id,
+            candidate=built[1].id,
+            mainBefore=primary,
+            old=prior,
+            new=post,
+            deliveries=measured,
+            changedPx=comparison,
+            route=route,
+            stationView=use,
+            lost=lost,
+            doors=doors,
         )
-        approaches[bay] = dict(
-            verified=trip["verified"],
-            collect=trip["collect"],
-            lengthM=trip.get("lengthM"),
+        if cross:
+            if not previous:
+                instance = cross_review.inspection(
+                    run, aux, built, stock, kit, selected, facts
+                )
+            facts["instanceView"] = instance
+            facts["revision"] = previous["layout"] if previous else None
+            facts["currentEvidence"] = dict(
+                assetHash=built[1].id,
+                point=point,
+                pickup=pickup,
+                owner=main.id,
+                receiver=aux.id,
+                mainPaths=model["sourcePaths"]
+                if model
+                else sorted({r["source"] for r in measured}),
+                auxPaths=instance.get("paths", []),
+                beforeOnly=["old", "mainBefore"],
+                currentOnly=[
+                    "pairedSamples",
+                    "new",
+                    "instanceView",
+                    "stationView",
+                    "receiveView",
+                ],
+            )
+        log(
+            run,
+            aux,
+            "trial",
+            facts=facts,
+            diff=diff,
+            oldRoute=oldroute,
+            before=before,
+            after=after,
         )
-    log(run, aux, "approaches", results=approaches)
-    doors = {p: after["neighbors"].get(p, False) for p in (plan["main"], plan["aux"])}
-    facts = dict(
-        approaches=approaches,
-        pairedSamples=pair_proof,
-        binding=binding,
-        sampleScope=scope,
-        features=features,
-        receiveView=receive,
-        original=initial[1].id,
-        candidate=built[1].id,
-        mainBefore=primary,
-        old=prior,
-        new=post,
-        deliveries=measured,
-        changedPx=comparison,
-        route=route,
-        stationView=use,
-        lost=lost,
-        doors=doors,
-    )
-    log(
-        run,
-        aux,
-        "trial",
-        facts=facts,
-        diff=diff,
-        oldRoute=oldroute,
-        before=before,
-        after=after,
-    )
-    extra = (
-        "sampleScope.surroundings 由你独立在房间陈设、使用面和层架交接中逐条检查，不能用样件部件证明房间。核对 objectQuote 是否包含所有原文要求的样件部位，如遗漏必须拒收。主区 mainBefore 是试建之前的观察，试建后看 pairedSamples.main。请一并复查主区原有整室活动和原话要求，mainSupported 为主区复核布尔值，只有同时证明两室要求和每个样件特征时才可通过。"
-        if model
-        else ""
-    )
-    schema = (
-        '{"supported":true,"recognizable":true,"mainSupported":true,"reason":"主辅使用面、实物及缺口依据"}'
-        if model
-        else '{"supported":true,"recognizable":true,"reason":"结合实物与主区尺度说明活动是否成立"}'
-    )
-    check = run.ask(
-        "Q",
-        "assess",
-        "如附图，依次为旧辅区、试建主区、试建辅区门内。对照两室整体陈设、逐件几何、取用层可见性和独立盲辨，判定辅区是否已具备原话所需活动。另独立核对共享实物能否从匿名观察得到辨识。如有 pairedSamples，必须从主辅两个独立匿名结果各自确认原话的结构特征。若只见方盒、无法辨明使用或仅靠尺寸、名称、颜色相同推断用途，recognizable 必须为 false。"
-        + extra
-        + " 按下列唯一格式作答，示例布尔值均须独立判断，证据不足填 false。"
-        + schema,
-        dict(intent=text, plan=plan, facts=facts, rooms=list(current.values())),
-        images=room_images or None,
-    )
-    check = room_check(run, aux, check, bool(model))
-    facts = dict(facts, roomCheck=check)
-    log(run, aux, "check", result=check, imageCount=len(room_images))
-    accept = proposal(
-        run,
-        main,
-        CONFIRM,
-        dict(
-            common,
-            offer=offer,
-            order=order,
-            samples=agreed,
-            initial=prior,
-            trial=facts,
-            proposal=negotiation,
-            locations=chosen,
-        ),
-        "agreement",
-    )
-    fields(accept, "accept reason")
-    require(
-        isinstance(accept["accept"], bool) and valid_text(accept["reason"]),
-        "主区缺少回签依据",
-    )
-    facts = dict(facts, agreement=accept)
-    verdict = run.ask(
-        "F",
-        "check",
-        VERDICT,
-        dict(intent=text, plan=plan, offer=offer, order=order, facts=facts),
-    )
-    fields(verdict, "pass issues")
-    unproven = [
-        f"{which} · {item['quote']}"
-        for which, rows in features.items()
-        for item in rows
-        if not item["paths"]
-    ]
-    ok = bool(
-        accept["accept"] is True
-        and (
-            not model
-            or (receive.get("primaryPx", 0) > 100 and check["mainSupported"] is True)
+        extra = (
+            "sampleScope.surroundings 由你独立在房间陈设、使用面和层架交接中逐条检查，不能用样件部件证明房间。核对 objectQuote 是否包含所有原文要求的样件部位，如遗漏必须拒收。主区 mainBefore 是试建之前的观察，试建后看 pairedSamples.main。请一并复查主区原有整室活动和原话要求，mainSupported 为主区复核布尔值，只有同时证明两室要求和每个样件特征时才可通过。"
+            if model
+            else ""
         )
-        and all(feature["paths"] for checks in features.values() for feature in checks)
-        and all(len(p["visible"]) >= 2 for p in pair_proof.values())
-        and all(r["verified"] for r in approaches.values())
-        and check["recognizable"] is True
-        and check["supported"] is True
-        and verdict["pass"] is True
-        and verdict["issues"] == []
-        and any(comparison.values())
-        and not lost
-        and all(doors.values())
-        and route["verified"]
-        and use.get("primaryPx", 0) > 100
-    )
-    record = dict(
-        main=plan["main"],
-        aux=plan["aux"],
-        recognizable=check["recognizable"] is True,
-        covered={p: v["verified"] for p, v in approaches.items()},
-        order=order["stance"],
-        routeVerified=route["verified"],
-        doors=doors,
-        lost=lost,
-        deliveries=measured,
-        viewPx=use.get("primaryPx", 0),
-        receivePx=receive.get("primaryPx", 0),
-        features=features,
-        agreement=accept,
-        verdict=verdict,
-        unproven=unproven,
-        paired=bool(model),
-        binding=binding,
-        reason=check["reason"],
-        adopted=ok,
-    )
-    log(run, aux, "result", **record)
-    return (built if ok else initial), record
+        if cross:
+            extra += " currentEvidence 绑定本次试案。old 与 mainBefore 只作原稿对照，不能用于判断新稿缺失。单件外形看 pairedSamples 及同件 instanceView，整架摆放看 new，整室活动看当前分室与门口。结合独立轮廓、相邻间隙、遮挡、支承和取用点，分别指出识别的证据或歧义。不得以相似构件名、旧画面或单一近景覆盖未解决的冲突。"
+        schema = (
+            '{"supported":true,"recognizable":true,"mainSupported":true,"reason":"主辅使用面、实物及缺口依据"}'
+            if model
+            else '{"supported":true,"recognizable":true,"reason":"结合实物与主区尺度说明活动是否成立"}'
+        )
+        check = run.ask(
+            "Q",
+            "assess",
+            "如附图，依次为旧辅区、试建主区、试建辅区门内。对照两室整体陈设、逐件几何、取用层可见性和独立盲辨，判定辅区是否已具备原话所需活动。另独立核对共享实物能否从匿名观察得到辨识。如有 pairedSamples，必须从主辅两个独立匿名结果各自确认原话的结构特征。若只见方盒、无法辨明使用或仅靠尺寸、名称、颜色相同推断用途，recognizable 必须为 false。"
+            + extra
+            + " 按下列唯一格式作答，示例布尔值均须独立判断，证据不足填 false。"
+            + schema,
+            dict(intent=text, plan=plan, facts=facts, rooms=list(current.values())),
+            images=frames_for_check or None,
+        )
+        check = room_check(run, aux, check, bool(model))
+        facts = dict(facts, roomCheck=check)
+        log(run, aux, "check", result=check, imageCount=len(frames_for_check))
+        accept = proposal(
+            run,
+            main,
+            CONFIRM,
+            dict(
+                common,
+                offer=offer,
+                order=order,
+                samples=agreed,
+                initial=prior,
+                trial=facts,
+                proposal=negotiation,
+                locations=chosen,
+            ),
+            "agreement",
+        )
+        fields(accept, "accept reason")
+        require(
+            isinstance(accept["accept"], bool) and valid_text(accept["reason"]),
+            "主区缺少回签依据",
+        )
+        facts = dict(facts, agreement=accept)
+        verdict = run.ask(
+            "F",
+            "check",
+            VERDICT,
+            dict(intent=text, plan=plan, offer=offer, order=order, facts=facts),
+        )
+        fields(verdict, "pass issues")
+        unproven = [
+            f"{which} · {item['quote']}"
+            for which, rows in features.items()
+            for item in rows
+            if not item["paths"]
+        ]
+        ok = bool(
+            accept["accept"] is True
+            and (
+                not model
+                or (
+                    receive.get("primaryPx", 0) > 100 and check["mainSupported"] is True
+                )
+            )
+            and all(
+                feature["paths"] for checks in features.values() for feature in checks
+            )
+            and all(len(p["visible"]) >= 2 for p in pair_proof.values())
+            and all(r["verified"] for r in approaches.values())
+            and check["recognizable"] is True
+            and check["supported"] is True
+            and verdict["pass"] is True
+            and verdict["issues"] == []
+            and (not cross or sum(instance.get("visiblePx", [])) > 12)
+            and any(comparison.values())
+            and not lost
+            and all(doors.values())
+            and route["verified"]
+            and use.get("primaryPx", 0) > 100
+        )
+        record = dict(
+            main=plan["main"],
+            aux=plan["aux"],
+            recognizable=check["recognizable"] is True,
+            covered={p: v["verified"] for p, v in approaches.items()},
+            order=order["stance"],
+            routeVerified=route["verified"],
+            doors=doors,
+            lost=lost,
+            deliveries=measured,
+            viewPx=use.get("primaryPx", 0),
+            receivePx=receive.get("primaryPx", 0),
+            features=features,
+            agreement=accept,
+            verdict=verdict,
+            unproven=unproven,
+            paired=bool(model),
+            binding=binding,
+            reason=check["reason"],
+            adopted=ok,
+        )
+        if cross:
+            record.update(instanceView=instance, revision=facts["revision"])
+        log(run, aux, "result", **record)
+        if (
+            ok
+            or not cross
+            or previous
+            or "cameraMdeg" not in instance
+            or not route["verified"]
+            or lost
+            or not all(doors.values())
+        ):
+            return (built if ok else initial), record
+        subject = None
+        if model and model["sourcePaths"][0] not in c.index.nodes:
+            subject = cross_review.direction(run, main, model, facts, verdict, text)
+            if subject["tool"] == "stop":
+                return initial, record
+        if subject and subject["tool"] == "shape":
+            changed_model, subject = cross_review.preflight(run, main, model, subject)
+            if changed_model is None:
+                return initial, record
+            layout = dict(
+                previous=built[1].id,
+                reason=subject["reason"],
+                before=model["parts"],
+                after=changed_model["parts"],
+            )
+            model = changed_model
+            base = portable.realize_source(c, model)
+            cross_review.log(run, main, "shape", **layout)
+        else:
+            amendment = cross_review.revise(
+                run, aux, stock, order, facts, verdict, text, subject
+            )
+            if not amendment:
+                return initial, record
+            stock, layout = amendment
+        layout["priorIssues"] = verdict["issues"]
+        layout["priorCheck"] = check["reason"]
+        previous = dict(
+            built=built,
+            inspection=instance,
+            pair=pair_proof,
+            features=features,
+            layout=layout,
+        )
+        if model:
+            kit = portable.copies(model, stock, frames_for_copies)
+        trial, _ = construct(base, plan["aux"], stock, site, kit)
+        diff = components.difference(c, trial)
+        delta = components.difference(built[0], trial)
+        require(
+            delta
+            and all(
+                components.within(p, layout["group"])
+                if "group" in layout
+                else p in model["sourcePaths"]
+                or any(p in names for _, _, names in portable.addresses(kit))
+                for p in delta
+            ),
+            "改案越出选定范围",
+        )
+        cross_review.log(run, aux, "changed", paths=delta, stock=stock)
 
 
 def review(flow, parent, owner, text, study, initial, summary, blind, *, early=False):

@@ -118,6 +118,7 @@ class ModelClient:
     room_handoff = True
     portable_design = True
     responsibility_review = True
+    cross_review = True
     studio_design = True
     habitat_design = True
     gallery_design = True
