@@ -3,7 +3,7 @@
 import math
 import random
 
-from wb import open_land
+from wb import open_land, shore_land
 from wb.common import Invalid, canonical, digest, require, uid
 from wb.composition import landscape
 from wb.composition.flow import propose
@@ -230,7 +230,12 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
     landmark = []
     areas = source.get("openAreas", [])
     banks = (net or settlement or {}).get("openBlocksM", [])
-    reserved = {} if banks else open_land.reserve(lots, p["size"], areas)
+    waters = (
+        shore_land.sources(net or settlement, p["size"])
+        if (net or settlement) and shore_land.domains(areas)
+        else {}
+    )
+    reserved = {} if banks else open_land.reserve(lots, p["size"], areas, waters)
     open_evidence = [
         dict(
             name=a["name"], use=a["use"], zone=a["zone"], plots=0, areaM2=0, centersM=[]
@@ -247,6 +252,9 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
         )
         key = f"open_{region}"
         mesh, stats = open_land.district(areas[region], seed + region, width, depth)
+        bank = areas[region].get("bank")
+        if bank in waters:
+            stats.update(shore_land.evidence(mesh, (x, y), waters[bank], bank))
         w.define(key, mesh)
         parent = w.group("group_land" + str(region), areas[region]["name"])
         ident = w.put(
@@ -615,7 +623,7 @@ def generate(flow, text):
             run,
             "A",
             "propose",
-            open_land.BRIEF,
+            open_land.BRIEF + shore_land.GUIDE,
             dict(intent=text),
             lambda row: open_land.check_areas(row.get("areas"), text),
             recovery_title="A · 非建筑用地",
@@ -728,7 +736,9 @@ def generate(flow, text):
         plan.brief(row)
         waterfront.compatible(water, row["landmarks"])
         open_land.distinct(open_areas, row["landmarks"])
-        if water and water["water"] == "river":
+        if (water and water["water"] == "river") or "river" in shore_land.domains(
+            open_areas
+        ):
             require(
                 row.get("civic", {}).get("river"),
                 "滨水设施要求河道，请开启 civic.river",
@@ -774,6 +784,8 @@ def generate(flow, text):
         ):
             row["civic"]["river"] = True
             run.log("watercourse", basis=rural["watercourse"])
+        if "river" in shore_land.domains(areas) and isinstance(row.get("civic"), dict):
+            row["civic"]["river"] = True
         check_plan(row)
         open_land.verify_transfers(moved, row["landmarks"])
         if procedural:
@@ -844,6 +856,8 @@ def generate(flow, text):
         alternative=lambda _: p,
     )
 
+    p = vernacular.reconcile_homes(run, propose, text, rural, p)
+
     def summary(p):
         labels = {
             "风格": p["style"],
@@ -904,6 +918,8 @@ def generate(flow, text):
                 if "targetM2" in a
                 else f" · 普通地块目标占比 {a['share']:.0%}"
             )
+            if a.get("bank") in shore_land.LABELS:
+                labels[f"非建筑用地 {i + 1}"] += " · " + shore_land.LABELS[a["bank"]]
         if offshore:
             labels["背景"] = "全海面 · 独立浮台 · 步行栈桥，静态外观，无浮力模拟"
         if channel:
@@ -1084,6 +1100,7 @@ def generate(flow, text):
         cross_axis = adjacency.river_axis(pairs, p["landmarks"]) if pairs else None
 
         def choose_site(t):
+            shore_land.compatible(areas, t)
             if cross_axis and t.get("river") and t.get("kind") != "coast":
                 t = dict(t, axis=cross_axis)
             if waterfront.needs_water(waterfront_plan):
@@ -1778,6 +1795,13 @@ def generate(flow, text):
         "rural", {}
     ).get("common"):
         run.warnings.append("未能在既有道路与地块间容纳完整住宅围合，保留普通组团")
+    for area, proof in zip(areas, cfg.get("openEvidence", [])):
+        if area.get("bank") in shore_land.LABELS:
+            run.log("land_bank", name=area["name"], proof=proof)
+            if not proof.get("nearBank"):
+                run.warnings.append(
+                    area["name"] + " · 未能核实连续用地贴近指定岸线，请检查保留的地块"
+                )
     for race in cfg.get("settlement", {}).get("millRaces", []):
         run.log("mill_race", **race)
         if not race["connected"]:

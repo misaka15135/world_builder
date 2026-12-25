@@ -221,7 +221,7 @@ def group(flow, text, data, obj):
 
     def check(r):
         if "kinds" in r:
-            return group_edit.scope(r, groups)
+            return group_edit.group_scope(r, groups, text)
         fields(r, "moveM turnDeg problem")
         require(
             r["problem"] == ""
@@ -243,12 +243,17 @@ def group(flow, text, data, obj):
             name=obj["name"],
             count=len(children),
             families={
-                k: dict(count=len(rows), example=rows[0]["name"])
+                k: dict(
+                    count=len(rows),
+                    example=rows[0]["name"],
+                    names=list(dict.fromkeys(r["name"] for r in rows))[:10],
+                )
                 for k, rows in groups.items()
             },
             transform=tr,
         ),
         check,
+        recovery_title="A · 选择需要修改的组内成员",
     )
     if "kinds" in plan:
         return group_edit.edit(flow, text, data, obj, groups, plan["kinds"])

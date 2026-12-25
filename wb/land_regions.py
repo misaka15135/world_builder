@@ -261,6 +261,16 @@ def edit_district(flow, text, data, selected, obj, i, block, current, report):
         planting.validate(detail, use)
         after = dict(current, use=use, detail=detail)
         model, stats = open_land.district(after, src["seed"] + i, width, depth)
+        from . import shore_land
+
+        if after.get("bank") in shore_land.LABELS:
+            bank = after["bank"]
+            water = shore_land.sources(
+                src.get("settlement") or src["relief"], data["settings"]["sizeM"]
+            )[bank]
+            stats.update(
+                shore_land.evidence(model, ((x0 + x1) / 2, (y0 + y1) / 2), water, bank)
+            )
         asset, slots = model.pack(f"open_{i}", "compose")
         require(
             after != current

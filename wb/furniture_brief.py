@@ -17,14 +17,38 @@ level 从1起，结合上下文的楼层和房间确定。room 填指明的房�
 GUIDE += """ 若点名机械附具可直接在 kit 字段选 gears（机械传动、齿轮或指针表盘的实物展示）、winch（卷筒及手柄）。这些专用工具由工作台承载，每组配一台，非机械展品才用 altar。只要求普通工作台时不填 mount，若另提到机器，与空台分开计数。"""
 
 
-SPACES = """ 另加 spaces 数组，用户明确要求的本栋各具名房间各一行 {"name":"房名原文","level":1,"separate":true,"quote":"连续原文"}。name 仅摘录房间名词，不带数量、方位或独立等形容词。separate 仅当明确要求独立分室、带门或私密时为 true，quote 包含相关原话。只列有明确房名的房间，不把整栋、家具、活动、共用区域或推测空间当成房间。未要求返回 []。"""
+DEPTH = """ 若原话要求某个物件或具名空间处在本层前区或后区，在对应的 items 或 spaces 项中另加 band（front 靠主入口的前区、rear 靠后部）。同一分句中并列的物件按实际要求分别填。只对明确指定本层前后分区的项目填写，禁止推断。不代表靠墙、房间内部相对位置、某件家具之前或之后。不等同于紧挨大门，anchor 仍可为 any。前后分区不列入 unsupported。"""
+
+
+def band_fields(row):
+    if "band" not in row:
+        return ""
+    require(
+        row["band"] in ("front", "rear"), "前后分区 band 仅取 front 或 rear，无要求省略"
+    )
+    return " band"
+
+
+def separated(study, level):
+    rows = study.get("requirements", []) + study.get("spaces", [])
+    return {v.get("band") for v in rows if v["level"] == level} >= {"front", "rear"}
+
+
+def in_band(room, req):
+    if not req.get("band"):
+        return True
+    _, b, _, e = room["boundsM"]
+    return b + e < 0 if req["band"] == "front" else b + e > 0
+
+
+SPACES = """ 另加 spaces 数组，用户明确要求的本栋各具名房间各一行 {"name":"房名原文","level":1,"separate":true,"quote":"连续原文"}。name 仅摘录房间名词，不带数量、方位或独立等形容词。separate 仅当明确要求独立分室、带门或私密时为 true，quote 包含相关原话。若原话明确说房间在前区或后区，该房间的 spaces 项也必须写 band=front 或 rear，即使没有家具。只列有明确房名的房间，不把整栋、家具、活动、共用区域或推测空间当成房间。未要求返回 []。"""
 
 
 def spaces(rows, text, levels):
     require(isinstance(rows, list) and len(rows) <= 40, "具名空间清单最多40项")
     seen = set()
     for row in rows:
-        fields(row, "level name separate quote")
+        fields(row, "level name separate quote" + band_fields(row))
         name, level, quote = row["name"], row["level"], row["quote"]
         require(
             isinstance(name, str)
@@ -54,7 +78,9 @@ def space_checks(subdivision, requirements):
             (
                 r
                 for r in subdivision[key]
-                if r["name"] == req["name"] and not r.get("entrySlots")
+                if r["name"] == req["name"]
+                and not r.get("entrySlots")
+                and in_band(r, req)
             ),
             None,
         )
@@ -90,7 +116,8 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
                 row,
                 "clause noun kit count exact level room anchor"
                 + (" singleRow" if "singleRow" in row else "")
-                + (" mount" if "mount" in row else ""),
+                + (" mount" if "mount" in row else "")
+                + band_fields(row),
             )
             require(type(row.get("singleRow", False)) is bool, "singleRow 只允许布尔值")
             clause = clauses.get(str(row["clause"]), "")
@@ -161,6 +188,7 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
             "无法表达的相对关系和特殊位置", "无法表达的特殊位置（垂直叠放等）"
         )
         + " 同类多件明确要求并排成一行或一列时在对应物件增加 singleRow=true，同时保留靠墙方位。不要把同行列为 unsupported。其余不加。 同室两件不同工具间的相邻、分离、并排、对齐、面向、正前方由后续专人复核，均列入 items，anchor 按实际墙面要求或 any，禁止写入 unsupported。楼层一直沿用至出现新楼层。房间本身和活动人数、座位数、并行组数由其他任务负责，不能作为家具 noun 或 count。noun 不可和 room 相同。未明确所在房间的柜台等只填 noun，room 为空。"
+        + DEPTH
         + (SPACES if requested_spaces is not None else "")
         if getattr(getattr(run, "model", None), "room_relations", False)
         else GUIDE,
@@ -241,6 +269,7 @@ def assign(rooms, rows, level):
             target = max(
                 candidates,
                 key=lambda x: (
+                    in_band(x, r),
                     x["name"] == r["room"],
                     r["kit"] in [x["fixture"], *x["suite"]],
                 ),
@@ -366,6 +395,12 @@ def measure(c, rows):
             for v in in_scope
             if v["path"] not in used
             and (
+                not r.get("band")
+                or (
+                    v["centerM"][1] < 0 if r["band"] == "front" else v["centerM"][1] > 0
+                )
+            )
+            and (
                 anchor == "any"
                 or (anchor == "entrance" and v["entrance"])
                 or v["gaps"].get(anchor, 99) <= 0.4
@@ -392,6 +427,18 @@ def measure(c, rows):
             dict(
                 **(dict(rowAligned=aligned) if r.get("singleRow") else {}),
                 quote=r["quote"],
+                **(
+                    dict(
+                        band=r["band"],
+                        centersYM=[
+                            round(v["centerM"][1], 3)
+                            for v in in_scope
+                            if v["path"] in hits
+                        ],
+                    )
+                    if r.get("band")
+                    else {}
+                ),
                 **(dict(mount=r["mount"]) if r.get("mount") else {}),
                 kit=kind,
                 level=r["level"],

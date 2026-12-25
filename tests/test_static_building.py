@@ -107,7 +107,8 @@ def test_model_can_request_interior_on_static_home(monkeypatch):
     data = dict(settings=dict(generator="Compose-1", sizeM=[100, 100, 30]))
     asset = SimpleNamespace(tool="compose.house", parameters={})
 
-    def reply(run, role, action, guide, ctx, check):
+    def reply(run, role, action, guide, ctx, check, *, recovery_title):
+        assert recovery_title
         assert not ctx["canRemodel"]
         return check(dict(fitInterior="进门左手边加接待台"))
 

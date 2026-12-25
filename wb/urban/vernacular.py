@@ -79,6 +79,74 @@ def rural(row, text):
     return row
 
 
+OVERLAP = """请判断 inventory 中每条建筑是不是普通住宅。系统已经根据 basis 预订了 homes 栋民居。若用户只要求一批住宅，无论命名、材质或地理修饰词如何变化，再按地标建同样数量的住宅将导致总量翻倍。找到这批普通住宅时返回 {"sameHomes":[{"index":清单中的整数编号,"quote":"从 basis 逐字摘录含数量和住宅类型的原文"}]}。只有明确独立需求或不确定时才返回 {"sameHomes":[]}。与住宅同数的工坊、独立公共设施、另列的特殊建筑、另一个组团都不算重复。没有明确数量依据、含义不明时保留，不能只因数字相等就认定。"""
+
+
+def reconcile_homes(run, propose, text, rural, plan):
+    """Resolve a whole-group duplicate before the user reviews the inventory."""
+    if not rural or plan.get("civic", {}).get("roundWall"):
+        return plan
+    rows = plan["landmarks"]
+    candidates = {
+        i: a
+        for i, a in enumerate(rows)
+        if a["type"] == "building"
+        and a["count"] == rural["homes"]
+        and not a.get("use")
+        and not a.get("nearby")
+    }
+    if not candidates:
+        return plan
+
+    def validate(answer):
+        fields(answer, "sameHomes")
+        matches = answer["sameHomes"]
+        require(
+            isinstance(matches, list) and len(matches) <= 1, "仅核对一组确定重复的住宅"
+        )
+        if not matches:
+            return None
+        match = matches[0]
+        fields(match, "index quote")
+        i, quote = match["index"], match["quote"]
+        require(
+            type(i) is int
+            and i in candidates
+            and isinstance(quote, str)
+            and quote.strip()
+            and quote in rural["quote"]
+            and quote in text,
+            "核对重复住宅编号及对应住宅原文，证据不足时留空",
+        )
+        return match
+
+    match = propose(
+        run,
+        "A",
+        "propose",
+        OVERLAP,
+        dict(
+            intent=text,
+            homes=rural["homes"],
+            basis=rural["quote"],
+            inventory=[dict(index=i, **a) for i, a in candidates.items()],
+        ),
+        validate,
+        alternative=lambda _: None,
+    )
+    if not match:
+        run.log("homes_distinct", candidates=list(candidates))
+        return plan
+    i = match["index"]
+    run.log(
+        "homes_overlap",
+        name=rows[i]["name"],
+        homes=rural["homes"],
+        basis=match["quote"],
+    )
+    return dict(plan, landmarks=rows[:i] + rows[i + 1 :])
+
+
 def settlement(row, text, areas=()):
     fields(row, "rural")
     value = rural(row["rural"], text)

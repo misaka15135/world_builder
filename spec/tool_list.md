@@ -391,3 +391,7 @@ Apparatus-1 支持风力帆架、水轮和提升架。Interior-2 新增可逐台
 ## C2.35 围合聚落、生产设施与多房间修改
 
 Common-1 接受单组 3–18 户的共享中心，输出朝内的住宅地块、支路及公共地面。Millrace-1 输出水轮槽到实际水域的退水路径与连通状态，未模拟水动力。Section-1 增加 furnace 和 kiln。GroupEdit-1 可为水轮叶斗或风帆分离 blade 材质槽。室内新增 nightstand 及同层逐室追加。版本与范围见[详细说明](design/37-process-sites.md)。
+
+## C2.36 临水用地、室内前后分区与按范围修改
+
+ShoreLand-1 计算水域、候选地块与沿岸长度。FloorLoad-1 调用家具摆放器试算底层两区。房间增设支持 nearEach 参照路径数组与 each 逐处数量。测量采用 WIR-C2 本地 ENU 米制坐标，限静态几何。参见[设计与限制](design/38-banks-and-depth.md)。

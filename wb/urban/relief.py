@@ -489,9 +489,15 @@ def allot(p, ds, data, *, phase=0, fine=1):
                 f"{zone} 区无法容纳 {a['name']}，需减少道路，留出 {dx * 2 + 6:.1f} × {dy * 2 + 6:.1f} 米街坊"
             )
     if p.get("openAreas") and not design.get("districtVersion"):
+        from wb import shore_land
         from wb.open_land import blocks
 
-        protected, usable = blocks(usable, p)
+        waters = (
+            shore_land.sources(design, p["size"])
+            if shore_land.domains(p["openAreas"])
+            else None
+        )
+        protected, usable = blocks(usable, p, waters)
         if protected:
             design["openBlocksM"] = protected
     lots = []

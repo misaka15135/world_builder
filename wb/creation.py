@@ -398,6 +398,14 @@ class CreationFlow:
 
             return generate(self, text)
 
+        from . import floor_load
+
+        estimate = (
+            floor_load.advise(run, composition.propose, text)
+            if route == "compose"
+            else None
+        )
+
         def plan_check(r):
             if route:
                 require(
@@ -495,6 +503,11 @@ class CreationFlow:
             + COMPOSE_GUIDE
             + architecture.PLAN_GUIDE
             + (
+                " floorLoad 已按点名家具与入口、前后分区、中廊试排核算。除非原文明确限制，单栋 items[0].size 的宽深分别不小于 floorLoad.widthM 和 depthM，场地要能容纳外廓。"
+                if estimate
+                else ""
+            )
+            + (
                 ' spatialIntent.partition 为明确分室要求。只交一个 environment=outdoor 的 compose 场地，items 只含一栋 count=1 且 features={"building":1} 的楼，全部楼层、房间、陈设和使用人数仅写入该楼 detail。开放正面不等于取消分室。'
                 if (run.intent or {}).get("partition")
                 else ""
@@ -507,6 +520,8 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
                 **(
                     dict(
                         interiorExamples=interior_design.notes(),
+                        interiorKitM=interior_design.SIZES,
+                        **(dict(floorLoad=estimate) if estimate else {}),
                         spatialIntent=run.intent,
                     )
                     if run.intent and run.intent.get("interior")

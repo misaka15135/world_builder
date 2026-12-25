@@ -12,7 +12,7 @@ from .urban import envelope
 
 ROOFS = ("gable", "hip", "flat", "spire", "dome", "windcatcher", "vault", "shell")
 SCOPE = """你负责选中组的修改范围。仅在用户要求平移或旋转整个组时返回 {"moveM":[东移米数,北移米数],"turnDeg":逆时针相对角度,"problem":""}。
-修改组内成员时只返回 {"kinds":{"item_tower":["main"]},"problem":""}，每类只列用户明确要求改变的字段，不列要求保留的属性。main 为主材质或墙色，trim 饰线颜色，window 窗色，roof 仅屋面颜色，shape 仅屋顶形状，detail 立面风格，bays 开间数量，heightFactor 高度倍数，blade 仅水轮全部叶斗或风车帆布的材质，不能用 detail 替代。仅变屋顶形状时不列 roof。请从 families 选用户授权的种类，可选多个。item_tower 是普通楼房，item_landmark 是地标。不能把仅限部分、单个或排除某些成员的要求扩大到整类。可按种类改主材质，分区普通建筑可改外墙、屋顶、立面细节和高度。若只要求更改独立建筑的内部请单选建筑。不能满足时说明 problem。"""
+修改组内成员时只返回 {"kinds":{"item_tower":["main"]},"problem":""}，每类只列用户明确要求改变的字段，不列要求保留的属性。main 为主材质或墙色，trim 饰线颜色，window 窗色，roof 仅屋面颜色，shape 仅屋顶形状，detail 立面风格，bays 开间数量，heightFactor 高度倍数，blade 仅水轮全部叶斗或风车帆布的材质，不能用 detail 替代。仅变屋顶形状时不列 roof。请从 families 选用户授权的种类，可选多个。item_tower 是普通楼房，item_landmark 是地标。不能把仅限部分、单个或排除某些成员的要求扩大到整类。可按种类改主材质，分区普通建筑可改外墙、屋顶、立面细节和高度。注意混合分区：item_tower 代表普通住宅等背景楼房，item_landmark 是用户单列的地标。若只指住宅、民居或配套房，不能因同属一组就把作坊或其他地标纳入。一次选择多类时另给 authority 对象，键与 kinds 完全相同，每个值逐字摘录授权该类别的原文。若只要求更改独立建筑的内部请单选建筑。不能满足时说明 problem。"""
 DESIGN = """你是该组中当前一类成员的责任 E。只在指定种类和能力范围内按用户原话修改。只返回 {"patch":{"main":"cream"},"problem":""}。只写要求改变的属性。blade 只改水轮叶斗或风车帆布的材质，main 主材质（建筑墙面），trim 装饰线，window 窗玻璃，roof 屋顶材质均从 colors 选。heightFactor 为相对原高度倍数 0.5 到 1.5，底面及朝向不变。shape 将各翼屋面改为 gable 双坡、hip 四坡、flat 露台、spire 尖顶、dome 穹顶、vault 桶拱、shell 扇形曲面或 windcatcher 风塔。detail 为 timber 木构、arcade 拱廊、bands 横带或 plain 简洁，bays 开间数2到5。必须逐一填写 allowed 中每个字段，不得超出 allowed，不得臆造额外修改。不能满足写明 problem。"""
 
 
@@ -38,6 +38,24 @@ def scope(reply, groups):
         "仅允许所选组内的成员种类，一次最多7类",
     )
     return reply
+
+
+def group_scope(reply, groups, text):
+    proposal = dict(reply)
+    evidence = proposal.pop("authority", {})
+    result = scope(proposal, groups)
+    types = result["kinds"]
+    if len(types) > 1:
+        require(
+            isinstance(evidence, dict)
+            and evidence.keys() == types.keys()
+            and all(
+                isinstance(q, str) and q.strip() and q in text
+                for q in evidence.values()
+            ),
+            "修改多类成员要分别提供 authority 原文，请排除未被点名的类别",
+        )
+    return result
 
 
 def source(cfg, obj, asset):
@@ -321,6 +339,15 @@ def edit(flow, text, data, obj, groups, kinds):
     if not single:
         run.deliver(parent, parent.brief(), {target: results}, uid())
     flow.component_evidence = dict(
-        group=target, operations=results, changed=len(approved), triangles=triangles
+        group=target,
+        selectedCounts={kind: len(groups[kind]) for kind in kinds},
+        outsideRequest={
+            kind: dict(count=len(rows), example=rows[0]["name"])
+            for kind, rows in groups.items()
+            if kind not in kinds
+        },
+        operations=results,
+        changed=len(approved),
+        triangles=triangles,
     )
     return Scene(data, flow.assets, None if single else approved), True

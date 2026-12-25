@@ -643,7 +643,10 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
             bridges.append(
                 dict(ends=[list(cross.coords[0]), list(cross.coords[-1])], widthM=width)
             )
-    if t["waterM"]:
+    # Only run both embankment lanes when they do not sever requested
+    # natural banks. The existing village side lanes still join the bridges.
+    open_bank = rural and any(a.get("bank") == "river" for a in p.get("openAreas", []))
+    if t["waterM"] and not open_bank:
         for side in (-1, 1):
             for line in sh.get_parts(
                 center.offset_curve(side * (t["waterM"] / 2 + 5)).intersection(city)
@@ -702,7 +705,9 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
     if p.get("openAreas") and not reserves and not ring:
         from wb.open_land import blocks
 
-        reserves, free = blocks(free, p)
+        reserves, free = blocks(
+            free, p, dict(river=water.difference(coast), shore=coast)
+        )
     sh.prepare(free)
     lots = []
     bearings = []
@@ -804,6 +809,15 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
         net["squares"] = squares
     if reserves:
         net["openBlocksM"] = reserves
+        if rural and not channel:
+            margins = [
+                dict(plot=i, bank=a["bank"], use=a["use"])
+                for i, a in enumerate(p.get("openAreas", []))
+                if a.get("bank") in ("river", "shore")
+                and a["use"] in ("sand", "wetland")
+            ]
+            if margins:
+                net["bankMargins"] = margins
     if channel:
         net["aqueduct"] = route
         graph["aqueductCrossings"] = route["crossings"]
@@ -972,6 +986,13 @@ def terrain(net, size, street, seed):
 
             occupied.append(commons.footprint(common))
             commons.build(m, common, h, street["pavement"])
+        if net.get("bankMargins"):
+            from wb import shore_land
+
+            for color, strip in shore_land.fringes(net, size, dry, ways, occupied):
+                civil.extrude(m, color, strip, -2, 0)
+                dry = dry.difference(strip)
+                occupied.append(strip)
         lifted = bool(t["hills"] and not rad)
     peak = 0.0
     if lifted:

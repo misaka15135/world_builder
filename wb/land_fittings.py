@@ -166,3 +166,83 @@ def tuft(m, rng, cover, xyz, scale=1):
                 5,
                 flat=True,
             )
+
+
+def marsh(m, rng, w, d, margin, stats):
+    """Vary channels along the long axis. Keep the path and outer verge dry."""
+    import shapely as sh
+
+    from .urban.civil import extrude
+
+    swap = bool(margin and w > d)
+    width, length = (d, w) if swap else (w, d)
+    land = (
+        sh.Polygon(margin) if margin else sh.box(-w / 2, -d / 2, w / 2, d / 2)
+    ).buffer(-0.38)
+    pools = []
+    phase = rng.uniform(0, math.tau)
+    count = 2 if length < 48 else rng.randint(2, 5)
+    for side in (-1, 1):
+        # Uneven reaches, asymmetric coves and tapering creek ends.
+        reaches = 1 if side < 0 else count - 1
+        cuts = (
+            [-0.42]
+            + sorted(
+                -0.42 + 0.84 * (i + rng.uniform(-0.32, 0.32)) / reaches
+                for i in range(1, reaches)
+            )
+            + [0.42]
+        )
+        for low, high in zip(cuts, cuts[1:]):
+            curve = []
+            phase2 = rng.uniform(0, math.tau)
+            for j in range(52):
+                angle = math.tau * j / 52
+                y = (low + high) / 2 + 0.45 * (high - low) * math.cos(angle)
+                if margin:
+                    center = (
+                        side * 0.17
+                        + 0.07 * math.sin(10 * y + phase)
+                        + 0.022 * math.cos(23 * y + phase2)
+                    )
+                    span = (
+                        0.1
+                        + 0.035 * math.cos(15 * y + phase2)
+                        + 0.017 * math.sin(angle * 5)
+                    )
+                else:
+                    center = side * (0.345 + 0.015 * math.sin(14 * y + phase))
+                    span = 0.066 + 0.015 * math.cos(17 * y + phase2)
+                x = (center + span * math.sin(angle)) * width
+                curve.append((length * y, x) if swap else (x, length * y))
+            pool = sh.Polygon(curve).intersection(land)
+            for patch in sh.get_parts(pool):
+                if patch.area < 0.18:
+                    continue
+                extrude(m, "water", patch, 0.15, 0.184)
+                pools.append(list(patch.exterior.coords)[:-1])
+                density = max(8, min(68, round(patch.length / 1.7)))
+                for j in range(density):
+                    pt = patch.exterior.interpolate(
+                        (j + rng.random()) / density, normalized=True
+                    )
+                    height = rng.uniform(0.6, 1.46)
+                    for stem in range(rng.randint(3, 6)):
+                        h = height * rng.uniform(0.65, 1)
+                        x, y = (
+                            pt.x + rng.uniform(-0.23, 0.23),
+                            pt.y + rng.uniform(-0.23, 0.23),
+                        )
+                        m.rod(
+                            "olive" if stem else "lime",
+                            (x, y, 0.15),
+                            (x + rng.uniform(-0.06, 0.06), y, h + 0.15),
+                            0.043,
+                            5,
+                            top=0.022,
+                        )
+                        if not stem:
+                            m.box("burr", (x, y, h + 0.21), (0.074, 0.074, 0.22))
+                    stats["reedClumps"] += 1
+    stats["pools"] = len(pools)
+    return pools

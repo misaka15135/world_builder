@@ -14,9 +14,13 @@ def base_choice(plan, traits):
     """A recovery proposal only. Apply all ordinary terrain checks before offering it."""
     civic = plan.get("civic", {})
     water = plan.get("waterfront") or {}
-    river = civic.get("river", False)
+    from wb import shore_land
+
+    banks = shore_land.domains(plan.get("openAreas", []))
+    river = civic.get("river", False) or "river" in banks
     coast = (
         "shore" in traits
+        or "shore" in banks
         or water.get("water") == "shore"
         or (water.get("items") and not river and water["water"] == "any")
     )
@@ -135,6 +139,7 @@ def choose(reply, p, text, seed, *, traits=None):
     elif (
         (inland or coast_need is False)
         and "shore" not in traits
+        and not any(a.get("bank") == "shore" for a in p.get("openAreas", []))
         and not re.search("湖岸|湖边|滨湖|湖畔|湖面|lakeside", text, re.I)
     ):
         require(

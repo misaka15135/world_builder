@@ -15,7 +15,7 @@ from .scene import Scene, candidate_pairs, table
 GUIDE = """根据用户意图修改选中构件，应用已绑定实际路径，不要返回任何目标编号。只返回 {"change":{"layout":"rows","detail":true},"related":[],"problem":""}。示例只用于房间要求整齐排布和丰富细节时。
 change 只写需改字段。任何层级可用 color(材质)、moveM(相对建筑坐标三维米数)、scale(三轴倍数，底面中心枢轴)、bevelM(倒角0.002至0.06米)。父级覆盖后代。不得移出外廓、悬空或穿插。若明确只改选中节点下某一项，可填 child，从 children 的 id 原样复制。
 若统一修改一类直接子件，优先用 change.childKind 填 children 中该类的 kind。禁止将底座、包边、框架、面板等不同种类混为一类。明确指定多个不同子件时，change.child 可以是完整 id 数组，最多12个，不得使用通配符或只改一部分。核对每件 materials，避免提交与原来相同的颜色。
-选中楼层给其中一间房增设物品时，必须给 change.child 填对应房间 id，同级填 add，不能重划楼层。若明确要求在多间房各增设相同物品，child 用全部目标房间 id 数组，add 只写每间的数量，省略 near，不能遗漏同名房间。roomContents 列出已有家具，若需靠近某家具，可在 add 中相应物品上增加 near 字段，值为本房间家具完整 id，不要捏造路径。
+选中楼层给其中一间房增设物品时，必须给 change.child 填对应房间 id，同级填 add，不能重划楼层。若明确要求在多间房各增设相同物品，child 用全部目标房间 id 数组，add 只写每间的数量，省略 near，不能遗漏同名房间。roomContents 列出已有家具，若需靠近某家具，可在 add 中相应物品上增加 near 字段，值为本房间家具完整 id，不要捏造路径。同一间房内要求分别靠近多个家具时使用 nearEach，填对应的完整 id 数组，另给 each 为每个参照物旁新增的件数，禁止与 count 同填。要求每处一件就填 each=1。不要合并到首个参照物。nearEach 与 near 二选一。
 已分室房间还可用 name、fixture(archive书架、desk桌椅、bed床、fireplace壁炉、altar展台、empty空房)、layout(rows整齐等距、paired双列、default原布局)、detail(true精细书脊包边或桌灯，false简洁)。只改布局与细节时不能改用途和名称。楼层可用 rooms 数组重新分室，1–4项，每项含 name fixture color weight(1至10)。不要混用楼层和房间字段。
 分室房间追加独立陈设（不替换其他物品）时用 change.add 数组，每种 {"kind":"lamp","color":"brass","side":"west","count":1}，同种同位置要求合成一项，count 是新增件数整数，默认1，color 只从 furnishingColors 选择，kind 选 bench 长凳、lamp 落地灯、desk 书桌、chair 椅子、rack 带书的书架、nightstand 床边小柜（优先靠近床头）、cabinet 有门的储物柜或器材柜、sideboard 带餐具的矮柜、single 单人床、bed 双人床、fireplace 壁炉。side 选 north/south/east/west/center/free，程序自动找空位，每间累计最多32件。按原话提交完整数量，放不下时系统另给可行方案，不要自行替换种类或删减。空间是否够用由程序实测，不得猜测空间不足而填 problem。
 书桌等有独立桌面的家具组追加物品用 change.surface 数组，每件 {"kind":"book","color":"wine"}，kind 可选 book 书、lamp 台灯、tray 托盘。几本书给3件不同颜色的书。可同时给 change.color 更改家具主体，褐色可用 walnut。直接针对家具组，不要选桌面子件。不能省略用户要求的新增物品。
@@ -295,6 +295,32 @@ def selected_children(path, children, text, patch):
     return keys
 
 
+def attachment_gaps(boxes, room, items):
+    """Measure floor-plan gaps for independently assigned furniture groups."""
+
+    def limits(k):
+        bounds = [v for p, v in boxes.items() if p.startswith(k + "/")]
+        require(bounds, "参照家具或新增物件缺少实体")
+        lo, hi = zip(*bounds)
+        return np.min(lo, axis=0)[:2], np.max(hi, axis=0)[:2]
+
+    if len({r.get("near") for r in items if r.get("near")}) < 2:
+        return []
+    result = []
+    for offset, row in enumerate(items, 1):
+        if near := row.get("near"):
+            node = room["id"] + "/extra" + str(len(room.get("extras", [])) + offset)
+            a, b = limits(near)
+            x, y = limits(node)
+            gap = float(np.linalg.norm(np.maximum(0, np.maximum(x - b, a - y))))
+            require(
+                gap <= 0.9,
+                "同一房间多组邻近布置有间隔超过0.9米，请分开检查参照物、通道和空位",
+            )
+            result.append(dict(item=node, near=near, gapM=round(gap, 3)))
+    return result
+
+
 def localize_additions(changes, targets, nodes):
     # Copy a shared anchor only to its verified counterpart in each selected room.
     if len(targets) < 2:
@@ -498,7 +524,10 @@ def edit(flow, text, data, obj, path):
             )
         try:
             c = parts.restore(recipe)
-            preflight(c)
+            boxes = preflight(c)
+            for key, request in changes.items():
+                if request.get("add") and (base_room := room_at(prior, key)):
+                    attachment_gaps(boxes, base_room, request["add"])
         except Invalid:
             # Only shorten an already validated, additive, single-room request.
             # Every alternative must pass the same geometry and scope checks.
@@ -622,6 +651,7 @@ def edit(flow, text, data, obj, path):
         recovery_title="选中构件的修改尚未通过，原场景已保留",
     )
     reviews = []
+    bounds = preflight(c) if any(v.get("add") for v in changes.values()) else {}
     for i, (k, patch) in enumerate(changes.items()):
         owner = run.part(
             task, target, "owner" + str(i), "责任审核 · " + nodes[k]["name"]
@@ -664,6 +694,9 @@ def edit(flow, text, data, obj, path):
                 related=not parts.within(k, path),
                 change=patch,
                 changedCells=len(subset),
+                attachments=attachment_gaps(bounds, room_at(prior, k), patch["add"])
+                if patch.get("add") and room_at(prior, k)
+                else [],
                 addedHere=dict(
                     Counter(
                         v["kind"]

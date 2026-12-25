@@ -4,7 +4,7 @@ import math
 import random
 from collections import Counter
 
-from . import land_fittings, planting
+from . import land_fittings, planting, shore_land
 from .common import canonical, digest, require, uid
 from .parametric.kit import COLORS, Mesh, World, rot
 from .review import review
@@ -169,6 +169,8 @@ def check_areas(rows, text=None):
             and isinstance(a.get("name"), str)
             and 0 < len(a["name"].strip()) <= 40
             and a.get("use") in USES
+            and a.get("bank", "none") in ("none", "river", "shore")
+            and (text is not None or a.get("bank", "none") == "none")
             and (text is not None or a["use"] != "yard")
             and isinstance(a.get("zone"), str)
             and a["zone"] in ZONES
@@ -294,7 +296,7 @@ def design(run, propose, root, text, areas, site):
     return out
 
 
-def reserve(lots, size, areas):
+def reserve(lots, size, areas, waters=None):
     """Allocate whole ordinary parcels before instancing. Never overwrite landmarks."""
     available = set(range(len(lots)))
     total = sum(w * d for _, _, w, d, _ in lots)
@@ -306,9 +308,14 @@ def reserve(lots, size, areas):
         a = areas[i]
         u, v = ZONES[a["zone"]]
 
-        def distance(j, u=u, v=v):
+        def distance(j, u=u, v=v, water=(waters or {}).get(a.get("bank"))):
             x, y = lots[j][:2]
-            return ((x / size[0] - u) ** 2 + (y / size[1] - v) ** 2, j)
+            penalty = (x / size[0] - u) ** 2 + (y / size[1] - v) ** 2
+            if water is not None and not water.is_empty:
+                import shapely as sh
+
+                penalty += water.distance(sh.Point(x, y)) / 20
+            return penalty, j
 
         left = min(total * a["share"], a.get("targetM2", total))
         for j in sorted(available, key=distance):
@@ -522,12 +529,48 @@ def is_orchard(a):
     )
 
 
+def field_crossing(m, stats, w, width, channels, *, orchard=False):
+    # Align with the internal row break, spanning the irrigation slots.
+    base = 0.12 if orchard else 0
+    if channels:
+        pitch = w / channels
+        cx = 0.13 * pitch if orchard else 0.04 * pitch
+        half = min(pitch * 0.05, 0.5) if orchard else pitch * 0.04
+        last = -w / 2
+        for j in range(channels + 1):
+            right = -w / 2 + j * pitch + cx - half if j < channels else w / 2
+            if right - last > 0.05:
+                m.box(
+                    "stone",
+                    ((last + right) / 2, 0, (base + 0.18) / 2),
+                    (right - last, width, 0.18 - base),
+                )
+            last = right + 2 * half
+        base = 0.18
+    m.box(
+        "sand" if not channels else "oak",
+        (0, 0, (base + 0.25) / 2),
+        (w, width, 0.25 - base),
+    )
+    stats.update(
+        dict(
+            pathSpanM=round(w, 3),
+            pathOffsetM=0,
+            pathWidthM=round(width, 3),
+            crossedDitches=channels,
+        )
+    )
+
+
 def orchard(m, rng, a, w, d):
     detail = a["detail"]
     species = detail["trees"] if detail["trees"] != "none" else "broad"
     nx = min(detail["rows"], max(1, int(w / 4)))
-    ny = min(14, max(1, int(d / 4)))
-    dx, dy = w / nx, d / ny
+    path = min(2.35, d * 0.16) if detail["path"] else 0
+    ny = min(14, max(2 if path else 1, int((d - path) / 4)))
+    if path:
+        ny -= ny % 2
+    dx, dy = w / nx, (d - path) / ny
     h = min(6, dx, dy)
     m.box("sand" if species == "palm" else "olive", (0, 0, 0.06), (w, d, 0.12))
     stats = dict(trees=nx * ny, plantingRows=nx)
@@ -544,7 +587,7 @@ def orchard(m, rng, a, w, d):
                 m,
                 rng,
                 x,
-                (j + 0.48) * dy - d / 2,
+                (j + 0.48) * dy - d / 2 + (path if j >= ny // 2 else 0),
                 0.12,
                 h * rng.uniform(0.78, 1.02),
                 species,
@@ -552,9 +595,10 @@ def orchard(m, rng, a, w, d):
     if detail.get("irrigation"):
         m.box("water", (0, (d - dy * 0.14) / 2, 0.15), (w, dy * 0.14, 0.06))
         stats["channelLengthM"] = round(w + (d - 0.14 * dy) * nx, 3)
-    if detail["path"]:
-        m.box("ochre", (0, -d / 2 + dy * 0.07, 0.17), (w, dy * 0.14, 0.1))
-        stats["pathSpanM"] = w
+    if path:
+        field_crossing(
+            m, stats, w, path, nx if detail.get("irrigation") else 0, orchard=True
+        )
     return stats
 
 
@@ -954,7 +998,7 @@ def generate(flow, text):
     return scene, True
 
 
-def blocks(space, p):
+def blocks(space, p, waters=None):
     """Reserve contiguous cores before subdivision. Fall back together on constrained sites."""
     import numpy as np
     import shapely as sh
@@ -966,8 +1010,16 @@ def blocks(space, p):
     total = space.area
     free = space
     result = [None] * len(areas)
-    for idx in sorted(range(len(areas)), key=lambda i: -areas[i]["share"]):
+    for idx in sorted(
+        range(len(areas)),
+        key=lambda i: (
+            areas[i].get("bank") not in shore_land.LABELS,
+            -areas[i]["share"],
+        ),
+    ):
         a = areas[idx]
+        water = (waters or {}).get(a.get("bank"))
+        waterfront = water is not None and not water.is_empty
         u, v = ZONES[a["zone"]]
         goal = min(a["share"] * total, a.get("targetM2", total))
         target = math.sqrt(goal)
@@ -981,8 +1033,21 @@ def blocks(space, p):
         xx, yy = xx[order] * w, yy[order] * d
         best = None
         sh.prepare(free)
-        for ratio in (span, span * 0.5, span * 2, 1):
-            for scale in (1, 0.92, 0.84, 0.76, 0.66, 0.55, 0.45, 0.36):
+        ratios = (span, span * 0.5, span * 2, 1)
+        if waterfront:
+            ratios += (0.25, 4, 0.16, 6.25)
+        for ratio in ratios:
+            for scale in (
+                1,
+                0.92,
+                0.84,
+                0.76,
+                0.66,
+                0.55,
+                0.45,
+                0.36,
+                *((0.28, 0.2) if waterfront else ()),
+            ):
                 width = target * scale * math.sqrt(ratio)
                 depth = target * scale / math.sqrt(ratio)
                 if min(width, depth) < 12:
@@ -992,6 +1057,13 @@ def blocks(space, p):
                 )
                 options = np.flatnonzero(sh.covers(free, boxes))
                 if not len(options):
+                    continue
+                if waterfront:
+                    proposal = shore_land.rank(
+                        boxes, water, goal, penalty[order], options
+                    )
+                    if best is None or proposal[0] > best[0]:
+                        best = proposal
                     continue
                 j = options[0]
                 score = scale**2 - 1.5 * penalty[order[j]]
@@ -1029,25 +1101,34 @@ def district(a, seed, w, d):
 
         path = min(1.8, d * 0.12) if t["path"] else 0
         if path:
-            m.box("ochre", (0, (path - d) / 2, 0.06), (w, path, 0.12))
-            stats["pathSpanM"] = round(w, 3)
+            ny = max(2, ny)
+            field_crossing(m, stats, w, path, nx if wet else 0)
         dx, dy = w / nx, (d - strip - path) / ny
         if wet:
-            stats["channelLengthM"] = round(w + nx * (d - strip - path), 2)
+            stats["channelLengthM"] = round(w + nx * (d - strip), 2)
         for i in range(nx):
             x = (i + 0.5) * dx - w / 2
             if wet:
                 m.box(
                     "water",
-                    (x - dx * 0.46, (path - strip) / 2, 0.035),
-                    (0.08 * dx, d - strip - path, 0.07),
+                    (x - dx * 0.46, -strip / 2, 0.035),
+                    (0.08 * dx, d - strip, 0.07),
                 )
             for j in range(ny):
+                if path:
+                    south = j < ny // 2
+                    row = j if south else j - ny // 2
+                    dy = ((d - path) / 2 - (0 if south else strip)) / (
+                        ny // 2 if south else ny - ny // 2
+                    )
+                    y = (-d / 2 if south else path / 2) + (row + 0.5) * dy
+                else:
+                    y = (j + 0.5) * dy - d / 2
                 extra = field(
                     m,
                     rng,
                     x + dx * 0.04,
-                    path + (j + 0.5) * dy - d / 2,
+                    y,
                     0,
                     dx * 0.92,
                     dy,
@@ -1075,34 +1156,9 @@ def district(a, seed, w, d):
             / 2,
             2,
         )
-    pools = []
-    if a["use"] == "wetland":
-        for side in (-1, 1):
-            n = rng.randint(1, min(4, 1 + int(d / 26)))
-            for j in range(n):
-                cx = side * w * (0.32 if path else rng.uniform(0.16, 0.23))
-                cy = d * ((j + rng.uniform(0.44, 0.56)) / n - 0.5) * 0.65
-                pool = land_fittings.outline(
-                    m,
-                    "water",
-                    w * (0.14 if path else rng.uniform(0.18, 0.28)),
-                    d * rng.uniform(0.37, 0.52) / n,
-                    rng,
-                    0.15,
-                    0.18,
-                    center=(cx, cy),
-                )
-                for x, y in pool[::5]:
-                    for offset in (-0.12, 0, 0.12):
-                        h = rng.uniform(0.4, 0.95)
-                        m.box(
-                            "olive" if offset else "lime",
-                            (x + offset, y, 0.15 + h / 2),
-                            (0.075, 0.075, h),
-                        )
-                    stats["reedClumps"] += 1
-                pools.append(pool)
-        stats["pools"] = len(pools)
+    pools = (
+        land_fittings.marsh(m, rng, w, d, ring, stats) if a["use"] == "wetland" else []
+    )
 
     def bend(y):
         return w * 0.14 * math.sin(6 * y / d)

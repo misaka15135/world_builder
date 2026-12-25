@@ -63,6 +63,27 @@ def expand(rows):
     for row in rows:
         require(isinstance(row, dict), "每项陈设给出 kind、side 和 color")
         item = dict(row)
+        if "nearEach" in item:
+            require(
+                "count" not in item and "each" in item,
+                "nearEach 必须只给 each（每处新增数），删除 count",
+            )
+            count = item.pop("each")
+            targets = item.pop("nearEach")
+            require(
+                "near" not in item
+                and isinstance(targets, list)
+                and targets
+                and all(isinstance(k, str) and k for k in targets)
+                and len(set(targets)) == len(targets)
+                and type(count) is int
+                and count > 0
+                and count * len(targets) + len(result) <= 32,
+                "nearEach 填本房间不重复的家具编号列表，each 填每件旁的新增数量，合计不超过32件",
+            )
+            # A feasible prefix should cover every requested anchor first.
+            result.extend(dict(item, near=k) for _ in range(count) for k in targets)
+            continue
         count = item.pop("count", 1)
         require(
             type(count) is int and count > 0 and count + len(result) <= 32,

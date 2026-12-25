@@ -35,11 +35,11 @@ def review(run, context):
         else "复核提供的全部硬要求、引用和实测。在 arguments 中填写布尔值 pass 和字符串数组 issues。存在未满足项时 pass 为 false，issues 列出具体冲突。装饰肋及吊索是原创选择，无需资料证明。通道和南门为不可见保留空间，净高是下限，bottomM >= minimumM 即合格。投影重叠但满足净高的物体已记录在 checks，无需再列出，不属于冲突。请按本地实测结论核实缺失要求。drop_m 已量至灯具最低点，底部Z=挂点Z-drop_m，环水平，绝不再扣半径。旧配方可保留。"
     )
     if context.get("evidence", {}).get("buildings"):
-        guide += " interiorLevels.spaces 中 partitionCells 为本室实体隔断构件数，opening 是朝公共通道一侧的开口类型。open 不取消与侧室之间的隔墙，door 指室内常规门洞，建筑外门数不能用来判断内室数。只按原话与用户确认稿验收，勿把设计参考的其他建议列为硬性要求。mechanisms 按实建零件计，cog 齿轮、dial 表盘、roller 卷筒、flange 挡盘。"
+        guide += " interiorLevels.spaces 中 partitionCells 为本室实体隔断构件数，opening 是朝公共通道一侧的开口类型。open 不取消与侧室之间的隔墙，door 指室内常规门洞，建筑外门数不能用来判断内室数。spaceChecks 的 separate 是请求的分隔条件，false 表示用户未要求带门，不能据此断言没有隔断。核实房间位置看实际 location 和 passed。furnitureChecks 中 band 指本层前后分区，centersYM 是实测本地纵坐标，前负后正。只按原话与用户确认稿验收，勿把设计参考的其他建议列为硬性要求。mechanisms 按实建零件计，cog 齿轮、dial 表盘、roller 卷筒、flange 挡盘。"
     if context.get("evidence", {}).get("settlement"):
-        guide += " Settlement-1 的跨区城墙、门洞、河流、桥梁、郊野均在地形网格内，按 settlement 的实测数据核验，不列入独立建筑。enclosure 是闭合环墙的段数、半径及陆门水门，贯穿河流由 terrain.waterM 验证，moat 是独立的环形水壕，bridges 含两座跨壕门桥（如有水壕）。完整地标清单以 parametric.landmarks 为准，builtEvidence.landmarks 仅抽取专用结构。rural.common 与 sharedOutdoorCenter 是住宅围合的公共中心，树、井与公共空地在地形内。openCourtCenters 只指单体建筑露天内院。millRaces 给出水轮槽退水渠至真实水域的平面连通及路下段，不能证明动力和水流。landmarkForms 是依序实际建造的各地标或各组的翼楼。"
+        guide += " Settlement-1 的跨区城墙、门洞、河流、桥梁、郊野均在地形网格内，按 settlement 的实测数据核验，不列入独立建筑。enclosure 是闭合环墙的段数、半径及陆门水门，贯穿河流由 terrain.waterM 验证，moat 是独立的环形水壕，bridges 含两座跨壕门桥（如有水壕）。完整地标清单以 parametric.landmarks 为准，builtEvidence.landmarks 仅抽取专用结构。openAreas 的 bankGapM 是实际地面到指定水域的最短平面间隔，nearBankEdgeM 是十米带内边缘长度，nearBank 只核对临岸，不说明供水或步道通达。rural.common 与 sharedOutdoorCenter 是住宅围合的公共中心，树、井与公共空地在地形内。openCourtCenters 只指单体建筑露天内院。millRaces 给出水轮槽退水渠至真实水域的平面连通及路下段，不能证明动力和水流。landmarkForms 是依序实际建造的各地标或各组的翼楼。"
     if context.get("componentEdit", {}).get("group"):
-        guide += " 本次仅审核选中组。componentEdit.operations 记录各类成员的授权操作、实际变化数和重新建模数。历史规划及视图不反映本次修改，未变成员可能已符合要求。"
+        guide += " 本次仅审核选中组，selectedCounts 是选中组内授权的各类成员数。outsideRequest 为原话没有要求改动的其他类别及名称样例，例如同一分区内的作坊不是住宅。不得把场景中其他组或全城的数量作为本次验收分母，未授权类别应不变。componentEdit.operations 记录各类成员的授权操作、实际变化数和重新建模数。历史规划及视图不反映本次修改，未变成员可能已符合要求。"
     if context.get("settings", {}).get("generator") == "OpenLand-1":
         guide += " 新纯景观各区的独立步道看 trailLengthM 与 trailCells，maxTrailGrade 为最陡中心段的高差除以水平距离。pools 为湿地浅水池，reedClumps 为芦苇丛。步道与田路证据分开。"
     if context.get("componentEdit", {}).get("group"):
