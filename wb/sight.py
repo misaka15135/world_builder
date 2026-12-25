@@ -61,7 +61,7 @@ def inventory(c):
     ]
 
 
-def partition(c, asset, slots, target):
+def partition(c, asset, slots, target, *, core=None):
     """Use the same opaque triangles for viewing, attribution and a target-only mask."""
     mesh = asset.mesh
     spans = components.binding(c, mesh)["spans"]
@@ -74,39 +74,99 @@ def partition(c, asset, slots, target):
         axis=0,
     )
     bins = defaultdict(list)
+    subsets = {}
+    if core is not None:
+        for name in ("corePaths", "primaryPaths", "surfacePaths"):
+            paths = core[name]
+            require(
+                paths
+                and len(paths) == len(set(paths))
+                and all(p in spans and components.within(p, target) for p in paths),
+                "核心构件不属于目标实物",
+            )
+            subsets[name] = set(paths)
+        require(subsets["primaryPaths"] <= subsets["corePaths"], "首要内容未绑定核心")
+    tags = {}
+    kinds = (
+        {c.index.paths[i]: c.cells[i][1] for i in c.index.members(target)}
+        if core
+        else {}
+    )
     for path, (start, count) in spans.items():
         group = path.rpartition("/")[0]
         key = target if components.within(path, target) else group
+        if core is not None and key == target:
+            roles = tuple(k for k, v in subsets.items() if path in v)
+            kind = kinds[path] if "corePaths" in roles else ""
+            key = target + "/@" + kind + "/" + "+".join(roles)
+            tags[key] = dict(target=target, roles=roles, kind=kind)
         if group.endswith("/fittings"):
             key = path
         bins[key].append(slice(start // 3, (start + count) // 3))
-    require(target in bins, "复测目标缺少已绑定网格")
+    require(target in bins or tags, "复测目标缺少已绑定网格")
     pieces = []
     for key, ranges in bins.items():
         tri = np.concatenate([triangles[r] for r in ranges])
         tint = np.concatenate([colors[r] for r in ranges])
-        pieces.append(({"id": key}, tri, shade(tri, tint)))
+        meta = {"id": key} if key not in tags else dict(id=key, **tags[key])
+        pieces.append((meta, tri, shade(tri, tint)))
     return pieces
 
 
 def measure(pieces, target, camera, width=WIDTH):
     eye, aim, hfov = camera
-    source = [p for p in pieces if p[0]["id"] == target]
-    require(len(source) == 1, "需要一个实物组")
+    selected = {
+        i: p[0]["roles"]
+        for i, p in enumerate(pieces, 1)
+        if p[0].get("target") == target
+    }
+    source = [
+        p
+        for i, p in enumerate(pieces, 1)
+        if p[0]["id"] == target or "corePaths" in selected.get(i, ())
+    ]
+    require(source, "需要实物组或核心构件")
     rgb, ids = raster(pieces, eye, aim, width, hfov)
     _, mask = raster(source, eye, aim, width, hfov)
-    counts = np.bincount(ids[mask > 0])
-    hits = Counter(
-        {pieces[i - 1][0]["id"]: int(counts[i]) for i in np.flatnonzero(counts) if i}
-    )
+    counts = np.bincount(ids[mask > 0], minlength=len(pieces) + 1)
+    hits = Counter()
+    extra = {}
+    if selected:
+
+        def pixels(role):
+            return sum(int(counts[i]) for i, roles in selected.items() if role in roles)
+
+        total = np.bincount(ids.ravel(), minlength=len(pieces) + 1)
+        by_kind = Counter()
+        for i, roles in selected.items():
+            if "corePaths" in roles:
+                by_kind[pieces[i - 1][0]["kind"]] += int(counts[i])
+        extra = dict(
+            corePx=dict(by_kind),
+            groupPx=sum(int(total[i]) for i in selected),
+            primaryPx=pixels("primaryPaths"),
+            surfacePx=sum(
+                int(total[i]) for i, r in selected.items() if "surfacePaths" in r
+            ),
+        )
+    for i in np.flatnonzero(counts):
+        if not i:
+            continue
+        key = pieces[i - 1][0]["id"]
+        if i in selected:
+            key = target if "corePaths" in selected[i] else target + "/other"
+        hits[key] += int(counts[i])
     visible = hits.pop(target, 0)
     return dict(
-        visiblePx=visible, projectedPx=int(mask.sum()), blockers=hits.most_common(3)
+        **extra,
+        visiblePx=visible,
+        projectedPx=int(np.count_nonzero(mask)),
+        blockers=hits.most_common(3),
     ), png(rgb)
 
 
-def observe(run, task, c, asset, slots, target, step):
-    pieces = partition(c, asset, slots, target)
+def observe(run, task, c, asset, slots, target, step, *, core=None):
+    pieces = partition(c, asset, slots, target, core=core)
     poses = cameras(c.size[1])
     views, frames = {}, {}
     for name, pose in poses.items():
@@ -122,6 +182,7 @@ def observe(run, task, c, asset, slots, target, step):
         localENU="m",
         widthPx=WIDTH,
         camerasMdeg=poses,
+        componentMasks=core,
         views=views,
     )
     if hasattr(run, "capture"):

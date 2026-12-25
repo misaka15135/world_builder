@@ -4,7 +4,7 @@ from collections import Counter
 from copy import deepcopy
 from types import SimpleNamespace
 
-from . import arrival_route, furniture_brief, sight
+from . import activity, arrival_route, furniture_brief, sight
 from .common import Invalid, canonical, fields, require, uid
 
 VERSION = "FloorReview-1"
@@ -183,13 +183,27 @@ def check_trial(old, new, study):
     require(failures(new[0]) <= failures(old[0]), "返工引入空间、位置、关系或容量问题")
 
 
+def direct(view):
+    return "primaryPx" not in view or (
+        view["primaryPx"] >= 106
+        and view["surfacePx"] >= 24
+        and all(view["corePx"].values())
+    )
+
+
 def score(views, tool):
-    return max(views[k]["visiblePx"] for k in ROUTES[tool])
+    return max(
+        (views[k]["visiblePx"] for k in ROUTES[tool] if direct(views[k])), default=0
+    )
 
 
 def sufficient(views, tool):
     # Sampling guard, never a semantic pass. Cross-check a second eye position.
-    return score(views, tool) >= 530 and views["verify"]["visiblePx"] >= 106
+    return (
+        score(views, tool) >= 530
+        and views["verify"]["visiblePx"] >= 106
+        and direct(views["verify"])
+    )
 
 
 def report(run, task, decision, **data):
@@ -295,11 +309,36 @@ def inspect(flow, task, owner, text, item, study, initial):
     c, asset, slots, _ = initial
     rooms = sight.inventory(c)
     ctx = dict(intent=text, building=item["name"], sizeM=c.size, rooms=rooms)
+    enabled = getattr(run.model, "activity_review", False)
     if len(canonical(ctx)) > 20000:
+        require(not enabled, "首层实物清单超出抽查预算，活动未经核验")
         report(run, task, "skip", reason="首层实物清单超出抽查预算")
         return initial, None
-    request = run.ask("Q", "assess", SELECT, ctx)
+    spec = activity.plan(run, task, text) if enabled else None
+    focus = None
+    if spec:
+        request, focus = activity.choose(run, task, initial, ctx, spec)
+        if not request:
+            reason = "未找到足以证明活动的核心实物或使用面 · " + focus["reason"]
+            return initial, dict(
+                query=dict(
+                    tool="unbound",
+                    quote=spec["hard"],
+                    target=focus["room"],
+                    reason=reason,
+                ),
+                activityEvidence=focus,
+                assessment=dict(decision="uncertain", reason=reason),
+            )
+    else:
+        guide = SELECT + (
+            " 本次原话未指定入口视线，只选择 parts 与房间 id。" if enabled else ""
+        )
+        request = run.ask("Q", "assess", guide, ctx)
     room_id = select(request, text, rooms)
+    if enabled and not spec and request["tool"] != "parts":
+        report(run, task, "redirect", request=request, reason="没有明确的用户视线要求")
+        request = dict(request, tool="parts", target=room_id)
     tool, target = request["tool"], request["target"]
     report(run, task, "query", request=request, rooms=rooms)
     if tool == "parts":
@@ -347,20 +386,24 @@ def inspect(flow, task, owner, text, item, study, initial):
                 )
         return initial, summary
     else:
-        views, frames = sight.observe(run, task, c, asset, slots, target, 0)
+        core = activity.masks(focus)
+        views, frames = sight.observe(run, task, c, asset, slots, target, 0, core=core)
         evidence = dict(
             views={k: views[k] for k in ROUTES[tool]},
             widthPx=sight.WIDTH,
             targetParts=target_parts(c, target),
         )
+        if focus:
+            evidence["activityEvidence"] = focus
     images = (
         [frames[k] for k in ROUTES[tool]]
         if frames and getattr(run.model, "vision", False)
         else None
     )
     assessment = dict(ctx, query=request, **evidence)
+    guide = ASSESS + (activity.SCOPE if focus else "")
     try:
-        result = run.ask("Q", "assess", ASSESS, assessment, images=images)
+        result = run.ask("Q", "assess", guide, assessment, images=images)
     except Invalid as exc:
         run.check()
         if not images or not str(exc).startswith(
@@ -368,7 +411,7 @@ def inspect(flow, task, owner, text, item, study, initial):
         ):
             raise
         run.log("vision_unavailable", task=task.id, reason=str(exc)[:160])
-        result = run.ask("Q", "assess", ASSESS, assessment)
+        result = run.ask("Q", "assess", guide, assessment)
         images = None
     fields(result, "decision reason")
     require(
@@ -420,6 +463,8 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
     trials = []
     best = initial
     best_views = views
+    focus = summary.get("activityEvidence")
+    best_focus = focus
     selected = 0
     for step in (1, 2):
         run.check()
@@ -460,11 +505,26 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
             ).make()
             built = (trial, *realize(trial, flow.builder, run.active))
             check_trial(initial, built, study)
-            measured, _ = sight.observe(run, task, *built[:3], target, step)
+            current = activity.refresh(built, focus) if focus else None
+            if current:
+                activity.log(
+                    run,
+                    task,
+                    "remeasured",
+                    step=step,
+                    assetHash=built[1].id,
+                    physical=current["physical"],
+                )
+            core = activity.masks(current)
+            measured, _ = sight.observe(run, task, *built[:3], target, step, core=core)
             trials.append(dict(edit=edit, views={k: measured[k] for k in ROUTES[tool]}))
-            if score(measured, tool) > score(best_views, tool):
+            if (sufficient(measured, tool), score(measured, tool)) > (
+                sufficient(best_views, tool),
+                score(best_views, tool),
+            ):
                 best, best_views, selected = built, measured, step
-            if score(best_views, tool) >= 530 and selected:
+                best_focus = current
+            if sufficient(best_views, tool) and selected:
                 break
         except Invalid as exc:
             run.check()
@@ -479,7 +539,13 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
             beforeViews=views,
             views=best_views,
         )
-        verdict = run.ask("F", "check", VERIFY, compare)
+        if best_focus:
+            compare.update(
+                activityEvidence=best_focus, beforePhysical=focus["physical"]
+            )
+        verdict = run.ask(
+            "F", "check", VERIFY + (activity.SCOPE if best_focus else ""), compare
+        )
         report(run, task, "verification", step=selected, verdict=verdict)
         if verdict.get("pass") is True and verdict.get("issues") == []:
             report(
@@ -496,6 +562,7 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
                 widthPx=sight.WIDTH,
                 revision=selected,
                 targetParts=target_parts(best[0], target),
+                **(dict(activityEvidence=best_focus) if best_focus else {}),
             )
     report(run, task, "rollback", trials=trials, retainedHash=initial[1].id)
     return initial, dict(summary, verification=views["verify"], revision=0)
