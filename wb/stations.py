@@ -209,6 +209,18 @@ def edit(recipe, room, request):
             "保留其他家具、门口和操作面时排不下完整工位。保持原申请数量和排列，交由用户选择实测可用方案"
         )
     record(room, kind, n, pattern, poses)
+    if kind == "workbench" and room.get("workroom", {}).get("version") == "Studio-1":
+        from . import studio
+
+        wr = room["workroom"]
+        wr.pop("groups", None)
+        wr.pop("passage", None)
+        if piece := wr.get("piece"):
+            piece["stages"] = {k: v for k, v in piece["stages"].items() if int(k) <= n}
+            if not piece["stages"]:
+                wr.pop("piece")
+        wr["reason"] = "用户重排"
+        wr["lights"] = studio.lighting(poses, room)
 
 
 def measure(c, room):

@@ -1571,6 +1571,8 @@ def design(
         return build(requested)
     ctx = dict(intent=text, building=item)
     guide = GUIDE + subdesign.STRATEGY
+    if getattr(run.model, "studio_design", False) and whole_interior:
+        guide += " 结合工作面进深和采光方向决定剖面。大开间制作、教学和展示活动若仅靠周边窗难以照到中心，优先比较 monitor 高侧窗屋面，核对层高与净空。入口宜有明显的构造层次，按功能组织开间和色彩，避免所有墙面、门框、屋檐同色。"
     if item.get("streetBrief"):
         ctx["streetBrief"] = item["streetBrief"]
         guide += " streetBrief 是本户临街设计，结合相邻户差异确定屋顶和正面开间。若确认稿允许层数范围，优先在范围内选满足指定屋面者，切勿先耗尽净高再改成平顶。keep 和 0 表示自行决定。"

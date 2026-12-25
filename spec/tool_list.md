@@ -451,3 +451,7 @@ StreetBrief-1、StreetGrade-1、Doorstep-1、StreetEdge-1、ShopProgram-2 提供
 ## C2.50 街道方位、商品造型与多排步廊
 
 StreetBearings-1、ShopProgram-2、Exhibit-2 与 Skywalk-1 支持街区方位复核、精密工位、靠板展品及平行直排架空连接。WIR-C2，右手 ENU，米、弧度，商品尺寸另用毫米。静态几何的能力边界见[设计说明](design/52-bearings-and-exhibits.md)。
+
+## C2.51 自主工位布局与在制件装配
+
+Studio-1 和 BenchPiece-1 负责工位与在制件。tools.studio_report 只读核对构件绑定与装配件数。tools.station_views 支持用 --bench 追加工位近景。WIR-C2，右手 ENU，米、弧度，台面装配用毫米。静态几何的限制见[设计说明](design/53-studio.md)。

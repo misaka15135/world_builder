@@ -7,7 +7,7 @@ from copy import deepcopy
 import numpy as np
 
 from . import components as parts
-from . import finish_brief, furniture_brief, stations, subdesign
+from . import finish_brief, furniture_brief, roofline, stations, subdesign
 from .common import Invalid, canonical, digest, fields, number, require, uid, vector
 from .parametric.kit import COLORS, EDIT_COLORS, surface
 from .scene import Scene, candidate_pairs, table
@@ -240,9 +240,22 @@ def preflight(c):
                 if unit == "fittings":
                     continue
                 lo, hi = boxes[path]
+                ceiling = z + c.pitch
+                if (
+                    unit.startswith("taskLight")
+                    and c.cells[i][1] == "stem"
+                    and room.get("workroom", {}).get("roofMount")
+                ):
+                    ceiling += roofline.monitor_clearance(
+                        c,
+                        ceiling,
+                        max(abs(lo[0]), abs(hi[0])),
+                        max(abs(lo[1]), abs(hi[1])),
+                    )
+                    require(abs(hi[2] - ceiling) < 2e-6, "吊杆须接顶 " + path)
                 require(
                     (lo >= np.array([a, b, z + 0.16]) - 2e-6).all()
-                    and (hi <= np.array([d, e, z + c.pitch]) + 2e-6).all(),
+                    and (hi <= np.array([d, e, ceiling]) + 2e-6).all(),
                     "家具超出房间，请在房间内调整 " + path,
                 )
                 bases[unit] = min(bases.get(unit, float("inf")), lo[2])
@@ -438,6 +451,33 @@ def localize_additions(changes, targets, nodes):
             row["near"] = local
 
 
+def piece_context(recipe, path):
+    match = re.fullmatch(
+        r"(level[0-9]+/room[0-9]+)/workbench([0-9]+)/piecePart([0-9]+)", path
+    )
+    if not match:
+        return {}
+    key, bench, number = match.groups()
+    room = room_at(recipe, key) or {}
+    piece = room.get("workroom", {}).get("piece", {})
+    index = int(number)
+    if (
+        not 1
+        <= index
+        <= min(piece.get("stages", {}).get(bench, 0), len(piece.get("parts", [])))
+    ):
+        return {}
+    return dict(
+        selectedPiece=dict(
+            path=path,
+            workbench=int(bench),
+            study=piece["name"],
+            part=index,
+            designLabel=piece["parts"][index - 1][0],
+        )
+    )
+
+
 def edit(flow, text, data, obj, path):
     from . import architecture
     from .composition.flow import propose
@@ -479,6 +519,7 @@ def edit(flow, text, data, obj, path):
     ctx = dict(
         intent=text,
         selected=nodes[path],
+        **piece_context(prior, path),
         room=room,
         **(dict(stationInventory=inventory) if inventory else {}),
         children=children,
@@ -843,6 +884,7 @@ def edit(flow, text, data, obj, path):
                 },
                 scope=k,
                 scopeName=nodes[k]["name"],
+                **piece_context(prior, k),
                 related=not parts.within(k, path),
                 change=patch,
                 **(
@@ -935,6 +977,7 @@ def edit(flow, text, data, obj, path):
     data["materials"].extend(surface(v) for v in slots if v not in known)
     details = dict(
         path=path,
+        **piece_context(prior, path),
         actual=edit_measurements(old, c, prior["evidence"], evidence, changed),
         operations=changes,
         changedCells=len(changed),

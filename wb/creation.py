@@ -429,6 +429,18 @@ class CreationFlow:
                     if it.get("problem") == "":
                         it.pop("problem")
                 interior_design.check_ownership(run.intent, r)
+                if (
+                    getattr(run.model, "studio_design", False)
+                    and (run.intent or {}).get("scope") == "object"
+                    and run.intent.get("interior")
+                ):
+                    require(
+                        r.get("environment") == "outdoor"
+                        and len(r["items"]) == 1
+                        and r["items"][0].get("features", {}).get("building") == 1
+                        and r["items"][0].get("count") == 1,
+                        "任务范围为完整单体及其室内，开敞内部仍需建筑外壳。仅提交一个 outdoor 场地中的 building，把所有室内用途写入该栋 detail。",
+                    )
 
                 # Do not turn an explicitly approximate site into a hard boundary
                 # or invent a height restriction from a two-axis outdoor size.
@@ -543,6 +555,13 @@ class CreationFlow:
                 else ""
             )
             + architecture.PLAN_GUIDE
+            + (
+                " scope=object 表示整栋单体与内部，明确楼层或要求建筑入口、外窗和室内工位时，即使为单层开放空间也只列一栋 outdoor 的 building，家具和通道要求写在 detail，场外通道留零。"
+                if getattr(run.model, "studio_design", False)
+                and (run.intent or {}).get("scope") == "object"
+                and run.intent.get("interior")
+                else ""
+            )
             + (
                 " floorLoad 估算入口、前后分区或同层分室所需外廓。roomsByLevel 为各层明确房间数，横向已考虑楼梯与侧廊。除非原文明确限制，单栋 items[0].size 的宽深分别不小于 floorLoad.widthM 和 depthM，场地要能容纳外廓。每层至多5间，更多时明确报告限制。"
                 if estimate

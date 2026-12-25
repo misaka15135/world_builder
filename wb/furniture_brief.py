@@ -16,7 +16,7 @@ level 从1起，结合上下文的楼层和房间确定。room 填指明的房�
 
 
 GUIDE += """ 若点名机械附具可直接在 kit 字段选 gears（机械传动、齿轮或指针表盘的实物展示）、winch（卷筒及手柄）。这些专用工具由工作台承载，每组配一台，非机械展品才用 altar。只要求普通工作台时不填 mount，若另提到机器，与空台分开计数。
-原话明确说明工作台上的材料、在制件或手工具时，按 benchProcesses 选择能表达该工序的键，在同一条 kit=workbench 上加 mount 和 detail（逐字引用描述台上物品的原话，可跨分句）。noun 和 count 仍按工作台填写，禁止为台上物品另建工作台、展台或柜子。不支持的具体器具仍列入 unsupported。"""
+原话明确说明工作台上的材料、在制件或手工具时，按 benchProcesses 选择能表达该工序的键，在同一条 kit=workbench 上加 mount 和 detail（逐字引用描述台上物品的原话，可跨分句）。noun 和 count 仍按工作台填写，禁止为台上物品另建工作台、展台或柜子。只说手工工具或画具等类别时，选与本业最相符的 benchProcesses 并将这段原话填入 detail。原文同一批工作台按多种活动分组时，数量按总数记录一次，不要把某一种附具强加给全部工作台，交给房间设计逐台安排。台上方照明由建筑吊灯提供，不要加桌子。不支持的具体器具仍列入 unsupported。"""
 
 
 DEPTH = """ 若原话要求某个物件或具名空间处在本层前区或后区，在对应的 items 或 spaces 项中另加 band（front 靠主入口的前区、rear 靠后部）。同一分句中并列的物件按实际要求分别填。只对明确指定本层前后分区的项目填写，quote 要包含方位依据。楼层次序不代表本层前后关系，首层、底层、顶层等位置只填 level。禁止推断。不代表靠墙、房间内部相对位置、某件家具之前或之后。不等同于紧挨大门，anchor 仍可为 any。前后分区不列入 unsupported。"""
@@ -170,6 +170,36 @@ def apply_reservations(rows, reserved):
             hits[0]["anchor"] = "entrance"
 
 
+def resolve_groups(rows):
+    """Keep disjoint allocations when the same cited total was also returned."""
+    for total in rows[:]:
+        if (
+            total["kit"] != "workbench"
+            or not total["exact"]
+            or total.get("mount")
+            or total["anchor"] != "any"
+            or total.get("singleRow")
+        ):
+            continue
+        group = [
+            r
+            for r in rows
+            if r is not total
+            and r.get("detail")
+            and r["exact"]
+            and all(
+                r.get(k) == total.get(k)
+                for k in ("level", "room", "kit", "quote", "noun", "band")
+            )
+        ]
+        if (
+            len(group) >= 2
+            and len({r["detail"] for r in group}) == len(group)
+            and sum(r["count"] for r in group) == total["count"]
+        ):
+            rows.remove(total)
+
+
 def check_benches(rows):
     """Ask E to distinguish loose tools from additional furniture before sizing."""
     by_location = defaultdict(list)
@@ -281,6 +311,17 @@ def extract(
                 isinstance(noun, str) and 0 < len(noun.strip()) <= 48 and noun in text,
                 "noun 须为 intent 中逐字出现的实物名称，不得摘录设计说明或楼层用途",
             )
+            if noun not in clause and getattr(
+                getattr(run, "model", None), "studio_design", False
+            ):
+                matches = [s for s in clauses.values() if noun in s]
+                if (
+                    len(matches) == 1
+                    and not row.get("band")
+                    and not row.get("singleRow")
+                ):
+                    clause = matches[0]
+                    run.log("fixture_reference", noun=noun, clause=clause)
             require(
                 noun in clause,
                 f"物件「{noun}」不在所选分句，请从 {[i for i, s in clauses.items() if noun in s]} 中选择对应 clause",
@@ -344,6 +385,8 @@ def extract(
             len(set(suites)) == len(suites),
             "同一句同一房间内 washroom 的内含设施合为一项，按成套数量计数。无法同时满足的单项数量或方位请摘录到 unsupported",
         )
+        if getattr(getattr(run, "model", None), "studio_design", False):
+            resolve_groups(found)
         check_benches(found)
         apply_reservations(found, reserved)
         if requested_spaces is not None:
@@ -534,6 +577,13 @@ def assign(rooms, rows, level):
                     in_band(x, r),
                     x["name"] == r["room"],
                     r["kit"] in [x["fixture"], *x["suite"]],
+                    sum(
+                        v
+                        for k, v in zip([x["fixture"], *x["suite"]], x["quantities"])
+                        if k == r["kit"]
+                    )
+                    if r["kit"] == "workbench"
+                    else 0,
                 ),
             )
             wants[target["id"]].append(r)

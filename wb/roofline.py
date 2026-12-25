@@ -65,6 +65,18 @@ def parapet(c, z):
     )
 
 
+def monitor_clearance(c, ceiling, extent_x, extent_y):
+    """Extra headroom under the actual roof opening, not the outer curb."""
+    if (
+        c.p["roof"] == "monitor"
+        and abs(ceiling - c.pitch * c.p["levels"]) < 1e-5
+        and extent_x < c.size[0] * 0.19
+        and extent_y < c.size[1] * 0.29
+    ):
+        return 1.08
+    return 0
+
+
 def monitor(c, z):
     w, d, _ = c.size
     trim, roof = c.p["accent"], c.p["roofColor"]

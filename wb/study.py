@@ -14,7 +14,7 @@ def review(run, context):
     if context.get("settings", {}).get("generator") == "OpenLand-1":
         spatial += " 纯景观不要求建筑或车行路网。measurements 记录实建地表。树木、岩石和水面整合在地表网格。roads 只统计车行道路。田间土路看 pathLengthM，pathGroups 为不跨水的连续片数。channelLengthM 仅为田间沟渠长度，不代表通水。terraceReliefM 是田面高差，reliefM 是地形高差，streamWanderM 是河心横摆。若原话要求山地、层叠、弯曲、沟渠或小路，对应实测为零或缺失时应指出。"
     if context.get("settings", {}).get("generator") == "Compose-1":
-        spatial += " supportedProcesses 为工具、工件和支承实测齐备的操作台数，按工序区分。plane 手刨加工、join 木槌凿子组装、draft 制图、cut 尺刀裁切、paint 调色画笔。supplyRacks 是备料架，taskLights 仅计灯具模型。这些是可选工具编号，只按用户点名工序核实，不要求集齐，不适用的行业严禁据此要求补装。不可把未实现的特定工具或光效判为已交付。"
+        spatial += " supportedProcesses 为工具、工件和支承实测齐备的操作台数，按工序区分。plane 手刨加工、join 木槌凿子组装、draft 制图、cut 尺刀裁切、paint 调色画笔。benchLocations 为各台实际中心（整栋局部，X东Y北，米）和工序，designGroup 是小组设计名。sample 为有承托的小作品部件数和外廓，不能单凭数量判断造型。supplyRacks 是备料架，taskLights 仅计灯具模型。这些是可选工具编号，只按用户点名工序核实，不要求集齐，不适用的行业严禁据此要求补装。不可把未实现的特定工具或光效判为已交付。"
         if context.get("evidence", {}).get("entryCourt"):
             spatial += " entryCourt 是外部附体，meshMatched 表示主入口前场网格与配方对应。wing=porch 是有柱和顶盖的入口门廊，pergola 是花架，bay 是侧屋。只核对实际网格，不从建筑室内的数据推断附体。"
         spatial += " streetFront 实测 openingsM 是首层临街窗宽，shadedBays 是带篷开间数，displayParts 为外窗展品部件数，indoorCounters 为室内陈列柜数。entryView 是从门内单点到每个柜面四角的包围盒遮挡抽查。clearCorners 表示未遮挡角点数，零表示视线尚未证实。不可由此断言整柜可见或动线可达。"
@@ -58,6 +58,8 @@ def review(run, context):
         and "changedCells" in context["componentEdit"]
     ):
         guide += " 本次仅按 intent 及实际修改范围审核。componentEdit.actual.unchangedFailures 是修改前后完全相同的旧缺口，不涉及本次要求的仅作建议，不能据此否决局部改动。若本次要求修复该缺口，仍须核验。sampleFinishes 记录实物材质前后值。addedUnits 逐件实测新增物品，优先于初始设计数量和旧 furnitureChecks。windowPostGapM 是同层到最近窗棂的平面距离，不保证视线畅通。"
+    if context.get("componentEdit", {}).get("selectedPiece"):
+        guide += " selectedPiece 来自修改前已绑定的工作台作品。designLabel 为装配时的部件名称，可能与外层建筑构件同名。按选中路径、原话、装配归属与 actual 实测改动审核。"
     if context.get("componentEdit", {}).get("acceptedAlternative"):
         guide += " 本次增设已由用户在选项和修改预览中确认让步，当前验收以 componentEdit.acceptedAlternative 为准。只按 acceptedCount 和 acceptedKinds 对照 operations 实际增设数量及种类，requestedCount 及 intent 原数量仅为历史目标。仍须核查其他未被放宽的明确要求。"
     if context.get("componentEdit", {}).get("upgrade"):

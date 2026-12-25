@@ -14,7 +14,7 @@ from wb.scene import points, table, world
 from wb.urban.observer import png
 
 
-def capture(source, destination, target, room):
+def capture(source, destination, target, room, bench=()):
     doc, scene = ProjectFile(source).read()
     require(scene is not None, "需要已提交场景")
     obj = table(scene.data["objects"])[target]
@@ -64,7 +64,9 @@ def capture(source, destination, target, room):
             group, con.repeat_limits.get(floor, 16)
         ):
             counts[kit] = counts.get(kit, 0) + 1
-            if kit not in ("workbench", "desk", "lab", "reading") or counts[kit] > 2:
+            if kit not in ("workbench", "desk", "lab", "reading") or (
+                counts[kit] > 2 and not (kit == "workbench" and counts[kit] in bench)
+            ):
                 continue
             dx, dy = FORWARD[t]
             dx, dy = dx, dy * sign
@@ -83,4 +85,11 @@ if __name__ == "__main__":
         parser.add_argument(key, type=Path)
     parser.add_argument("target")
     parser.add_argument("room")
+    parser.add_argument(
+        "--bench",
+        type=int,
+        action="append",
+        default=[],
+        help="Additional workbench number, starting at 1",
+    )
     capture(**vars(parser.parse_args()))

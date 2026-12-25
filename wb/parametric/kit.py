@@ -39,6 +39,7 @@ COLORS = {
     "limestone": "ead6b7",
     "ivory": "fff1d1",
     "opal": "fff3ce",
+    "work_light": "fff2da",
     "teal": "165855",
     "jade": "288065",
     "green_glass": "159563",
@@ -151,7 +152,7 @@ def surface(key):
         baseColor=[*np.round(rgb, 6).tolist(), 1],
         **(
             {"emissive": np.round(rgb, 6).tolist()}
-            if key.startswith("neon_") or key == "warm_window"
+            if key.startswith("neon_") or key in ("warm_window", "work_light")
             else {}
         ),
         metallic=0.72 if metal else 0.08 if shine else 0,

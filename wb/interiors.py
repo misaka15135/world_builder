@@ -248,7 +248,7 @@ def programme(run, propose, task, text, item, p, pitch, *, street_front=None):
         "purpose 仅写建筑用途短标题，最多64字，具体决策写入 study。floors 按从下到上顺序，长度严格等于 levels。name 在32字内描述每层独立功能，禁止用楼层编号冒充差异。theme 只是兼容分类，用 hall 公共、council 会议工作、banquet 餐饮、library 学习研究、bedroom 住宿五类之一，可重复。"
         "明确要求的楼层用途优先。每栋另加 study 字段，格式为 "
         '{"sources":["案例编号"],"decision":"简述主次面积、邻接、私密动线与家具位置，建议150字内","technology":"traditional"}。'
-        "从 precedents 中选0至2个有用案例，只借鉴空间原理，不照搬用途、设备和层数。无合适案例用空数组，自行推断。technology 按场景时代选择，现代建筑选 modern，历史建筑选 traditional。只按现有工具 capabilities 规划陈设，不要承诺无法交付的设备。由下级 E 决定具体分室。",
+        "从 precedents 中选0至2个有用案例，只借鉴空间原理，不照搬用途、设备和层数。无合适案例用空数组，自行推断。technology 按场景时代选择，现代建筑选 modern，历史建筑选 traditional。手工制作或使用木材本身不能说明是历史年代，结合学校、社区和原话指定时代选择设施。只按现有工具 capabilities 规划陈设，不要承诺无法交付的设备。由下级 E 决定具体分室。",
         dict(
             intent=text,
             building=item["name"],
@@ -719,6 +719,45 @@ def layout(run, propose, task, owner, text, item, p, program):
                     if getattr(run.model, "room_relations", False)
                     else []
                 )
+                if getattr(run.model, "studio_design", False):
+                    for level, rooms in output.items():
+                        specified = [
+                            r
+                            for r in study.get("requirements", [])
+                            if r["kit"] == "workbench"
+                            and level == "level" + str(r.get("level"))
+                        ]
+                        if (
+                            level == "level1"
+                            and len(rows) == 1
+                            and specified
+                            and not entry
+                        ):
+                            front = [r for r in rooms if r["northDoor"]]
+                            if len(front) == 1:
+                                x, y, u, v = front[0]["boundsM"]
+                                vacant = (bounds[2] - bounds[0] - (u - x) - 1.8) * (
+                                    v - y
+                                )
+                                if vacant >= 24 and not feasible and not shortfalls:
+                                    feasible.append(((0, 0, 1), output))
+                                    require(
+                                        False,
+                                        f"入口另一侧有约{vacant:.1f}平方米未分配。请复核是否应改为一个完整大开间，或用两侧前区分别容纳点名用途。允许保留具有明确用途的留白。",
+                                    )
+                        wanted = sum(s["count"] for s in specified)
+                        actual = sum(
+                            k == "workbench" for r in rooms for k, *_ in groups(r, 16)
+                        )
+                        if (
+                            specified
+                            and all(r["exact"] for r in specified)
+                            and actual > wanted
+                        ):
+                            shortfalls[
+                                f"{level} 操作台实际 {actual} 组，指定仅 {wanted} 组。未指名房间时应集中于同一个主室，不能在另一排再次放置"
+                            ] = {"workbench": actual - wanted}
+                            required_missing += actual - wanted
                 if shortfalls or sparse:
                     feasible.append(
                         (
@@ -757,6 +796,7 @@ def layout(run, propose, task, owner, text, item, p, program):
             "delegate",
             '你只负责 assigned 指定的楼层。若有 streetScope，原话中属于 others 各栋的需求不得加入本栋。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，reservedAtEntry 中的成品已经落位，分室清单不要再重复这些物件。只有入口负责的功能无需另建同用途的分室。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
             '有 workbench 的房间提交八项，如 ["作业区",5,"oak","paired",["workbench"],[4],"open","frame"]。第八项按真实工艺选台面附具：clamp 夹具、frame 立架、spindles 纱线锭架、trays 分类料盒、winch 卷筒与手摇柄、gears 齿轮组和指针表盘（参考镂空钟的金属传动与可读刻度面关系）、none 空台。机械展示优先 workbench 和可见附具，不能只用展台和房名代替。不同工位各有分工时第八项按台逐一写成数组，长度须与操作台总数相同，例如一个卷绕设备与两张空台共用三个位，附具各只安装一次。保留台面前部操作空间。'
+            "制作和教学空间注意首层南排只用半幅，单独放一间会让另一半空置。无强制前后分区时，大开间优先只用 north 一间 open，把讲解和收纳设备留在同室。另需独立库房时宜同排并列在 north，主活动区至少占净面积六成，工作台及台上附具跟着使用者，不要分配给库房。若必须双排，可在南排两侧分组布置。工作台若要求同一室内多个方向，集中到同一个 north 房间，定向交给室内分组设计，禁止在 south 重复建造。小型制作间勿额外增加会议桌、阅览桌，独立库房只存放材料和工具。"
             "核对 confirmedDetail 中本层约定的房间、门洞和家具。已确认带门的房间用 door。与用户原话冲突时优先用户原话。"
             "第八项也可选 benchProcesses 中的工序键。按原文区分备料、加工、完成品展示，已指定 mount 的工位须匹配，台上材料与手工具随工序建造，不另计为展台。未要求空台且工艺适合时，按工序分配工位。"
             "若 study.streetFront.mode=retail，首层临街对客空间优先放在 south。开放展示区优先用 open，使临入口一侧为低墙。外侧橱窗与篷由立面负责。要求室内展示时必须为展品保留 altar 陈列柜，goods 非 none 会随柜台建出对应展品，接待与展示分别使用 reception 和 altar，先保障两者再放可选陈设。"
@@ -1010,6 +1050,7 @@ def furnish(c, room, z):
     mounts = room.get("equipment")
     assigned = iter(mounts) if isinstance(mounts, list) else None
     bench_index = 0
+    bench_no = 0
     for kind, x, y, turn in groups(room, c.repeat_limits.get(c.layer, 16)):
         small = ("serviceSlots" in room and kind in space_design.SMALL) or (
             kind == "reception" and room.get("standingCounter", False)
@@ -1226,6 +1267,7 @@ def furnish(c, room, z):
                 block("handrail", col, s * 0.45, 0.5, 1.22, 0.08, 0.8, 0.08)
             block("display", "night", 0, 0.83, 1.02, 0.82, 0.14, 0.2)
         elif kind == "workbench":
+            bench_no += 1
             block("top", col, 0, 0, 0.86, 2.1, 1, 0.09)
             for s in (-1, 1):
                 for t in (-1, 1):
@@ -1251,7 +1293,14 @@ def furnish(c, room, z):
                 block("handle", "brass", 0.55, -0.20, 0.40, 0.14, 0.04, 0.042)
             equipment = next(assigned, "none") if assigned is not None else mounts
             if equipment in work_surfaces.PROCESSES:
-                work_surfaces.build(block, equipment, bench_index)
+                piece = room.get("workroom", {}).get("piece", {})
+                stage = piece.get("stages", {}).get(str(bench_no))
+                if stage:
+                    from . import bench_piece
+
+                    bench_piece.build(block, equipment, bench_index, piece, stage)
+                else:
+                    work_surfaces.build(block, equipment, bench_index)
                 bench_index += 1
             elif equipment in ("winch", "gears"):
                 machinery(block, equipment, abs(turn) == 1)
@@ -1398,6 +1447,10 @@ def audit(c):
                             processes[process] += 1
                     if processes:
                         stations["supportedProcesses"] = dict(processes)
+                    if r.get("workroom", {}).get("version") == "Studio-1":
+                        from . import studio
+
+                        stations["benchLocations"] = studio.measure(r, by_bench)
                 if "workroom" in r:
                     stations.update(
                         supplyRacks=sum(u.startswith("supply") for u in units),

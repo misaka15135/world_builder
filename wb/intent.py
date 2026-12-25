@@ -10,6 +10,7 @@ GUIDE = """先分析用户描述，暂不画图或选择预设。只输出以下
 仅对 district 在 traits 中用逐字原文短语列出明确特征。键 historic 汽车普及前的历史聚落、moat 围绕城防的护城河、court 内院住宅、bends 曲折街巷、activity 主要活动或产业（不限行业）、floating 整座建于海面浮台。例 {"historic":"中世纪","court":"内院式住宅"}。不要推断未提及或否定的特征，没有则空对象。成片街巷与大型水上聚落属于 district，单条步行街上明确列全的几栋楼属于 site。
 district 还需分别检查两项可共存的地形条件。若明确要求场地与开阔水域共用岸线，traits.shore 填对应原文（单独一条河、运河、壕沟不算）。若明确要求陆地有坡度或高差，traits.upland 填对应原文。没有要求的键省略。
 scope 按任务的实际范围取 object 单体、room 单个室内、site 设施群、district 成片聚落或城市、landscape 纯景观。地名、背景、单体所在位置不扩大任务范围。
+要求整栋含内部、指定建筑层数和入口并布置家具时，含单层大开间也应 object、interior=true。只做现有室内空间、不需外壳时用 room。原话未写室内但点名楼内家具、台面器具或分区活动也应 interior=true。
 单栋内部若有不同楼层、独立分室、前厅与后勤房间等空间分隔，必须 scope=object、interior=true、special=none，partition 逐字摘录说明分室或楼层的原文（至多160字）。单栋里的多个房间不属于 site。单个开敞房间中的功能区、家具间相邻、遮挡屏风不要求独立房间。其他任务 partition 填空字符串。
 若主体是自然地貌、林野、无需房屋的公园或耕地，且不要求楼房、道路网、人工构筑物，选 landscape，interior=false，special=none，traits 为空。不得为自然环境强行增建房屋。包含民居或城市街区和大片非建筑用地的混合聚落选 district。河岸不等于开阔海岸，单独一条河不填 shore。
 interior 表示还要建造可进入的内部。network 指地面道路需求，取 forbidden 明确禁路、optional 未要求、crossing 跨区线路、streets 需要街巷路网。

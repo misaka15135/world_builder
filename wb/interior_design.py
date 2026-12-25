@@ -262,7 +262,11 @@ def line_kinds(room):
             for r in room.get("capacity", [])
             if r.get("singleRow") and r["groups"] > 1
         }
-        | {k for (k, _), n in fixed.items() if n > 1}
+        | {
+            k
+            for (k, _), n in fixed.items()
+            if n > 1 and sum(1 for t, _ in fixed if t == k) == 1
+        }
     )
 
 

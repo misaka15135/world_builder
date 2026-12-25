@@ -164,6 +164,7 @@ NAMES = dict(
     stockBar="条料",
     reserveStock="台下备料",
     workpiece="在制件",
+    piecePart="作品部件",
     ruler="直尺",
     graduation="刻线",
     knifeBlade="裁刀刀刃",

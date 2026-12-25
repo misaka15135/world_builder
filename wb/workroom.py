@@ -3,7 +3,7 @@
 from collections import Counter
 from math import floor
 
-from . import stations, work_surfaces
+from . import roofline, stations, work_surfaces
 from .common import fields, require
 from .interior_design import SIZES, accessible, placements
 from .room_relations import clear, footprint
@@ -191,7 +191,20 @@ def validate(data, offers):
 
 def design(run, propose, task, text, batch, study):
     rooms = {r["id"]: r for rows in batch.values() for r in rows}
-    offers = {k: v for k, r in rooms.items() if (v := options(r, study))}
+    delegated = set()
+    if getattr(getattr(run, "model", None), "studio_design", False):
+        from . import studio
+
+        delegated = {
+            k
+            for k, r in rooms.items()
+            if studio.design(run, propose, task, text, r, study, TOOLS)
+        }
+    offers = {
+        k: v
+        for k, r in rooms.items()
+        if k not in delegated and (v := options(r, study))
+    }
     if not offers:
         return
     decision = propose(
@@ -324,15 +337,30 @@ def build(c, room, z):
         c.index.item("taskLight")
         drop = min(0.86, c.pitch - 2.53)
         for side in (-1, 1):
+            u = x + side * 0.56
+            extension = (
+                roofline.monitor_clearance(c, ceiling, abs(u) + 0.016, abs(y) + 0.016)
+                if choice.get("roofMount")
+                else 0
+            )
             c.box(
                 "stem",
                 "iron",
-                x + side * 0.56,
+                u,
                 y,
-                ceiling - drop / 2,
+                ceiling + (extension - drop) / 2,
                 0.032,
                 0.032,
-                drop,
+                drop + extension,
             )
         c.box("shade", "slate", x, y, ceiling - drop - 0.048, 1.56, 0.25, 0.096)
-        c.box("opal", "opal", x, y, ceiling - drop - 0.124, 1.46, 0.18, 0.056)
+        c.box(
+            "opal",
+            "work_light" if choice.get("taskGlow") else "opal",
+            x,
+            y,
+            ceiling - drop - 0.124,
+            1.46,
+            0.18,
+            0.056,
+        )
