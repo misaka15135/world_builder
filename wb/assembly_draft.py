@@ -13,6 +13,7 @@ CORE = (
 现在只构造最小主体和直接功能件，共3至5件。先确保贴合与尺度成立。之后有独立的添加、调整、撤回和试建工具。不要一次提交全部附件。超出场地禁止试建。"""
 )
 ACTIONS = {
+    "slide": '按本稿 freeUV 单件定位 {"tool":"slide","draft":稿号,"id":一个件号,"axis":"v","interval":一个区间序号,"at":"middle","reason":"依据"}。自选 u 或 v、该轴从1起的一个区间和 low/middle/high 端点或中点。每次只移动一支，复测后再动下一件。不能用整支平移解决支内穿插。',
     "inspect": '读取较早稿的实测结果 {"tool":"inspect","draft":草稿编号,"reason":"需要核实什么"}。不改变任何稿件。',
     "attach": '单件改挂 {"tool":"attach","draft":草稿编号,"part":"子件名","parent":"新父件名","face":"front","u":0,"v":0,"reason":"实际接触关系"}。从 names 复制同稿唯一名称，父件需排在子件之前。贴面和靠位作用在新父件上，子件尺寸不变。',
     "resize": '单件改尺寸 {"tool":"resize","draft":草稿编号,"part":"件名","axis":"h","valueM":新尺寸米,"reason":"依据"}。axis 只填 w、d 或 h。',
@@ -144,6 +145,55 @@ def named_edit(rows, order):
     )
 
 
+def tangent_limits(measured):
+    """Size at first contact on either in-plane axis, holding the centre fixed."""
+    from .assembly_faces import AXES
+
+    boxes = measured["boxesM"]
+    limits = []
+    for i, j, *_ in measured["overlapsM"]:
+        for key, other in ((i, j), (j, i)):
+            box, obstacle = boxes[key - 1], boxes[other - 1]
+            for k in AXES[box["face"]][2:]:
+                span = (
+                    2 * abs(box["center"][k] - obstacle["center"][k])
+                    - obstacle["size"][k]
+                )
+                if span >= 0.012 - 1e-6:
+                    limits.append(
+                        dict(
+                            id=key,
+                            against=other,
+                            field="wdh"[k],
+                            currentM=box["size"][k],
+                            maxAtCenterM=round(span, 6),
+                        )
+                    )
+    return limits
+
+
+def slide(state, order):
+    """Move one branch to one explicit position in this draft's measured range."""
+    fields(order, "tool draft id axis interval at reason")
+    i, axis, interval, at = (order[k] for k in ("id", "axis", "interval", "at"))
+    measured = {row["id"]: row for row in state["freeUV"][:12]}
+    require(
+        type(i) is int
+        and i in measured
+        and axis in ("u", "v")
+        and type(interval) is int
+        and 1 <= interval <= len(measured[i][axis])
+        and at in ("low", "middle", "high"),
+        "必须选择本稿实测的件号、轴、区间序号与区间内位置",
+    )
+    low, high = measured[i][axis][interval - 1]
+    value = {"low": low, "middle": round((low + high) / 2, 9), "high": high}[at]
+    return assembly_layout.amend(
+        state["mounts"],
+        dict(change=[{"id": i, axis: value}], remove=[], reason=order["reason"]),
+    )
+
+
 def inspect(rows, site, materials):
     """Evaluate exactly the submitted rows. Validity never implies semantic approval."""
     from .assembly import positions
@@ -184,6 +234,7 @@ def inspect(rows, site, materials):
     state = dict(
         valid=valid,
         bodies=bodies,
+        tangentLimits=tangent_limits(measured),
         **{k: v for k, v in measured.items() if k != "boxesM"},
     )
     # Equal geometry cannot become a different trial solely by relabelling it
@@ -246,6 +297,7 @@ class Drafts:
         self.tried = set()
         self.latest_valid = None
         self.last_trial = None
+        self.preview = None
 
     def record(self, rows, parent=0, removed=()):
         before = self.states[parent]["mounts"] if parent else []
@@ -322,12 +374,18 @@ class Drafts:
         require(
             tool not in ("append", "array") or source["valid"], "只能在有效稿上增补"
         )
-        rows = revise(source["mounts"], order)
+        rows = (
+            slide(source, order) if tool == "slide" else revise(source["mounts"], order)
+        )
         return self.record(rows, ref, order.get("remove", []))
 
     def tools(self, final, recent=None):
         allowed = {}
         if not final:
+            if recent in self.states and any(
+                row["u"] or row["v"] for row in self.states[recent]["freeUV"][:12]
+            ):
+                allowed["slide"] = [recent]
             for tool, minimum in (("attach", 2), ("resize", 1)):
                 choices = [
                     n
@@ -368,7 +426,13 @@ class Drafts:
             snapshot["names"] = names(state["mounts"])
             # Keep full measurements in the event log. Large collision lists
             # must not crowd out the parent chain or the last valid snapshot.
-            for key in ("overlapsM", "lockedPairs", "freeUV", "blockedFaces"):
+            for key in (
+                "overlapsM",
+                "lockedPairs",
+                "freeUV",
+                "blockedFaces",
+                "tangentLimits",
+            ):
                 if len(snapshot[key]) > 12:
                     snapshot[key + "Count"] = len(snapshot[key])
                     snapshot[key] = snapshot[key][:12]
@@ -393,7 +457,7 @@ class Drafts:
         )
 
 
-def draft(run, task, step, brief, proposal, site, book):
+def draft(run, task, step, brief, proposal, site, book, *, preview=None):
     """Bounded E tool dialogue. No implicit adoption, trimming, or re-placement."""
 
     def log(event, **data):
@@ -428,11 +492,23 @@ def draft(run, task, step, brief, proposal, site, book):
         feedback = {}
     budget = 7 if step == 1 else 6
     failures = set()
+    observation = brief.get("observation")
     for turn in range(1, budget + 1):
         run.check()
         allowed = book.tools(turn == budget, recent)
+        if "slide" in allowed and feedback.get("duplicateOf") == recent:
+            # Avoid another full-row copy on this draft immediately after a no-op.
+            allowed["edit"].remove(recent)
+            if not allowed["edit"]:
+                del allowed["edit"]
         if list(allowed) == ["stop"]:
             break
+        if preview and book.latest_valid and turn < budget:
+            ref = book.latest_valid
+            book.preview = preview(ref, book.states[ref])
+            preview = None
+            if book.preview:
+                observation = book.preview[1]
         context = dict(
             intent=brief["intent"],
             gap=brief["gap"],
@@ -451,6 +527,11 @@ def draft(run, task, step, brief, proposal, site, book):
             **book.context(recent),
         )
         guide = STEP + "\n" + "\n".join(ACTIONS[k] for k in allowed)
+        if observation and observation.get("views"):
+            context["observation"] = observation
+            guide += "\nobservation 是源稿同机位实测与间接观察，件号仅适用于源稿。根据可见差距沿用有效主体，选择能实改轮廓、结构或使用面的操作，改完按当前稿编号和实测差异核查。不要把描述和改名当作形态改变。"
+        if book.states[recent]["tangentLimits"]:
+            guide += "\ntangentLimits 给出碰撞对在当前中心不动时，单独改变一件面内尺寸至刚接触的上限 maxAtCenterM。仅对这一对和所列轴有效，改尺寸可能带动中心或子件，必须复测。多件局改可一次交多个 id，只列实改字段。"
         reply = run.ask("E", "propose", guide, context, task)
         key = (
             canonical({k: v for k, v in reply.items() if k != "reason"})
@@ -461,10 +542,14 @@ def draft(run, task, step, brief, proposal, site, book):
             log("stalled", turn=turn, order=reply, reason="无效请求重复，保留原稿")
             return None
         try:
-            if isinstance(reply, dict) and reply.get("tool") == "inspect":
+            if isinstance(reply, dict) and reply.get("tool") in (
+                "inspect",
+                "slide",
+                "edit",
+            ):
                 require(
-                    reply.get("draft") in allowed.get("inspect", []),
-                    "此稿已在当前测量中或不可查看",
+                    reply.get("draft") in allowed.get(reply["tool"], []),
+                    "本次操作须引用 nextTools 中开放的草稿编号",
                 )
             feedback = book.control(reply, final=turn == budget)
         except Invalid as exc:

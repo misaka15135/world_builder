@@ -1,6 +1,7 @@
 """Assembly-1/2. Editable box assemblies in an ENU room. Metres, local +Y towards wall."""
 
 from collections import Counter, defaultdict
+from functools import partial
 
 from wb import assembly_faces, assembly_layout
 from wb.common import fields, number, require, vector
@@ -288,38 +289,45 @@ def inspect_parts(c, asset, path, site):
     return boxes, local
 
 
-def closeup(run, task, built, path, site, step, multi=False):
-    from wb import sight
-
-    c, asset, slots, _ = built
+def detail_cameras(site, boxes):
     x, y = site["centerM"]
     dx, dy = {"north": (0, -1), "south": (0, 1), "west": (1, 0), "east": (-1, 0)}[
         site["wall"]
     ]
     distance = max(1.35, site["limitM"][1] / 2 + 0.9)
     camera = ([x + distance * dx, y + distance * dy, 1.48], [x, y, 1.09], 90)
+    lateral = site["limitM"][0] * 0.45
+    center = [
+        (
+            min(b[j] - b[j + 3] / 2 for b in boxes)
+            + max(b[j] + b[j + 3] / 2 for b in boxes)
+        )
+        / 2
+        for j in range(3)
+    ]
+    oblique = (
+        [x + distance * dx - lateral * dy, y + distance * dy + lateral * dx, 1.3],
+        center,
+        106,
+    )
+    return dict(front=camera, oblique=oblique)
+
+
+def closeup(run, task, built, path, site, step, multi=False):
+    from wb import sight
+
+    c, asset, slots, _ = built
+    boxes, local = inspect_parts(c, asset, path, site)
+    poses = detail_cameras(site, boxes)
+    camera = poses["front"]
     pieces = sight.partition(c, asset, slots, path)
     view, frame = sight.measure(pieces, path, camera)
-    boxes, local = inspect_parts(c, asset, path, site)
     evidence = dict(
         boxesM=boxes, localM=local, cameraMdeg=camera, widthPx=sight.WIDTH, **view
     )
     frames = dict(detail=frame)
     if multi:
-        lateral = site["limitM"][0] * 0.45
-        center = [
-            (
-                min(b[j] - b[j + 3] / 2 for b in boxes)
-                + max(b[j] + b[j + 3] / 2 for b in boxes)
-            )
-            / 2
-            for j in range(3)
-        ]
-        oblique = (
-            [x + distance * dx - lateral * dy, y + distance * dy + lateral * dx, 1.3],
-            center,
-            106,
-        )
+        oblique = poses["oblique"]
         profile, frames["oblique"] = sight.measure(pieces, path, oblique)
         evidence["oblique"] = dict(cameraMdeg=oblique, **profile)
     if hasattr(run, "capture"):
@@ -679,7 +687,7 @@ def attempt(
     source="",
     inspection=None,
 ):
-    from wb import architecture, assembly_draft, sight
+    from wb import architecture, assembly_draft, draft_observation, sight
     from wb.common import Invalid
 
     run = flow.run
@@ -710,6 +718,7 @@ def attempt(
     run.log("assembly_request", task=task.id, version=VERSION, **brief)
     tried = set()
     resume = None
+    frozen = None
     for step in (1, 2):
         if resume is not None:
             proposal = resume
@@ -762,8 +771,28 @@ def attempt(
             elif staged:
                 if drafts is None:
                     drafts = assembly_draft.Drafts(site, brief["materials"])
+
+                preview = partial(
+                    draft_observation.preview,
+                    flow,
+                    task,
+                    initial,
+                    offers,
+                    site,
+                    proposal,
+                    brief,
+                )
                 selected = assembly_draft.draft(
-                    run, task, step, brief, proposal, site, drafts
+                    run,
+                    task,
+                    step,
+                    brief,
+                    proposal,
+                    site,
+                    drafts,
+                    preview=preview
+                    if step == 1 and getattr(run.model, "draft_observation", False)
+                    else None,
                 )
                 if selected is None:
                     break
@@ -833,6 +862,37 @@ def attempt(
             **contacts,
         )
         detail.update(contacts)
+        differences = None
+        if step == 1 and drafts is not None and drafts.preview:
+            frames_before, measured = drafts.preview
+            differences = draft_observation.compare(
+                run,
+                task,
+                built,
+                path,
+                frames_before,
+                measured["draft"],
+                drafts.last_trial,
+                step=1,
+            )
+        if frozen is not None:
+            differences = draft_observation.compare(
+                run,
+                task,
+                built,
+                path,
+                frozen,
+                brief["observation"]["draft"],
+                drafts.last_trial,
+            )
+            if not any(row["changedPx"] for row in differences.values()):
+                run.log(
+                    "assembly_rejected",
+                    task=task.id,
+                    step=step,
+                    reason="同机位目标像素无变化，停止重复送审",
+                )
+                break
         if source:
             require(matches(parts, detail), "复用后组件相对位置、材料或尺寸改变")
             run.log(
@@ -858,6 +918,8 @@ def attempt(
         if inspection:
             from . import fixture_review
 
+            if differences is not None:
+                data["sameViews"] = {k: v["changedPx"] for k, v in differences.items()}
             data["existing"] = fixture_review.compact(inspection["proof"])
             guard = fixture_review.verify_addition(
                 run, task, step, initial, built, data, inspection, frame
@@ -951,6 +1013,16 @@ def attempt(
                 detail=detail,
             ),
         )
+        if step == 1 and staged and getattr(run.model, "draft_observation", False):
+            frozen, brief["observation"] = draft_observation.inspect(
+                run,
+                task,
+                built,
+                data,
+                dict(decision=decision, verdict=verdict),
+                drafts.last_trial,
+                proposal["mounts"],
+            )
         if source:
             alternatives = remaining_sites(kit, offers, site["wall"])
             if not alternatives:

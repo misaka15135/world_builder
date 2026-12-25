@@ -113,6 +113,7 @@ class ModelClient:
     assembly_design = True
     fixture_review = True
     assembly_drafts = True
+    draft_observation = True
     studio_design = True
     habitat_design = True
     gallery_design = True

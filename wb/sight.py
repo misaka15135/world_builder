@@ -61,8 +61,11 @@ def inventory(c):
     ]
 
 
-def partition(c, asset, slots, target, *, core=None, translations=None):
+def partition(
+    c, asset, slots, target, *, core=None, translations=None, individual=False
+):
     """Use the same opaque triangles for viewing, attribution and a target-only mask."""
+    require(not individual or core is None, "逐件投影不能与使用面分组混用")
     mesh = asset.mesh
     spans = components.binding(c, mesh)["spans"]
     xyz = np.asarray(mesh["positions"]).reshape(-1, 3)
@@ -106,10 +109,15 @@ def partition(c, asset, slots, target, *, core=None, translations=None):
             kind = kinds[path] if "corePaths" in roles else ""
             key = target + "/@" + kind + "/" + "+".join(roles)
             tags[key] = dict(target=target, roles=roles, kind=kind)
-        if group.endswith("/fittings"):
+        if group.endswith("/fittings") or (individual and key == target):
             key = path
         bins[key].append(slice(start // 3, (start + count) // 3))
-    require(target in bins or tags, "复测目标缺少已绑定网格")
+    require(
+        target in bins
+        or tags
+        or (individual and any(components.within(k, target) for k in bins)),
+        "复测目标缺少已绑定网格",
+    )
     pieces = []
     for key, ranges in bins.items():
         tri = np.concatenate([triangles[r] for r in ranges])
