@@ -375,3 +375,7 @@ FieldSurface-1 处理坡地田面、种植行、灌渠与田埂。LandRegions-1 
 ## C2.31 分室、步道与聚落地形
 
 LandRegions-2 记录步道长度、最大坡度和浅池数。Section-1 增加可选工业构造依据。WIR-C2 使用局部右手 ENU 米制坐标和弧度。仅生成静态网格，不做水文或通行仿真。详见[专题 33](design/33-rooms-trails-and-villages.md)。
+
+## C2.32 有顶作业空间、露天场地与聚落
+
+LandFittings-1 建造静态围护、入口缺口、浅池及近地植被。DistrictLand-1 保存单一场地的实际设计与测量。WIR-C2 使用局部右手 ENU 米制坐标、平方米和弧度。暂不支持成组多地块拆分、动态门扇或水文模拟。详见[专题 34](design/34-covered-work-and-land.md)。

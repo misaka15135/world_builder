@@ -3,7 +3,7 @@
 from math import atan2, radians
 
 from . import finish_brief
-from .common import fields, number, require, uid, vector
+from .common import Invalid, fields, number, require, uid, vector
 from .composition import flow as composition
 from .parametric.kit import EDIT_COLORS, surface
 from .scene import Scene, table, trs
@@ -357,7 +357,17 @@ def upgrade(flow, text, data, obj, asset):
     from . import architecture, inherited, static_building
 
     size, metric, before = static_building.envelope(data, obj, asset)
-    meta, layers = inherited.carve(data, obj, asset, metric)
+    try:
+        meta, layers = inherited.carve(data, obj, asset, metric)
+    except Invalid as exc:
+        if not flow.run.choose:
+            raise
+        flow.run.alternative(
+            "原建筑没有可用的室内净区",
+            str(exc)[:280],
+            dict(keep="保留原建筑和输入，返回调整要求"),
+        )
+        raise composition.KeepExisting(str(exc)) from exc
     plan = data["settings"].get("parametric", {}).get("plan", {})
     meta["style"] = str(plan.get("style", ""))[:400]
     require(
@@ -391,7 +401,9 @@ def upgrade(flow, text, data, obj, asset):
             selected=obj["name"],
             sizeM=meta["coreM"],
             usableBoundsM=dict(
-                single=architecture.interiors.space(meta["coreM"], "east", 1),
+                single=architecture.interiors.space(
+                    meta["coreM"], "east", 1, sheltered=meta.get("sheltered", False)
+                ),
                 multiple=architecture.interiors.space(meta["coreM"], "east", 2),
             ),
             exterior=meta,
@@ -405,7 +417,11 @@ def upgrade(flow, text, data, obj, asset):
                 target=target,
                 before="静态外观网格",
                 after=brief,
-                scope=f"保留这一实例的外观，在主楼内 {meta['coreM']} 米的空间建造可编辑楼层。按楼层查看，室内门窗不贯通原外墙。",
+                scope=(
+                    f"保留原有顶棚和柱架，在实测净区 {meta['coreM']} 米内增加单层分隔与陈设，不增加外墙。"
+                    if meta.get("sheltered")
+                    else f"保留这一实例的外观，在主楼内 {meta['coreM']} 米的空间建造可编辑楼层。按楼层查看，室内门窗不贯通原外墙。"
+                ),
                 sizeM=size,
             )
         ),
@@ -426,6 +442,7 @@ def upgrade(flow, text, data, obj, asset):
         + meta["style"],
         requireInterior=True,
         retainedExterior=True,
+        sheltered=meta.get("sheltered", False),
     )
     recipe, (new, slots) = architecture.design(
         flow,

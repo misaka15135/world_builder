@@ -126,8 +126,11 @@ class Construction:
         overrides=None,
         elevation="plain",
         repeat_limits=None,
+        sheltered=False,
+        deck_inset=0.03,
     ):
         self.pitch = validate(p, size)
+        self.sheltered = sheltered
         self.repeat_limits = {} if repeat_limits is None else repeat_limits
         require(
             isinstance(self.repeat_limits, dict)
@@ -155,6 +158,8 @@ class Construction:
         self.layer = "shell"
         self.w, self.d = (size[0] - 0.52) / 2, (size[1] - 0.52) / 2
         self.x, self.y = self.w - 0.32, self.d - 0.32
+        if sheltered:
+            self.x, self.y = size[0] / 2 - deck_inset, size[1] / 2 - deck_inset
         self.counts = Counter()
         self.tools = set()
 
@@ -819,6 +824,12 @@ class Construction:
 
     def make(self):
         p = self.p
+        if self.sheltered:
+            require(p["levels"] == 1 and p["rooms"], "保留柱架下仅支持单层室内")
+            self.interior()
+            self.index.seal(self)
+            components.apply_overrides(self)
+            return self
         for s in range(4):
             self.facade(s)
         z = self.pitch * p["levels"]
@@ -895,7 +906,12 @@ def realize(c, builder, active):
     solids(asset.mesh, xyz)
     size = np.ptp(xyz, axis=0)
     require(
-        np.allclose(size, c.size, rtol=0, atol=0.00001)
+        (
+            np.all(xyz.min(axis=0) >= [-c.size[0] / 2, -c.size[1] / 2, 0])
+            and np.all(xyz.max(axis=0) <= [c.size[0] / 2, c.size[1] / 2, c.size[2]])
+            if c.sheltered
+            else np.allclose(size, c.size, rtol=0, atol=0.00001)
+        )
         and abs(xyz[:, 2].min()) < 0.00001,
         "建筑外廓或支撑高程错误",
     )
@@ -1010,6 +1026,7 @@ def design(
 ):
     run = flow.run
     size = item["size"]
+    sheltered = item.get("sheltered", False) or bool((prior or {}).get("sheltered"))
     whole_interior = item.get("requireInterior") and interiors.can_partition(size, 1)
 
     def build(reply, *, basic=False):
@@ -1205,6 +1222,7 @@ def design(
                     retained,
                     decision.get("elevation", "plain"),
                     dict(caps),
+                    sheltered=sheltered,
                 ).make()
 
             while True:
@@ -1316,6 +1334,9 @@ def design(
             overrides=c.overrides,
             evidence=evidence,
         )
+        if sheltered:
+            recipe["sheltered"] = True
+            recipe["deckInsetM"] = 0.03
         if guidance:
             recipe["guidanceRef"] = digest(canonical(guidance["building"]))
         if limits:
@@ -1408,7 +1429,7 @@ def design(
     if whole_interior:
         if item.get("retainedExterior"):
             ctx["usableBoundsM"] = {
-                "single": interiors.space(size, "east", 1),
+                "single": interiors.space(size, "east", 1, sheltered=sheltered),
                 "multiple": interiors.space(size, "east", 2),
             }
             guide += " usableBoundsM 给出单层和多层扣除楼梯通道后的净区 [西,南,东,北]。在保留外观的首次室内改造中，若原话和确认稿未指定多个楼层、净区局促且有明确的并行工位或家具数量，优先通高单层，避免额外楼梯挤占操作空间。"
@@ -1632,6 +1653,8 @@ def edit(flow, text, data, obj):
     program = None
     task = None
     item = dict(id=target, name=obj["name"], count=1, size=prior["sizeM"])
+    if prior.get("sheltered"):
+        item["sheltered"] = True
     if interiors.requested(text, current, prior["sizeM"], existing=True):
         require(flow.builder is not None, "请先检测 Blender")
 

@@ -88,7 +88,13 @@ def facade(r):
     return r
 
 
-def street(r):
+def street(r, *, fortress=True, crossing=True):
+    # Unbuilt structures do not impose material or height requirements on a street.
+    require(isinstance(r, dict), "街景参数须为对象")
+    if not fortress:
+        r = dict(r, wall="stone", gateRoof="tile", wallHeightM=10, towers=12)
+    if not crossing:
+        r = dict(r, bridge="stone")
     fields(
         r,
         "pavement wall gateRoof wallHeightM towers bridge groves"
@@ -305,7 +311,7 @@ def village_paths(ds, span, length, xy, t, routes, rng, bend):
     ]
 
 
-def cluster(lots, bearings, ds, ways, water, p, rng):
+def cluster(lots, bearings, ds, ways, water, p, rng, reserves=()):
     """Keep near-lane homes in groups, leaving residual land free of housing."""
     params = p["rural"]
     width, depth = p["size"][:2]
@@ -313,6 +319,17 @@ def cluster(lots, bearings, ds, ways, water, p, rng):
     points = sh.points(coords)
     lane = sh.distance(points, ways)
     cost = lane * 1.5 + np.asarray([rng.uniform(0, 12) for _ in lots])
+    pattern = params.get("pattern", "grouped")
+    near_land = next(
+        (
+            sh.box(*rect)
+            for a, rect in zip(p.get("openAreas", []), reserves)
+            if a["name"] == params.get("nearLand")
+        ),
+        None,
+    )
+    if near_land is not None:
+        cost += sh.distance(points, near_land) * 1.2
     if not water.is_empty:
         cost += np.minimum(sh.distance(points, water), min(width, depth) * 0.55) * 0.2
     centers = []
@@ -324,7 +341,25 @@ def cluster(lots, bearings, ds, ways, water, p, rng):
             score += np.maximum(0, min(width, depth) * 0.27 - near) * 3
         centers.append(coords[score.argmin()])
     distance = np.min([np.linalg.norm(coords - c, axis=1) for c in centers], axis=0)
-    keep = np.argsort(distance + cost)[: params["homes"]]
+    if pattern == "scattered":
+        # A lane still matters. Discourage adjacent lots when unused sites remain.
+        keep = []
+        min_dist = np.full(len(lots), np.inf)
+        target_spacing = min(
+            math.sqrt(width * depth / params["homes"]) * 0.65,
+            np.median([max(v[2:4]) for v in lots]) * 3.5,
+        )
+        preference = distance * 0.25 + cost
+        for _ in range(min(len(lots), params["homes"])):
+            score = preference + np.maximum(0, target_spacing - min_dist) * 5
+            score[keep] = np.inf
+            i = int(score.argmin())
+            keep.append(i)
+            min_dist = np.minimum(min_dist, np.linalg.norm(coords - coords[i], axis=1))
+    elif pattern == "linear":
+        keep = np.argsort(lane * 4 + cost + distance * 0.10)[: params["homes"]]
+    else:
+        keep = np.argsort(distance + cost)[: params["homes"]]
     return (
         [lots[i] for i in keep],
         [bearings[i] for i in keep],
@@ -391,8 +426,8 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
             r,
             spokes=min(r["spokes"], max(2, rural["clusters"])),
             interval=max(r["interval"], 4),
-            mainM=min(4.5, r["mainM"]),
-            laneM=min(2.7, r["laneM"]),
+            mainM=min(3.2 if rural.get("pattern") == "scattered" else 4.5, r["mainM"]),
+            laneM=min(2.1 if rural.get("pattern") == "scattered" else 2.7, r["laneM"]),
         )
     # u spans the longitudinal lanes, v follows them. Preserve ENU dimensions
     # even when the terrain's coordinate frame is transposed.
@@ -591,8 +626,12 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
                 if line.geom_type == "LineString":
                     road(line, r["laneM"])
     reserves = []
-    if p.get("openAreas") and not (
-        ring or channel or t["waterM"] or p["landmarks"] or not coast.is_empty
+    # A village has one through path. Select reserves from the remaining
+    # parcels below, since clipping that single path disconnects its branches.
+    if (
+        p.get("openAreas")
+        and not rural
+        and not (ring or channel or t["waterM"] or p["landmarks"] or not coast.is_empty)
     ):
         from wb.open_land import blocks
 
@@ -655,7 +694,7 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
     require(lots, "没有可建住宅的地块")
     if rural:
         lots, bearings, centers = cluster(
-            lots, bearings, ds, ways, water.union(coast), p, rng
+            lots, bearings, ds, ways, water.union(coast), p, rng, reserves
         )
     paths = [sh.LineString(row["pointsM"]) for row in roads]
     graph = dict(
@@ -707,7 +746,16 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
                 )
             )
     if rural:
+        positions = np.asarray([lot[:2] for lot in lots])
+        separation = np.linalg.norm(
+            positions[:, None, :] - positions[None, :, :], axis=-1
+        )
+        np.fill_diagonal(separation, np.inf)
         net["rural"] = dict(
+            pattern=rural.get("pattern", "grouped"),
+            medianNearestM=round(float(np.median(separation.min(axis=1))), 3)
+            if len(lots) > 1
+            else None,
             centersM=centers,
             homes=len(lots),
             lotsM=[[*lot[:4], a] for lot, a in zip(lots, bearings)],

@@ -121,8 +121,9 @@ def requested(text, plan, size, *, existing=False):
     )
 
 
-def space(size, stairs, levels=None):
-    x, y = (size[0] - 1.16) / 2, (size[1] - 1.16) / 2
+def space(size, stairs, levels=None, *, sheltered=False):
+    margin = 0.06 if sheltered and levels == 1 else 1.16
+    x, y = (size[0] - margin) / 2, (size[1] - margin) / 2
     # Leave a continuous lateral passage beyond the stair rail even after setback.
     left, right = -x + 0.12, x - 0.12
     if levels == 1:
@@ -144,7 +145,9 @@ def can_partition(size, levels):
 
 
 def programme(run, propose, task, text, item, p, pitch):
-    bounds = space(item["size"], p["stairs"], p["levels"])
+    bounds = space(
+        item["size"], p["stairs"], p["levels"], sheltered=item.get("sheltered", False)
+    )
     a, b, d, e = bounds
     count = p["levels"]
     require(
@@ -296,7 +299,21 @@ def programme(run, propose, task, text, item, p, pitch):
 
 
 def min_width(study, level, span):
-    required = sum(row["level"] == level for row in (study or {}).get("spaces", []))
+    spaces = [row for row in (study or {}).get("spaces", []) if row["level"] == level]
+    required = len(spaces)
+    # An unlabelled main activity can still need space next to a named
+    # service room. Permit (but do not force) a second room in this case.
+    if (
+        required == 1
+        and spaces[0].get("separate")
+        and any(
+            req["level"] == level
+            and req.get("room") != spaces[0]["name"]
+            and spaces[0]["name"] not in req.get("quote", "")
+            for req in study.get("capacity", [])
+        )
+    ):
+        required += 1
     return (
         2.8 if 2 <= required <= 4 and 2.8 * required <= span < 3.4 * required else 3.4
     )
@@ -644,7 +661,7 @@ def layout(run, propose, task, owner, text, item, p, program):
                 intent=text,
                 purpose=program["purpose"],
                 capacityRule="study.capacity 若存在，必须在指定 level 和房间放入至少 groups 组对应 kit。与点名实物共用，不要二次累加。按人数和同时活动组数分配面积，先保障工位和通行再考虑装饰。",
-                spaceRule="study.spaces 每项在指定层各占一间，房名严格使用 name，separate=true 必须用 door。点名家具优先与使用它的具名空间合设，禁止为柜台等挤掉必需房间。若容量与具名房间同层，应把每个名称原样列入 north。同一活动的分桌与人数共用一套桌椅，不能放入额外活动组。小空间公共活动可用 open。",
+                spaceRule="study.spaces 每项在指定层各占一间，房名严格使用 name，separate=true 必须用 door。若只命名了独立后勤房且容量指向另一主活动，同排另列主活动区，主活动区优先用 open。点名家具优先与使用它的具名空间合设，禁止为柜台等挤掉必需房间。若容量与具名房间同层，应把每个名称原样列入 north。同一活动的分桌与人数共用一套桌椅，不能放入额外活动组。小空间公共活动可用 open。",
                 finishRule="除非用户要求同色，家具与地面要有明度差，避免桌面融入地面。",
                 floorFinish=p.get("floor"),
                 assigned=assigned,
@@ -818,6 +835,9 @@ def furnish(c, room, z):
             kind=kind,
             small=small,
         ):
+            if kind == "workbench" and room.get("compactBench"):
+                dx, w = dx * 0.61, w * 0.61
+                dy, d = dy * 0.75, d * 0.75
             if updated:
                 if kind in ("desk", "reception", "screen") and not small:
                     dy -= 0.30

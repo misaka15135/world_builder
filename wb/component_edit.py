@@ -152,6 +152,7 @@ def apply(recipe, path, change, *, wall=None):
                 "equipment",
                 "activityBanks",
                 "serviceSlots",
+                "compactBench",
             ):
                 room.pop(k, None)
         subdesign.validate_leaf(room)

@@ -250,6 +250,16 @@ def within(path, root):
 def restore(recipe):
     from .architecture import Construction
 
+    inset = recipe.get("deckInsetM", 0.03)
+    if recipe.get("sheltered") and "deckInsetM" not in recipe:
+        # Early retained decks used the enclosed floor setback. The room edge
+        # identifies its slab without regenerating or changing any old mesh.
+        rooms = recipe.get("subdivision", {}).get("level1", [])
+        if (
+            rooms
+            and min(r["boundsM"][0] for r in rooms) + recipe["sizeM"][0] / 2 > 0.55
+        ):
+            inset = 0.58
     return Construction(
         recipe["plan"],
         recipe["sizeM"],
@@ -260,6 +270,8 @@ def restore(recipe):
         recipe.get("overrides"),
         recipe.get("strategy", {}).get("elevation", "plain"),
         recipe.get("repeatLimits"),
+        sheltered=recipe.get("sheltered", False),
+        deck_inset=inset,
     ).make()
 
 

@@ -781,6 +781,12 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
         data = deepcopy(old.data)
         require(target in table(data["objects"]), "未找到目标对象")
         o = table(data["objects"])[target]
+        if not self.component and data["settings"].get("generator") == "Urban-1":
+            from . import land_regions
+
+            owner = land_regions.district_owner(data, o)
+            if owner:
+                return land_regions.edit_district(self, text, data, o, *owner)
         if o["kind"] == "group" and not self.component:
             return object_edit.group(self, text, data, o)
         if (

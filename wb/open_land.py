@@ -4,6 +4,7 @@ import math
 import random
 from collections import Counter
 
+from . import land_fittings
 from .common import canonical, digest, require, uid
 from .parametric.kit import Mesh, World, rot
 from .review import review
@@ -22,7 +23,7 @@ FIELDS = """areas 每项严格为 {"name":"短名","use":"用途","zone":"方位
 BRIEF = (
     """从原文提取用户明确要求有独立占地的非建筑片区，返回 {"areas":[]}。没有独立空地要求返回空数组。不要推测添加任何区域。忽略零星绿化、背景、建筑、山坡地形、江河道路，灌溉设施归入农田。每项额外加 quote 为原文连续证据，最多6项，各占0.02到0.65，总和≤0.8，大面积需求注意比例。"""
     + FIELDS
-    + " 城镇还可选 yard 露天作业区、集散场或广场。生产性空地即使位于树林、山坡或荒郊也归 yard，不能当成 wild 或 forest 长满树木。点名这类独立用地时必须列出，即使其内有附属设施。"
+    + " 城镇还可选 yard 露天作业区、带围栏的独立场地、集散场或广场。生产性空地即使位于树林、山坡或荒郊也归 yard，不能当成 wild 或 forest 长满树木。点名这类独立用地时必须列出，即使其内有附属设施。与建筑邻接或环绕住房的独立农林草地也应单列，不能把整片自然用地和其中的小设施合成一个作业场。"
 )
 PLAN = (
     """只规划无房屋景观。返回 {"name":"名称","size":[宽,深,高],"form":"地貌","water":"水系","axis":"纵向","areas":[]}。
@@ -58,11 +59,18 @@ def distinct(areas, landmarks):
 OWNERSHIP = """独立检查场地边界和用途。只返回 {"buildings":[],"coast":""}。yards 是暂列为露天作业地的候选，逐一核对活动是否依赖有顶棚的建筑、车间或可进入的构筑物。此类必须逐字抄写候选 name 到 buildings，转给建筑设计。只有明确露天、空地、堆放或晾晒的区域保留为用地。不要把区域内的可选配套当成必需建筑。若原文另有明确海岸或大型湖岸要求，coast 摘录相应连续原文。普通河流两岸、捕鱼产业、渡口和桥头方位均不是开阔岸线的证据，无则空串。"""
 
 
+OWNERSHIP += ' 对每块保留的露天作业地，另加全局字段 limits，格式 [{"name":"原名称","areaM2":目标面积平方米}]，没有则空数组。结合住户数、工作人数和室外活动尺度给出整数 225 至 50000，不得把整片背景地形当成单个活动场。'
+
+
 def ownership(reply, areas, traits, text):
     """Resolve overlapping assignments before committing any building list."""
     from .common import fields
 
-    fields(reply, "buildings coast")
+    fields(
+        reply,
+        "buildings coast"
+        + (" limits" if isinstance(reply, dict) and "limits" in reply else ""),
+    )
     names = reply["buildings"]
     by_name = {a["name"]: a for a in areas if a["use"] == "yard"}
     coast = reply["coast"]
@@ -85,8 +93,29 @@ def ownership(reply, areas, traits, text):
     moved = [
         dict(name=n, zone=by_name[n]["zone"], quote=by_name[n]["quote"]) for n in names
     ]
+    limits = {}
+    require(isinstance(reply.get("limits", []), list), "活动场地尺度应为列表")
+    for row in reply.get("limits", []):
+        fields(row, "name areaM2")
+        key = row["name"]
+        require(
+            isinstance(key, str)
+            and key in by_name
+            and key not in names
+            and key not in limits
+            and type(row["areaM2"]) is int
+            and 225 <= row["areaM2"] <= 50000,
+            "请按保留的露天用地原名填写一次活动面积，单位平方米，225至50000",
+        )
+        limits[key] = row["areaM2"]
     return (
-        [a for a in areas if a["name"] not in names or a["use"] != "yard"],
+        [
+            dict(a, targetM2=limits[a["name"]])
+            if a["use"] == "yard" and a["name"] in limits
+            else a
+            for a in areas
+            if a["name"] not in names or a["use"] != "yard"
+        ],
         moved,
         revised,
     )
@@ -119,7 +148,15 @@ def check_areas(rows, text=None):
             and (text is not None or a["use"] != "yard")
             and isinstance(a.get("zone"), str)
             and a["zone"] in ZONES
-            and number(a.get("share"), 0.02, 0.65 if text is not None else 1),
+            and number(a.get("share"), 0.02, 0.65 if text is not None else 1)
+            and (
+                "targetM2" not in a
+                or (
+                    a["use"] == "yard"
+                    and type(a["targetM2"]) is int
+                    and 225 <= a["targetM2"] <= 50000
+                )
+            ),
             "用地名称、类别、方位或比例无效",
         )
         if text is not None:
@@ -173,6 +210,10 @@ def check_shape(r):
 
 
 def check_detail(r):
+    if isinstance(r, dict) and set(r) == {"detail"}:
+        r = r["detail"]
+    if isinstance(r, dict) and r.get("rows") in (None, 0):
+        r = dict(r, rows=6)
     require(
         isinstance(r, dict)
         and r.get("trees") in ("pine", "broad", "mixed", "none", "palm")
@@ -182,8 +223,9 @@ def check_detail(r):
         and type(r.get("path")) is bool
         and type(r.get("rows")) is int
         and 3 <= r["rows"] <= 12,
-        "植被、裸岩、步道或种植行无效",
+        "返回单层对象，必须有 trees（none、pine、broad、mixed、palm）、density 和 rocks（0到1）、path 布尔值、rows（3到12整数）",
     )
+    land_fittings.validate(r)
     return r
 
 
@@ -196,13 +238,15 @@ def design(run, propose, root, text, areas, site):
             "E",
             "build",
             DETAIL
+            + land_fittings.COVER
             + (
                 " 仅在用户要求通行的目标分区设置 path=true，含林地和草甸。其余区默认 false。各分区可独立生成步道，不保证跨区相连。"
                 if "rise" in site
                 else ""
             )
             + (
-                " 此处是露天作业区。额外填写 paving 地面 sand、stone、clay 或 paving，equipment 设备选 empty 空地、rack 晾挂支架、stack 堆料、table 工作桌，rows 为设备排数，保留通道。"
+                land_fittings.YARD
+                + ' 全部字段放在同一层，不要嵌套。格式 {"trees":"none","density":0,"rocks":0,"path":false,"rows":4,"paving":"sand","equipment":"empty","edge":"open","gate":"none","cover":"none"}。按原话选择围护、开口和地面。'
                 if a["use"] == "yard"
                 else ""
             ),
@@ -239,7 +283,7 @@ def reserve(lots, size, areas):
             x, y = lots[j][:2]
             return ((x / size[0] - u) ** 2 + (y / size[1] - v) ** 2, j)
 
-        left = total * a["share"]
+        left = min(total * a["share"], a.get("targetM2", total))
         for j in sorted(available, key=distance):
             if len(available) <= len(areas) - n or left <= 0:
                 break
@@ -313,20 +357,30 @@ def field(m, rng, x, y, z, w, d, a):
 
 
 def check_yard(r):
-    check_detail(r)
+    r = check_detail(r)
     require(
-        r.get("paving") in ("sand", "stone", "clay", "paving")
+        r.get("paving") in ("grass", "sand", "stone", "clay", "paving")
         and r.get("equipment") in ("empty", "rack", "stack", "table"),
-        "作业场地面或设备未指定",
+        "请在顶层填写 paving=grass/sand/stone/clay/paving，equipment=empty/rack/stack/table，不要用其他设备代替围护。",
     )
     return r
 
 
-def yard(m, t, w, d):
+def yard(m, t, w, d, rng=None):
     m.box(t["paving"], (0, 0, 0.08), (w, d, 0.16))
+    boundary = land_fittings.enclosure(m, t, w, d)
     kind = t["equipment"]
     if kind == "empty":
-        return dict(equipment=kind, units=0)
+        cover = t.get("cover", "none")
+        if t["paving"] == "grass" and cover != "none" and rng:
+            for _ in range(min(220, int(w * d / 14))):
+                x = rng.uniform(1.8 - w / 2, w / 2 - 1.8)
+                y = rng.uniform(1.8 - d / 2, d / 2 - 1.8)
+                if abs(x) < 2 or abs(y) < 2:
+                    continue
+                land_fittings.tuft(m, rng, cover, (x, y, 0.16))
+                boundary[cover + "Clumps"] = boundary.get(cover + "Clumps", 0) + 1
+        return dict(equipment=kind, units=0, **boundary)
     nx = max(1, min(14, int(w / 5)))
     ny = max(1, min(t["rows"], int(d / 3)))
     count = 0
@@ -336,6 +390,11 @@ def yard(m, t, w, d):
         x = w * ((i + 0.5) / nx - 0.5)
         for j in range(ny):
             y = d * ((j + 0.5) / ny - 0.5)
+            if boundary:
+                if abs(x) + 2.0 > w / 2 - 0.8 or abs(y) + 0.8 > d / 2 - 0.8:
+                    continue
+                if abs(x if t["gate"] in ("north", "south") else y) < 3.9:
+                    continue
             count += 1
             if kind == "rack":
                 for side in (-1, 1):
@@ -359,7 +418,7 @@ def yard(m, t, w, d):
                         (x, y, 0.28 + 0.24 * layer),
                         (3.2, 1.36, 0.24),
                     )
-    return dict(equipment=kind, units=count)
+    return dict(equipment=kind, units=count, **boundary)
 
 
 def sand_drift(m, rng, w, d):
@@ -426,7 +485,7 @@ def plot(a, seed):
     m = Mesh()
     t = a["detail"]
     if a["use"] == "yard":
-        yard(m, t, 16, 16)
+        yard(m, t, 16, 16, rng)
         return m
     if a["use"] == "orchard":
         orchard(m, rng, a, 16, 16)
@@ -669,6 +728,19 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
                     for v, s, t in zip(pts[i], pts[corner], pts[edge])
                 )
 
+            cover = t.get("cover", "none")
+            if cover != "none":
+                # Separate seed keeps the overstory fixed when editing the ground layer.
+                low = random.Random(f"{seed}:cover:{idx}:{key}")
+                for _ in range(min(6, 1 + int(step / 3))):
+                    anchor = sample(rng=low)
+                    margin = min(anchor[0], w - anchor[0], anchor[1], d - anchor[1])
+                    if margin < 0.4:
+                        continue
+                    land_fittings.tuft(
+                        m, low, cover, anchor, min(1.4, margin, step * 0.22)
+                    )
+                    region_stats[cover + "Clumps"] += 1
             if t["trees"] != "none" and rng.random() < t["density"] and use != "rock":
                 cluster = min(18, max(3, round(w * d / n**2 / 50)))
                 for _ in range(
@@ -819,7 +891,7 @@ def blocks(space, p):
     for idx in sorted(range(len(areas)), key=lambda i: -areas[i]["share"]):
         a = areas[idx]
         u, v = ZONES[a["zone"]]
-        goal = a["share"] * total
+        goal = min(a["share"] * total, a.get("targetM2", total))
         target = math.sqrt(goal)
         span = w / d
         # Consider both region centroids and a regular coverage of the available land.
@@ -831,7 +903,7 @@ def blocks(space, p):
         xx, yy = xx[order] * w, yy[order] * d
         best = None
         sh.prepare(free)
-        for ratio in (span, span * 0.5, span * 2):
+        for ratio in (span, span * 0.5, span * 2, 1):
             for scale in (1, 0.92, 0.84, 0.76, 0.66, 0.55, 0.45, 0.36):
                 width = target * scale * math.sqrt(ratio)
                 depth = target * scale / math.sqrt(ratio)
@@ -864,7 +936,7 @@ def district(a, seed, w, d):
     t = a["detail"]
     stats = Counter()
     if a["use"] == "yard":
-        return m, yard(m, t, w, d)
+        return m, yard(m, t, w, d, rng)
     if a["use"] == "orchard":
         return m, orchard(m, rng, a, w, d)
     if a["use"] == "sand":
@@ -892,12 +964,50 @@ def district(a, seed, w, d):
                 )
                 stats["fields"] += 1
         return m, dict(stats)
-    path = a["use"] == "park" and t["path"]
-    m.box(
-        dict(rock="stone", wild="olive", wetland="sage").get(a["use"], "grass"),
-        (0, 0, 0.075),
-        (w, d, 0.15),
-    )
+    path = t["path"]
+    color = dict(rock="stone", wild="olive", wetland="sage").get(a["use"], "grass")
+    ring = None
+    if path:
+        m.box(color, (0, 0, 0.075), (w, d, 0.15))
+    else:
+        ring = land_fittings.outline(m, color, w, d, rng)
+        stats["surfaceM2"] = round(
+            abs(
+                sum(
+                    a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1])
+                )
+            )
+            / 2,
+            2,
+        )
+    pools = []
+    if a["use"] == "wetland":
+        for side in (-1, 1):
+            n = rng.randint(1, min(4, 1 + int(d / 26)))
+            for j in range(n):
+                cx = side * w * (0.32 if path else rng.uniform(0.16, 0.23))
+                cy = d * ((j + rng.uniform(0.44, 0.56)) / n - 0.5) * 0.65
+                pool = land_fittings.outline(
+                    m,
+                    "water",
+                    w * (0.14 if path else rng.uniform(0.18, 0.28)),
+                    d * rng.uniform(0.37, 0.52) / n,
+                    rng,
+                    0.15,
+                    0.18,
+                    center=(cx, cy),
+                )
+                for x, y in pool[::5]:
+                    for offset in (-0.12, 0, 0.12):
+                        h = rng.uniform(0.4, 0.95)
+                        m.box(
+                            "olive" if offset else "lime",
+                            (x + offset, y, 0.15 + h / 2),
+                            (0.075, 0.075, h),
+                        )
+                    stats["reedClumps"] += 1
+                pools.append(pool)
+        stats["pools"] = len(pools)
 
     def bend(y):
         return w * 0.14 * math.sin(6 * y / d)
@@ -910,11 +1020,13 @@ def district(a, seed, w, d):
             m.box("sand", (bend(y), y, 0.175), (width, d / segments, 0.05))
         stats["pathSpanM"] = round(d, 2)
         # Cross paths link opposite entrances, leaving a central clearing.
-        crosses = (-0.21 * d, 0.21 * d) if d >= 45 else (0,)
+        crosses = (
+            ((-0.21 * d, 0.21 * d) if d >= 45 else (0,)) if a["use"] == "park" else ()
+        )
         for cy in crosses:
             m.box("sand", (0, cy, 0.18), (w, width, 0.06))
         stats["crossings"] = len(crosses)
-        if t["trees"] != "none":
+        if t["trees"] != "none" and a["use"] == "park":
             for j in range(4, int(d) - 3, 7):
                 y = j - d / 2
                 if any(abs(y - cy) < 3.5 for cy in crosses):
@@ -930,6 +1042,10 @@ def district(a, seed, w, d):
             rng.uniform(2.5 - w / 2, w / 2 - 2.5),
             rng.uniform(2.5 - d / 2, d / 2 - 2.5),
         )
+        if ring and not land_fittings.inside(x, y, ring):
+            continue
+        if any(land_fittings.inside(x, y, pool) for pool in pools):
+            continue
         if path and (
             abs(x - bend(y)) < 5.3
             or any(abs(y - cy) < 3.5 for cy in crosses)
@@ -942,6 +1058,9 @@ def district(a, seed, w, d):
         elif rng.random() < t["rocks"]:
             m.ball("stone", (x, y, 0.44), [0.95, 0.66, 0.43], 6, flat=True)
             stats["rocks"] += 1
+        elif t.get("cover", "none") != "none":
+            land_fittings.tuft(m, rng, t["cover"], (x, y, 0.15), 1.2)
+            stats[t["cover"] + "Clumps"] += 1
         else:
             m.ball("lime", (x, y, 0.2), [0.65, 0.54, 0.2], 6, flat=True)
     return m, dict(stats)

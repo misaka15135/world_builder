@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import numpy as np
 
-from . import components, open_land
+from . import components, land_fittings, open_land
 from .common import canonical, digest, fields, require, uid
 from .geometry import Asset
 from .parametric.kit import surface
@@ -144,7 +144,7 @@ def edit(flow, text, data, obj, path):
     guide = (
         '只改主水面材质，返回 {"color":"water","problem":""}。color 可选 water、teal、navy、blue。无法调整河道位置和宽度，未实现项列入 problem。'
         if index is None
-        else EDIT + open_land.FIELDS + open_land.DETAIL
+        else EDIT + open_land.FIELDS + open_land.DETAIL + land_fittings.COVER
     )
     asset, slots, state, after, problem = propose(
         run,
@@ -180,3 +180,149 @@ def edit(flow, text, data, obj, path):
     )
     run.deliver(task, task.brief(), {target: asset.id}, uid())
     return Scene(data, flow.assets), True
+
+
+def district_owner(data, selected):
+    """Only independently reserved single sites have an authoritative editable boundary."""
+    if selected["kind"] not in ("item_land", "group"):
+        return None
+    target = selected
+    if selected["kind"] == "group":
+        children = [o for o in data["objects"] if o["parentId"] == selected["id"]]
+        if len(children) != 1 or children[0]["kind"] != "item_land":
+            return None
+        target = children[0]
+    src = data["settings"].get("parametric") or {}
+    blocks = (src.get("settlement") or src.get("relief") or {}).get("openBlocksM", [])
+    for i, (block, area, report) in enumerate(
+        zip(blocks, src.get("openAreas", []), src.get("openEvidence", []))
+    ):
+        if report.get("objectId") == target["id"] and report.get("plots") == 1:
+            saved = target["geometry"].get("districtLand", {})
+            return (
+                target,
+                i,
+                block,
+                saved.get("area", area),
+                saved.get("measured", report),
+            )
+
+
+def edit_district(flow, text, data, selected, obj, i, block, current, report):
+    from . import object_edit
+    from .composition.flow import KeepExisting, propose
+
+    run = flow.run
+    target = obj["id"]
+    src = data["settings"]["parametric"]
+    x0, y0, x1, y1 = block
+    width, depth = x1 - x0 - 0.8, y1 - y0 - 0.8
+    task = run.delegate(
+        None, "局部用地 · " + obj["name"], [target], data["settings"]["layoutRef"]
+    )
+    guide = (
+        '只修改这块独立场地，保留位置、面积和其他分区。返回 {"use":"用途","detail":{},"problem":""}。detail 返回修改后的完整设计，未指定字段保持原值。不能实现的要求必须写入 problem。'
+        '若仅整体平移、旋转、缩放或者替换材质，单独返回 {"instance":true}。'
+        + open_land.FIELDS
+        + open_land.DETAIL
+        + land_fittings.COVER
+        + " 也可选 yard 表示空场、围合场地或露天生产用地，带围栏时必须使用 yard。"
+        + land_fittings.YARD
+    )
+
+    def check(row):
+        if row == dict(instance=True):
+            return None
+        fields(row, "use detail problem")
+        use = row["use"]
+        require(
+            use in open_land.USES
+            and isinstance(row["problem"], str)
+            and len(row["problem"]) <= 220,
+            "请核对场地用途和未完成项",
+        )
+        detail = (open_land.check_yard if use == "yard" else open_land.check_detail)(
+            row["detail"]
+        )
+        require(
+            use == "yard" or detail.get("edge", "open") == "open",
+            "带围护的场地须使用 yard",
+        )
+        after = dict(current, use=use, detail=detail)
+        model, stats = open_land.district(after, src["seed"] + i, width, depth)
+        asset, slots = model.pack(f"open_{i}", "compose")
+        require(
+            after != current
+            and (asset.id != obj["assetRef"] or slots != obj["materialSlots"]),
+            "实际场地未改变，请改用能建造的设计",
+        )
+        return after, asset, slots, stats, row["problem"]
+
+    result = propose(
+        run,
+        "E",
+        "build",
+        guide,
+        dict(intent=text, area=current, sizeM=[width, depth], measured=report),
+        check,
+        task,
+        recovery_title="E · 调整所选场地",
+    )
+    if result is None:
+        run.deliver(task, task.brief(), {target: obj["assetRef"]}, uid())
+        if selected is not obj:
+            return object_edit.group(flow, text, data, selected)
+        return object_edit.edit(flow, text, data, obj, flow.assets[obj["assetRef"]])
+    after, asset, slots, stats, problem = result
+    if problem:
+        decision = run.alternative(
+            "场地仅能完成部分要求",
+            problem,
+            dict(partial="审阅可实施的场地改动", keep="保留原场景与输入"),
+        )
+        if decision != "partial":
+            raise KeepExisting(problem)
+        run.warnings.append(problem)
+    require(
+        flow.confirm(
+            dict(
+                target=selected["id"],
+                members=[target],
+                scope=obj["name"],
+                before=current,
+                after=after,
+                measured=stats,
+            )
+        ),
+        "修改已取消",
+    )
+    updated = {
+        k: report[k]
+        for k in ("name", "zone", "plots", "areaM2", "centersM", "objectId")
+    }
+    updated.update(stats, use=after["use"])
+    triangles = len(asset.mesh["indices"]) // 3 + sum(
+        len(flow.assets[o["assetRef"]].mesh["indices"]) // 3
+        for o in data["objects"]
+        if o["assetRef"] and o["id"] != target
+    )
+    require(triangles <= 3000000, "城市网格超出总预算")
+    flow.assets[asset.id] = asset
+    state = dict(version="DistrictLand-1", area=after, measured=updated)
+    obj.update(
+        assetRef=asset.id,
+        materialSlots=slots,
+        geometry=dict(type="instance", districtLand=state),
+    )
+    known = table(data["materials"])
+    data["materials"].extend(surface(s) for s in slots if s not in known)
+    flow.component_evidence = dict(
+        landRegion=target,
+        original=current,
+        actual=after,
+        measured=updated,
+        otherRegionsUnchanged=True,
+    )
+    run.deliver(task, task.brief(), {target: asset.id}, uid())
+    writes = None if selected is obj else {target: digest(canonical(obj))}
+    return Scene(data, flow.assets, writes), True

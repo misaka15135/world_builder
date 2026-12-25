@@ -242,7 +242,8 @@ def furnish(c, rooms, z):
             ["room", (x, door - side * 0.12, z + 1.4), (x, door + side * 0.4, z + 1.4)]
         )
         # Low rear screen leaves a maintenance gap at the facade.
-        box("wainscot", col, x, e - 0.05, 0.38, w - 0.10, 0.1, 0.76)
+        rear = h if c.sheltered and opening != "open" else 0.76
+        box("wainscot", col, x, e - 0.05, rear / 2, w - 0.10, 0.1, rear)
         start = len(c.cells)
         kind = r["fixture"]
         # Keep the doorway, stairs and side passages clear even in narrow rooms.

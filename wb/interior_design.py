@@ -280,6 +280,7 @@ def recover_width(rooms):
                 )
                 for candidate in (left, right):
                     candidate.pop("serviceSlots", None)
+                    candidate.pop("compactBench", None)
                     fit_service(candidate)
                 result = score(left)
                 if (
@@ -299,14 +300,21 @@ def recover_width(rooms):
 
 
 def fit_service(room):
-    """Try narrower tables and a standing counter if the regular kits lose seats."""
+    """Use compact equipment only after a full-size activity has lost places."""
     kinds = [room["fixture"], *room["suite"]]
     amounts = room.get("quantities", [])
-    if not room.get("capacity") or not set(kinds) & SMALL.keys() or sum(amounts) > 6:
+    compact = dict(SMALL, workbench=(1.33, 0.78))
+    if not room.get("capacity") or not set(kinds) & compact.keys() or sum(amounts) > 6:
         return
     if any(wall != "any" for _, wall in room.get("anchors", ())):
         return
     if len(placements(room, 16)) == sum(amounts):
+        return
+    if "workbench" in kinds and not any(
+        need["kit"] == "workbench"
+        and need["groups"] > sum(v[0] == "workbench" for v in placements(room, 16))
+        for need in room["capacity"]
+    ):
         return
     a, b, d, e = room["boundsM"]
     w, h = d - a, e - b
@@ -315,7 +323,7 @@ def fit_service(room):
     # as its approach. No furniture may project into it.
     approach = 1.04 if full else 0
     queue = [k for k, n in zip(kinds, amounts) for _ in range(n)]
-    queue.sort(key=lambda k: -SMALL.get(k, SIZES[k])[0] * SMALL.get(k, SIZES[k])[1])
+    queue.sort(key=lambda k: -compact.get(k, SIZES[k])[0] * compact.get(k, SIZES[k])[1])
     limit = 180
 
     def search(rows, footprints):
@@ -324,7 +332,7 @@ def fit_service(room):
         if len(rows) == len(queue):
             return rows
         k = queue[len(rows)]
-        width, depth = SMALL.get(k, SIZES[k])
+        width, depth = compact.get(k, SIZES[k])
         for turn in (0, 1, -1):
             sx, sy = (depth, width) if turn else (width, depth)
             xs = [0.2 + sx / 2, w - 0.2 - sx / 2, w / 2]
@@ -371,8 +379,39 @@ def fit_service(room):
                         return found
         return None
 
+    # Try one row of stations looking into a shared aisle along the long wall.
+    if set(queue) == {"workbench"} and len(queue) >= 2:
+        n = len(queue)
+        for turn, span in ((1, h), (0, w)):
+            step = (span - 0.24) / n
+            if step < 1.48:
+                continue
+            xy = [
+                (0.60, 0.12 + (j + 0.5) * step)
+                if turn
+                else (0.12 + (j + 0.5) * step, h - 0.60)
+                for j in range(n)
+            ]
+            dx, dy = (0.39, 0.665) if turn else (0.665, 0.39)
+            rects = [
+                (
+                    (x - dx, y - dy + approach, x + dx, y + dy + approach),
+                    "workbench",
+                    turn,
+                )
+                for x, y in xy
+            ]
+            if accessible(w, h + approach, rects):
+                room["serviceSlots"] = [
+                    ["workbench", a + x, e - y if room["northDoor"] else b + y, turn]
+                    for x, y in xy
+                ]
+                room["compactBench"] = True
+                return
     if slots := search([], []):
         room["serviceSlots"] = slots
+        if "workbench" in kinds:
+            room["compactBench"] = True
 
 
 @lru_cache(maxsize=256)

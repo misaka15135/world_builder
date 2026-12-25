@@ -17,10 +17,25 @@ quote 逐字摘录能判断时代或交通方式的原文，不超过64字，unk
 PATTERN = """ 另加 rural 字段。大型或密集城镇、明确机动车路网、无乡野规模依据时填 null。小型聚落、自然环境中的小镇或分散农户在没有要求城市车行道路时使用 rural 对象，必须包含 quote、homes、clusters 三项。quote 逐字引用原文中的尺度或空间环境。homes 是普通背景住宅上限（整数6–180），clusters 是聚居组团数（整数1–6）。依据产业、山水和聚落规模独立决定两者，不含用户指定建筑。城镇名称或时代不决定规模。"""
 
 
+PATTERN += """ rural 非空时请增加 pattern 空间格局和 nearLand 邻接用地。pattern 取 grouped 成簇、scattered 分散留空、linear 沿街成带。根据原文和住宅间隔需要决定，明确要求零散分布时不要选成簇。nearLand 仅在原话要求住宅邻近某片用地时从 areas 中抄写其 name，其余为空字符串。小聚落的住宅数量按户数线索、生产规模与空间需求估算，不要以统一户数套用。"""
+
+
 def rural(row, text):
     if row is None:
         return None
-    fields(row, "quote homes clusters")
+    require(isinstance(row, dict), "聚落尺度应为对象")
+    fields(
+        row,
+        "quote homes clusters"
+        + (" pattern" if "pattern" in row else "")
+        + (" nearLand" if "nearLand" in row else ""),
+    )
+    require(
+        row.get("pattern", "grouped") in ("grouped", "scattered", "linear")
+        and isinstance(row.get("nearLand", ""), str)
+        and len(row.get("nearLand", "")) <= 40,
+        "核对聚落分布方式和相邻用地",
+    )
     require(
         isinstance(row["quote"], str)
         and 0 < len(row["quote"].strip()) <= 72

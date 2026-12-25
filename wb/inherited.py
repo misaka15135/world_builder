@@ -8,7 +8,66 @@ from .geometry import Asset
 from .scene import matrix, points, solids, world
 
 
+def deck_space(solids_bounds):
+    """Find a supported, covered, obstacle-free rectangle under an open frame."""
+    from .interiors import can_partition
+
+    best = None
+    floor = min(lo[2] for lo, hi in solids_bounds)
+    for low, high in solids_bounds:
+        if (
+            low[2] > floor + 1e-4
+            or high[2] - low[2] > 0.65
+            or min((high - low)[:2]) < 4.8
+        ):
+            continue
+        roofs = [
+            a[2]
+            for a, b in solids_bounds
+            if a[2] >= high[2] + 3.10
+            and np.all(a[:2] <= low[:2] + 0.01)
+            and np.all(b[:2] >= high[:2] - 0.01)
+        ]
+        if not roofs:
+            continue
+        z = high[2]
+        top = min(min(roofs) - 0.01, z + 4.8)
+        for height in sorted({3.10, top - z}):
+            blocks = [
+                (np.maximum(low[:2], a[:2]), np.minimum(high[:2], b[:2]))
+                for a, b in solids_bounds
+                if a[2] < z + height
+                and b[2] > z + 1e-6
+                and np.all(a[:2] < high[:2])
+                and np.all(b[:2] > low[:2])
+            ]
+            if len(blocks) > 160:
+                continue
+            # Sweep pairs of obstacle edges and subtract their blocked Y intervals.
+            for x0 in sorted({low[0], *(b[0] for a, b in blocks)}):
+                for x1 in sorted({high[0], *(a[0] for a, b in blocks)}):
+                    if x1 - x0 < 4.8:
+                        continue
+                    y0 = low[1]
+                    cuts = sorted(
+                        (a[1], b[1]) for a, b in blocks if a[0] < x1 and b[0] > x0
+                    )
+                    for y1, end in [*cuts, (high[1], high[1])]:
+                        size = np.round([x1 - x0 - 0.08, y1 - y0 - 0.08, height], 6)
+                        score = (size[0] * size[1], height)
+                        if can_partition(size, 1) and (not best or score > best[0]):
+                            best = (
+                                score,
+                                size,
+                                np.array([(x0 + x1) / 2, (y0 + y1) / 2, z]),
+                            )
+                        y0 = max(y0, end)
+    return best[1:] if best else None
+
+
 def carve(data, obj, asset, metric):
+    from .group_edit import source
+
     mesh = asset.mesh
     require(
         not mesh.keys() - {"positions", "indices", "normals", "parts"},
@@ -40,11 +99,23 @@ def carve(data, obj, asset, metric):
             lo, hi = np.r_[left, lo[2]], np.r_[right, b[2]]
         candidates.append((lo, hi))
     candidates = [(a, b) for a, b in candidates if b[2] - a[2] >= 3.26]
-    require(candidates, "未找到足够大的实心主楼，已保留原建筑")
-    lo, hi = max(candidates, key=lambda pair: np.prod(pair[1] - pair[0]))
-    size = np.round(hi - lo - [0.28, 0.28, 0.18], 6)
-    pivot = (hi + lo) / 2
-    pivot[2] = lo[2] + 0.04
+    frame = None
+    if not candidates:
+        form = source(data["settings"].get("parametric") or {}, obj, asset)
+        wings = form["recipe"].get("wings", []) if form else []
+        if any(len(w) == 7 and w[6] == "frame" for w in wings):
+            bounds = [
+                np.reshape(s.bounding_box(), (2, 3)) for group in groups for s in group
+            ]
+            frame = deck_space(bounds)
+    require(candidates or frame, "未找到足够大的实心主楼或有顶净区，已保留原建筑")
+    if frame:
+        size, pivot = frame
+    else:
+        lo, hi = max(candidates, key=lambda pair: np.prod(pair[1] - pair[0]))
+        size = np.round(hi - lo - [0.28, 0.28, 0.18], 6)
+        pivot = (hi + lo) / 2
+        pivot[2] = lo[2] + 0.04
     metric["translationM"] = points(matrix(obj["transform"]), pivot / scale).tolist()
     origin = pivot - size * [0.5, 0.5, 0] - 0.01
     cutter = mf.Manifold.cube(size + 0.02).translate(origin)
@@ -54,7 +125,7 @@ def carve(data, obj, asset, metric):
         color = colors.get(str(p["first"]), obj["materialSlots"][p["slot"]])
         triangles = []
         for s in group:
-            hollow = s - cutter
+            hollow = s if frame else s - cutter
             require(hollow.status() == mf.Error.NoError, "原建筑开腔失败")
             if hollow.is_empty():
                 continue
@@ -81,6 +152,7 @@ def carve(data, obj, asset, metric):
         source=asset.id,
         tool=asset.tool,
         coreM=size.tolist(),
+        **(dict(sheltered=True) if frame else {}),
         materials=list(dict.fromkeys(g[-1] for g in layers)),
     ), layers
 

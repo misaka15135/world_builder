@@ -605,7 +605,7 @@ def generate(flow, text):
             "A",
             "propose",
             vernacular.MOBILITY + vernacular.PATTERN,
-            dict(intent=text),
+            dict(intent=text, areas=areas),
             lambda row: vernacular.mobility(row, text),
             alternative=lambda _: dict(mobility="unknown", quote=""),
         )
@@ -633,7 +633,7 @@ def generate(flow, text):
             "B",
             "propose",
             open_land.OWNERSHIP,
-            dict(intent=text, yards=yards, shore=traits.get("shore", "")),
+            dict(intent=text, yards=yards, shore=traits.get("shore", ""), rural=rural),
             lambda reply: open_land.ownership(reply, areas, traits, text),
             alternative=retain_land,
         )
@@ -824,8 +824,12 @@ def generate(flow, text):
                 + (" · 贯穿河道" if c["river"] else "")
             )
         if hamlet := p.get("rural"):
+            pattern = dict(grouped="成簇", scattered="分散", linear="沿路")[
+                hamlet.get("pattern", "grouped")
+            ]
             labels["背景"] = (
-                f"乡野聚落 · {hamlet['clusters']} 个组团，背景住宅最多 {hamlet['homes']} 栋，留出自然空地"
+                f"乡野聚落 · {hamlet['clusters']} 个组团，背景住宅最多 {hamlet['homes']} 栋，{pattern}布置"
+                + (" · 靠近" + hamlet["nearLand"] if hamlet.get("nearLand") else "")
             )
             labels["目标覆盖"] = "按聚居组团与可用地块控制，保留空地"
             labels["时代与围合"] = labels["时代与围合"].replace(
@@ -834,8 +838,10 @@ def generate(flow, text):
         if natural:
             labels["地形与路网"] = "地形 B · 道路 D · 跨区桥梁 E"
         for i, a in enumerate(p.get("openAreas", [])):
-            labels[f"非建筑用地 {i + 1}"] = (
-                a["name"] + f" · 普通地块目标占比 {a['share']:.0%}"
+            labels[f"非建筑用地 {i + 1}"] = a["name"] + (
+                f" · 目标面积 {a['targetM2']} 平方米"
+                if "targetM2" in a
+                else f" · 普通地块目标占比 {a['share']:.0%}"
             )
         if offshore:
             labels["背景"] = "全海面 · 独立浮台 · 步行栈桥，静态外观，无浮力模拟"
@@ -1264,14 +1270,36 @@ def generate(flow, text):
         if "d" + str(i) in facades:
             result = facades["d" + str(i)]
         elif period:
+            streets = i == len(ds)
+
+            def check_street(reply):
+                return civic.street(
+                    reply, fortress=bool(net["radiusM"]), crossing=bool(net["bridges"])
+                )
+
             result = propose(
                 run,
                 "E",
                 "build",
-                civic.STREET if i == len(ds) else civic.FACADE,
+                civic.STREET if streets else civic.FACADE,
                 dict(ctx, roads=network, districts=ds, assigned=name),
-                civic.street if i == len(ds) else civic.facade,
+                check_street if streets else civic.facade,
                 task,
+                recovery_title="E · " + name,
+                default=(
+                    "沿用规划路网和桥位，先按砂土路和普通石木材料建造，待核对街景",
+                    dict(
+                        pavement="sand",
+                        wall="stone",
+                        gateRoof="tile",
+                        wallHeightM=10,
+                        towers=12,
+                        bridge="stone",
+                        groves=0.6,
+                    ),
+                )
+                if streets
+                else None,
             )
         elif i == len(ds):
             result = propose(

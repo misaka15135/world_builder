@@ -199,11 +199,17 @@ def districts(r, p):
         fields(d, "name center heightM plot")
         title(d["name"])
         require(
-            vector(d["center"], 2, 0, 100)
-            and vector(d["heightM"], 2, 4, p["size"][2])
-            and d["heightM"][0] <= d["heightM"][1]
-            and number(d["plot"], 0.65, 1.6),
-            "分区高度或位置超限",
+            vector(d["center"], 2, 0, 100),
+            f"分区 {d['name']} 的中心坐标须在 0 到 100 之间",
+        )
+        require(
+            vector(d["heightM"], 2, 4, p["size"][2])
+            and d["heightM"][0] <= d["heightM"][1],
+            f"分区 {d['name']} 的 heightM 需从低到高，两项都须在 4 到 {p['size'][2]} 米之间",
+        )
+        require(
+            number(d["plot"], 0.65, 1.6),
+            f"分区 {d['name']} 的 plot 应在 0.65 至 1.6 之间",
         )
     require(len({tuple(d["center"]) for d in ds}) == len(ds), "分区中心重合")
     return ds

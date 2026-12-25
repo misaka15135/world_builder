@@ -244,7 +244,14 @@ def compact_review(value, evidence, changes, target):
         src = cfg["parametric"]
         visual = src["visual"]
         if src.get("openEvidence"):
-            compact["openAreas"] = src["openEvidence"]
+            updated = {
+                o["id"]: o["geometry"]["districtLand"]["measured"]
+                for o in objs
+                if "districtLand" in o["geometry"]
+            }
+            compact["openAreas"] = [
+                updated.get(r.get("objectId"), r) for r in src["openEvidence"]
+            ]
         if src.get("waterEvidence"):
             compact["waterfront"] = src["waterEvidence"]
         cfg = {
@@ -316,6 +323,10 @@ def compact_review(value, evidence, changes, target):
                 materials=sorted({key for o in objs for key in o["materialSlots"]}),
                 landmarkForms=src["envelopes"][len(src["districts"]) :],
             )
+            if town.get("rural"):
+                compact["settlement"]["rural"] = {
+                    k: v for k, v in town["rural"].items() if k != "lotsM"
+                }
             if grouped:
                 forms = compact["settlement"]["landmarkForms"]
                 by_id = {a["id"]: form for a, form in zip(src["landmarks"], forms)}
