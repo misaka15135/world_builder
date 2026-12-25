@@ -49,6 +49,37 @@ def rod(label, a, b, r, slot=1):
     capture(label, slot)
 
 
+def radial(bm, kind, w, d, h, r):
+    """Extrude a closed toothed or smooth profile along its local shaft."""
+    side = kind.endswith("Side")
+    teeth = kind.startswith("cog")
+    count = 48 if teeth else 24
+    length, span = (w, d) if side else (d, w)
+    lip = min(r, length * 0.2, min(span, h) * 0.04)
+    rings = []
+    for depth, f in (
+        (-length / 2, 1 - 2 * lip / min(span, h)),
+        (-length / 2 + lip, 1),
+        (length / 2 - lip, 1),
+        (length / 2, 1 - 2 * lip / min(span, h)),
+    ):
+        ring = []
+        for i in range(count):
+            radius = 0.5 * f * (0.79 if teeth and i % 4 >= 2 else 1)
+            angle = math.tau * i / count
+            a, b = radius * span * math.cos(angle), radius * h * math.sin(angle)
+            ring.append(bm.verts.new((depth, a, b) if side else (a, depth, b)))
+        if rings:
+            prev = rings[-1]
+            for j in range(count):
+                bm.faces.new((prev[j - 1], prev[j], ring[j], ring[j - 1]))
+        rings.append(ring)
+    for end in (rings[0], rings[-1]):
+        center = bm.verts.new((end[0].co + end[count // 2].co) * 0.5)
+        for j in range(count):
+            bm.faces.new((center, end[j - 1], end[j]))
+
+
 def architecture():
     """Generate bevelled solids in metres. Ray cast against the final BMesh triangles."""
     import bmesh
@@ -58,22 +89,31 @@ def architecture():
     vertices = []
     faces = []
     instances = []
-    for _, _, _, x, y, z, w, d, h, r, taper in job["cells"]:
-        key = (w, d, h, r, taper)
+    for _, tool, _, x, y, z, w, d, h, r, taper in job["cells"]:
+        profile = (
+            tool
+            if tool.removesuffix("Side") in ("cog", "dial", "roller", "flange")
+            else ""
+        )
+        key = (w, d, h, r, taper, profile)
         if key not in cache:
             bm = bmesh.new()
-            bmesh.ops.create_cube(bm, size=1)
-            for v in bm.verts:
-                f = taper if v.co.z > 0 else 1
-                v.co = (v.co.x * w * f, v.co.y * d * f, v.co.z * h)
-            bmesh.ops.bevel(
-                bm,
-                geom=list(bm.edges),
-                offset=r,
-                segments=2 if taper < 1 or r > 0.016 else 1,
-                affect="EDGES",
-                profile=0.5,
-            )
+            if profile:
+                radial(bm, profile, w, d, h, r)
+                bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+            else:
+                bmesh.ops.create_cube(bm, size=1)
+                for v in bm.verts:
+                    f = taper if v.co.z > 0 else 1
+                    v.co = (v.co.x * w * f, v.co.y * d * f, v.co.z * h)
+                bmesh.ops.bevel(
+                    bm,
+                    geom=list(bm.edges),
+                    offset=r,
+                    segments=2 if taper < 1 or r > 0.016 else 1,
+                    affect="EDGES",
+                    profile=0.5,
+                )
             bmesh.ops.triangulate(bm, faces=list(bm.faces))
             # BMesh bevel on wide tapered roofs can overshoot a supporting
             # plane. Fit once in prototype space, before both BVH and export.

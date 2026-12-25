@@ -42,6 +42,7 @@ def propose(
     alternative=None,
     recovery_title=None,
     default=None,
+    default_check=None,
     replan=None,
 ):
     """Offer a locally checked plan only after automatic correction is exhausted."""
@@ -66,7 +67,7 @@ def propose(
             if default:
                 description, reply = default() if callable(default) else default
                 try:
-                    result = check(deepcopy(reply))
+                    result = (default_check or check)(deepcopy(reply))
                 except Invalid:
                     run.check()
                 else:

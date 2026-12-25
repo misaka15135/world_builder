@@ -14,6 +14,9 @@ level 从1起，结合上下文的楼层和房间确定。room 填指明的房�
 未指定位置填 any。工具不支持、无法表达的相对关系和特殊位置在 unsupported 逐条摘录原文，不能假称已实现。只提到房间名或要求丰富陈设，不代表有点名物件。无要求时两个数组都为空。"""
 
 
+GUIDE += """ 若点名机械附具可直接在 kit 字段选 gears（机械传动、齿轮或指针表盘的实物展示）、winch（卷筒及手柄）。这些专用工具由工作台承载，每组配一台，非机械展品才用 altar。只要求普通工作台时不填 mount，若另提到机器，与空台分开计数。"""
+
+
 SPACES = """ 另加 spaces 数组，用户明确要求的本栋各具名房间各一行 {"name":"房名原文","level":1,"separate":true,"quote":"连续原文"}。name 仅摘录房间名词，不带数量、方位或独立等形容词。separate 仅当明确要求独立分室、带门或私密时为 true，quote 包含相关原话。只列有明确房名的房间，不把整栋、家具、活动、共用区域或推测空间当成房间。未要求返回 []。"""
 
 
@@ -86,7 +89,8 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
             fields(
                 row,
                 "clause noun kit count exact level room anchor"
-                + (" singleRow" if "singleRow" in row else ""),
+                + (" singleRow" if "singleRow" in row else "")
+                + (" mount" if "mount" in row else ""),
             )
             require(type(row.get("singleRow", False)) is bool, "singleRow 只允许布尔值")
             clause = clauses.get(str(row["clause"]), "")
@@ -103,6 +107,11 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
                 isinstance(room, str) and len(room) <= 32 and room in text,
                 f"物件「{noun}」的 room 必须逐字摘录 intent 中的房间名，不能复制 floors 中补充的用途。用户未指定则填空串",
             )
+            if row["kit"] in ("gears", "winch"):
+                require(
+                    row.get("mount", row["kit"]) == row["kit"], "台面附具类型不一致"
+                )
+                row = dict(row, mount=row["kit"], kit="workbench")
             require(
                 isinstance(row["kit"], str) and row["kit"] in kits,
                 f"物件「{noun}」请从 kits 选择工具键，不支持的物件改填 unsupported",
@@ -126,6 +135,11 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
                 if run is not None and hasattr(run, "log"):
                     run.log("space_not_fixture", noun=noun, level=row["level"])
                 continue
+            if "mount" in row:
+                require(
+                    row["kit"] == "workbench" and row["mount"] in ("gears", "winch"),
+                    "机械附具只用于 workbench，选 gears 或 winch",
+                )
             if noun == room:
                 row["room"] = ""
             row.pop("clause")
@@ -150,7 +164,15 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
         + (SPACES if requested_spaces is not None else "")
         if getattr(getattr(run, "model", None), "room_relations", False)
         else GUIDE,
-        dict(intent=text, building=name, clauses=clauses, floors=floors, kits=kits),
+        dict(
+            intent=text,
+            building=name,
+            clauses=clauses,
+            floors=floors,
+            kits={**kits, "gears": "传动及表盘展示工位", "winch": "卷扬及手柄工位"}
+            if "workbench" in kits and isinstance(kits, dict)
+            else kits,
+        ),
         check,
         task,
         alternative=incomplete,
@@ -234,9 +256,12 @@ def assign(rooms, rows, level):
                 current[k] += n
         counts = Counter()
         anchors = []
+        mounts = []
         for r in needed:
             counts[r["kit"]] += r["count"]
             anchors.extend([[r["kit"], r["anchor"]]] * min(16, r["count"]))
+            if r["kit"] == "workbench":
+                mounts.extend([r.get("mount")] * min(16, r["count"]))
         locked = {r["kit"] for r in needed if r["exact"]}
         for k, n in current.items():
             if k not in locked:
@@ -251,6 +276,15 @@ def assign(rooms, rows, level):
             suite=list(counts)[1:],
             quantities=list(counts.values()),
         )
+        if any(mounts):
+            old = room.get("equipment", "none")
+            slots = counts["workbench"]
+            prev = old if isinstance(old, list) else [old] * slots
+            room["equipment"] = [
+                (mounts[i] if i < len(mounts) else None)
+                or (prev[i] if i < len(prev) and prev[i] not in mounts else "none")
+                for i in range(slots)
+            ]
         if anchors:
             room["anchors"] = anchors
         for r in needed:
@@ -275,7 +309,16 @@ def units(c):
                     kind = c.index.nodes[room["id"] + "/" + key]["kind"]
                     if kind == "rack":
                         kind = "archive"
+                tools = {v[1].removesuffix("Side") for v in parts}
+                mechanism = (
+                    "gears"
+                    if {"dial", "cog"} <= tools
+                    else "winch"
+                    if {"roller", "flange"} <= tools
+                    else None
+                )
                 yield dict(
+                    **(dict(mount=mechanism) if mechanism else {}),
                     path=room["id"] + "/" + key,
                     kit=kind,
                     level=int(level[5:]),
@@ -305,9 +348,16 @@ def measure(c, rows):
     actual = list(units(c)) if rows else []
     used = set()
     checks = []
-    for r in sorted(rows, key=lambda row: (row["anchor"] == "any", not row["room"])):
+    for r in sorted(
+        rows,
+        key=lambda row: ("mount" not in row, row["anchor"] == "any", not row["room"]),
+    ):
         kind, anchor = r["kit"], r["anchor"]
-        all_units = [v for v in actual if v["kit"] == kind]
+        all_units = [
+            v
+            for v in actual
+            if v["kit"] == kind and (not r.get("mount") or r["mount"] == v.get("mount"))
+        ]
         in_scope = [
             v for v in all_units if v["level"] == r["level"] and r["room"] in v["room"]
         ]
@@ -327,6 +377,7 @@ def measure(c, rows):
             t["count"]
             for t in rows
             if t["kit"] == kind
+            and (not r.get("mount") or t.get("mount") == r["mount"])
             and (
                 anchor == "entrance"
                 or t["level"] == r["level"]
@@ -341,6 +392,7 @@ def measure(c, rows):
             dict(
                 **(dict(rowAligned=aligned) if r.get("singleRow") else {}),
                 quote=r["quote"],
+                **(dict(mount=r["mount"]) if r.get("mount") else {}),
                 kit=kind,
                 level=r["level"],
                 room=r["room"],

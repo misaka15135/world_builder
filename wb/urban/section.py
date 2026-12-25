@@ -6,6 +6,8 @@ import numpy as np
 
 from wb.common import fields, require
 
+from . import apparatus
+
 BODIES = (
     "works",
     "frame",
@@ -16,11 +18,12 @@ BODIES = (
     "bell",
     "lancet",
     "tower",
+    "taper",
     "stilt",
 )
 CAPS = ("saw", "monitor", "swept", "tiered", "rim")
 LOCAL_OPTIONS = """可增加以下承重方式和屋面。body 选 frame 仅通透柱架与斜撑、stalls 通透柱架与两侧服务柜台和陈列货品、stage 架高台基和三面开放的表演台、rake 逐排升高的看席、flue 收分无窗空口筒体、bell 悬钟与开敞钟架、lancet 尖拱采光高厅。cap 选 swept 四角起翘曲檐、tiered 重檐、rim 开口压顶。flue 与 rim 必须成对，勿给排烟筒加住宅窗。新主体可配常规屋顶，曲檐也可搭配 rect 或 portico。"""
-LOCAL_OPTIONS += " stilt 为底层架空、上层围护的柱上建筑。tower 为有外挑环廊和上层小室的竖向塔身，可选 flat、dome、spire 或 hip。确保结构清单 features 得到落实。court 代表用数翼围出露天内院，绝不能盖住院心。highPoint 代表本栋的主厅另有突出窄塔翼，高于主跨至少四分之一，不可用尖屋顶代替，也不得借用独立地标。"
+LOCAL_OPTIONS += " stilt 为底层架空、上层围护的柱上建筑。taper 为下宽上窄、带检修门窗和封闭顶盖的圆锥台塔身，适合收分的高置动力塔、灯标或储藏筒仓，单翼即可，不套 flue。taper 可配 hip、dome、spire 或 flat。tower 为有外挑环廊和上层小室的竖向塔身，可选 flat、dome、spire 或 hip。确保结构清单 features 得到落实。court 代表用数翼围出露天内院，绝不能盖住院心。highPoint 代表本栋的主厅另有突出窄塔翼，高于主跨至少四分之一，不可用尖屋顶代替，也不得借用独立地标。"
 OPTIONS = (
     LOCAL_OPTIONS
     + " 工业构造还可选 body 为 works 大跨度高窗厂厅及装卸门，cap 为 saw 连续锯齿采光跨、monitor 通长双侧高窗。"
@@ -32,6 +35,8 @@ GUIDE = (
     + " 若用途明确依赖无遮挡视线、露天通风、分层就座等，请明确选择相应的开放主体，不能只给 cap。观看席优先 rake，台前表演优先 stage，纯通道及空作业棚用 frame，有交易、展示或服务摊位的场所用 stalls。"
 )
 
+
+GUIDE += apparatus.GUIDE
 
 TECHNOLOGY = """ 本场为步行聚落。先按原文和当地建造技术判断本栋能否使用工业厂房构造。另给 industrialBasis，默认空字符串。只有原话明确要求工业化生产、机器厂房、相应时代的工业建筑或指定这些构造时才逐字摘录对应依据。手工业、作坊、货物交易、自然采光需求本身不足为据。空依据时所有翼均禁用 works 大窗装卸厂厅、saw 连续锯齿天窗、monitor 连续玻璃采光带。请从场地与工序推导适合的采光通风和装卸办法，如露天院落、通透檐廊、分进的高低屋架。"""
 
@@ -58,8 +63,9 @@ def local_section(row, text):
 
 def compatible(body, cap):
     require(
-        body != "tower" or cap in ("auto", "flat", "dome", "spire", "hip"),
-        "tower 的屋面应为 flat、dome、spire 或 hip",
+        body not in ("taper", "tower")
+        or cap in ("auto", "flat", "dome", "spire", "hip"),
+        "taper 和 tower 的屋面应为 flat、dome、spire 或 hip",
     )
     require(
         (body == "flue") == (cap == "rim"), "无窗筒体 flue 仅配开口 rim，二者一起使用"
@@ -74,7 +80,18 @@ def compatible(body, cap):
 def check(r):
     from . import massing
 
-    fields(r, "reason body cap" + (" features" if "features" in r else ""))
+    fields(
+        r,
+        "reason body cap"
+        + (" features" if "features" in r else "")
+        + (" apparatus" if "apparatus" in r else ""),
+    )
+    if r.get("apparatus") is not None:
+        apparatus.check(r["apparatus"])
+        require(
+            r["body"] != "flue",
+            "机构的主跨不能用空口烟筒代替，请按轴高选择封闭塔身、大厅或柱架",
+        )
     features = r.get("features", [])
     require(
         isinstance(features, list)
@@ -110,6 +127,19 @@ def check(r):
 
 
 def enforce(rows, brief, others=()):
+    if brief and brief.get("apparatus"):
+        require(rows and rows[0].get("wings"), "有附装机构时须给出主跨翼楼")
+        wings = rows[0]["wings"]
+        main = max(wings, key=lambda w: w[2] * w[3] * w[4])
+        require(
+            main[-1] != "flue",
+            "外露机构须落在主跨、封闭 taper 塔或支架，不能装在烟筒上",
+        )
+        if brief["apparatus"]["kind"] == "sails":
+            require(
+                main[4] >= 85 and abs(main[0] - 50) <= 16,
+                "风力主轴需高置，主跨高度至少85%，中心x在34到66之间",
+            )
     if brief and rows:
         if "industrialBasis" in brief:
             for row in rows:
@@ -211,10 +241,18 @@ def has_tower(wings):
 def fallback(brief):
     """Recover the selected section and required open space before dropping detail."""
     body = brief["body"] if brief and brief["body"] != "auto" else "rect"
+    if (
+        brief
+        and brief.get("apparatus", {})
+        and brief["body"] == "auto"
+        and brief["cap"] == "auto"
+        and brief["apparatus"]["kind"] == "sails"
+    ):
+        body = "taper"
     cap = (
         brief["cap"]
         if brief and brief["cap"] != "auto"
-        else ("hip" if body == "tower" else "gable")
+        else ("hip" if body in ("tower", "taper") else "gable")
     )
     features = brief.get("features", []) if brief else []
     tower = "highPoint" in features
@@ -240,6 +278,28 @@ def fallback(brief):
             )
         ]
     )
+
+
+def taper(m, z):
+    """Battered drum with a service entrance, bands and recessed inspection bays."""
+    m.turn("wall", (0, 0, 0), [(0.455, 0), (0.28, z)], 16)
+    for height in (0, 0.3, 0.62, 0.95):
+        radius = 0.455 - 0.175 * height + 0.022
+        m.turn(
+            "trim",
+            (0, 0, height * z),
+            [(radius, 0), (radius - 0.004, z * (0.05 if not height else 0.024))],
+            16,
+        )
+    m.block("walnut", 0, -0.434, z * 0.12, 0.19, 0.078, z * 0.24)
+    m.block("trim", 0, -0.428, z * 0.24, 0.22, 0.077, z * 0.025)
+    for h in (0.17, 0.46, 0.78):
+        r = 0.455 - 0.175 * h
+        for sign in (-1, 1):
+            m.block("trim", sign * r, 0, z * h, 0.054, 0.11, z * 0.126)
+            m.block("window", sign * (r + 0.027), 0, z * h, 0.014, 0.078, z * 0.09)
+            if h > 0.2 or sign > 0:
+                m.block("window", 0, sign * r, z * h, 0.084, 0.046, z * 0.086)
 
 
 def tower(m, z):

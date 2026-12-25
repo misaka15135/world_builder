@@ -19,6 +19,15 @@ NAMES = dict(
     lab="实验台",
     workbench="手工操作台",
     spindle="纱锭",
+    cog="齿轮",
+    cogSide="齿轮",
+    roller="卷筒",
+    rollerSide="卷筒",
+    flange="挡盘",
+    flangeSide="挡盘",
+    dial="表盘",
+    dialSide="表盘",
+    pointer="指针",
     hanger="悬挂杆",
     reception="接待台",
     screen="显示终端",
@@ -325,7 +334,8 @@ def difference(before, after):
 def binding(c, mesh):
     """Recover exact cell spans from a packed asset, including pre-C2.5 files.
 
-    Blender's one/two segment cube bevels have 44/108 triangles. Require
+    Cube bevels have 44/108 triangles. Shaft profiles have eight triangles
+    per angular step (three bands and two fans). Require
     matching layer, colour and measured bounds. Never guess on unknown meshes.
     """
 
@@ -349,7 +359,7 @@ def binding(c, mesh):
         start = part["first"]
         end = start + part["count"]
         while start < end:
-            for n in (132, 324):
+            for n in (132, 324, 576, 1152):
                 if start + n > end:
                     continue
                 v = xyz[indices[start : start + n]]
@@ -379,7 +389,14 @@ def binding(c, mesh):
                             break
                 if found:
                     cell = c.cells[found[-1]]
-                    if n != (324 if cell[9] > 0.016 or cell[10] < 1 else 132):
+                    profile = cell[1].removesuffix("Side")
+                    expected = {
+                        "cog": 1152,
+                        "roller": 576,
+                        "dial": 576,
+                        "flange": 576,
+                    }.get(profile, 324 if cell[9] > 0.016 or cell[10] < 1 else 132)
+                    if n != expected:
                         continue
                     tolerance = cell[9] * 2.1 if cell[10] < 1 else 0.00004
                     if (

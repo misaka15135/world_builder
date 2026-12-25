@@ -13,7 +13,7 @@ from wb.parametric.kit import Mesh
 from . import civil, site
 
 BRIEF = """根据 intent 独立提取水陆交界设施和真正位于水面的船舶。只返回 {"water":"any","zone":"free","items":[{"name":"原文名词","quote":"连续原文","kind":"pier","count":1}]}。
-只收用户点名的设施。若无独立设施 items 为空。kind 选 pier（码头、渡口、靠泊栈台）、boat（船只）。每类同名合并一行，name 逐字摘录，quote 要含名称及其明确的数量，count 为正整数，未指定时按语境合理估计。不能把船屋、造船厂、港区名称、桥梁、浮台、泛称交通或否定要求当设施。不要用岸上船台代替水里的船。water 选 river 内陆河道、shore 开阔岸线、any 未指定。zone 仅当明确要求设施方位时选 east west north south center，其余 free。"""
+只收用户点名的设施。若无独立设施 items 为空。kind 选 pier（码头、渡口、靠泊栈台）、boat（船只）。每类同名合并一行，name 逐字摘录，quote 要含名称及其明确的数量，count 为正整数，未指定时按语境合理估计。不能把船屋、造船厂、港区名称、桥梁、浮台、泛称交通或否定要求当设施。不要用岸上船台代替水里的船。water 按原文实际水体选 river 内陆流动水道（含窄溪、人工水道）、shore 开阔岸线、any 未指定。即使 items 为空，adjacent 临水选址也要判断水体类型。zone 仅当明确要求设施方位时选 east west north south center，其余 free。"""
 DESIGN = """你是滨水设施建造 E。根据原话、岸线、时代和用途独立设计当前 item。只返回 {"form":"pier","lengthM":12,"beamM":2.6,"body":"walnut","accent":"linen"}。pier 为桩基栈台，船型选 sail 带三角帆、open 敞篷划艇、cabin 舱船。明确要求帆船选 sail。长度 5–24 米，船宽或栈台宽 1.5–4 米，长宽比至少 2.5。内河较窄时可缩小，按小型近岸设施设计。材质限 oak walnut stone iron navy teal brick ivory linen white，传统船应选木船身，accent 为帆、舱顶或饰边。"""
 MATERIALS = {
     "oak",
@@ -391,6 +391,17 @@ def berth(choices, water, blocked, used, quay, boats, reach):
                 used.append(area)
                 return p, u, link, length, beam, placements
     return None
+
+
+def working_face(net, size, x, y, depth):
+    """Face the nearer bank using only a half-turn to retain plot clearances."""
+    bounds = sh.box(0, 0, *size[:2])
+    water = civil.river(net, bounds)
+    if water.is_empty:
+        return 0
+    north = sh.distance(sh.Point(x, y + depth / 2), water)
+    south = sh.distance(sh.Point(x, y - depth / 2), water)
+    return math.pi if north < south else 0
 
 
 def layout(w, source):

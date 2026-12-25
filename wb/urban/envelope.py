@@ -14,7 +14,7 @@ from .plan import COLORS
 GUIDE = """你负责独立建造这一类型的建筑。根据技能和地形设计轮廓，不要照搬相邻建筑。返回 {"variants":[{"wings":[[50,60,88,64,100,"hip"],[49,16,36,28,65,"gable"]],"roof":"slate","detail":"timber","bays":3}]}。普通建筑给出1到3种方案，单体地标一个。简单建筑用一个主体即可，需要时增加翼楼、门廊或塔亭。每行依次是中心x、中心y、宽、深、总高、屋面。数值均为包围盒的百分数，西南(0,0)，东北(100,100)，每翼宽深至少10，中心加减半宽深不得越界。高度20至100，最高一翼必须100。屋面可选 gable 双坡、hip 四坡、dome 穹顶、spire 尖顶、flat 露台、windcatcher 四面带风口的通风塔。提及风塔或捕风塔时，用最高翼的 windcatcher 表达，其他翼高度不超过65%。roof 从 colors 选一个屋顶色，detail 选 timber 木构、arcade 拱廊、bands 横带、plain 简洁，bays 是每面开间数2至5。需要玻璃幕墙、现代高层或原有工具更适合时可返回 {"variants":[]}。非现代题材优先独立设计。"""
 
 
-PERIOD = """ 本场传统聚落必须自行设计，禁止空数组。采用符合当地时代的真实屋面和材料，避免玻璃幕墙、霓虹和机械设备。按用途确定体量和主入口，住宅与公共建筑可用高度或屋面作区分。地标可在方案内另给 emblem 选择 cross 十字、shield 盾徽、scales 天平、none 无。"""
+PERIOD = """ 本场传统聚落必须自行设计，禁止空数组。采用符合当地时代的真实屋面和材料，避免玻璃幕墙、霓虹和跨时代设备。按用途确定体量和主入口，住宅与公共建筑可用高度或屋面作区分。地标可在方案内另给 emblem 选择 cross 十字、shield 盾徽、scales 天平、none 无。"""
 
 
 LANDMARK = """你是这栋重点建筑的独立建筑师。先阅读 building 的用途、空间和风格要求，按 target.size 的实际比例组织有辨识度的平面、入口和天际线。区别于 neighbors 的构思，禁止用普通住宅加标牌替代公共建筑。避免所有地标都采用满铺主楼加矩形门斗。
@@ -387,6 +387,10 @@ def build(recipe, levels, mirror, compact=False):
             for j in (-0.31, 0.31):
                 bar(j, 0.035, 0.04, 0.42)
                 bar(j, -0.2, 0.29, 0.08)
+    if recipe.get("apparatus"):
+        from .apparatus import mount
+
+        return mount(m, recipe, mirror)
     return m
 
 

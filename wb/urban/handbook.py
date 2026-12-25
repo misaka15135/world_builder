@@ -374,7 +374,7 @@ class Handbook:
                         '每翼为对象 {"box":[中心x,中心y,宽,深,总高],"cap":"屋面形状","body":"主体类型"}。box 内五项',
                     )
                     + (section.LOCAL_OPTIONS if local else section.OPTIONS)
-                    + " cap 只写形状代码，外层 roof 才是材质。主跨必须同时符合 section 的 body 和 cap，auto 表示自由决定。主跨应占据最大面积，竖向构筑物则应最高。flue、bell 已自带基座与顶部，独立竖井和塔优先单翼，禁止套住宅楼。切勿用附楼或前墙遮住作业和观看面。"
+                    + " cap 只写形状代码，外层 roof 才是材质。主跨必须同时符合 section 的 body 和 cap，auto 表示自由决定。主跨应占据最大面积，竖向构筑物则应最高。flue、bell 已自带基座与顶部，独立竖井和塔优先单翼，禁止套住宅楼。切勿用附楼或前墙遮住作业和观看面。若有 apparatus 将独立装在主跨正面，主跨居中并保留足够宽高，无需用附楼模拟装置，不得为无燃烧排烟需求的设施附加烟囱或将其作为高度占位。"
                 )
             return (
                 (wing_guide if landmark else envelope.GUIDE)
@@ -443,7 +443,7 @@ class Handbook:
 
             revision = 0
 
-            def validate_forms(r):
+            def validate_forms(r, *, candidate=False):
                 nonlocal revision
                 if use:
                     fields(r, "roof bays")
@@ -470,7 +470,12 @@ class Handbook:
                     if simple:
                         explicit.add(i)
                     issue = massing.silhouette(rows)
-                    if issue and not simple:
+                    if (
+                        issue
+                        and not candidate
+                        and not simple
+                        and not (brief and brief.get("apparatus"))
+                    ):
                         revision += 1
                         if revision <= 2:
                             require(False, issue)
@@ -524,6 +529,9 @@ class Handbook:
                     task,
                     replan=replan_envelope,
                     recovery_title="E · " + name,
+                    # Retain all hard checks. A confirmed basic fallback is exempt
+                    # only from the aesthetic retry for an unbroken silhouette.
+                    default_check=lambda reply: validate_forms(reply, candidate=True),
                     default=(
                         "保留主跨、外廓和必要的院落及塔翼，其余细部待完善",
                         section.fallback(brief),
@@ -625,6 +633,11 @@ class Handbook:
                 accepted=accepted,
             )
             run.deliver(task, task.brief(), {next(iter(task.scope)): rows[i]}, uid())
+        for i, brief in briefs.items():
+            if drive := brief.get("apparatus"):
+                rows[i][0]["apparatus"] = dict(
+                    drive, version="Apparatus-1", sizeM=list(focus[i - len(ds)]["size"])
+                )
         return rows
 
 

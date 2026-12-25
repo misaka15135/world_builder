@@ -441,6 +441,14 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
                 roof=(recipe or {}).get("roof", "clay"),
                 bays=min(5, (recipe or {}).get("bays", 3)),
             )
+        if (
+            a
+            and recipe
+            and recipe.get("apparatus", {}).get("kind") == "paddles"
+            and (settlement or net)
+            and a["name"] not in facing
+        ):
+            yaw = waterfront.working_face(settlement or net, p["size"], x, y, depth)
         if recipe:
             code = (
                 "Envelope-1",
@@ -649,7 +657,9 @@ def generate(flow, text):
             "propose",
             open_land.OWNERSHIP,
             dict(intent=text, yards=yards, shore=traits.get("shore", ""), rural=rural),
-            lambda reply: open_land.ownership(reply, areas, traits, text),
+            lambda reply: open_land.ownership(
+                reply, areas, traits, text, verify_cover=True
+            ),
             alternative=retain_land,
         )
         run.intent = dict(run.intent or {}, traits=traits)
@@ -689,6 +699,8 @@ def generate(flow, text):
             " 此处采用乡野聚落规模，步行小径为主，civic.preindustrial=true 表示使用步行街巷，非时代判定。普通住宅（包含点名屋型或数量的背景民居）均已计入 homes，禁止在 landmarks 重复添加。未指定场地时宽深宜 160–360 米。"
             + canonical(rural).decode()
         )
+
+    channel_guide += " 外露转动机构所需的净空计入地标外廓，给靠风力工作的高置转子预留接近总高的宽度，横向叶斗轴和提升架也要有足够的作业面。"
 
     def check_plan(row, water=waterfront_plan, open_areas=areas):
         plan.brief(row)
@@ -1169,6 +1181,11 @@ def generate(flow, text):
             "propose",
             civic.ROUTES
             + (
+                " 已有贯穿河道，bridges 取1至5。"
+                if terrain["waterM"]
+                else " 当前实测无贯穿河道，bridges 只能是0。"
+            )
+            + (
                 " 护城河的两座门桥由系统另建，若无贯穿河流必须填 bridges=0。"
                 if "moat" in traits
                 else ""
@@ -1184,6 +1201,7 @@ def generate(flow, text):
             dict(ctx, districts=ds),
             adapt,
             recovery_title="D · 谷地曲线和跨区线路",
+            default=(lambda: civic.route_candidate(p, terrain)) if period else None,
         )
         if period:
             blocks = []

@@ -21,7 +21,7 @@ def profile(recipe):
     for cx, cy, w, d, h, roof, *body in recipe["wings"]:
         u, v = (x - cx) / (w / 2), (y - cy) / (d / 2)
         inside = (np.abs(u) <= 1) & (np.abs(v) <= 1)
-        if body and body[0] in ("round", "octagon", "flue"):
+        if body and body[0] in ("round", "octagon", "flue", "taper"):
             inside &= u * u + v * v <= 1
         if not body and roof in ("flat", "hip", "gable"):
             plain[inside] = np.maximum(plain[inside], h)
@@ -215,7 +215,10 @@ def wing(model, origin, extent, kind, body, roof, detail, levels, bays):
     }[kind]
     sides = 8 if body == "octagon" else 4 * bays
     scale = 1
-    if body == "tower":
+    if body == "taper":
+        scale = 0.67
+        section.taper(m, top)
+    elif body == "tower":
         scale = 0.72
         section.tower(m, top)
     elif body == "stilt":
@@ -264,7 +267,7 @@ def wing(model, origin, extent, kind, body, roof, detail, levels, bays):
         curved_roof(m, roof, top, kind == "shell", bays, scale)
     elif kind == "gable":
         m.profile(roof, [(-radius, top), (radius, top), (0, 1)], 0, scale)
-    elif kind == "flat" and body not in ("round", "octagon"):
+    elif kind == "flat" and body not in ("round", "octagon", "taper"):
         m.block(roof, 0, 0, 1 - rise / 2, scale, scale, rise)
     else:
         profile = {

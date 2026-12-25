@@ -367,6 +367,23 @@ def cluster(lots, bearings, ds, ways, water, p, rng, reserves=()):
     )
 
 
+def route_candidate(p, terrain):
+    """A small walking network. The caller must run full site validation."""
+    rural = bool(p.get("rural"))
+    bridges = (1 if rural else 3) if terrain["waterM"] else 0
+    row = dict(
+        spokes=4 if rural else 6,
+        interval=4 if rural else 3,
+        mainM=4 if rural else 6,
+        laneM=2 if rural else 3,
+        bridges=bridges,
+    )
+    return (
+        f"改用{row['spokes']}条主街、{bridges}座跨河桥的步行路网，保留已确认地形并复核地块",
+        row,
+    )
+
+
 def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
     traits = traits or {}
     rural = p.get("rural")
@@ -376,15 +393,23 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
         # The two gate bridges are implicit. D counts only river crossings.
         r = dict(r, bridges=0)
     require(
-        r["spokes"] in (4, 6, 8)
-        and type(r["spokes"]) is int
-        and type(r["interval"]) is int
-        and 2 <= r["interval"] <= 5
-        and number(r["mainM"], 4, 9)
-        and number(r["laneM"], 2, 4)
-        and type(r["bridges"]) is int
+        type(r["spokes"]) is int and r["spokes"] in (4, 6, 8),
+        "spokes 须为整数 4、6 或 8",
+    )
+    require(
+        type(r["interval"]) is int and 2 <= r["interval"] <= 5,
+        "interval 须为 2 至 5 的整数",
+    )
+    require(
+        number(r["mainM"], 4, 9) and number(r["laneM"], 2, 4),
+        "主街 mainM 须为4至9米，次巷 laneM 须为2至4米",
+    )
+    require(
+        type(r["bridges"]) is int
         and (1 <= r["bridges"] <= 5 if t["waterM"] else r["bridges"] == 0),
-        "检查街宽、间隔、辐射方向数和桥数",
+        "已生成河道，bridges 须为1至5的整数"
+        if t["waterM"]
+        else "地形无贯穿河道，bridges 必须为0",
     )
     w, d, h = p["size"]
     cx, cy = w / 2, d / 2

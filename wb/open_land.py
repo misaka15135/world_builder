@@ -21,7 +21,7 @@ ZONES = dict(
 USES = "park wild forest meadow crop paddy orchard rock wetland sand yard".split()
 FIELDS = """areas 每项严格为 {"name":"短名","use":"用途","zone":"方位","share":0.18}。use 取 park 公园、wild 荒郊、forest 自然林、meadow 草地、crop 行作旱田、paddy 水稻田、orchard 成行园艺植物（包括藤架、果树和灌木）、sand 沙地沙丘、rock 岩地、wetland 湿地。zone 取 west east north south center free。share 为可用地块的面积比例数字。"""
 BRIEF = (
-    """从原文提取用户明确要求有独立占地的非建筑片区，返回 {"areas":[]}。没有独立空地要求返回空数组。不要推测添加任何区域。忽略零星绿化、背景、建筑、山坡地形、江河道路，灌溉设施归入农田。每项额外加 quote 为原文连续证据，最多6项，各占0.02到0.65，总和≤0.8，大面积需求注意比例。"""
+    """从原文提取用户明确要求有独立占地的非建筑片区，返回 {"areas":[]}。没有独立空地要求返回空数组。不要推测添加任何区域。忽略零星绿化、未指定背景、建筑、山坡地形、江河道路。已说明材质或植被的成片周边地表也要单列，灌溉设施归入农田。每项额外加 quote 为原文连续证据，最多6项，各占0.02到0.65，总和≤0.8，大面积需求注意比例。"""
     + FIELDS
     + " 城镇还可选 yard 露天作业区、带围栏的独立场地、集散场或广场。生产性空地即使位于树林、山坡或荒郊也归 yard，不能当成 wild 或 forest 长满树木。点名这类独立用地时必须列出，即使其内有附属设施。与建筑邻接或环绕住房的独立农林草地也应单列，不能把整片自然用地和其中的小设施合成一个作业场。"
 )
@@ -59,17 +59,19 @@ def distinct(areas, landmarks):
 OWNERSHIP = """独立检查场地边界和用途。只返回 {"buildings":[],"coast":""}。yards 是暂列为露天作业地的候选，逐一核对活动是否依赖有顶棚的建筑、车间或可进入的构筑物。此类必须逐字抄写候选 name 到 buildings，转给建筑设计。只有明确露天、空地、堆放或晾晒的区域保留为用地。不要把区域内的可选配套当成必需建筑。若原文另有明确海岸或大型湖岸要求，coast 摘录相应连续原文。普通河流两岸、捕鱼产业、渡口和桥头方位均不是开阔岸线的证据，无则空串。"""
 
 
+OWNERSHIP += ' 对每个请求转成建筑的候选，另给依据列表 covers，每项 {"name":"候选名","quote":"只描述该对象的原文","reason":"该对象自身必须有屋盖或可进入室内的理由"}。若只是与建筑并列、邻接、共用场地或属于同一生产流程，不足以转为建筑，留在 limits。场地名称和邻接建筑均不能作为屋盖证据。未转交时 covers 为空数组。'
 OWNERSHIP += ' 对每块保留的露天作业地，另加全局字段 limits，格式 [{"name":"原名称","areaM2":目标面积平方米}]，没有则空数组。结合住户数、工作人数和室外活动尺度给出整数 225 至 50000，不得把整片背景地形当成单个活动场。'
 
 
-def ownership(reply, areas, traits, text):
+def ownership(reply, areas, traits, text, *, verify_cover=False):
     """Resolve overlapping assignments before committing any building list."""
     from .common import fields
 
     fields(
         reply,
         "buildings coast"
-        + (" limits" if isinstance(reply, dict) and "limits" in reply else ""),
+        + (" limits" if isinstance(reply, dict) and "limits" in reply else "")
+        + (" covers" if isinstance(reply, dict) and "covers" in reply else ""),
     )
     names = reply["buildings"]
     by_name = {a["name"]: a for a in areas if a["use"] == "yard"}
@@ -84,6 +86,28 @@ def ownership(reply, areas, traits, text):
         isinstance(coast, str) and len(coast) <= 64 and coast in text,
         "开阔水岸必须摘录原文，内河不填",
     )
+    if verify_cover or "covers" in reply:
+        covers = reply.get("covers", [])
+        require(
+            isinstance(covers, list) and len(covers) == len(names),
+            "只对自身必须有屋盖的场地逐项提交 covers 建筑依据，保留露天场地时 buildings 和 covers 均为空",
+        )
+        pending = set(names)
+        for cover in covers:
+            fields(cover, "name quote reason")
+            name = cover["name"]
+            require(
+                isinstance(name, str)
+                and name in pending
+                and isinstance(cover["quote"], str)
+                and bool(cover["quote"].strip())
+                and cover["quote"] in text
+                and (name not in text or name in cover["quote"])
+                and isinstance(cover["reason"], str)
+                and 4 <= len(cover["reason"].strip()) <= 180,
+                "转交建筑需本对象的原话和独立室内依据，不得引用相邻设施",
+            )
+            pending.remove(name)
     revised = dict(traits)
     if "shore" in traits:
         if coast.strip():
@@ -373,9 +397,14 @@ def check_yard(r):
     r = check_detail(r)
     require(
         r.get("paving") in ("grass", "sand", "stone", "clay", "paving")
-        and r.get("equipment") in ("empty", "rack", "stack", "table"),
-        "请在顶层填写 paving=grass/sand/stone/clay/paving，equipment=empty/rack/stack/table，不要用其他设备代替围护。",
+        and r.get("equipment") in ("empty", "rack", "stack", "heap", "table"),
+        "请在顶层填写 paving=grass/sand/stone/clay/paving，equipment=empty/rack/stack/heap/table，不要用其他设备代替围护。",
     )
+    if r["equipment"] == "heap":
+        require(
+            r.get("stock") in ("stone", "slate", "rust", "sand", "clay", "ochre"),
+            "散装材料 stock 仅可选 stone、slate、rust、sand、clay 或 ochre",
+        )
     return r
 
 
@@ -397,6 +426,8 @@ def yard(m, t, w, d, rng=None):
     nx = max(1, min(14, int(w / 5)))
     ny = max(1, min(t["rows"], int(d / 3)))
     count = 0
+    if kind == "heap" and rng is None:
+        rng = random.Random(0)
     for i in range(nx):
         if nx >= 4 and i == nx // 2:
             continue
@@ -420,6 +451,8 @@ def yard(m, t, w, d, rng=None):
                         (x + k, y - 0.1, 1.55),
                         (0.9, 0.04, 1.54),
                     )
+            elif kind == "heap":
+                land_fittings.heap(m, rng, x, y, t["stock"])
             elif kind == "table":
                 m.box("oak", (x, y, 1.02), (3.3, 1.14, 0.12))
                 for side in (-1, 1):
@@ -431,6 +464,8 @@ def yard(m, t, w, d, rng=None):
                         (x, y, 0.28 + 0.24 * layer),
                         (3.2, 1.36, 0.24),
                     )
+    if kind == "heap":
+        boundary["stock"] = t["stock"]
     return dict(equipment=kind, units=count, **boundary)
 
 

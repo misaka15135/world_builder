@@ -78,6 +78,37 @@ def check(reply, allowed):
     return patch
 
 
+def material_slot(names, form, key):
+    if key == "main":
+        return names.get("wall", 0)
+    if key == "roof":
+        return names[form["recipe"]["roof"]]
+    if key == "window":
+        return names.get("window", names.get("pane"))
+    return names[key]
+
+
+def finish_result(rows, forms, assets, patch, changed):
+    """Read back the final slots. A no-op alone is not proof of compliance."""
+    if not patch or not patch.keys() <= {"main", "roof", "window", "trim"}:
+        return {}
+    for obj, form in zip(rows, forms, strict=True):
+        mesh = assets[obj["assetRef"]].mesh
+        names = {p["name"]: p["slot"] for p in mesh["parts"]}
+        for key, value in patch.items():
+            idx = material_slot(names, form, key)
+            require(
+                obj["materialSlots"][idx] == value
+                and all(
+                    str(p["first"]) not in obj["geometry"].get("partColors", {})
+                    for p in mesh["parts"]
+                    if p["slot"] == idx
+                ),
+                "成员饰面与要求冲突，请分开处理共享的材质槽",
+            )
+    return dict(finishMatched=len(rows), alreadyMatched=len(rows) - changed)
+
+
 def modify(obj, assets, form, patch, cache):
     asset = assets[obj["assetRef"]]
     slots = obj["materialSlots"]
@@ -112,14 +143,7 @@ def modify(obj, assets, form, patch, cache):
     for key in ("main", "trim", "window", "roof"):
         if key not in patch:
             continue
-        if key == "main":
-            idx = names.get("wall", 0)
-        elif key == "roof":
-            idx = names[form["recipe"]["roof"]]
-        elif key == "window":
-            idx = names.get("window", names.get("pane"))
-        else:
-            idx = names[key]
+        idx = material_slot(names, form, key)
         slots[idx] = patch[key]
         for p in asset.mesh["parts"]:
             if p["slot"] == idx:
@@ -242,6 +266,7 @@ def edit(flow, text, data, obj, groups, kinds):
                 changed=changed,
                 rebuilt=rebuilt,
                 patch=patch,
+                **finish_result(rows, forms, flow.assets, patch, changed),
             )
         )
     require(approved, "所选成员已符合要求，没有实际变化")

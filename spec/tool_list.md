@@ -383,3 +383,7 @@ LandFittings-1 建造静态围护、入口缺口、浅池及近地植被。Distr
 ## C2.33 种植形态与室内成排布置
 
 Planting-1 基于平地或梯田表面布置作物与支撑。Placement-1 可一次追加 1 至 32 件房间陈设，每间累计至多 32 件。桌面单次上限仍为 8 件。WIR-C2 局部右手 ENU，米、平方米和弧度。静态几何不模拟植物生长或人员运动。详见[专题 35](design/35-planting-and-indoor-rows.md)。
+
+## C2.34 建筑外露机构、室内工位和露天作业场
+
+Apparatus-1 支持风力帆架、水轮和提升架。Interior-2 新增可逐台分配的齿轮表盘与卷扬设备，Components-1 按构件恢复。OpenLand-1 的 yard 可选 heap 散料堆。WIR-C2 为源数据，右手局部 ENU，米、平方米和弧度。仅静态外形，不模拟传动和水力。详见[专题 36](design/36-functional-assemblies.md)。

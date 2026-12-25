@@ -15,7 +15,7 @@ KITS = {
     "desk": "办公书桌与台灯",
     "archive": "藏书架",
     "bed": "寝具与床头柜",
-    "altar": "展品与展台",
+    "altar": "普通小型展品与展台，无法体现机械细节",
     "lounge": "沙发茶几",
     "dining": "餐桌餐椅",
     "meeting": "会议桌椅",
@@ -30,8 +30,31 @@ KITS = {
     "reading": "六座共用长桌与读写席",
     "divider": "落地屏风、视线隔断",
     "pair": "独立双人对坐小桌，适合一对一交流和桌面活动",
-    "workbench": "手工制作操作台，带台下置物层和工具抽屉，无厨具或电子设备",
+    "workbench": "工艺或机械展览操作台，可加装机械附具，带台下置物层和工具抽屉，无厨具或电子设备",
 }
+
+
+MOUNTS = ("none", "frame", "spindles", "clamp", "trays", "winch", "gears")
+
+
+def check_mounts(value, kits, counts):
+    if value == "none":
+        return
+    require("workbench" in kits, "只有 workbench 可加装台面附具")
+    if isinstance(value, list):
+        require(
+            isinstance(counts, list)
+            and len(kits) == len(counts)
+            and len(value)
+            == sum(
+                q for k, q in zip(kits, counts) if k == "workbench" and type(q) is int
+            ),
+            "附具清单的长度须与 workbench 总数一致",
+        )
+    require(
+        all(k in MOUNTS for k in (value if isinstance(value, list) else [value])),
+        "台面附具选 " + "/".join(MOUNTS),
+    )
 
 
 def available(study):
@@ -402,14 +425,7 @@ def divide(level, title, spec, bounds, study=None):
                     "历史室内不可用显示终端或电动器械。屏风和视线隔断请用 divider，其他工具见 kits。",
                 )
             if len(entry) == 8:
-                require(
-                    entry[7] == "none"
-                    or (
-                        "workbench" in kits
-                        and entry[7] in ("clamp", "frame", "spindles", "trays")
-                    ),
-                    "只有 workbench 可加装 clamp、frame、spindles 或 trays，其他留 none",
-                )
+                check_mounts(entry[7], kits, entry[5])
             if len(entry) >= 7:
                 require(
                     entry[6] in ("door", "open", "wide"), "开口只选 door、wide 或 open"
@@ -660,7 +676,7 @@ def layout(run, propose, task, owner, text, item, p, program):
             "E",
             "delegate",
             '你只负责 assigned 指定的楼层。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，任何楼层的分室都不要重复添加。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
-            '有 workbench 的房间提交八项，如 ["作业区",5,"oak","paired",["workbench"],[4],"open","frame"]。第八项按真实工艺选台面附具：clamp 夹具、frame 立架、spindles 纱线锭架、trays 分类料盒、none 空台。保留台面前部操作空间。'
+            '有 workbench 的房间提交八项，如 ["作业区",5,"oak","paired",["workbench"],[4],"open","frame"]。第八项按真实工艺选台面附具：clamp 夹具、frame 立架、spindles 纱线锭架、trays 分类料盒、winch 卷筒与手摇柄、gears 齿轮组和指针表盘（参考镂空钟的金属传动与可读刻度面关系）、none 空台。机械展示优先 workbench 和可见附具，不能只用展台和房名代替。不同工位各有分工时第八项按台逐一写成数组，长度须与操作台总数相同，例如一个卷绕设备与两张空台共用三个位，附具各只安装一次。保留台面前部操作空间。'
             "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空。doubleRow=false 时只能使用北排。双排中间留1.8米走廊，可加 northShare 指北排占可用进深比例0.2到0.8，每排至少4.1米。首层南排受入口影响最多 entranceRooms 间。每排最多 maxPerRow 间，每层合计不超过5间。走廊、楼梯和入口通道已经预留，不要再为它们分室。按实际进深选择单双排，避免长条小隔间。"
             "服从用户及 study 的空间决策。每间前七项：房间名、面积权重1至10、材质、排列(perimeter沿墙向内/axial中央聚焦/paired中部通道/offset错列)、1至4种工具组成的数组、对应数量数组（正整数，合计至多16组）、面向通道的开口（开放公共空间选open、较宽门洞选wide、寝居和私密房间选door）。按服务人数、实用面积与家具尺寸合理选择数量，保留活动余地。小办公室或私用空间不应复制大量工位。工具按重要程度排序。主空间权重要大于后勤小室，单间最小宽度以 minRoomWidthM 为准。优先把各独立空间排在同一排。若一大一小只有两间，优先放同排，主厅和小室按实际面积需求分配宽度。长桌选reading。工具和材质只能使用清单英文键。历史空间禁用现代器件。",
             dict(
@@ -807,6 +823,32 @@ def groups(room, cap):
     ]
 
 
+def machinery(block, equipment, side):
+    """Static table mechanisms in metres. Axes follow the station facing."""
+    if equipment == "winch":
+        suffix = "" if side else "Side"
+        block("base", "walnut", 0, 0.1, 0.95, 1.54, 0.67, 0.075)
+        for sign in (-1, 1):
+            block("bracket", "iron", sign * 0.64, 0.1, 1.025, 0.1, 0.24, 0.51)
+            block("flange" + suffix, "bronze", sign * 0.53, 0.1, 1.115, 0.12, 0.6, 0.6)
+        block("roller" + suffix, "oak", 0, 0.1, 1.21, 0.94, 0.41, 0.41)
+        block("handle", "bronze", 0.735, 0.1, 1.37, 0.09, 0.09, 0.36)
+        block("handle", "walnut", 0.89, 0.1, 1.64, 0.22, 0.09, 0.09)
+    else:
+        suffix = "Side" if side else ""
+        block("base", "walnut", 0, 0.15, 0.95, 1.66, 0.43, 0.075)
+        block("frame", "walnut", 0, 0.29, 1.025, 1.56, 0.1, 0.83)
+        for x, h, d, mat in (
+            (-0.45, 1.47, 0.61, "brass"),
+            (0.02, 1.29, 0.32, "bronze"),
+        ):
+            block("cog" + suffix, mat, x, 0.18, h - d / 2, d, 0.12, d)
+            block("binding", "iron", x, 0.09, h - 0.035, 0.07, 0.06, 0.07)
+        block("dial" + suffix, "ivory", 0.45, 0.18, 1.19, 0.51, 0.12, 0.51)
+        block("pointer", "iron", 0.45, 0.10, 1.43, 0.026, 0.04, 0.21)
+        block("pointer", "iron", 0.527, 0.10, 1.43, 0.128, 0.04, 0.028)
+
+
 def furnish(c, room, z):
     """Place furniture around each room's functional anchors."""
     kinds = [room["fixture"], *room["suite"]]
@@ -815,6 +857,8 @@ def furnish(c, room, z):
     if room.get("contrastFloor") == col == c.p.get("floor"):
         col = contrasting(col)
     updated = room.get("placement") == VERSION
+    mounts = room.get("equipment")
+    assigned = iter(mounts) if isinstance(mounts, list) else None
     for kind, x, y, turn in groups(room, c.repeat_limits.get(c.layer, 16)):
         small = ("serviceSlots" in room and kind in space_design.SMALL) or (
             kind == "reception" and room.get("standingCounter", False)
@@ -1038,8 +1082,10 @@ def furnish(c, room, z):
                 block("case", col, s * 0.4, 0, 0.61, 0.77, 0.82, 0.25)
                 block("handle", "bronze", s * 0.4, -0.445, 0.71, 0.29, 0.07, 0.045)
             block("panel", "oak", 0, 0, 0.2, 1.68, 0.8, 0.065)
-            equipment = room.get("equipment")
-            if equipment in ("frame", "spindles"):
+            equipment = next(assigned, "none") if assigned is not None else mounts
+            if equipment in ("winch", "gears"):
+                machinery(block, equipment, abs(turn) == 1)
+            elif equipment in ("frame", "spindles"):
                 for x0 in (-0.78, 0.78):
                     block("bracket", "walnut", x0, 0.31, 0.95, 0.09, 0.12, 0.72)
                 block("panel", col, 0, 0.31, 1.67, 1.68, 0.14, 0.09)
@@ -1127,9 +1173,25 @@ def audit(c):
                     dict(
                         room=r["name"],
                         opening=r.get("opening", "door"),
+                        partitionCells=sum(
+                            c.cells[i][1] == "partition"
+                            for i in c.index.members(r["id"])
+                        ),
                         areaM2=round((d - a) * (e - b), 2),
                         placed=dict(Counter(sorted(groups))),
                         missing=dict(missing),
+                        **(
+                            {"mechanisms": dict(parts)}
+                            if (
+                                parts := Counter(
+                                    c.cells[i][1].removesuffix("Side")
+                                    for i in ids
+                                    if c.cells[i][1].removesuffix("Side")
+                                    in ("cog", "dial", "roller", "flange")
+                                )
+                            )
+                            else {}
+                        ),
                     )
                 )
         # Compare actual layer-local shapes, independent of paint, name and elevation.
