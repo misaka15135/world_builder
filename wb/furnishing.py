@@ -12,19 +12,31 @@ SIZES = {
     "desk": (1.48, 0.8),
     "chair": (0.56, 0.56),
     "rack": (1.6, 0.48),
+    "cabinet": (1.30, 0.54),
+    "sideboard": (1.65, 0.58),
     "bed": (1.6, 2.1),
+    "single": (0.92, 2.0),
     "fireplace": (1.9, 0.8),
 }
 # Smaller footprints require an explicit user choice. Keep the same function,
 # height and material. Beds and fire equipment keep their original sizes.
-COMPACT = {"bench": (0.94, 0.46), "desk": (0.94, 0.58), "rack": (0.76, 0.35)}
+COMPACT = {
+    "bench": (0.94, 0.46),
+    "desk": (0.94, 0.58),
+    "rack": (0.76, 0.35),
+    "cabinet": (0.76, 0.43),
+    "sideboard": (0.94, 0.43),
+}
 LABELS = {
     "bench": "长凳",
     "lamp": "落地灯",
     "desk": "书桌",
     "chair": "椅子",
     "rack": "书架",
+    "cabinet": "储物柜",
+    "sideboard": "餐具柜",
     "bed": "床",
+    "single": "单人床",
     "fireplace": "壁炉",
 }
 
@@ -177,7 +189,9 @@ def place(c, r, z, start):
                 or reachable(
                     r,
                     [*occupied[1:], (x - w / 2, y - h / 2, x + w / 2, y + h / 2)],
-                    wall if kind in ("rack", "fireplace", "desk") else None,
+                    wall
+                    if kind in ("rack", "fireplace", "desk", "cabinet", "sideboard")
+                    else None,
                 )
             ):
                 break
@@ -209,6 +223,48 @@ def place(c, r, z, start):
             box("stem", "brass", 0, 0, 0.08, 0.046, 0.046, 1.35)
             box("shade", "opal", 0, 0, 1.43, 0.50, 0.50, 0.33)
             box("binding", col, 0, 0, 1.76, 0.5, 0.5, 0.03)
+        elif kind in ("cabinet", "sideboard"):
+            # Keep the pull and panel inside the same reservation on all four walls.
+            china = kind == "sideboard"
+            height = 0.88 if china else 1.84
+            box("base", col, 0, 0.04, 0, w - 0.12, h - 0.14, 0.08)
+            box("case", col, 0, 0.06, 0.08, w - 0.04, h - 0.12, height - 0.08)
+            box("top", col, 0, 0, height, w, h, 0.06)
+            for side in (-1, 1):
+                box(
+                    "panel",
+                    col,
+                    side * w * 0.242,
+                    -h / 2 + 0.09,
+                    0.11,
+                    w * 0.46,
+                    0.06,
+                    height - 0.06 - 0.11,
+                )
+                box(
+                    "handle",
+                    "brass",
+                    side * 0.065,
+                    -h / 2 + 0.03,
+                    height * 0.56,
+                    0.035,
+                    0.06,
+                    0.15,
+                )
+            if china:
+                for j in range(2 if row.get("compact") else 3):
+                    x0 = (j - (0.5 if row.get("compact") else 1)) * 0.36
+                    for layer in range(3 + j):
+                        box(
+                            "tableware",
+                            "ivory",
+                            x0,
+                            0,
+                            height + 0.06 + layer * 0.023,
+                            0.26,
+                            0.23,
+                            0.023,
+                        )
         elif kind == "rack":
             for sign in (-1, 1):
                 box("shelf", col, sign * (w - 0.08) / 2, 0, 0, 0.08, h, 2.1)
@@ -243,10 +299,10 @@ def place(c, r, z, start):
                     0.19,
                     0.22 + 0.08 * (j % 3),
                 )
-        elif kind == "bed":
+        elif kind in ("bed", "single"):
             box("bed", col, 0, 0, 0, w, h, 0.4)
             box("quilt", "linen", 0, 0, 0.4, w - 0.06, h - 0.06, 0.18)
-            box("pillow", "cream", 0, 0.65, 0.58, 1.22, 0.52, 0.17)
+            box("pillow", "cream", 0, 0.65, 0.58, min(w - 0.2, 1.22), 0.52, 0.17)
         else:
             seat = 0.72 if kind == "desk" else 0.41
             for i in (-1, 1):

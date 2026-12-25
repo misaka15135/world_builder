@@ -2,14 +2,15 @@
 
 import re
 
-from .common import fields, require
+from .common import Invalid, fields, require
 
 GUIDE = """先分析用户描述，暂不画图或选择预设。只输出以下字段：
-{"scope":"object","interior":false,"network":"optional","links":[{"from":"起点","to":"终点","mode":"walk"}],"special":"none","quote":"","traits":{}}
+{"scope":"object","interior":false,"partition":"","network":"optional","links":[{"from":"起点","to":"终点","mode":"walk"}],"special":"none","quote":"","traits":{}}
 每个对象的每个键只能写一次。多条联系在 links 数组里分成多个对象。同一特征有多处证据时，只选一段最有代表性的原文，不重复键。
 仅对 district 在 traits 中用逐字原文短语列出明确特征。键 historic 汽车普及前的历史聚落、moat 围绕城防的护城河、court 内院住宅、bends 曲折街巷、activity 主要活动或产业（不限行业）、floating 整座建于海面浮台。例 {"historic":"中世纪","court":"内院式住宅"}。不要推断未提及或否定的特征，没有则空对象。步行街巷与水上栈桥也属于 district。
 district 还需分别检查两项可共存的地形条件。若明确要求场地与开阔水域共用岸线，traits.shore 填对应原文（单独一条河、运河、壕沟不算）。若明确要求陆地有坡度或高差，traits.upland 填对应原文。没有要求的键省略。
 scope 按任务的实际范围取 object 单体、room 单个室内、site 设施群、district 成片聚落或城市、landscape 纯景观。地名、背景、单体所在位置不扩大任务范围。
+单栋内部若有不同楼层、独立分室、前厅与后勤房间等空间分隔，必须 scope=object、interior=true、special=none，partition 逐字摘录说明分室或楼层的原文（至多160字）。单栋里的多个房间不属于 site。单个开敞房间中的功能区、家具间相邻、遮挡屏风不要求独立房间。其他任务 partition 填空字符串。
 若主体是自然地貌、林野、无需房屋的公园或耕地，且不要求楼房、道路网、人工构筑物，选 landscape，interior=false，special=none，traits 为空。不得为自然环境强行增建房屋。包含民居或城市街区和大片非建筑用地的混合聚落选 district。河岸不等于开阔海岸，单独一条河不填 shore。
 interior 表示还要建造可进入的内部。network 指地面道路需求，取 forbidden 明确禁路、optional 未要求、crossing 跨区线路、streets 需要街巷路网。
 由少数独立设施构成、无成片街区的场景按 site 处理。相互连接的密封舱必须明确列 mode=sealed，舱与舱同类相连也要列。
@@ -57,15 +58,34 @@ def decide(row, text):
     fields(
         row,
         "scope interior network links special quote"
+        + (" partition" if "partition" in row else "")
         + (" traits" if "traits" in row else ""),
     )
     traits = row.get("traits", {})
-    require(
-        isinstance(traits, dict)
-        and all(k in TRAITS and _label(v) and v in text for k, v in traits.items()),
-        "特征须使用规定键和用户原文",
-    )
+    require(isinstance(traits, dict), "traits 须为对象，没有特征时填空对象")
+    for key, value in traits.items():
+        require(key in TRAITS, "traits 只可选这些键 " + "、".join(TRAITS))
+        require(
+            _label(value) and value in text,
+            f"traits.{key} 只摘录一段不超过64字的连续原文，不能拼接、概括或加标点。无依据时省略该键",
+        )
     scope, network, links = row["scope"], row["network"], row["links"]
+    partition = row.get("partition", "")
+    require(
+        isinstance(partition, str)
+        and len(partition) <= 160
+        and partition in text
+        and (
+            not partition
+            or (
+                partition.strip()
+                and scope == "object"
+                and row["interior"]
+                and row["special"] == "none"
+            )
+        ),
+        "单栋分室或多层设计应选 object、interior=true、special=none，partition 仅引述用户的分隔要求，其余任务留空",
+    )
     if scope in ("city", "settlement", "town"):
         scope = "district"
     require(not traits or scope == "district", "仅城镇任务使用 traits")
@@ -146,25 +166,57 @@ def decide(row, text):
 
 
 def classify(run, text, propose):
+    reduced = None
+
+    def check(row):
+        nonlocal reduced
+        try:
+            return decide(row, text)
+        except Invalid:
+            # A bad optional quotation should not discard the entire site type
+            # and network. Recheck the reduced draft before offering it.
+            traits = row.get("traits") if isinstance(row, dict) else None
+            if isinstance(traits, dict) and traits:
+                valid = {
+                    k: v
+                    for k, v in traits.items()
+                    if k in TRAITS and _label(v) and v in text
+                }
+                if valid != traits and row.get("special") == "none":
+                    candidate = dict(row, traits=valid)
+                    try:
+                        decide(candidate, text)
+                    except Invalid:
+                        pass
+                    else:
+                        reduced = candidate
+            raise
+
+    def recovery():
+        if reduced:
+            scope = decide(reduced, text)["scope"]
+            return (
+                f"沿用已核对的{SCOPES[scope]}范围和连接方式，略去无法逐字核对的特征，确认后再建造",
+                reduced,
+            )
+        return "按原文重拟通用组合方案，可能缺少街区路网或专用连接，确认后再建造", dict(
+            scope="site",
+            interior=False,
+            network="optional",
+            links=[],
+            special="none",
+            quote="",
+        )
+
     result = propose(
         run,
         "A",
         "propose",
         GUIDE,
         dict(intent=text),
-        lambda row: decide(row, text),
+        check,
         recovery_title="A · 需求与连接方式",
-        default=(
-            "按原文重拟通用组合方案，可能缺少街区路网或专用连接，确认后再建造",
-            dict(
-                scope="site",
-                interior=False,
-                network="optional",
-                links=[],
-                special="none",
-                quote="",
-            ),
-        ),
+        default=recovery,
     )
     run.intent = result
     run.log("scene_intent", **result)
@@ -173,6 +225,7 @@ def classify(run, text, propose):
 
 def describe(intent):
     return {
+        **({"分室依据": intent["partition"]} if intent.get("partition") else {}),
         **{TRAITS[k] + "依据": v for k, v in intent.get("traits", {}).items()},
         "任务范围": SCOPES[intent["scope"]],
         "道路策略": NETWORKS[intent["network"]],

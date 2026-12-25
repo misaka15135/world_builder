@@ -371,3 +371,7 @@ Section-1 生成可组合的主跨、屋面与柜台，SitePair-1 仅在步行�
 ## C2.30 地表分区、跨河设施与室内分室
 
 FieldSurface-1 处理坡地田面、种植行、灌渠与田埂。LandRegions-1 支持新建纯景观按区重建、核对非目标签名和主水面调色。WIR-C2，局部 ENU 米制，角度为弧度。地块边界固定，无水流或交通仿真。详见[专题 32](design/32-land-regions.md)。
+
+## C2.31 分室、步道与聚落地形
+
+LandRegions-2 记录步道长度、最大坡度和浅池数。Section-1 增加可选工业构造依据。WIR-C2 使用局部右手 ENU 米制坐标和弧度。仅生成静态网格，不做水文或通行仿真。详见[专题 33](design/33-rooms-trails-and-villages.md)。

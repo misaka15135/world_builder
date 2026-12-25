@@ -14,7 +14,7 @@ from .forms import Shapes
 
 BRIEF = """ 另加 civic 对象 {"preindustrial":false,"roundWall":false,"river":false,"dense":false}。依据语义独立判断是否前工业时代、是否要求环形城墙、是否有贯穿河道和高密度。按原文指定的时代选择材料与交通设施，不根据行业推断时代。没有明确夜景时日景。城墙、城门、水门和河流为跨区结构，绝不能写入 landmarks。环城场地优先接近正方形，未指定时建议 520–690 米，场高 55–90 米；密集低层 lotM 14–18 米。保留各具名机构，独立列出，明确用途和相对尺度。主要公共建筑应显著高于周围住宅，大厅宜高18–25米，教堂含尖塔宜高35–50米。环城外围保留农田和林地，全场覆盖目标含郊野，宜取0.18–0.22。"""
 ROUTES = """D 为步行城镇规划道路与跨区接口。返回 {"spokes":6,"interval":3,"mainM":6,"laneM":3,"bridges":3}。spokes 选4、6或8条放射街（无环墙时为纵街数），interval 每隔2至5排设置主巷，主街宽4至9米，次巷宽2至4米。bridges 是跨河桥数1到5，无河填0。环路和街巷、桥、墙门应共享路网预留。"""
-STREET = """你负责跨区城防、道路、桥和街景。返回 {"pavement":"sand","wall":"limestone","gateRoof":"tile","wallHeightM":13,"towers":24,"bridge":"stone","groves":1.0,"treeType":"mixed"}。路面选sand、paving、stone、road，墙选limestone、stone、brick、ivory，塔顶选tile、clay、slate、brick、patina，墙高7至20米，塔数10至40，桥选stone或oak。根据气候决定建成区外的树种 treeType，针叶林 pine、阔叶林 broad、混交林 mixed、棕榈 palm、无树 none。groves 仅指背景林地覆盖密度0至1.6，干旱环境宜无树或稀疏，专门的果园另行设计。按题材决定，未要求城墙或河流时相关值不执行。"""
+STREET = """你负责跨区城防、道路、桥和街景。返回 {"pavement":"sand","wall":"limestone","gateRoof":"tile","wallHeightM":13,"towers":24,"bridge":"stone","groves":1.0,"treeType":"mixed"}。路面选sand 砂土、paving 铺砖、stone 石板、ochre 夯土、road 灰褐碎石，按时代和地表决定，乡村宜使用土径，不能有现代道路标线，墙选limestone、stone、brick、ivory，塔顶选tile、clay、slate、brick、patina，墙高7至20米，塔数10至40，桥选stone或oak。根据气候决定建成区外的树种 treeType，针叶林 pine、阔叶林 broad、混交林 mixed、棕榈 palm、无树 none。groves 仅指背景林地覆盖密度0至1.6，干旱环境宜无树或稀疏，专门的果园另行设计。按题材决定，未要求城墙或河流时相关值不执行。"""
 FACADE = """你是本区建造 E。按本区技能和题材决定外墙和木构用色，低层建筑为主，返回 {"walls":["cream","ivory"],"timber":"walnut","pitchM":3.3}。墙面选2至4种不同颜色，限 ivory,cream,limestone,stone,brick,clay,linen,white,ochre,sand,oak,slate,maple，梁柱选 oak,walnut,mahogany,cherry,brick,stone，层高2.7到5米。"""
 WALL = re.compile(r"城墙|城垣|城防围墙|环墙|city walls?", re.I)
 PARCELS = """ 前工业聚落只将单栋建筑和独立广场列为地标。灯、招牌和廊架由街景处理，不得列入。未要求逐栋数量尺寸的居住区、街区、片区由 B 分区派生，禁止将整片分区放入地标。露天公共广场使用 type=plaza、size=[宽,深,0.1]、finish=paving，预留空地，勿建楼。"""
@@ -95,7 +95,7 @@ def street(r):
         + (" treeType" if "treeType" in r else ""),
     )
     require(
-        r["pavement"] in ("sand", "paving", "stone", "road")
+        r["pavement"] in ("sand", "paving", "stone", "road", "ochre")
         and r["wall"] in ("limestone", "stone", "brick", "ivory")
         and r["gateRoof"] in ("tile", "clay", "slate", "brick", "patina")
         and r["bridge"] in ("stone", "oak")
@@ -211,6 +211,7 @@ def _place_landmarks(
             if (
                 spacious
                 and not by_water
+                and not p.get("rural")
                 and spec["type"] != "plaza"
                 and not (core and spec.get("use") == "keep")
             ):
@@ -861,8 +862,37 @@ def terrain(net, size, street, seed):
     civil.extrude(m, "sand", shore.difference(water), -2, -0.45)
     rad = net["radiusM"]
     natural = highland.Surface(size, t, net["centerM"]).natural
+    occupied = []
+    lifted = False
+    if rural := net.get("rural"):
+        occupied = [
+            sh.Polygon(terraces.pad(x, y, a, dx, dy))
+            for x, y, dx, dy, a in rural["lotsM"]
+        ]
+        occupied += [sh.box(*q) for q in [*net["plazas"], *net.get("openBlocksM", [])]]
+        lifted = bool(t["hills"] and not rad)
+    peak = 0.0
+    if lifted:
+        # Keep the actual reservations at datum. Preserve the authored landform
+        # between clusters, not just in a strip along the outside of the map.
+        fixed = [*occupied, ways, shore]
+        spatial = sh.STRtree(fixed)
+        graded = sh.union_all(
+            [v.buffer(0.65, quad_segs=2) for v in fixed], grid_size=0.001
+        )
 
     def surface(x, y):
+        nonlocal peak
+        if lifted:
+            points = sh.points(np.asarray(x).reshape(-1), np.asarray(y).reshape(-1))
+            ids = spatial.nearest(points)
+            distance = sh.distance(points, spatial.geometries[ids]).reshape(np.shape(x))
+            run = np.maximum(0, distance - 0.7)
+            height = np.minimum(
+                np.minimum(h * 0.44, natural(x, y)), run * 0.52
+            ) * highland.smooth(run / 7)
+            peak = max(peak, float(np.max(height, initial=0)))
+            return height
         dist = (
             np.hypot(x - w / 2, y - d / 2) - rad - 7
             if rad
@@ -880,6 +910,8 @@ def terrain(net, size, street, seed):
     ]
     # Triangles must not interpolate a distant hillside through a flat house lot.
     plateau = disk(w / 2, d / 2, rad + 5) if rad else land.buffer(-min(w, d) * 0.06)
+    if lifted:
+        plateau = graded
     base = "sand" if t["surface"] == "sand" else "grass"
     if base == street["pavement"]:
         # Keep packed-earth lanes distinct from the surrounding desert.
@@ -909,7 +941,8 @@ def terrain(net, size, street, seed):
     for index, (x, y, u, v) in enumerate(net["plazas"]):
         # Only open squares can rise above the grass. Foundations start at z=0.
         z = -0.025 if index in net.get("squares", ()) else -0.05
-        m.block("paving", (x + u) / 2, (y + v) / 2, z, u - x, v - y, 0.1)
+        finish = base if rural and index not in net.get("squares", ()) else "paving"
+        m.block(finish, (x + u) / 2, (y + v) / 2, z, u - x, v - y, 0.1)
     for bridge in net["bridges"]:
         (x, y), (u, v) = bridge["ends"]
         a = math.atan2(v - y, u - x)
@@ -943,12 +976,7 @@ def terrain(net, size, street, seed):
     green = dry.difference(ways.buffer(1)).difference(
         disk(w / 2, d / 2, rad + 7) if rad else land.buffer(-min(w, d) * 0.06)
     )
-    if rural := net.get("rural"):
-        occupied = [
-            sh.Polygon(terraces.pad(x, y, a, dx, dy))
-            for x, y, dx, dy, a in rural["lotsM"]
-        ]
-        occupied += [sh.box(*q) for q in [*net["plazas"], *net.get("openBlocksM", [])]]
+    if rural:
         green = dry.difference(ways.buffer(1.5)).difference(
             sh.union_all(occupied).buffer(1.2)
         )
@@ -986,4 +1014,6 @@ def terrain(net, size, street, seed):
         species,
     )
     net["countryside"] = dict(fields=fields_count, trees=trees, treeType=species)
+    if lifted:
+        net["countryside"]["peakSampleM"] = round(peak, 3)
     return m

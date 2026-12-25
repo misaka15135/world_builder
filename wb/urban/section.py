@@ -19,14 +19,41 @@ BODIES = (
     "stilt",
 )
 CAPS = ("saw", "monitor", "swept", "tiered", "rim")
-OPTIONS = """可增加以下承重方式和屋面。body 选 works 大跨度高窗厂厅及装卸门、frame 仅通透柱架与斜撑、stalls 通透柱架与两侧服务柜台和陈列货品、stage 架高台基和三面开放的表演台、rake 逐排升高的看席、flue 收分无窗空口筒体、bell 悬钟与开敞钟架、lancet 尖拱采光高厅。cap 选 saw 连续锯齿采光跨、monitor 通长双侧高窗、swept 四角起翘曲檐、tiered 重檐、rim 开口压顶。flue 与 rim 必须成对，勿给排烟筒加住宅窗。新主体可配常规屋顶，曲檐与锯齿屋面也可搭配 rect 或 portico。"""
-OPTIONS += " stilt 为底层架空、上层围护的柱上建筑。tower 为有外挑环廊和上层小室的竖向塔身，可选 flat、dome、spire 或 hip。确保结构清单 features 得到落实。court 代表用数翼围出露天内院，绝不能盖住院心。highPoint 代表本栋的主厅另有突出窄塔翼，高于主跨至少四分之一，不可用尖屋顶代替，也不得借用独立地标。"
+LOCAL_OPTIONS = """可增加以下承重方式和屋面。body 选 frame 仅通透柱架与斜撑、stalls 通透柱架与两侧服务柜台和陈列货品、stage 架高台基和三面开放的表演台、rake 逐排升高的看席、flue 收分无窗空口筒体、bell 悬钟与开敞钟架、lancet 尖拱采光高厅。cap 选 swept 四角起翘曲檐、tiered 重檐、rim 开口压顶。flue 与 rim 必须成对，勿给排烟筒加住宅窗。新主体可配常规屋顶，曲檐也可搭配 rect 或 portico。"""
+LOCAL_OPTIONS += " stilt 为底层架空、上层围护的柱上建筑。tower 为有外挑环廊和上层小室的竖向塔身，可选 flat、dome、spire 或 hip。确保结构清单 features 得到落实。court 代表用数翼围出露天内院，绝不能盖住院心。highPoint 代表本栋的主厅另有突出窄塔翼，高于主跨至少四分之一，不可用尖屋顶代替，也不得借用独立地标。"
+OPTIONS = (
+    LOCAL_OPTIONS
+    + " 工业构造还可选 body 为 works 大跨度高窗厂厅及装卸门，cap 为 saw 连续锯齿采光跨、monitor 通长双侧高窗。"
+)
 GUIDE = (
     """你是该建筑的剖面设计师。结合 intent、target 的实际尺寸和 building 提供的设计依据，找出最能从外部体现本栋用途的主跨。只返回 {"reason":"与该栋功能直接相关的空间或采光依据","body":"auto","cap":"auto","features":[]}。只决策主跨，附翼、具体位置和造型由后续独立建筑师决定。无突出结构特征时两项用 auto，不要为住宅硬套行业设施。各项均可单独选 auto 表示不约束。常规 body 还可选 rect、round、octagon、portico、terrace，常规 cap 可选 gable、hip、flat、vault、shell、dome、spire、windcatcher。用户指定的造型和用途优先，切勿把别栋的钟、烟囱、舞台、观众席等照搬进来。"""
     + OPTIONS
     + ' 另加 features 字符串数组，记录本栋必须留空的内院 court 和附属于本栋的高塔 highPoint，如 ["court"]。根据原话和 target 识别，建筑有高塔且塔没有独立分派时必须填 highPoint，已有独立塔时忽略。不要凭风格臆造高塔。仅独立塔可直接用 tower 作主跨。明确要求架空时主体必须选 stilt。无附加要求填 []。'
     + " 若用途明确依赖无遮挡视线、露天通风、分层就座等，请明确选择相应的开放主体，不能只给 cap。观看席优先 rake，台前表演优先 stage，纯通道及空作业棚用 frame，有交易、展示或服务摊位的场所用 stalls。"
 )
+
+
+TECHNOLOGY = """ 本场为步行聚落。先按原文和当地建造技术判断本栋能否使用工业厂房构造。另给 industrialBasis，默认空字符串。只有原话明确要求工业化生产、机器厂房、相应时代的工业建筑或指定这些构造时才逐字摘录对应依据。手工业、作坊、货物交易、自然采光需求本身不足为据。空依据时所有翼均禁用 works 大窗装卸厂厅、saw 连续锯齿天窗、monitor 连续玻璃采光带。请从场地与工序推导适合的采光通风和装卸办法，如露天院落、通透檐廊、分进的高低屋架。"""
+
+
+def check_technology(body, cap, basis):
+    require(
+        basis or (body != "works" and cap not in ("saw", "monitor")),
+        "缺少工业构造依据。手作空间可用 frame、rect、portico 等与露天作业面组合，各翼均不用 works、saw、monitor",
+    )
+
+
+def local_section(row, text):
+    require(isinstance(row, dict), "剖面回复须为对象")
+    data = dict(row)
+    basis = data.pop("industrialBasis", "")
+    require(
+        isinstance(basis, str) and len(basis) <= 96 and basis in text,
+        "industrialBasis 须是原文中的连续短语或空字符串",
+    )
+    brief = check(data)
+    check_technology(brief["body"], brief["cap"], basis.strip())
+    return dict(brief, industrialBasis=basis.strip())
 
 
 def compatible(body, cap):
@@ -84,6 +111,14 @@ def check(r):
 
 def enforce(rows, brief, others=()):
     if brief and rows:
+        if "industrialBasis" in brief:
+            for row in rows:
+                for wing in row.get("wings", []):
+                    check_technology(
+                        wing[6] if len(wing) == 7 else "rect",
+                        wing[5],
+                        brief["industrialBasis"],
+                    )
         reserved = {other["body"] for other in others} & {
             "bell",
             "flue",

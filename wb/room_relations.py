@@ -12,6 +12,16 @@ RELATIONS = ("near", "far", "face", "front", "side", "aligned")
 FORWARD = {0: (0, -1), 1: (1, 0), -1: (-1, 0), 2: (0, 1)}
 
 
+def grounded(quote, left, right, requirements, level):
+    """A room name or a service capacity is not the second end of a furniture link."""
+    named = {
+        item["kit"]
+        for item in requirements
+        if item["level"] == level and item.get("noun") and item["noun"] in quote
+    }
+    return {left, right} <= named
+
+
 def design(run, propose, task, text, batch, study):
     rooms = {
         r["id"]: dict(name=r["name"], kits=[r["fixture"], *r["suite"]])
@@ -59,7 +69,9 @@ def design(run, propose, task, text, batch, study):
                 and len(q) <= 160,
                 f"{rid} 可用工具为 {keys}，请使用同室不同工具键及合法关系，证据逐字摘录。其他楼层全部忽略",
             )
-            found.setdefault(rid, []).append(row[1:])
+            if q and not grounded(q, a, b, requirements, int(rid.split("/")[0][5:])):
+                q = ""
+            found.setdefault(rid, []).append([a, op, b, q])
             require(len(found[rid]) <= 4, "每室最多四条关系")
         return found, omitted
 
@@ -72,6 +84,7 @@ def design(run, propose, task, text, batch, study):
         "E",
         "delegate",
         GUIDE
+        + " 原话必须点名两件实物并明确给出两者间的方向或距离关系，才可填证据。并列列举、同房安放、房间内设置一个柜台、活动容量都不表示相邻，推断的联系证据务必留空。"
         + " 只处理 assigned 所列层号。只依据本层 requirements 选择点名工具。同一层以外的要求、任何靠墙要求和数量要求既不列入 links，也不要写入 unsupported。",
         dict(intent=text, assigned=list(batch), requirements=requirements, rooms=rooms),
         check,

@@ -22,7 +22,7 @@ FIELDS = """areas 每项严格为 {"name":"短名","use":"用途","zone":"方位
 BRIEF = (
     """从原文提取用户明确要求有独立占地的非建筑片区，返回 {"areas":[]}。没有独立空地要求返回空数组。不要推测添加任何区域。忽略零星绿化、背景、建筑、山坡地形、江河道路，灌溉设施归入农田。每项额外加 quote 为原文连续证据，最多6项，各占0.02到0.65，总和≤0.8，大面积需求注意比例。"""
     + FIELDS
-    + " 城镇还可选 yard 露天作业区、集散场或广场。点名这类独立用地时必须列出，即使其内有附属设施。"
+    + " 城镇还可选 yard 露天作业区、集散场或广场。生产性空地即使位于树林、山坡或荒郊也归 yard，不能当成 wild 或 forest 长满树木。点名这类独立用地时必须列出，即使其内有附属设施。"
 )
 PLAN = (
     """只规划无房屋景观。返回 {"name":"名称","size":[宽,深,高],"form":"地貌","water":"水系","axis":"纵向","areas":[]}。
@@ -53,6 +53,56 @@ def distinct(areas, landmarks):
         len(unclaimed(areas, landmarks)) == len(landmarks),
         "非建筑区域不可同时列为楼房或广场地标",
     )
+
+
+OWNERSHIP = """独立检查场地边界和用途。只返回 {"buildings":[],"coast":""}。yards 是暂列为露天作业地的候选，逐一核对活动是否依赖有顶棚的建筑、车间或可进入的构筑物。此类必须逐字抄写候选 name 到 buildings，转给建筑设计。只有明确露天、空地、堆放或晾晒的区域保留为用地。不要把区域内的可选配套当成必需建筑。若原文另有明确海岸或大型湖岸要求，coast 摘录相应连续原文。普通河流两岸、捕鱼产业、渡口和桥头方位均不是开阔岸线的证据，无则空串。"""
+
+
+def ownership(reply, areas, traits, text):
+    """Resolve overlapping assignments before committing any building list."""
+    from .common import fields
+
+    fields(reply, "buildings coast")
+    names = reply["buildings"]
+    by_name = {a["name"]: a for a in areas if a["use"] == "yard"}
+    coast = reply["coast"]
+    require(
+        isinstance(names, list)
+        and all(isinstance(n, str) and n in by_name for n in names)
+        and len(names) == len(set(names)),
+        "建筑转交清单只可使用原露天候选名称，不得重复",
+    )
+    require(
+        isinstance(coast, str) and len(coast) <= 64 and coast in text,
+        "开阔水岸必须摘录原文，内河不填",
+    )
+    revised = dict(traits)
+    if "shore" in traits:
+        if coast.strip():
+            revised["shore"] = coast
+        else:
+            revised.pop("shore")
+    moved = [
+        dict(name=n, zone=by_name[n]["zone"], quote=by_name[n]["quote"]) for n in names
+    ]
+    return (
+        [a for a in areas if a["name"] not in names or a["use"] != "yard"],
+        moved,
+        revised,
+    )
+
+
+def verify_transfers(moved, landmarks):
+    for item in moved:
+        require(
+            any(
+                a["type"] == "building"
+                and item["name"] in a["name"]
+                and item["zone"] in ("free", a["zone"])
+                for a in landmarks
+            ),
+            f"将有顶场所「{item['name']}」按原名及 {item['zone']} 方位列为 building，不能只铺空地",
+        )
 
 
 def check_areas(rows, text=None):
@@ -147,15 +197,22 @@ def design(run, propose, root, text, areas, site):
             "build",
             DETAIL
             + (
+                " 仅在用户要求通行的目标分区设置 path=true，含林地和草甸。其余区默认 false。各分区可独立生成步道，不保证跨区相连。"
+                if "rise" in site
+                else ""
+            )
+            + (
                 " 此处是露天作业区。额外填写 paving 地面 sand、stone、clay 或 paving，equipment 设备选 empty 空地、rack 晾挂支架、stack 堆料、table 工作桌，rows 为设备排数，保留通道。"
                 if a["use"] == "yard"
                 else ""
             ),
-            dict(intent=text, site=site, area=a),
+            dict(intent=text, site=site, area=a, allAreas=areas),
             check_yard if a["use"] == "yard" else check_detail,
             task,
             recovery_title="E · " + a["name"],
         )
+        if isinstance(site, dict) and "trailAreas" in site and a["use"] not in FARMS:
+            detail = dict(detail, path=a["name"] in site["trailAreas"])
         run.deliver(
             task,
             task.brief(),
@@ -422,7 +479,9 @@ def patch(m, color, points):
     m.add(color, points + [(x, y, 0) for x, y, z in points], f)
 
 
-def landscape(p, shape, areas, seed, *, layers=None):
+def landscape(p, shape, areas, seed, *, layers=None, trails=True):
+    from . import land_trails
+
     rng = random.Random(seed)
     phase = rng.uniform(0, 6.28)
     w, d, h = p["size"]
@@ -504,6 +563,7 @@ def landscape(p, shape, areas, seed, *, layers=None):
     for idx in sorted(
         range(len(layout)),
         key=lambda i: (
+            trails and layout[i]["use"] != "wetland",
             layout[i]["use"] not in FARMS,
             layout[i]["zone"] == "free",
             layout[i]["share"],
@@ -520,6 +580,13 @@ def landscape(p, shape, areas, seed, *, layers=None):
 
         def rank(row, zone=zone, u=u, v=v, use=layout[idx]["use"]):
             x, y, pts, _ = row
+            if trails and use == "wetland":
+                slope = max(v[2] for v in pts) - min(v[2] for v in pts)
+                return (
+                    (pts[4][2] + slope) / h * 2.5
+                    + math.hypot(x - u, y - v) * (0.16 if zone == "free" else 0.64)
+                    + allocator.uniform(-0.04, 0.04)
+                )
             if use in FARMS:
                 # Keep low, gently sloping land together, respecting specified zones.
                 heights = [pt[2] for pt in pts]
@@ -546,6 +613,12 @@ def landscape(p, shape, areas, seed, *, layers=None):
         remaining -= a["share"]
         evidence[idx]["cells"] = len(cells[:take])
         region_stats = Counter()
+        arms = {}
+        if trails and use not in FARMS and t["path"]:
+            arms, report = land_trails.route(
+                {key: pts for _, _, pts, key in cells[:take]}
+            )
+            region_stats.update(report)
         for x, y, pts, key in cells[:take]:
             x, y, z = pts[4]
             if use in FARMS:
@@ -564,11 +637,18 @@ def landscape(p, shape, areas, seed, *, layers=None):
                 wild="olive",
                 sand="sand",
             ).get(use, "grass")
+            if key in arms:
+                land_trails.walk(m, color, pts, arms[key])
+                continue
+            if trails and use == "wetland" and rng.random() < 0.44:
+                region_stats.update(land_trails.marsh(m, pts, rng))
+                continue
             patch(m, color, pts)
             step = min(w, d) / n
             scale = min(step, 5, h * 0.06)
             if (
-                use == "park"
+                not trails
+                and use == "park"
                 and t["path"]
                 and abs(x / w - 0.5 - 0.09 * math.sin(7 * y / d)) < 0.55 / n
             ):
@@ -618,6 +698,9 @@ def landscape(p, shape, areas, seed, *, layers=None):
     if bench_levels:
         counts.update(trail_evidence(path_cells))
         counts["terraceReliefM"] = round(max(bench_levels) - min(bench_levels), 3)
+    if counts["trailLengthM"]:
+        counts["trailLengthM"] = round(counts["trailLengthM"], 3)
+        counts["maxTrailGrade"] = max(row.get("maxTrailGrade", 0) for row in evidence)
     if stream:
         counts["streamWanderM"] = round(
             max(row[n][int(swap)] for row in grid)
@@ -642,7 +725,8 @@ def generate(flow, text):
         run,
         "A",
         "propose",
-        PLAN,
+        PLAN
+        + " 主河与湖水只用 water 表达。areas 仅包含陆地区域，不重复列出河湖。步道是区内活动，不要专为一条小路再占一块独立分区。",
         dict(intent=text),
         check_plan,
         recovery_title="A · 景观分区",
@@ -661,13 +745,26 @@ def generate(flow, text):
         )
 
     p, text = review(flow, text, p, summary, check_plan)
+
+    def shape_check(row):
+        check_shape(row)
+        if "trailAreas" in row:
+            names = [a["name"] for a in p["areas"] if a["use"] not in FARMS]
+            require(
+                isinstance(row["trailAreas"], list)
+                and all(x in names for x in row["trailAreas"]),
+                "步道只能经过已确认的非农用地，使用分区完整名称",
+            )
+        return row
+
     shape = propose(
         run,
         "B",
         "propose",
-        SHAPE,
+        SHAPE
+        + " 另加 trailAreas 数组，按本次明确的散步、徒步或园路需求，只填经过的非农地表分区完整名称，严格遵守方位，未要求或禁路时填 []。农田、果园由分区 E 设计田间路，不列入。",
         dict(intent=text, plan=p),
-        check_shape,
+        shape_check,
         recovery_title="B · 起伏与水系",
     )
     seed = run.site_seed

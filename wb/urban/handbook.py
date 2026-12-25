@@ -338,20 +338,25 @@ class Handbook:
 
             def skip(exc):
                 run.log("section_unavailable", subject=name, reason=str(exc)[:120])
-                return dict(body="auto", cap="auto", reason="由翼楼设计师决定")
+                fallback = dict(body="auto", cap="auto", reason="由翼楼设计师决定")
+                if period:
+                    fallback["industrialBasis"] = ""
+                return fallback
 
             brief = propose(
                 run,
                 "E",
                 "delegate",
-                section.GUIDE,
+                section.GUIDE + (section.TECHNOLOGY if period else ""),
                 dict(
                     intent=self.text,
                     target=target,
                     building=self.types[name],
                     neighbors=[a["name"] for a in focus if a["name"] != name],
                 ),
-                section.check,
+                (lambda r: section.local_section(r, self.text))
+                if period
+                else section.check,
                 child,
                 alternative=skip,
             )
@@ -359,15 +364,16 @@ class Handbook:
             briefs[i] = brief
             return brief
 
-        def instructions(landmark):
+        def instructions(landmark, brief=None):
             wing_guide = envelope.LANDMARK
+            local = brief is not None and brief.get("industrialBasis") == ""
             if detailed:
                 wing_guide = (
                     wing_guide.replace(
                         "每翼是数组 [中心x,中心y,宽,深,总高,屋面,主体]。前五项",
                         '每翼为对象 {"box":[中心x,中心y,宽,深,总高],"cap":"屋面形状","body":"主体类型"}。box 内五项',
                     )
-                    + section.OPTIONS
+                    + (section.LOCAL_OPTIONS if local else section.OPTIONS)
                     + " cap 只写形状代码，外层 roof 才是材质。主跨必须同时符合 section 的 body 和 cap，auto 表示自由决定。主跨应占据最大面积，竖向构筑物则应最高。flue、bell 已自带基座与顶部，独立竖井和塔优先单翼，禁止套住宅楼。切勿用附楼或前墙遮住作业和观看面。"
                 )
             return (
@@ -380,6 +386,11 @@ class Handbook:
                     else " 分区只设计该区配套常规单栋建筑，勿重复建造跨区设施。成片普通建筑宜给出两种以上变体，保持当地材料和屋面习惯，变化前后进退、侧翼和高低差。"
                 )
                 + (envelope.PERIOD if period else "")
+                + (
+                    " 本栋按当地手工建造条件设计。忽略技能中不匹配的工业屋面及大玻璃厂厅建议。可用通透的柱架作业面、侧院、错落的低廊和通高坡屋架组织采光通风和工序。只选择上面列出的结构。"
+                    if local
+                    else ""
+                )
                 + (envelope.ARENA if landmark else "")
             )
 
@@ -423,9 +434,9 @@ class Handbook:
             name = target["name"] + ("" if landmark else "常规建筑")
             task = run.part(root, "world", "envelope" + str(i), name + " · 独立建造")
             key = "b" + str(i)
-            guide = instructions(landmark)
             use = target.get("use") if landmark else None
             brief = briefs.get(i)
+            guide = instructions(landmark, brief)
             others = [b for k, b in briefs.items() if k != i]
             if use:
                 guide = '按 target.use 的专用结构仅返回 {"roof":"slate","bays":4}。按用途选压顶或屋顶色 clay、tile、slate、patina、ivory、stone、oak、walnut、copper、bronze、sand、cream、teal、ochre 或 gold，开间数 bays 为 2 至 5 整数。'
@@ -572,7 +583,7 @@ class Handbook:
                 run,
                 "E",
                 "build",
-                instructions(True)
+                instructions(True, briefs.get(i))
                 + (
                     " 至少三类地标使用同一种主体和屋面。请按本栋的特有功能另选主跨平面和顶部结构。若地域或用户要求形制统一，可保留初稿。"
                     if repeated

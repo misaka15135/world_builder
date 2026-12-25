@@ -38,10 +38,14 @@ def review(run, context):
         guide += " Settlement-1 的跨区城墙、门洞、河流、桥梁、郊野均在地形网格内，按 settlement 的实测数据核验，不列入独立建筑。enclosure 是闭合环墙的段数、半径及陆门水门，贯穿河流由 terrain.waterM 验证，moat 是独立的环形水壕，bridges 含两座跨壕门桥（如有水壕）。完整地标清单以 parametric.landmarks 为准，builtEvidence.landmarks 仅抽取专用结构。landmarkForms 是依序实际建造的各地标或各组的翼楼。"
     if context.get("componentEdit", {}).get("group"):
         guide += " 本次仅审核选中组。componentEdit.operations 记录各类成员的授权操作、实际变化数和重新建模数。历史规划及视图不反映本次修改，未变成员可能已符合要求。"
+    if context.get("settings", {}).get("generator") == "OpenLand-1":
+        guide += " 新纯景观各区的独立步道看 trailLengthM 与 trailCells，maxTrailGrade 为最陡中心段的高差除以水平距离。pools 为湿地浅水池，reedClumps 为芦苇丛。步道与田路证据分开。"
     if context.get("componentEdit", {}).get("upgrade"):
         guide += " 本次只审核选中实例的重建。原城市规划和视图为历史背景，当前以 componentEdit 为准。sizeM 是原定向包围盒实际尺寸，maxCornerErrorM 为世界坐标八角点最大偏差，容差0.00001米。retained.coreM 是主楼内可用尺寸，外观继承，室内按楼层查看，不要求穿透外墙。新网格已按米建模，实例缩放已相应换算。"
     if context.get("settings", {}).get("generator") == "Urban-1":
         guide += " sections 为设计目标，按实际 landmarkForms 翼楼核验。tiered 是上下两层飞檐，swept 为单层起翘檐，saw 是锯齿天窗，monitor 为凸起采光带。stage 是敞口舞台，rake 是阶梯观众席，frame 为开敞柱架，stalls 还设有两排陈列柜台。squares 是地形网格内实铺的广场，不列作独立建筑。sitePairs 为共同选址实测。plaza 仅铺地，不能据此推断有活动设施。"
+    if context.get("settings", {}).get("generator") == "Urban-1":
+        guide += " 两岸比较用实际坐标之差，东坐标较小为西，北坐标较小为南，均相对另一栋；没有水体边界证据时勿凭绝对值推断所在河岸。未限定数量时不能把存在其他连接判为缺失。"
     guide += " 室内分配 missing 含设计师自行补充的可选陈设。核查原话、确认清单与 furnitureChecks、capacityChecks，未被点名或承诺的设备缺额记入建议，不得编造要求。用户已选择的减量、改位置和小尺寸候选按其实际让步核对。"
     guide += (
         ' 仅将违反用户明确要求、确认清单、几何或连接约束的具体问题写入 issues。外观重复、装饰不足、个人偏好、推断出的配套建议等，除非违背明确要求，否则不得判为失败。可选 suggestions 仅列外观改进建议，最多3条，每条不超过200字。没有硬性问题时 pass=true 且 issues=[]。完整回复示例为 {"action":"check","arguments":{"pass":true,"issues":[],"suggestions":[]}}。'

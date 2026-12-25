@@ -156,6 +156,7 @@ def entrance(study, bounds):
     """Reserve a strip beside the main door, leaving the original gallery behind."""
     a, b, d, e = bounds
     slots = []
+    standing = False
     free = {-1: -a - 1.55, 1: d - 1.55}
     depth = 0
     for row in study.get("requirements", []):
@@ -164,7 +165,14 @@ def entrance(study, bounds):
         kind = row["kit"]
         width, h = SIZES[kind]
         if e - b - h - 0.30 < 4.8:
-            continue
+            # In shallow halls keep the same cross passage behind a standing
+            # counter. The original front strip has to be a full 1.65 m.
+            from .interior_design import SMALL
+
+            if kind != "reception" or e - b < 3.80:
+                continue
+            width, h = SMALL[kind]
+            standing = True
         for _ in range(min(2, row["count"])):
             if not free or width > max(free.values()):
                 break
@@ -188,6 +196,7 @@ def entrance(study, bounds):
         northDoor=False,
         arrangement="perimeter",
         entrySlots=slots,
+        **(dict(standingCounter=True) if standing else {}),
         technology=study["technology"],
     )
 

@@ -612,6 +612,33 @@ def generate(flow, text):
         run.log("street_mobility", **era)
         traits = vernacular.resolve_mobility(traits, era)
         rural = era.get("rural")
+    moved = []
+    yards = [a for a in areas if a["use"] == "yard"]
+    if (
+        procedural
+        and not offshore
+        and getattr(run.model, "open_land", False)
+        and (
+            yards
+            or ("shore" in traits and (waterfront_plan or {}).get("water") == "river")
+        )
+    ):
+
+        def retain_land(exc):
+            run.warnings.append("未能核对作业场和水系边界，请检查场地用途")
+            return areas, [], traits
+
+        areas, moved, traits = propose(
+            run,
+            "B",
+            "propose",
+            open_land.OWNERSHIP,
+            dict(intent=text, yards=yards, shore=traits.get("shore", "")),
+            lambda reply: open_land.ownership(reply, areas, traits, text),
+            alternative=retain_land,
+        )
+        run.intent = dict(run.intent or {}, traits=traits)
+        run.log("land_ownership", buildings=moved, shore=traits.get("shore"))
     channel = next(
         (a for a in (run.intent or {}).get("links", []) if a["mode"] == "aqueduct"),
         None,
@@ -627,6 +654,11 @@ def generate(flow, text):
         else ""
     )
     channel_guide += " plaza 仅交付露天空地和铺装。依赖棚架、摊位或其他活动设施的场所应保留名称并用 building 交给建筑代理。"
+    if moved:
+        channel_guide += (
+            " 这些场所必须按原名和原方位列为 building，已从露天用地移除："
+            + canonical(moved).decode()
+        )
     if areas:
         channel_guide += (
             " 已独立预留非建筑区域，不得将其列作地标或楼房。"
@@ -686,6 +718,7 @@ def generate(flow, text):
                 route="settlement",
             )
         check_plan(row)
+        open_land.verify_transfers(moved, row["landmarks"])
         if procedural:
             require("civic" in row, "请补充 civic 四个布尔字段")
             civic.check_brief(row, text)
@@ -706,6 +739,7 @@ def generate(flow, text):
         )
         + " 依据用户的主要活动安排空间。未指明时代和产业设施时，不擅自指定固定的街道、行业配套或建筑风格。"
         + plan.DISTRICT_SCOPE
+        + " 若指定不同建筑分居东西或南北两岸，分别用对应的 zone 标明所在岸。"
         + " 未特别要求夜景时优先日景。跨地块的通行路线与成片活动空间交给道路和分区设计，不可塞进单栋建筑或长廊。只有明确要求廊架、骑楼或有顶通道时才列 arcade。"
         + " 除非明确指定专用构筑物的形制，重要公共建筑保留设计空间，省略 use，由负责该栋的建筑师根据用途独立设计。"
         + channel_guide
@@ -721,6 +755,7 @@ def generate(flow, text):
             waterfront_plan, open_land.unclaimed(areas, r["landmarks"])
         )
         result = check_plan(dict(p, landmarks=rows))
+        open_land.verify_transfers(moved, rows)
         evidence.preserve(p["landmarks"], rows)
         if procedural:
             civic.check_brief(result, text)
@@ -953,7 +988,29 @@ def generate(flow, text):
     elif natural:
         terrain_seed = run.site_seed
 
+        pairs = []
+        if period and getattr(run.model, "building_sections", False):
+            from . import adjacency
+
+            targets = adjacency.targets(p)
+            if len(targets) >= 2:
+                pairs = propose(
+                    run,
+                    "B",
+                    "propose",
+                    adjacency.GUIDE,
+                    dict(intent=text, targets=targets),
+                    lambda reply: adjacency.check(reply, targets),
+                    alternative=lambda exc: [],
+                )
+                if pairs:
+                    ctx = dict(ctx, sitePairs=pairs)
+
+        cross_axis = adjacency.river_axis(pairs, p["landmarks"]) if pairs else None
+
         def choose_site(t):
+            if cross_axis and t.get("river") and t.get("kind") != "coast":
+                t = dict(t, axis=cross_axis)
             if waterfront.needs_water(waterfront_plan):
                 domain = waterfront_plan["water"]
                 require(
@@ -967,6 +1024,8 @@ def generate(flow, text):
                     in (
                         ("plain", "hills")
                         if intent["roundWall"]
+                        else ("plain", "hills", "mountain", "coast")
+                        if p.get("rural")
                         else ("plain", "hills", "coast")
                     ),
                     "环城需平原或丘陵，开放聚落也可选海岸",
@@ -990,7 +1049,11 @@ def generate(flow, text):
                 and any(link["mode"] == "water" for link in run.intent["links"])
                 else ""
             )
-            + (" 依据 civic.river 决定河道，内陆聚落选择平原或丘陵。" if period else "")
+            + (
+                " 依据 civic.river 决定河道。乡野聚落按自然起伏选择，可选山地，普通内陆城镇选择平原或丘陵。"
+                if period
+                else ""
+            )
             if procedural
             else relief.LAND,
             ctx,
@@ -1029,24 +1092,6 @@ def generate(flow, text):
         ds = prepare("B")
         if book:
             ds = book.districts(ds, terrain)
-
-        pairs = []
-        if period and getattr(run.model, "building_sections", False):
-            from . import adjacency
-
-            targets = adjacency.targets(p)
-            if len(targets) >= 2:
-                pairs = propose(
-                    run,
-                    "B",
-                    "propose",
-                    adjacency.GUIDE,
-                    dict(intent=text, targets=targets),
-                    lambda reply: adjacency.check(reply, targets),
-                    alternative=lambda exc: [],
-                )
-                if pairs:
-                    ctx = dict(ctx, sitePairs=pairs)
 
         def adapt(r):
             if period:

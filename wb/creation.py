@@ -202,7 +202,14 @@ class CreationFlow:
                 return self.study.ensure(study)
             require(0 < len(safe_text(text).strip()) <= 4000, "请输入 1 至 4000 个字符")
             if target:
-                value, hard = self.edit(text, target)
+                run.edit_target = target
+                try:
+                    value, hard = self.edit(text, target)
+                except composition.KeepExisting as exc:
+                    run.check()
+                    run.log("unchanged", target=target, reason=str(exc))
+                    run.conclusion = dict(state="unchanged", changes=0, stage=run.stage)
+                    return None
             else:
                 if run.resume_home and run.choose:
                     from .checkpoint import Checkpoint
@@ -479,6 +486,11 @@ class CreationFlow:
             )
             + COMPOSE_GUIDE
             + architecture.PLAN_GUIDE
+            + (
+                ' spatialIntent.partition 为明确分室要求。只交一个 environment=outdoor 的 compose 场地，items 只含一栋 count=1 且 features={"building":1} 的楼，全部楼层、房间、陈设和使用人数仅写入该楼 detail。开放正面不等于取消分室。'
+                if (run.intent or {}).get("partition")
+                else ""
+            )
             + GUIDE
             + f"""归纳室内场景。严格按照示例字段，按用户需要替换内容，示例不是额外要求。{json.dumps(PLAN, ensure_ascii=False)}
 size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0,0,0]。fixedDrop 只在用户明确指定下垂时为 true。灯仅支持黄铜环形吊灯，未要求可为 0，仍保留默认 ring 参数。如需 namedLamps 中的灯，ring 必须取对应参数，填写 lampCount。家具 tool 可选 shelf, desk, chair, box, cylinder 或命名资产编号。颜色取 {COLORS}。数量准确。其他简单物品可用 box 表达。矛盾或不能满足的硬要求写入 problem。""",

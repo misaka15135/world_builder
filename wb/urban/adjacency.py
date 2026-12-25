@@ -42,16 +42,42 @@ def check(reply, candidates):
     return rows
 
 
+def bank_axis(a, b):
+    zones = {a.get("zone"), b.get("zone")}
+    if zones == {"east", "west"}:
+        return "y"
+    if zones == {"north", "south"}:
+        return "x"
+    return None
+
+
+def river_axis(pairs, landmarks):
+    by_name = {a["name"]: a for a in landmarks}
+    for pair in pairs:
+        if pair["relation"] == "across":
+            axis = bank_axis(by_name[pair["a"]], by_name[pair["b"]])
+            if axis:
+                return axis
+    return None
+
+
 def opposite(a, b, targets, free, water, bridges):
     """Find two dry pads beside a real crossing on opposite sides of the channel."""
     if water is None or water.is_empty:
         return None
     sh.prepare(free)
     best = None
+    river = bank_axis(a, b)
     for span in bridges:
         ends = np.array(span["ends"], dtype=float)
         axis = int(abs(ends[1] - ends[0]).argmax())
+        if river and axis != int(river == "x"):
+            continue
         for start in (0, 1):
+            if river and (ends[start, axis] > ends[1 - start, axis]) != (
+                a["zone"] in ("east", "north")
+            ):
+                continue
             for offset in (-1, 1):
                 result = []
                 cost = 0

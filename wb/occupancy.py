@@ -82,8 +82,8 @@ def parse(reply, text, levels, kits):
             and k in PLACES,
             "按原文给出连续引文、完整数字、房间及楼层，工具须有确定容量",
         )
-        require((level, room, k) not in seen, "同室相同设施容量请合为一项")
-        seen.add((level, room, k))
+        require((level, room, k, unit) not in seen, "同室相同设施容量请合为一项")
+        seen.add((level, room, k, unit))
         amount = count(n)
         result.append(
             dict(
@@ -92,7 +92,39 @@ def parse(reply, text, levels, kits):
                 groups=math.ceil(amount / PLACES[k]) if unit == "people" else amount,
             )
         )
-    return result
+    return shared_tables(result)
+
+
+def shared_tables(rows):
+    """When two numbers describe the same tables, bind seats and groups once."""
+    table_kits = {"pair", "meeting", "dining", "reading"}
+    remaining = list(rows)
+    for people in rows:
+        if people["unit"] != "people" or people["kit"] not in table_kits:
+            continue
+        matches = [
+            r
+            for r in remaining
+            if r["unit"] == "stations"
+            and r["kit"] in table_kits
+            and r["room"] == people["room"]
+            and r["level"] == people["level"]
+            and (r["quote"] in people["quote"] or people["quote"] in r["quote"])
+            and r["amount"] >= people["groups"]
+        ]
+        if len(matches) == 1:
+            groups = matches[0]
+            remaining.remove(groups)
+            people.update(
+                groups=groups["amount"],
+                tableCount=groups["amount"],
+                tableQuote=groups["quote"],
+            )
+    require(
+        len({(r["level"], r["room"], r["kit"]) for r in remaining}) == len(remaining),
+        "同室相同设施的容量与组数无法同时满足，请核对整组人数和每桌人数",
+    )
+    return remaining
 
 
 def extract(run, propose, task, text, name, floors, kits):
@@ -116,6 +148,7 @@ def extract(run, propose, task, text, name, floors, kits):
         "E",
         "delegate",
         GUIDE
+        + " 同一活动既规定人数又规定分桌组数时，提交两项，分别用 people 和 stations，二者使用相同的完整引文、房间、楼层和能满足每桌人数的同一个工具。禁止将分桌数另算成额外的小桌。"
         + " number 必须逐字取自 numberOptions，严禁改写。room 只从 intent 摘录，不能照抄规划的楼层用途，未给房名用空串。",
         dict(
             intent=text, building=name, floors=floors, kits=seats, numberOptions=numbers
@@ -168,7 +201,12 @@ def reserve(rooms, study, level):
         max_groups = 16 - sum(n for name, n in counts.items() if name != k)
         if max_groups <= 0:
             continue
-        counts[k] = min(max_groups, max(req["groups"], counts.get(k, 0)))
+        counts[k] = min(
+            max_groups,
+            req["groups"]
+            if req.get("tableCount")
+            else max(req["groups"], counts.get(k, 0)),
+        )
         order = [k] + [v for v in counts if v != k]
         room.update(fixture=k, suite=order[1:], quantities=[counts[v] for v in order])
 
@@ -218,7 +256,8 @@ def audit(c, needs, units):
                 location=room,
                 actual=actual,
                 matched=list(matched),
-                passed=actual >= req["amount"],
+                passed=actual >= req["amount"]
+                and len(matched) == req.get("tableCount", len(matched)),
             )
         )
     return checks

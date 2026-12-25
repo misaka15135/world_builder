@@ -26,6 +26,10 @@ BUILD = f"""你是专业三维建模师。为 specs 每个原型分别发明细�
 工具表 {json.dumps(PRIMITIVES, ensure_ascii=False)}。另可用多材质成品组件 {list(PARTS)}，保留其原色，仍填写材质字段。材质仅用 {PALETTE}。只使用列表内的名称，不能提交代码。"""
 
 
+class KeepExisting(Exception):
+    """An explicit choice to finish an edit without replacing its input."""
+
+
 def propose(
     run,
     role,
@@ -60,7 +64,7 @@ def propose(
                 raise
             options = {}
             if default:
-                description, reply = default
+                description, reply = default() if callable(default) else default
                 try:
                     result = check(deepcopy(reply))
                 except Invalid:
@@ -68,7 +72,12 @@ def propose(
                 else:
                     options["use_plan"] = description
             options["retry"] = "保留其他进度，重新委派本项"
-            if run.alternative(recovery_title, str(exc)[:360], options) == "use_plan":
+            if getattr(run, "edit_target", None):
+                options["keep"] = "沿用修改前的场景，保留输入内容，暂不改动"
+            choice = run.alternative(recovery_title, str(exc)[:360], options)
+            if choice == "keep" and "keep" in options:
+                raise KeepExisting(str(exc)[:360]) from exc
+            if choice == "use_plan":
                 run.warnings.append(recovery_title + " · " + description)
                 return result
             ctx = dict(

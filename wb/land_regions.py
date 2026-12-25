@@ -1,4 +1,4 @@
-"""LandRegions-1. Contiguous component spans over a single WIR-C2 terrain, ENU metres."""
+"""LandRegions-2. Contiguous component spans over a single WIR-C2 terrain, ENU metres."""
 
 from copy import deepcopy
 
@@ -10,7 +10,8 @@ from .geometry import Asset
 from .parametric.kit import surface
 from .scene import Scene, table
 
-VERSION = "LandRegions-1"
+VERSION = "LandRegions-2"
+LEGACY = "LandRegions-1"
 WATER = ("water", "teal", "navy", "blue")
 EDIT = """只修改所选地表分区。已确认的地形、河岸、面积、边界和其他区域均固定。只能修改本区用途 use 和内部设计 detail。保留未指定属性。返回 {"use":"类别","detail":{},"problem":""}。如果仅能完成部分要求，把具体缺口写入 problem，并提供可行部分供用户选择。不能添加建筑、车辆、桥或改变全局地貌。"""
 
@@ -59,14 +60,17 @@ class Surface:
         return Asset(mesh, namespace + "." + tag, dict(size=size)), slots
 
 
-def build(plan, shape, areas, seed, water="water"):
+def build(plan, shape, areas, seed, water="water", *, version=VERSION):
     layers = {}
-    _, measurements = open_land.landscape(plan, shape, areas, seed, layers=layers)
+    require(version in (LEGACY, VERSION), "未知的地表分区版本")
+    _, measurements = open_land.landscape(
+        plan, shape, areas, seed, layers=layers, trails=version == VERSION
+    )
     order = (["water"] if "water" in layers else []) + [
         f"land{i + 1}" for i in range(len(areas))
     ]
     state = dict(
-        version=VERSION, areas=areas, measurements=measurements, waterColor=water
+        version=version, areas=areas, measurements=measurements, waterColor=water
     )
     return Surface({k: layers[k] for k in order}, state), state
 
@@ -88,7 +92,9 @@ def edit(flow, text, data, obj, path):
     source = data["settings"]["parametric"]
     nodes = table(flow.assets[obj["assetRef"]].mesh["components"]["nodes"])
     require(
-        old["version"] == VERSION and path in nodes and path in old["signatures"],
+        old["version"] in (LEGACY, VERSION)
+        and path in nodes
+        and path in old["signatures"],
         "请选择有效地表区域",
     )
     index = None if path == "water" else int(path[4:]) - 1
@@ -124,7 +130,12 @@ def edit(flow, text, data, obj, path):
             after = areas[index] = dict(current, use=row["use"], detail=detail)
         require(after != current, "本区设计没有变化")
         model, state = build(
-            source["plan"], source["shape"], areas, source["seed"], water
+            source["plan"],
+            source["shape"],
+            areas,
+            source["seed"],
+            water,
+            version=old["version"],
         )
         asset, colors = model.pack("terrain", "openland")
         unchanged(old, state, path)

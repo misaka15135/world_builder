@@ -295,12 +295,20 @@ def programme(run, propose, task, text, item, p, pitch):
     return program
 
 
+def min_width(study, level, span):
+    required = sum(row["level"] == level for row in (study or {}).get("spaces", []))
+    return (
+        2.8 if 2 <= required <= 4 and 2.8 * required <= span < 3.4 * required else 3.4
+    )
+
+
 def divide(level, title, spec, bounds, study=None):
     fields(spec, "level north south" + (" northShare" if "northShare" in spec else ""))
     require(type(spec["level"]) is int and spec["level"] == level, f"需要第 {level} 层")
     a, b, d, e = bounds
     north, south = spec["north"], spec["south"]
-    maximum = min(4, int((d - a + 1e-6) / 3.4))
+    minimum = min_width(study, level, d - a)
+    maximum = min(4, int((d - a + 1e-6) / minimum))
     require(
         isinstance(north, list)
         and isinstance(south, list)
@@ -402,7 +410,7 @@ def divide(level, title, spec, bounds, study=None):
                     "每种工具对应一个正整数数量，每间总计最多16组",
                 )
         start = left
-        widths = space_design.widths(row, right - left)
+        widths = space_design.widths(row, right - left, minimum)
         for index, (name, weight, col, layout, kits, *amounts) in enumerate(row):
             end = right if index + 1 == len(row) else round(start + widths[index], 6)
             rooms.append(
@@ -531,6 +539,8 @@ def layout(run, propose, task, owner, text, item, p, program):
                     if max(room.get("quantities", [0])) >= 4:
                         room["activityBanks"] = True
                     space_design.fit_service(room)
+                if study.get("capacity"):
+                    space_design.recover_width(rooms)
                 if study and getattr(run.model, "room_relations", False):
                     for room in rooms:
                         x0, y0, x1, y1 = room["boundsM"]
@@ -609,8 +619,7 @@ def layout(run, propose, task, owner, text, item, p, program):
                         )
                     )
                     require(
-                        len(feasible)
-                        >= (3 if study.get("capacity") and required_missing else 2),
+                        len(feasible) >= (3 if required_missing else 2),
                         "分室后保留通道无法放入 "
                         + str(shortfalls)
                         + "，请调整房间比例、家具朝向或非必要数量，保留用户要求。容量不足时合并未点名的附属空间，减少分室，为主要房间留出两列设备和中间通道。",
@@ -630,12 +639,12 @@ def layout(run, propose, task, owner, text, item, p, program):
             '你只负责 assigned 指定的楼层。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，任何楼层的分室都不要重复添加。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
             '有 workbench 的房间提交八项，如 ["作业区",5,"oak","paired",["workbench"],[4],"open","frame"]。第八项按真实工艺选台面附具：clamp 夹具、frame 立架、spindles 纱线锭架、trays 分类料盒、none 空台。保留台面前部操作空间。'
             "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空。doubleRow=false 时只能使用北排。双排中间留1.8米走廊，可加 northShare 指北排占可用进深比例0.2到0.8，每排至少4.1米。首层南排受入口影响最多 entranceRooms 间。每排最多 maxPerRow 间，每层合计不超过5间。走廊、楼梯和入口通道已经预留，不要再为它们分室。按实际进深选择单双排，避免长条小隔间。"
-            "服从用户及 study 的空间决策。每间前七项：房间名、面积权重1至10、材质、排列(perimeter沿墙向内/axial中央聚焦/paired中部通道/offset错列)、1至4种工具组成的数组、对应数量数组（正整数，合计至多16组）、面向通道的开口（开放公共空间选open、较宽门洞选wide、寝居和私密房间选door）。按服务人数、实用面积与家具尺寸合理选择数量，保留活动余地。小办公室或私用空间不应复制大量工位。工具按重要程度排序。主空间权重要大于后勤小室，单间至少3.4米宽。若一大一小只有两间，优先放同排，主厅和小室按实际面积需求分配宽度。长桌选reading。工具和材质只能使用清单英文键。历史空间禁用现代器件。",
+            "服从用户及 study 的空间决策。每间前七项：房间名、面积权重1至10、材质、排列(perimeter沿墙向内/axial中央聚焦/paired中部通道/offset错列)、1至4种工具组成的数组、对应数量数组（正整数，合计至多16组）、面向通道的开口（开放公共空间选open、较宽门洞选wide、寝居和私密房间选door）。按服务人数、实用面积与家具尺寸合理选择数量，保留活动余地。小办公室或私用空间不应复制大量工位。工具按重要程度排序。主空间权重要大于后勤小室，单间最小宽度以 minRoomWidthM 为准。优先把各独立空间排在同一排。若一大一小只有两间，优先放同排，主厅和小室按实际面积需求分配宽度。长桌选reading。工具和材质只能使用清单英文键。历史空间禁用现代器件。",
             dict(
                 intent=text,
                 purpose=program["purpose"],
                 capacityRule="study.capacity 若存在，必须在指定 level 和房间放入至少 groups 组对应 kit。与点名实物共用，不要二次累加。按人数和同时活动组数分配面积，先保障工位和通行再考虑装饰。",
-                spaceRule="study.spaces 每项在指定层各占一间，房名严格使用 name，separate=true 必须用 door。点名家具优先与使用它的具名空间合设，禁止为柜台等挤掉必需房间。小空间公共活动可用 open。",
+                spaceRule="study.spaces 每项在指定层各占一间，房名严格使用 name，separate=true 必须用 door。点名家具优先与使用它的具名空间合设，禁止为柜台等挤掉必需房间。若容量与具名房间同层，应把每个名称原样列入 north。同一活动的分桌与人数共用一套桌椅，不能放入额外活动组。小空间公共活动可用 open。",
                 finishRule="除非用户要求同色，家具与地面要有明度差，避免桌面融入地面。",
                 floorFinish=p.get("floor"),
                 assigned=assigned,
@@ -650,7 +659,10 @@ def layout(run, propose, task, owner, text, item, p, program):
                 stairs=p["stairs"],
                 netWidthM=round(d - a, 3),
                 netDepthM=round(e - b, 3),
-                maxPerRow=min(4, int((d - a + 1e-6) / 3.4)),
+                minRoomWidthM=min_width(study, off + 1, d - a),
+                maxPerRow=min(
+                    4, int((d - a + 1e-6) / min_width(study, off + 1, d - a))
+                ),
                 doubleRow=e - b >= (10 if program.get("study") else 11.4),
                 kits=available(program.get("study")),
                 furnitureM={
@@ -783,7 +795,9 @@ def furnish(c, room, z):
         col = ("dark_" if lightness >= 123 else "light_") + col
     updated = room.get("placement") == VERSION
     for kind, x, y, turn in groups(room, c.repeat_limits.get(c.layer, 16)):
-        small = "serviceSlots" in room and kind in space_design.SMALL
+        small = ("serviceSlots" in room and kind in space_design.SMALL) or (
+            kind == "reception" and room.get("standingCounter", False)
+        )
         c.index.item(kind)
         c.counts["furnitureGroups"] += 1
         sign = -1 if room["northDoor"] else 1

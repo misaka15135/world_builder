@@ -67,12 +67,18 @@ def check_ownership(intent, plan):
     if not standalone(intent):
         return
     rows = plan.get("items", [])
-    if not isinstance(rows, list) or not any(
+    building = isinstance(rows, list) and any(
         isinstance(r, dict)
         and isinstance(r.get("features"), dict)
         and "building" in r["features"]
         for r in rows
-    ):
+    )
+    if intent.get("partition"):
+        require(
+            building and len(rows) == 1 and rows[0].get("count") == 1,
+            "已确认独立房间或跨层需求，只能提交一个 count=1 的 building，由各楼层代理建造分室。不能用家具或隔板冒充分室。",
+        )
+    if not building:
         return
     require(
         plan.get("environment") == "outdoor" and len(rows) == 1,
@@ -108,18 +114,18 @@ def study(data):
     )
 
 
-def widths(row, span):
+def widths(row, span, minimum=3.4):
     """Proportional widths with a minimum. Only bind rooms below the minimum."""
-    result = [3.4] * len(row)
+    result = [minimum] * len(row)
     free = list(range(len(row)))
     while free:
         unit = span / sum(row[i][1] for i in free)
-        limited = [i for i in free if unit * row[i][1] < 3.4]
+        limited = [i for i in free if unit * row[i][1] < minimum]
         if not limited:
             for i in free:
                 result[i] = unit * row[i][1]
             break
-        span -= 3.4 * len(limited)
+        span -= minimum * len(limited)
         free = [i for i in free if i not in limited]
     return result
 
@@ -231,6 +237,65 @@ def placements(room, cap):
 
 
 SMALL = {"reception": (1.32, 0.74), "dining": (1.34, 1.86), "meeting": (1.34, 1.86)}
+
+
+def recover_width(rooms):
+    """Shift one shared divider only when a required activity gains actual places."""
+
+    def score(room):
+        groups = Counter(k for k, *_ in placements(room, 16))
+        demand = sum(
+            max(0, req["groups"] - groups[req["kit"]])
+            for req in room.get("capacity", ())
+        )
+        errors = sum(
+            max(0, n - groups[k])
+            for k, n in zip([room["fixture"], *room["suite"]], room["quantities"])
+        )
+        return demand, errors
+
+    for i, room in enumerate(rooms):
+        if not room.get("capacity") or not score(room)[0]:
+            continue
+        prior = score(room)
+        best = None
+        for j in (i + 1, i - 1):
+            if j < 0 or j >= len(rooms):
+                continue
+            other = rooms[j]
+            a, b = room["boundsM"], other["boundsM"]
+            edge = 2 if i < j else 0
+            if a[1::2] != b[1::2] or a[edge] != b[2 - edge]:
+                continue
+            slack = b[2] - b[0] - 3.4
+            if slack <= 0.01:
+                continue
+            for shift in sorted({slack, min(slack, 0.35), min(slack, 0.7)}):
+                left, right = (
+                    dict(room, boundsM=a.copy()),
+                    dict(other, boundsM=b.copy()),
+                )
+                left["boundsM"][edge] = right["boundsM"][2 - edge] = round(
+                    a[edge] + (shift if edge else -shift), 6
+                )
+                for candidate in (left, right):
+                    candidate.pop("serviceSlots", None)
+                    fit_service(candidate)
+                result = score(left)
+                if (
+                    result[0] >= prior[0]
+                    or result[1] > prior[1]
+                    or score(right) != (0, 0)
+                ):
+                    continue
+                rank = (*result, shift)
+                if best is None or rank < best[0]:
+                    best = rank, left, other, right
+        if best:
+            _, left, other, right = best
+            for target, source in ((room, left), (other, right)):
+                target.clear()
+                target.update(source)
 
 
 def fit_service(room):

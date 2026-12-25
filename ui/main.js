@@ -1577,6 +1577,10 @@ async function start(args) {
               config();
             });
           }
+        } else if (r.report?.outcome?.state === "unchanged") {
+          $("text").value = args.text;
+          $("text").focus();
+          notice("已保留修改前的场景和原指令，未生成新候选。");
         } else if (args.study) {
           await knowledge();
           notice("试样已验证");

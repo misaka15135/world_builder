@@ -275,11 +275,9 @@ def compact_review(value, evidence, changes, target):
         compact["junctions"] = src["graph"]["junctions"]
         if book := src.get("handbook"):
             compact["architecture"] = dict(
-                guides=[
-                    r["guide"]
-                    for r in book["guides"].values()
-                    if r["level"] in ("场景", "分区")
-                ],
+                # Inferred design notes may contain dimension suggestions that
+                # were never confirmed. Keep them in WIR, outside F's obligations.
+                guideCount=len(book["guides"]),
                 variants=[len(rows) for rows in src["envelopes"]],
                 built=sum(v[0] == "Envelope-1" for v in src["forms"].values()),
             )
