@@ -413,12 +413,26 @@ def compact_review(value, evidence, changes, target):
                 limits="实测核对两侧栈台与船只水线，仅静态，不证明可登船或航行。",
             )
         if alignment.get("version") == "StreetBlock-1":
+            from wb import street_life
+
+            for o in objs:
+                front = o["geometry"].get("architecture", {}).get("streetFront", {})
+                if front.get("fitout"):
+                    compact.setdefault("streetInteriors", []).append(
+                        dict(
+                            id=o["id"],
+                            **street_life.measure(
+                                value.assets[o["assetRef"]].mesh, front
+                            ),
+                        )
+                    )
             compact["streetLots"] = [
                 dict(
                     instance=r["objectId"],
                     court=r["courtId"],
                     edge=r["gate"],
                     wing=r["wing"],
+                    yard=r.get("yard", "none"),
                     setbackM=r["setbackM"],
                     gateM=r["gatePose"][:3],
                     initial=r.get("built"),

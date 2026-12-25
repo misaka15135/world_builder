@@ -2,6 +2,7 @@
 
 from math import floor, pi
 
+from wb import street_life
 from wb.common import canonical, digest, fields, number, require, uid
 from wb.tasks import parallel
 
@@ -17,7 +18,7 @@ sides 覆盖每个原型 id。沿街正向行进时，left 左侧、right 右侧
 ROW = """你是街道一侧的独立环境建筑师 E。只为 lots 中本侧地块逐一作决定。不能改动其他侧或跨街公共设施。按给出的顺序每户交一行，只返回 {"lots":[["地块id","home","wall","porch","left",3.5,"lowHip",3,"teal","none","hood"]]}。
 各列依次为地块id、首层用途、院界、入口附体、附体偏向、前退距米、屋顶、正面开间数、门窗材质、展品、遮篷。
 用途 home 居住窗板，retail 顾客服务橱窗，work 作业高窗，plain 沿用原方案。院界 wall 矮墙、picket 木栅、hedge 植篱、open 无院。要求带院时必须有院界。附体可用 porch 门廊、pergola 花架、bay 侧翼小屋、none 无附体。偏向 left 或 right 按从街看向该栋的方向。前退距 1.5到5米，有院至少3米，附体至少3米。临街商铺通常不设院界。
-屋顶 keep 保留建筑师方案，或正面山墙 gable、侧面山墙 crossGable、浅四坡 lowHip、四坡 hip、女儿墙 parapet、平顶 flat。开间取 allowedBays 中整数，0 保持原样。房高、室内或明确要求优先，冲突时保留建筑师方案。门窗色从 palette 选。展品仅 retail 可按真实商品选 pots 陶罐、frames 画板、cases 提包、dials 时钟、folios 书册；服务行业禁止用以上商品替代设备。非销售型服务使用 none，需要成组滚筒机械时用 drums 在开放前场建造真实设备（仅 retail 或 work，院界 open，退距至少 3 米，附体 none）。遮篷 hood、cloth、none。优先体现街角与中段、进货面与生活面之间的差别，除非要求统一，同侧住宅混合使用不同方向的山墙与四坡顶。相邻同类建筑避免重复相同的院界、附体、退距与轮廓组合。"""
+屋顶 keep 保留建筑师方案，或正面山墙 gable、侧面山墙 crossGable、浅四坡 lowHip、四坡 hip、女儿墙 parapet、平顶 flat。开间取 allowedBays 中整数，0 保持原样。房高、室内或明确要求优先，冲突时保留建筑师方案。门窗色从 palette 选。展品仅 retail 可按真实商品选 pots 陶罐、frames 画板、cases 提包、dials 时钟、folios 书册；服务行业禁止用以上商品替代设备。非销售型服务使用 none，店内专业服务设备另由室内设计步骤安排。仅明确要求室外滚筒时用 drums 在开放前场建造设备（仅 retail 或 work，院界 open，退距至少 3 米，附体 none）。遮篷 hood、cloth、none。优先体现街角与中段、进货面与生活面之间的差别，除非要求统一，同侧住宅混合使用不同方向的山墙与四坡顶。相邻同类建筑避免重复相同的院界、附体、退距与轮廓组合。"""
 
 
 def eligible(run, p, site, specs, text):
@@ -186,6 +187,21 @@ def decisions(reply, lots):
                 shade=shade,
             )
         )
+    yards = reply.get("yards", {})
+    require(
+        isinstance(yards, dict) and set(yards) <= {r["id"] for r in result},
+        "后院只列本侧地块",
+    )
+    for row in result:
+        yard = yards.get(row["id"], "none")
+        require(
+            yard == "none"
+            or (yard == "loading" and row["mode"] in ("work", "retail"))
+            or (yard in ("drying", "arbor") and row["mode"] == "home"),
+            "后院设施与本户用途不一致",
+        )
+        if yard != "none":
+            row["yard"] = yard
     return result
 
 
@@ -248,7 +264,12 @@ def plan(run, p, site, specs, text, propose):
             run,
             "E",
             "propose",
-            ROW,
+            ROW
+            + (
+                " 沿街背后有后勤巷，另交 yards 对象，为本侧每个地块 id 指定静态后院用途。work 和 retail 按物流选 loading 带棚卸货位，home 结合气候与住户选择 drying 晾晒架或 arbor 格栅凉棚。邻户按需要变化。未使用或不符合时代选 none。"
+                if street["service"] and getattr(run.model, "street_life", False)
+                else ""
+            ),
             dict(
                 intent=text,
                 street=street,
@@ -262,6 +283,9 @@ def plan(run, p, site, specs, text, propose):
             task,
             alternative=fallback,
         )
+        if getattr(run.model, "street_life", False):
+            for row in result:
+                street_life.select(run, task, row, specs[row["key"]], text, propose)
         run.deliver(
             task,
             task.brief(),
@@ -307,7 +331,16 @@ def fit(p, specs, street, lots, props):
     margins = {
         s: walk
         + rear
-        + max([2] + [r["sizeM"][1] + r["setbackM"] + 1 for r in lots if r["side"] == s])
+        + max(
+            [2]
+            + [
+                r["sizeM"][1]
+                + r["setbackM"]
+                + (3.6 if rear and r.get("yard") and not p["fixedSite"] else 1)
+                for r in lots
+                if r["side"] == s
+            ]
+        )
         for s in (1, -1)
     }
     minimum = sum(widths) + (n - 1) * gap + apron + 1
@@ -348,6 +381,8 @@ def fit(p, specs, street, lots, props):
             else 0
         )
         lot["gatePose"] = pose(u, centre + s * walk, z, s)
+        if lot.get("yard") and lot["rearDepthM"] < 3.4:
+            lot["deferredYard"] = lot.pop("yard")
     # Place curbside objects on flat strips. Preserve an unobstructed gate axis.
     occupied = {s: [] for s in (1, -1)}
     for row in sorted(props, key=lambda r: -r["sizeM"][0]):
@@ -445,13 +480,23 @@ def variant(recipe, row, item):
     roof = row["roof"]
     if roof == "hip" and cap["maxLevels"][roof] < p["levels"]:
         roof = "lowHip"
-    # Repeated houses may change the storey pitch. Rebuild stairs and verify
-    # their interiors below. Other occupied premises keep their specific brief.
-    if p["rooms"] and (row["mode"] != "home" or item["count"] < 2):
+    # A row may comprise individually named houses. Protect bespoke rooms,
+    # irrespective of whether the planner grouped the houses into a prototype.
+    if p["rooms"] and (
+        (row["mode"] != "home" and not row.get("fitout"))
+        or recipe.get("subdivision")
+        or recipe.get("interiorStudy")
+        or recipe.get("streetFront")
+        or any(recipe.get("fittings", []))
+    ):
         return recipe
     if roof != "keep" and cap["maxLevels"][roof] >= p["levels"]:
         p["roof"] = roof
-    if row["bays"] and not p["rooms"]:
+    if (
+        row["bays"]
+        and row["bays"] in cap["bays"]
+        and (not p["rooms"] or row.get("fitout"))
+    ):
         p["bays"] = row["bays"]
     if row["mode"] != "plain" and p["bays"] >= 3 and p["windows"] and p["door"]:
         revised["streetFront"] = dict(
@@ -461,13 +506,16 @@ def variant(recipe, row, item):
             rearDoor=bool(
                 row["rearDepthM"]
                 and row["mode"] in ("work", "retail")
-                and not p["rooms"]
+                and (not p["rooms"] or row.get("fitout"))
             ),
             color=row["color"],
             shade=row["shade"],
             staging="tiered",
             quote=item["name"][:96],
         )
+        street_life.prepare(revised, row, revised["streetFront"])
+        if row.get("fitout") and not revised["streetFront"].get("fitout"):
+            return recipe
     return revised
 
 
@@ -529,6 +577,10 @@ def install(flow, w, rows, ids, item, recipe, pair, individual):
                     )
                     cache[key] = recipe, pair
         actual, built = cache[key]
+        if row.get("fitout") and not actual.get("streetFront", {}).get("fitout"):
+            flow.run.warnings.append(
+                row["id"] + " · 专用店内设备未落地，请复核层数、分室和开间"
+            )
         individual[ident] = actual
         name = "shape_lot_" + ident
         obj, _, colors = w.specs[ident]

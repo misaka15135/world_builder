@@ -408,6 +408,11 @@ class CreationFlow:
         )
 
         river = route == "compose" and passage.applies(text, run.intent)
+        street_count = (
+            (run.intent or {}).get("frontageCount")
+            if getattr(run.model, "street_life", False)
+            else None
+        )
 
         def plan_check(r):
             if route:
@@ -443,6 +448,16 @@ class CreationFlow:
                         )
                 try:
                     validate({"problem": "", **r})
+                    if street_count:
+                        built = sum(
+                            o["count"]
+                            for o in r["items"]
+                            if "building" in o["features"]
+                        )
+                        require(
+                            built == street_count,
+                            f"沿街建筑总量应为{street_count}栋，当前{built}栋，重新核对总量与分项，去掉擅自添加的楼栋",
+                        )
                     if river:
                         passage.brief(r, text)
                 except Invalid as exc:
@@ -506,6 +521,11 @@ class CreationFlow:
                 else ""
             )
             + COMPOSE_GUIDE
+            + (
+                f" 本次沿街建筑合计{street_count}栋。只交这些楼和明确要求的街具，连通的街道、街背货运巷、路边铺装均由 D 负责，禁止另建条形铺装原型。单层开放营业厅建议至少6.8×5.5米。各店只列自身经营必需的设备，明确设备类别与业务的关系。不要把其他店铺或参考案例的器具分配给该户。不要虚构用户未指定的独立房间、服务和数量。"
+                if street_count
+                else ""
+            )
             + (passage.GUIDE if river else "")
             + (skywalk.PLAN if skywalk.applies(run) else "")
             + (

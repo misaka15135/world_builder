@@ -675,7 +675,7 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
     varied = stream and shape.get("watershed") == watershed.VERSION
     river = varied or stream and shape.get("watershed") == watershed.BASE
     banks = shape.get("bankAreas", []) if river else []
-    reach = varied and shape.get("groundDetail") in ("Reach-1", "Reach-2")
+    reach = varied and shape.get("groundDetail") in ("Reach-1", "Reach-2", "Reach-3")
     # Freeze allocations against the approved plan across local region edits.
     layout = p.get("areas", areas)
     crops = any(a["use"] in FARMS for a in layout)
@@ -819,7 +819,19 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
             cells.sort(key=rank)
         take = max(1, round(len(cells) * a["share"] / remaining))
         remaining -= a["share"]
-        if reach and shape["groundDetail"] == "Reach-2" and rank_index + 1 < len(order):
+        if reach and shape["groundDetail"] == "Reach-3":
+            watershed.allocate(
+                cells,
+                n,
+                swap,
+                take,
+                layout[idx]["zone"],
+                [layout[i] for i in order[rank_index + 1 :]],
+                remaining,
+            )
+        elif (
+            reach and shape["groundDetail"] == "Reach-2" and rank_index + 1 < len(order)
+        ):
             watershed.preserve(
                 cells,
                 n,

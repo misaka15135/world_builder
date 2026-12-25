@@ -95,6 +95,56 @@ def surfaces(block, surface):
     return land, road
 
 
+def rear_yard(box, row, hand, y):
+    """RearLane-1. Freestanding furnishings beside the central service strip."""
+    use = row["yard"]
+    col = row["color"]
+    x = hand * 1.98
+    if use == "loading":
+        for side in (-1, 1):
+            for v in (-1.28, 1.28):
+                box("stone", side * 2.69, y + v, 0, 0.28, 0.28, 0.24)
+                box("iron", side * 2.69, y + v, 0.24, 0.115, 0.115, 2.22)
+            box(col, side * 2.69, y, 2.46, 0.17, 2.82, 0.16)
+        for v in (-1.26, 0, 1.26):
+            box("steel", 0, y + v, 2.46, 5.20, 0.105, 0.14)
+        box("slate", 0, y, 2.62, 5.92, 3.04, 0.10)
+        for i in range(-8, 9):
+            box(col, i * 0.339, y, 2.72, 0.033, 3.04, 0.036)
+        box("oak", x, y, 0, 0.68, 1.32, 0.14)
+        for i in range(3):
+            box("ochre", x, y - 0.41 + i * 0.41, 0.14, 0.58, 0.37, 0.38)
+            box("linen", x, y - 0.41 + i * 0.41, 0.52, 0.08, 0.37, 0.012)
+        for v in (-0.37, 0.37):
+            for u in (-0.23, 0.23):
+                box("iron", -x + u, y + v, 0, 0.11, 0.145, 0.16)
+        box("steel", -x, y, 0.16, 0.68, 1.08, 0.10)
+        for u in (-0.25, 0.25):
+            box(col, -x + u, y - 0.47, 0.26, 0.05, 0.05, 0.68)
+        box("iron", -x, y - 0.47, 0.94, 0.56, 0.06, 0.06)
+    elif use == "drying":
+        for v in (-1.12, 1.12):
+            box("walnut", x, y + v, 0, 0.09, 0.09, 1.87)
+        box("iron", x, y, 1.87, 0.036, 2.31, 0.036)
+        for i, color in enumerate(("linen", col, "ivory")):
+            at = y + (i - 1) * 0.64
+            l = (0.8, 1.19, 0.94)[i]
+            box(color, x, at, 1.87 - l, 0.026, 0.53, l)
+            for edge in (-1, 1):
+                box("oak", x, at + 0.19 * edge, 1.906, 0.055, 0.046, 0.064)
+    else:
+        for u in (-0.74, 0.74):
+            for v in (-1.11, 1.11):
+                box("oak", x + u, y + v, 0, 0.12, 0.12, 2.31)
+            box("walnut", x + u, y, 2.31, 0.14, 2.65, 0.13)
+        for i in range(9):
+            box(col, x, y + (i - 4) * 0.31, 2.44, 1.84, 0.10, 0.115)
+        box("paving", x, y, 0, 1.29, 1.84, 0.05)
+        for v in (-0.57, 0.57):
+            box("stone", x + hand * 0.34, y + v, 0.05, 0.38, 0.12, 0.37)
+        box("oak", x + hand * 0.34, y, 0.42, 0.53, 1.62, 0.09)
+
+
 def court(row):
     """The entrance axis and front path remain clear of walls and side wings."""
     m = Mesh()
@@ -258,7 +308,9 @@ def court(row):
         y = back + depth + rear / 2
         service = row["mode"] in ("work", "retail")
         box("paving", 0, y, 0, 3.2 if service else 1.5, rear - 0.06, 0.04)
-        if service and rear >= 1.5:
+        if row.get("yard"):
+            rear_yard(box, row, hand, y)
+        elif service and rear >= 1.5:
             x = hand * 1.98
             for i in range(2):
                 box("oak", x, y, i * 0.53, 0.82, 0.89, 0.53)

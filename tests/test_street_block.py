@@ -239,3 +239,25 @@ def test_tree_pits_leave_gates_and_stops_clear(kind):
     w = World("street", q["size"], "sample")
     courts.add(w, b, dict(surface="grass"))
     SceneCheck().run(w.scene())
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_rear_lane_allocation(axis):
+    p, specs, street, lots, extras = fixture(axis)
+    for i, lot in enumerate(lots):
+        lot["yard"] = "loading" if lot["key"] == "shop" else ("arbor", "drying")[i % 2]
+    b, q, _ = block.fit(p, specs, street, lots, extras)
+    w = World("rear", q["size"], "sample")
+    courts.add(w, b, dict(surface="grass"))
+    SceneCheck().run(w.scene())
+    for r in b["lots"]:
+        assert r["rearDepthM"] >= 3.6
+        first = r["sizeM"][1] + r["setbackM"]
+        for group in courts.court(r).blocks.values():
+            for points, _, _ in group:
+                if (
+                    points[:, 1].min() > first
+                    and points[:, 2].min() < 2.1
+                    and points[:, 2].max() > 0.15
+                ):
+                    assert points[:, 0].min() >= 0.8 or points[:, 0].max() <= -0.8

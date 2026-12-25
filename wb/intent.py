@@ -300,6 +300,27 @@ def classify(run, text, propose):
                 traits={},
                 frontageCount=check_scope["count"],
             )
+    if (
+        getattr(run.model, "street_life", False)
+        and result["scope"] == "site"
+        and result["route"] == "compose"
+        and result["network"] == "streets"
+        and not result.get("frontageCount")
+        and result["special"] == "none"
+    ):
+        counted = propose(
+            run,
+            "A",
+            "propose",
+            BLOCK_SCOPE
+            + " 总量与其中分项不能重复相加，未给明确总量也没有列全的场合返回 district。",
+            dict(intent=text, prior=result),
+            lambda r: verify_scope(r, text),
+            alternative=lambda _: None,
+        )
+        if counted:
+            run.log("scope_checked", prior=result, decision=counted)
+            result = dict(result, frontageCount=counted["count"])
     run.intent = result
     run.log("scene_intent", **result)
     return result["route"]

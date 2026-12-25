@@ -185,6 +185,11 @@ def bay(c, panel, point, span, step, u, door, index):
             0.02,
             0.026,
         )
+    if door and mode != "home" and row.get("fitout"):
+        from . import street_life
+
+        if row["fitout"]["version"] == street_life.VERSION:
+            street_life.sign(panel, u, high, step, row["fitout"])
     if door:
         panel("threshold", rim, u, -0.045, 0.08, width, 0.55, 0.16)
         if c.p["rooms"] and c.size[0] >= 8 and c.size[1] >= 8:

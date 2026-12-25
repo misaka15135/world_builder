@@ -27,7 +27,7 @@ def envelope(item):
     return rows
 
 
-def substitute(flow, item, compile_group, exc):
+def substitute(flow, item, compile_group, exc, *, open_floor=None):
     run = flow.run
     k = item["id"]
     if not run.choose or not recovery.recoverable(exc):
@@ -36,6 +36,19 @@ def substitute(flow, item, compile_group, exc):
     alternatives = {}
     plans = {}
     options = {}
+    if is_house and open_floor:
+        try:
+            alternative = open_floor()
+        except Invalid as error:
+            run.check()
+            if not recovery.recoverable(error):
+                raise
+        else:
+            options["use_plan"] = (
+                f"保留已试建的 {alternative[0]['plan']['levels']} 层住宅和楼板，采用逐层开放内部，不保留独立分室及原家具要求"
+            )
+            alternatives["use_plan"] = alternative
+            plans["use_plan"] = item["features"]
     if is_house:
         proposals = [
             (

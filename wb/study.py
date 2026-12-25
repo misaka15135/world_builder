@@ -36,6 +36,8 @@ def review(run, context):
         if "spaces" in context.get("evidence", {})
         else "复核提供的全部硬要求、引用和实测。在 arguments 中填写布尔值 pass 和字符串数组 issues。存在未满足项时 pass 为 false，issues 列出具体冲突。装饰肋及吊索是原创选择，无需资料证明。通道和南门为不可见保留空间，净高是下限，bottomM >= minimumM 即合格。投影重叠但满足净高的物体已记录在 checks，无需再列出，不属于冲突。请按本地实测结论核实缺失要求。drop_m 已量至灯具最低点，底部Z=挂点Z-drop_m，环水平，绝不再扣半径。旧配方可保留。"
     )
+    if context.get("evidence", {}).get("streetInteriors"):
+        guide += " streetInteriors 是从逐户实存网格量取的设备证据，wash、repair、parcel 的 units 分别为滚筒、带台钳的维修台和四层包裹架数量。assemblies.groups 为同时含 eachAtLeast 全部实物零件的分组，table 和 shelf 总数 不用于推算该数。seats 为等候座位数，不能推断进深。throughBandM 为室内前后直线净带抽查，不证明室外路线。陈列柜 indoorCounters 和展品 displayParts 不统计服务设备。按原话逐项核实，未指定的附加设施不作硬要求。"
     if context.get("evidence", {}).get("buildings"):
         guide += " interiorLevels.spaces 中 partitionCells 为本室实体隔断构件数，opening 是朝公共通道一侧的开口类型。open 不取消与侧室之间的隔墙，door 指室内常规门洞，建筑外门数不能用来判断内室数。spaceChecks 的 separate 是请求的分隔条件，false 表示用户未要求带门，不能据此断言没有隔断。核实房间位置看实际 location 和 passed。furnitureChecks 中 band 指本层前后分区，centersYM 是实测本地纵坐标，前负后正。只按原话与用户确认稿验收，勿把设计参考的其他建议列为硬性要求。mechanisms 按实建零件计，cog 齿轮、dial 表盘、roller 卷筒、flange 挡盘。"
     if context.get("evidence", {}).get("settlement"):

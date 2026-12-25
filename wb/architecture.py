@@ -507,6 +507,11 @@ class Construction:
 
     def furniture(self, j, z):
         p = self.p
+        if self.frontage.get("fitout"):
+            from . import street_life
+
+            if street_life.furnish(self, j, z):
+                return
         room = p["rooms"][j]
         if room == "empty":
             return
@@ -1078,6 +1083,7 @@ def design(
     elevation_edit=None,
     programme=None,
     guidance=None,
+    floor_options=None,
 ):
     run = flow.run
     size = item["size"]
@@ -1110,6 +1116,22 @@ def design(
             )
         fittings = p.pop("fittings", [])
         raw = p.pop("strategy", None)
+        equipment = (
+            item.get("streetEquipment")
+            and not prior
+            and not basic
+            and p.get("levels") == 1
+        )
+        if equipment:
+            require(
+                p.get("windows") and p.get("door") and p.get("bays", 0) >= 3,
+                "沿街设备间须有门窗并至少使用三个正面开间",
+            )
+            p["rooms"] = ["hall"]
+            fittings = [[]]
+            raw = dict(
+                raw or {"importance": "standard", "facade": "plain"}, delegate=[]
+            )
         fallback = dict(importance="standard", facade="plain", delegate=[])
         if requested is not None:
             require(p == requested, "修改超出 A 确认的字段，严格使用 approved")
@@ -1121,6 +1143,16 @@ def design(
         ):
             p.update(rooms=["hall"] * p["levels"], door=True)
         pitch = validate(p, size)
+        if floor_options is not None and not prior and not basic and p["rooms"]:
+            # Keep the last dimensionally valid envelope, before room planning.
+            # Compile the alternative only if normal repair has failed.
+            candidate = dict(
+                p,
+                rooms=["hall"] + ["bedroom"] * (p["levels"] - 1),
+                fittings=[[] for _ in range(p["levels"])],
+                strategy=fallback,
+            )
+            floor_options["open"] = lambda: build(candidate, basic=True)
         street = (prior or {}).get("streetFront", {})
         if not (p["windows"] and p["door"] and p["bays"] >= 3):
             street = {}
@@ -1128,6 +1160,7 @@ def design(
         if (
             not prior
             and not basic
+            and not equipment
             and p["rooms"]
             and (
                 whole_interior
@@ -1538,6 +1571,12 @@ def design(
         return build(requested)
     ctx = dict(intent=text, building=item)
     guide = GUIDE + subdesign.STRATEGY
+    if item.get("streetBrief"):
+        ctx["streetBrief"] = item["streetBrief"]
+        guide += " streetBrief 是本户临街设计，结合相邻户差异确定屋顶和正面开间。若确认稿允许层数范围，优先在范围内选满足指定屋面者，切勿先耗尽净高再改成平顶。keep 和 0 表示自行决定。"
+    if item.get("streetEquipment"):
+        ctx["streetEquipment"] = item["streetEquipment"]
+        guide += ' 本栋已分配单层开放营业厅的设备。按已确认楼层数，单层时 door 和 windows 取 true，正面至少三开间，rooms 取 ["hall"]，delegate 为空。室内设备由街面设计师单独交付。'
     if requested is None:
         ctx["capacity"] = capacity(size)
         guide += " 先按 capacity 选择可行参数。maxLevels 按 roof 给出层数上限，0 表示不可选。bays 与 sides 各从对应列表选一个整数。用户指定层数不可减少。不要输出 capacity。"

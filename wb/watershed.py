@@ -23,7 +23,7 @@ def bind(p, shape):
         and len(set(banks)) == len(banks),
         "bankAreas 须为沿溪分区完整名称的数组，不允许重名",
     )
-    return dict(shape, bankAreas=banks, watershed=VERSION, groundDetail="Reach-2")
+    return dict(shape, bankAreas=banks, watershed=VERSION, groundDetail="Reach-3")
 
 
 def grade(p, shape, u, v, phase, noise, slope):
@@ -405,3 +405,59 @@ def preserve(cells, n, swap, take, later, remaining):
         else:
             reserve.append(row)
     cells[:] = keep + reserve
+
+
+def allocate(cells, n, swap, take, zone, later, remaining):
+    """Reach-3. Keep jointly feasible half-plane quotas, then prefer local rank."""
+    from collections import Counter, defaultdict, deque
+
+    across, along = ("west", "east"), ("south", "north")
+    if swap:
+        across, along = along[::-1], across
+    pools = defaultdict(deque)
+    for index, row in enumerate(cells):
+        i, j = row[3]
+        key = across[int(i >= n / 2)], along[int(j >= n / 2)]
+        pools[key].append(index)
+
+    demand = Counter()
+    left = len(cells) - take
+    for area in later:
+        count = max(1, round(left * area["share"] / remaining))
+        demand[area["zone"]] += count
+        remaining -= area["share"]
+        left -= count
+    demand[zone] += take
+
+    # Any set containing opposite sides reaches every cell. Only single sides
+    # and perpendicular pairs can therefore have a shortage (Hall's condition).
+    groups = [(s,) for s in across + along] + [(a, b) for a in across for b in along]
+    capacity = {
+        g: sum(len(q) for pair, q in pools.items() if set(pair).intersection(g))
+        for g in groups
+    }
+    selected = []
+    for _ in range(take):
+        demand[zone] -= 1
+        deficits = {g: sum(demand[s] for s in g) - capacity[g] for g in groups}
+
+        def loss(pair, deficits=deficits):
+            miss = zone not in pair and zone in across + along
+            short = [
+                max(0, d + int(any(s in pair for s in g))) for g, d in deficits.items()
+            ]
+            return (
+                sum(short[:2]) + int(miss and zone in across),
+                max(short) + int(miss),
+                pools[pair][0],
+            )
+
+        key = min((k for k, q in pools.items() if q), key=loss)
+        selected.append(pools[key].popleft())
+        for g in groups:
+            if any(s in key for s in g):
+                capacity[g] -= 1
+    used = set(selected)
+    cells[:] = [cells[i] for i in selected] + [
+        v for i, v in enumerate(cells) if i not in used
+    ]

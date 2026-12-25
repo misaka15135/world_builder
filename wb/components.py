@@ -10,6 +10,20 @@ from .geometry import Asset
 
 VERSION = "Components-1"
 NAMES = dict(
+    washer="滚筒设备",
+    washerCase="机箱",
+    controls="控制面板",
+    parcelRack="包裹架",
+    parcel="包裹",
+    tape="封箱带",
+    ticket="面单",
+    pickup="交接柜",
+    terminal="收银终端",
+    workTable="操作台",
+    repairBench="维修台",
+    settee="排座",
+    lowTable="茶几",
+    tap="水龙头",
     reading="共用长桌与读写席",
     pair="双人对坐小桌",
     divider="落地屏风",

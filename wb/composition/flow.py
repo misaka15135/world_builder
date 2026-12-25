@@ -894,7 +894,7 @@ def generate(flow, text, p):
         {} if street or linked else hubs.site_briefs(run, text, specs, propose)
     )
 
-    def construct_one(task, k, item):
+    def construct_one(task, k, item, options):
         part = {k: item}
         if linked and k in design["bridges"]:
             return skywalk.construct(k, design["bridges"][k])
@@ -910,6 +910,28 @@ def generate(flow, text, p):
                 item = dict(item, requireInterior=True, districtRooms=rooms)
             if interior_design.standalone(run.intent) and len(specs) == 1:
                 item = dict(item, requireInterior=True)
+            if street:
+                fronts = [lot for lot in design["lots"] if lot["key"] == k]
+                if len(fronts) == 1:
+                    item = dict(
+                        item,
+                        streetBrief={
+                            field: fronts[0][field]
+                            for field in (
+                                "roof",
+                                "bays",
+                                "mode",
+                                "shade",
+                                "color",
+                                "wing",
+                                "side",
+                                "setbackM",
+                                "rearDepthM",
+                            )
+                        },
+                    )
+                if fronts and all(lot.get("fitout") for lot in fronts):
+                    item = dict(item, streetEquipment=[lot["fitout"] for lot in fronts])
             owner = by_key[k][0]
             scope = task
             before = set(run.tasks)
@@ -924,6 +946,9 @@ def generate(flow, text, p):
                     scope,
                     propose,
                     owner=owner,
+                    floor_options=options
+                    if item.get("streetBrief", {}).get("mode") == "home"
+                    else None,
                     guidance=dict(
                         scene=book.scene,
                         sharedMaterials=book.data["sharedMaterials"],
@@ -986,10 +1011,17 @@ def generate(flow, text, p):
             for k, item in local.items():
                 while True:
                     run.check()
+                    options = {}
                     try:
-                        answer = construct_one(task, k, item)
+                        answer = construct_one(task, k, item, options)
                     except Invalid as exc:
-                        answer = substitute(flow, item, compile_group, exc)
+                        answer = substitute(
+                            flow,
+                            item,
+                            compile_group,
+                            exc,
+                            open_floor=options.get("open"),
+                        )
                     if answer is not None:
                         break
                 program[k], compiled[k] = answer
