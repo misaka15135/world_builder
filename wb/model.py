@@ -104,6 +104,7 @@ class ModelClient:
     floor_review = True
     activity_review = True
     access_review = True
+    movement_review = True
     assembly_design = True
     studio_design = True
     habitat_design = True

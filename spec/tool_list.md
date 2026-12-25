@@ -483,3 +483,7 @@ Activity-1 输入原话、首层清单及局部实建网格，输出实物绑定
 ## C2.58 入口到使用面的通行复验
 
 Access-1 提供 approach 和 shared。输入为叶件路径、工具名、抽查宽度和理由，输出 status、pathM、standingM、crossingsM、bottleneck、neighbors 或未达原因。shared 另列邻组抽样站位。仅测单一南门和连续首层楼板上的平面通行。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/60-access.md)。
+
+## C2.59 局部位移查询与试建预检
+
+Movement-1 仅面向首层 E。movement_bases 记录网格、组件和通行依据，movement_request 与 movement_result 按任务、稿号和请求序号配对。range 与 preview 只读。build、layout 经原有几何试建与复核后才能写入新建成果。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/61-movement.md)。

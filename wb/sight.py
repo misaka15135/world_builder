@@ -61,7 +61,7 @@ def inventory(c):
     ]
 
 
-def partition(c, asset, slots, target, *, core=None):
+def partition(c, asset, slots, target, *, core=None, translations=None):
     """Use the same opaque triangles for viewing, attribution and a target-only mask."""
     mesh = asset.mesh
     spans = components.binding(c, mesh)["spans"]
@@ -93,6 +93,12 @@ def partition(c, asset, slots, target, *, core=None):
         else {}
     )
     for path, (start, count) in spans.items():
+        # Indexing xyz by the triangle index array above made a private copy.
+        if translations:
+            for root, edit in translations.items():
+                if components.within(path, root):
+                    triangles[start // 3 : (start + count) // 3] += edit["moveM"]
+                    break
         group = path.rpartition("/")[0]
         key = target if components.within(path, target) else group
         if core is not None and key == target:

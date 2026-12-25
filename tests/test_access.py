@@ -152,9 +152,13 @@ def test_real_mesh_keeps_same_contact_and_blocks_invalid_requests():
 
 
 @pytest.mark.skipif(not geometry.detect(), reason="Blender required")
-@pytest.mark.parametrize("approve", [True, False])
+@pytest.mark.parametrize(
+    "approve,interactive",
+    [(True, False), (True, True), (False, True), (True, "continue")],
+)
 def test_access_only_feedback_rebuilds_one_connected_component_and_checks_neighbors(
     approve,
+    interactive,
 ):
     from wb import components, floor_review
     from wb.tasks import Scheduler
@@ -169,6 +173,7 @@ def test_access_only_feedback_rebuilds_one_connected_component_and_checks_neighb
         vision = False
         activity_review = True
         access_review = True
+        movement_review = interactive
 
         def request(self, role, action, guide, ctx, rec, **kwargs):
             if role == "A":
@@ -188,6 +193,49 @@ def test_access_only_feedback_rebuilds_one_connected_component_and_checks_neighb
                 return dict(decision="repair", reason="操作面前放不下包络")
             if role == "E":
                 key = PATH + "/backrest1"
+                if interactive:
+                    if interactive == "continue":
+                        if not ctx["previous"]:
+                            order = ctx["row"]
+                            return dict(
+                                tool="layout",
+                                baseStep=0,
+                                order=[order[1], order[0], order[2]],
+                                arrangement="keep",
+                                reason="重排",
+                            )
+                        assert (
+                            ctx["previous"][0]["error"]
+                            and ctx["bases"][1]["assetHash"] != initial[1].id
+                        )
+                        if not ctx["history"]:
+                            return dict(
+                                tool="layout", baseStep=0, **ctx["previous"][0]["edit"]
+                            )
+                        assert "重复布局" in ctx["history"][0]["result"]["error"]
+                    base = ctx["bases"][0]
+                    assert base["baseStep"] == 0 and base["assetHash"] == initial[1].id
+                    assert base["movable"][key]["parent"] == PATH
+                    history = ctx["history"][int(interactive == "continue") :]
+                    req = dict(
+                        baseStep=int(interactive == "continue"),
+                        group=key,
+                        reason="按测量检查",
+                    )
+                    if not history:
+                        return dict(req, tool="range")
+                    if len(history) == 1:
+                        assert "axes" in history[-1]["result"]
+                        return dict(req, tool="preview", deltaM=[0.01, 0])
+                    if len(history) == 2:
+                        assert "error" in history[-1]["result"]
+                        return dict(req, tool="preview", deltaM=[-0.85, 0])
+                    assert history[-1]["result"]["prediction"]["status"] == "reached"
+                    return dict(
+                        tool="build",
+                        ref=history[-1]["result"]["buildRef"],
+                        reason="试建",
+                    )
                 assert ctx["movable"][key]["leaves"] == [
                     key,
                     PATH + "/chair1",
@@ -213,11 +261,30 @@ def test_access_only_feedback_rebuilds_one_connected_component_and_checks_neighb
         {},
         initial,
     )
-    assert [v["role"] for v in run.calls] == list("AQQQQQEF")
+    assert [v["role"] for v in run.calls] == list(
+        "AQQQQQEEEEEEF"
+        if interactive == "continue"
+        else "AQQQQQEEEEF"
+        if interactive
+        else "AQQQQQEF"
+    )
     assert components.signatures(c) == before
     assert (chosen is not initial) == approve
     assert review["access"]["routeVerified"] == approve
+    if interactive == "continue":
+        assert review["revision"] == 2
+        assert chosen[0].subdivision["level1"][0]["id"] == "level1/room2"
+        return
     if approve:
+        from wb import movement
+
+        pred = movement.predict_sight(
+            initial,
+            review["activityEvidence"],
+            chosen[0].overrides,
+            ["passage", "verify"],
+        )
+        assert pred["passage"] == review["views"]["passage"]
         assert components.difference(c, chosen[0]) == [
             PATH + "/" + k for k in ("backrest1", "chair1", "seat1")
         ]

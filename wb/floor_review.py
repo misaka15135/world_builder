@@ -4,7 +4,7 @@ from collections import Counter
 from copy import deepcopy
 from types import SimpleNamespace
 
-from . import access, activity, arrival_route, furniture_brief, sight
+from . import access, activity, arrival_route, furniture_brief, movement, sight
 from .common import Invalid, canonical, fields, require, uid
 
 VERSION = "FloorReview-1"
@@ -501,6 +501,7 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
     best = initial
     best_views = views
     focus = summary.get("activityEvidence")
+    bases = {0: (initial, focus, route, groups)}
     best_focus = focus
     best_route = route
     only_access = bool(focus and focus.get("accessOnly"))
@@ -515,20 +516,25 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
     selected = 0
     for step in (1, 2):
         run.check()
-        edit = run.ask(
-            "E",
-            "propose",
-            REVISE + (access.REVISE + access.GUIDE if route else ""),
-            dict(
-                ctx,
-                review=summary,
-                row=row,
-                moves=moves,
-                previous=trials,
-                **(dict(movable=groups) if route else {}),
-            ),
-            task,
-        )
+        if route and getattr(run.model, "movement_review", False):
+            edit = movement.propose(
+                run, task, step, ctx, room_id, summary, row, moves, trials, bases
+            )
+        else:
+            edit = run.ask(
+                "E",
+                "propose",
+                REVISE + (access.REVISE + access.GUIDE if route else ""),
+                dict(
+                    ctx,
+                    review=summary,
+                    row=row,
+                    moves=moves,
+                    previous=trials,
+                    **(dict(movable=groups) if route else {}),
+                ),
+                task,
+            )
         report(run, task, "proposal", step=step, edit=edit)
         try:
             require(isinstance(edit, dict), "返工提案无效")
@@ -611,6 +617,7 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
                 if step == 1 and not overrides:
                     allowed = access.movable(trial, room_id, current)
                     continuation = trial, allowed
+                    bases[step] = (built, current, measured_route, allowed)
                     row_result["continuation"] = dict(
                         baseStep=step,
                         movable=allowed,

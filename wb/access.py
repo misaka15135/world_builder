@@ -13,7 +13,7 @@ VERSION = "Access-1"
 STEP = 0.10
 HEIGHT = 1.80
 TOOLS = ("approach", "shared")
-REQUEST = """你是独立的通行检查员。按实际使用者与可用高度选择一个具体使用面叶件和一次通行工具。只交 {"tool":"shared","surface":"从 surfaces 复制一个完整叶件路径","widthM":0.6,"reason":"使用者要到哪里、从哪侧接近及选择依据"}。approach 从实测南门到该使用面的正面站位，同时检查各室门内。shared 另列周边设备正面站位坐标，两者都保留邻区通行检查。宽度只选 0.6、0.75 或 0.9 米，为抽查方形包络，不是法规。给出更宽要求时不能据较窄结果判合格。front 是实建布置坐标的正面方向。不能用旁边空地或背面代替正面。"""
+REQUEST = """你是独立的通行检查员。按实际使用者与可用高度选择一个具体使用面叶件和一次通行工具。只交 {"tool":"shared","surface":"从 surfaces 复制一个完整叶件路径","widthM":0.6,"reason":"使用者要到哪里、从哪侧接近及选择依据"}。reason 限120字，禁止代填站位、通行结果或罗列坐标。approach 从实测南门到该使用面的正面站位，同时检查各室门内。shared 另列周边设备正面站位坐标，两者都保留邻区通行检查。宽度只选 0.6、0.75 或 0.9 米，为抽查方形包络，不是法规。给出更宽要求时不能据较窄结果判合格。front 是实建布置坐标的正面方向。不能用旁边空地或背面代替正面。"""
 GUIDE = """ access 是通行工具结果，与视线分开。reached 只证明测量宽度的方形包络从南门到达使用面所属零件正面附近的站位，不能证明实际操作、人体姿势或无障碍合规。blocked 是本次包络受阻。unverified 是证据不足。后两者不得判已到达。crossingsM 是经过的房间前缘和双排间隔中线。没有双排实测时不得推断满足指定的双排分区。neighbors 是同宽度门内及设备组正面抽样，不能损失既有通行。"""
 REVISE = """ 可选择仅平移目标室中一个 movable 所列实物组，尤其在无法重排时。仅交 {"group":"实物组完整path","deltaM":[向东米数,向北米数],"reason":"依据阻挡和邻区提出的修订"}。位移各轴至多3米，保留朝向和高度。根据实测 boxM、入口、站位与邻物自行确定，不能移动门框、墙、保留设施或侵入其他组。locked 为 true 禁动。含 leaves 的键是可独立移动的落地组件，以该键作 group 时整簇同步移动。若阻挡来自同组，整体平移不能改变内部间隔。若 previous 有 continuation，允许在其实际布局上追加一次单组移动，额外交 baseStep 为该试案步号，从其 movable 选组。否则相对初稿移动。row 为空时禁止重排。若无可行方案，交空 order、keep 和原因。"""
 
@@ -286,6 +286,16 @@ def ask(run, task, built, focus):
     )
     reply = run.ask("Q", "assess", REQUEST, context)
     req = arguments(reply)
+    try:
+        validate(req, physical)
+    except Invalid as exc:
+        run.log(
+            "access_retry", task=task.id, version=VERSION, request=req, error=str(exc)
+        )
+        reply = run.ask(
+            "Q", "assess", REQUEST, dict(context, invalid=req, error=str(exc))
+        )
+        req = arguments(reply)
     if req != reply:
         run.log(
             "access_discard",
@@ -371,7 +381,6 @@ def measure(built, focus, request):
     physical = focus["physical"]
     validate(request, physical)
     target = physical["path"]
-    width = request["widthM"]
     frames = fronts(c)
     side = frames.get(target)
     base = dict(
@@ -390,6 +399,13 @@ def measure(built, focus, request):
         return dict(base, status="unverified", reason="无可复核的组朝向")
     space = activity_space.snapshot(c, asset, focus)
     boxes = geometry(c, asset)
+    return trace(c, physical, request, side, frames, space, boxes, base)
+
+
+def trace(c, physical, request, side, frames, space, boxes, base):
+    """Same route contract for measured meshes and explicit translated forecasts."""
+    width = request["widthM"]
+    target = physical["path"]
     portals = [
         p for p in space["measuredPortals"] if p["owner"].startswith("structure/")
     ]
@@ -536,6 +552,23 @@ def movable(c, room_id, focus=None):
     return result
 
 
+def shift_boundaries(c, room_id, key, groups):
+    """Shared by E's range query and the authoritative edit check."""
+    room = next(r for r in c.subdivision["level1"] if r["id"] == room_id)
+    a, b, d, e = room["boundsM"]
+    mid = (a + d) / 2
+    door = e if room.get("northDoor") else b
+    area = [a + 0.12, b + 0.12, d - 0.12, e - 0.12]
+    item = groups[key]
+    walls = {"door": [mid - 0.70, door - 1.2, mid + 0.70, door + 1.2]}
+    for other, data in groups.items():
+        if other == key or data.get("parent") == key or other == item.get("parent"):
+            continue
+        x, y, u, v = data["boxM"]
+        walls[other] = [x - 0.04, y - 0.04, u + 0.04, v + 0.04]
+    return area, walls
+
+
 def shift(c, room_id, edit, allowed):
     fields(edit, "group deltaM reason")
     key = edit["group"]
@@ -555,29 +588,14 @@ def shift(c, room_id, edit, allowed):
     x, y, u, v = allowed[key]["boxM"]
     dx, dy = delta
     x, y, u, v = x + dx, y + dy, u + dx, v + dy
-    r = next(r for r in c.subdivision["level1"] if r["id"] == room_id)
-    a, b, d, e = r["boundsM"]
-    require(min(x - a, y - b, d - u, e - v) >= 0.12, "平移越过分室安全边界")
-    mid = (a + d) / 2
-    door = e if r.get("northDoor") else b
-    require(
-        u <= mid - 0.70 or x >= mid + 0.70 or y >= door + 1.2 or v <= door - 1.2,
-        "平移侵入门前",
-    )
-    for other, data in allowed.items():
-        if (
-            other == key
-            or data.get("parent") == key
-            or other == allowed[key].get("parent")
-        ):
+    (a, b, d, e), walls = shift_boundaries(c, room_id, key, allowed)
+    require(x >= a and y >= b and u <= d and v <= e, "平移越过分室安全边界")
+    for other, (left, bottom, right, top) in walls.items():
+        if x >= right or u <= left or y >= top or v <= bottom:
             continue
-        left, bottom, right, top = data["boxM"]
-        require(
-            x >= right + 0.04
-            or u <= left - 0.04
-            or y >= top + 0.04
-            or v <= bottom - 0.04,
-            f"平移侵入相邻实物组 {other}。改后平面范围 {[round(n, 3) for n in (x, y, u, v)]}，邻组范围 {data['boxM']}，需留0.04米。",
+        require(other != "door", "平移侵入门前")
+        raise Invalid(
+            f"平移侵入相邻实物组 {other}。改后平面范围 {[round(n, 3) for n in (x, y, u, v)]}，邻组范围 {allowed[other]['boxM']}，需留0.04米。"
         )
     return {path: dict(moveM=[dx, dy, 0]) for path in allowed[key].get("leaves", [key])}
 
