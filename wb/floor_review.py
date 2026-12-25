@@ -306,6 +306,31 @@ def target_parts(c, target):
     return dict(Counter(c.cells[i][1] for i in c.index.members(target)))
 
 
+def dispatch(flow, task, owner, ctx, study, initial, summary, blind):
+    """A claimed handoff cannot be retried as a second, floor-mounted project."""
+    from . import fixture_review, handoff
+
+    model = flow.run.model
+    shared = getattr(model, "room_handoff", False)
+    early = (
+        shared
+        and getattr(model, "responsibility_review", False)
+        and getattr(model, "portable_design", False)
+    )
+    if early:
+        selected, checked = handoff.review(
+            flow, task, owner, ctx["intent"], study, initial, summary, blind, early=True
+        )
+        if "handoff" in checked:
+            return selected, checked
+    chosen, checked, _ = fixture_review.review(flow, task, owner, ctx, initial, summary)
+    if shared and not early:
+        return handoff.review(
+            flow, task, owner, ctx["intent"], study, chosen, checked, blind
+        )
+    return chosen, checked
+
+
 def inspect(flow, task, owner, text, item, study, initial):
     """No mutation of the baseline. Only a validated trial can replace it."""
     run = flow.run
@@ -395,16 +420,7 @@ def inspect(flow, task, owner, text, item, study, initial):
         report(run, task, "assessment", result=result, imageCount=0)
         summary = dict(query=request, assessment=result, **evidence)
         if fixtures:
-            chosen, checked, _ = fixture_review.review(
-                flow, task, owner, ctx, initial, summary
-            )
-            if getattr(run.model, "room_handoff", False):
-                from . import handoff
-
-                return handoff.review(
-                    flow, task, owner, text, study, chosen, checked, blind
-                )
-            return chosen, checked
+            return dispatch(flow, task, owner, ctx, study, initial, summary, blind)
         if getattr(run.model, "assembly_design", False):
             from . import assembly
 

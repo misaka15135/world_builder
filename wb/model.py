@@ -117,6 +117,7 @@ class ModelClient:
     draft_conflicts = True
     room_handoff = True
     portable_design = True
+    responsibility_review = True
     studio_design = True
     habitat_design = True
     gallery_design = True

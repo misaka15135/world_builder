@@ -1,4 +1,4 @@
-"""SampleReview-1. Indirect observation and local assembly of a transferable object."""
+"""SampleReview-2. Indirect observation and local assembly of a transferable object."""
 
 import numpy as np
 
@@ -10,13 +10,14 @@ from . import (
     draft_conflict,
     fixture_review,
     portable,
+    sample_tools,
     sight,
 )
-from .common import Invalid, fields, require
+from .common import Invalid, canonical, digest, fields, require
 
-VERSION = "SampleReview-1"
+VERSION = "SampleReview-2"
 CHOOSE = """你是主区负责人。看 primary 的匿名观察，判断样件是否真的能表达两室共享的用途。若是简单原料或单件外形已足够且有原样件，交 {"mode":"single","reason":"依据"}。若选已有多个相接件，交 {"mode":"reuse","group":groups中的整数号,"reason":"可见结构与真实使用关系"}。若用户需要有独特结构的物件、实物只有单块或匿名辨认不符，应选择在台面一个实际空区自主组装，交 {"mode":"assemble","site":sites中的整数号,"reason":"缺失结构和选址依据"}。空区中心、宽深高上限按使用者局部坐标给出，米。不能把方块改名后当成复杂器物。无法满足交 {"reject":"原因"}。"""
-DESIGN = """你负责自创一个可复用的紧凑实体。利用用户原话中可辨的特征，从使用者的方向设计有明确功能关系的主体与独立子件。可自由组合实心长方体和实心椭圆柱体，单个根件接触台面，其他件必须贴合在先的父件。只交 {"mounts":[["名称",父件整数号,"贴面",u,v,宽,深,高,"材料"]],"roundParts":[采用椭圆柱体的整数编号],"reason":"结构依据"}，3至5件。台面编号0，零件从1起。X向右、Y朝后、Z向上，top/bottom 控制 XY，front/back 控制 XZ，left/right 控制 YZ，根件用top。面内u和v各在-1到1，0居中。贴面法向由工具自动接触。各尺寸至少0.012米。roundParts 为空则全为方体。柱体沿所选面的法向伸出，横截面按其余两轴尺寸，外端盖仅允许在同面方向居中继续贴装，不可贴在圆弧侧面。尺寸一律为整体外包宽深高。整体不得超过limitM，厚度需包含突出附件，材料仅从 materials 选。"""
+DESIGN = sample_tools.DESIGN
 DECIDE = """你是设计者，已通过独立Q间接观察本稿真实实物，未直接收图。对照原话，根据匿名辨认、构件编号和可见像素说明差距并作一次工具决定。先对照匿名盲辨的真实判断。若看到的物件与目标不同，不能把自己的命名当作识别，选择改变轮廓、调整相对尺度、追加或停止。仅在能辨识时交build供另一房间协商。roundParts 是以贴装面法向为轴的椭圆柱体编号，外端盖只允许同向同轴贴装。仅一个台面根件，最多12个部件。"""
 
 
@@ -27,7 +28,46 @@ def log(run, task, kind, **data):
     run.log("sample_" + kind, version=VERSION, task=task.id, **data)
 
 
-def observe(run, task, built, kit, place, paths, stage):
+def read_blind(run, task, guide, evidence, images, stage):
+    """Format-only repair. No intended answers or room names enter either request."""
+    answer = run.ask("Q", "assess", guide, evidence, images=images)
+    for attempt in (1, 2):
+        try:
+            fields(answer, "observed unknown")
+            require(
+                all(
+                    isinstance(v, str) and 0 < len(v.strip()) <= 500
+                    for v in answer.values()
+                ),
+                "样件盲辨字段为空或过长",
+            )
+            return answer
+        except Invalid as exc:
+            log(
+                run,
+                task,
+                "invalid",
+                stage=stage,
+                attempt=attempt,
+                reason=str(exc),
+                returnedKeys=sorted(answer)[:12] if isinstance(answer, dict) else [],
+            )
+            if attempt == 2:
+                raise
+            # A structural error cannot trigger another attempt to identify the object.
+            require(
+                isinstance(answer, dict) and answer and len(canonical(answer)) <= 4000,
+                "盲辨无可复用观察",
+            )
+            answer = run.ask(
+                "Q",
+                "assess",
+                '只整理上一份匿名观察的格式，保留所有否定和不确定性，不得增加或猜测任何内容。只交 {"observed":"原观察","unknown":"原文中的疑点"}。原文未观察到内容写无法识别，未说明疑点写未说明。两项均为中文字符串。',
+                dict(previous=answer),
+            )
+
+
+def observe(run, task, built, kit, place, paths, stage, *, previous=None):
     """Anonymous per-instance masks within the whole built mesh."""
     c, asset, slots = built[:3]
     boxes = access.geometry(c, asset)
@@ -79,35 +119,32 @@ def observe(run, task, built, kit, place, paths, stage):
         + guide
     )
     evidence = dict(parts=anonymous, profiles=silhouettes)
-    for attempt in (1, 2):
-        answer = run.ask("Q", "assess", guide, evidence, images=images)
-        try:
-            fields(answer, "observed unknown")
-            require(
-                all(
-                    isinstance(v, str) and 0 < len(v.strip()) <= 500
-                    for v in answer.values()
-                ),
-                "样件盲辨字段为空或过长",
-            )
-            break
-        except Invalid as exc:
-            log(
-                run,
-                task,
-                "invalid",
-                stage=stage,
-                attempt=attempt,
-                reason=str(exc),
-                returnedKeys=sorted(answer)[:12] if isinstance(answer, dict) else [],
-                assetHash=asset.id,
+    signature = digest(
+        canonical(
+            dict(
                 paths=paths,
-                **evidence,
+                placement=place,
+                anonymous=evidence,
+                views=views,
+                images={k: digest(v) for k, v in frames.items()},
             )
-            if attempt == 2:
-                raise
-            # The same scene without intended terms or a suggested result.
-            guide += "上次回复格式无效。arguments 只含 observed 和 unknown 两个中文字符串，不要复述输入字段。"
+        )
+    )
+    if previous and signature == previous.get("signature"):
+        log(
+            run,
+            task,
+            "reused",
+            stage=stage,
+            assetHash=asset.id,
+            paths=paths,
+            signature=signature,
+            previousHash=previous["assetHash"],
+            imageCount=0,
+            views=views,
+        )
+        return dict(previous, reused=True, imageCount=0)
+    answer = read_blind(run, task, guide, evidence, images, stage)
     visible = [
         i
         for i in range(len(paths))
@@ -115,6 +152,8 @@ def observe(run, task, built, kit, place, paths, stage):
     ]
     proof = dict(
         blind=answer,
+        signature=signature,
+        assetHash=asset.id,
         profiles=silhouettes,
         parts=anonymous,
         views=views,
@@ -126,7 +165,6 @@ def observe(run, task, built, kit, place, paths, stage):
         task,
         "blind",
         stage=stage,
-        assetHash=asset.id,
         paths=paths,
         **proof,
     )
@@ -144,6 +182,8 @@ def design(flow, task, initial, context, point, front, site):
         intent=context["intent"],
         plan=context["plan"],
         reason=context["choice"]["reason"],
+        support=point,
+        sampleScope=context.get("sampleScope"),
         limitM=site["limitM"],
         materials=materials,
     )
@@ -155,22 +195,42 @@ def design(flow, task, initial, context, point, front, site):
         if isinstance(response, dict) and "roundParts" in response
         else "mounts reason",
     )
-    radial = response.get("roundParts", [])
+    rows, round_ids = sample_tools.expand(response["mounts"])
+    radial = response.get("roundParts", round_ids)
+    require(not round_ids or radial == round_ids, "柱体与行号不符")
     require(
         isinstance(response["mounts"], list)
         and 3 <= len(response["mounts"]) <= 5
         and isinstance(radial, list)
-        and all(type(i) is int for i in radial)
+        and all(type(i) is int and 1 <= i <= len(rows) for i in radial)
+        and len(set(radial)) == len(radial)
         and isinstance(response["reason"], str)
         and response["reason"].strip(),
         "初稿需3至5件、整数轮廓编号及结构依据",
     )
-    state = book.record(response["mounts"])
+    violations = sample_tools.limits(response["mounts"])
+    if violations:
+        request = dict(data, mounts=response["mounts"], violations=violations)
+        decision = run.ask(
+            "E",
+            "propose",
+            DESIGN
+            + '\n初稿有超限尺寸。仅决定所有 violations 列出的尺寸，按原行从1开始的字段号。只交 {"setM":[[part,field,新尺寸米]],"reason":"依据"} 或 {"stop":"原因"}，仅可校正一次。',
+            request,
+            task,
+        )
+        log(run, task, "dimensions", request=request, reply=decision)
+        if isinstance(decision, dict) and set(decision) == {"stop"}:
+            raise Invalid("主区停止修改 · " + str(decision["stop"])[:160])
+        amended = sample_tools.resize(response["mounts"], violations, decision)
+        rows, _ = sample_tools.expand(amended)
+    state = book.record(rows)
     log(run, task, "preflight", result=state)
     current = state["draft"]
     shapes = {current: radial}
     previews = {}
     previous = None
+    rejected = set()
     place = portable.anchor(point, front, site["centerM"], box)
     for turn in range(1, 7):
         run.check()
@@ -200,7 +260,7 @@ def design(flow, task, initial, context, point, front, site):
             allowed = ["profile", "edit", "stop"]
             guide = (
                 "预检不通过，按测量修正或停止。"
-                + DESIGN.split("roundParts 为空")[-1]
+                + sample_tools.SUPPORT
                 + "\n"
                 + PROFILE
                 + "\n"
@@ -209,11 +269,14 @@ def design(flow, task, initial, context, point, front, site):
                 + assembly_draft.ACTIONS["stop"]
             )
         elif not state["valid"]:
-            menu = draft_conflict.measure(book, current)
+            menu = sample_tools.choices(book, current, shapes[current])
             request = dict(
                 data, conflict=menu, previous=previous, roundParts=shapes[current]
             )
-            guide = draft_conflict.DECIDE
+            guide = draft_conflict.DECIDE + sample_tools.SUPPORT
+            if not menu["options"]:
+                guide += " 本稿没有可引用操作。请只交自主 change 局部修正或 pick 为 stop，不要引用零件号。"
+
         else:
             round_parts = shapes[current]
             require(
@@ -281,6 +344,18 @@ def design(flow, task, initial, context, point, front, site):
         reply = run.ask("E", "propose", guide, request, task)
         log(run, task, "decision", turn=turn, request=request, reply=reply)
         try:
+            if menu:
+                repaired = sample_tools.apply_support(
+                    book, menu, reply, shapes[current]
+                )
+                if repaired:
+                    result, radial = repaired
+                    log(run, task, "result", turn=turn, result=result)
+                    if "draft" in result:
+                        current = result["draft"]
+                        shapes[current] = radial
+                    previous = result.get("error")
+                    continue
             order = draft_conflict.resolve(menu, reply) if menu else reply
             require(
                 isinstance(order, dict)
@@ -326,6 +401,19 @@ def design(flow, task, initial, context, point, front, site):
             break
         current = result.get("draft", current)
         previous = result.get("error")
+        if previous:
+            op = digest(
+                canonical(
+                    [
+                        current,
+                        {k: v for k, v in reply.items() if k != "reason"}
+                        if isinstance(reply, dict)
+                        else reply,
+                    ]
+                )
+            )
+            require(op not in rejected, "同一稿重复无效动作 · " + previous)
+            rejected.add(op)
     raise Invalid("主区样件未获设计者送审")
 
 
@@ -339,13 +427,18 @@ def choose(flow, task, initial, common, primary, agreed, point):
         intent=common["intent"],
         plan=common["plan"],
         primary=primary,
+        sampleScope=common.get("sampleScope"),
+        binding=common.get("binding"),
         samples=agreed,
         point=point,
         front=front,
         sites=sites,
         groups=groups,
     )
-    choice = run.ask("E", "propose", CHOOSE, context, task)
+    guide = CHOOSE
+    if common.get("sampleScope", {}).get("kind") == "assembly":
+        guide += "本次已绑定多件结构，不允许选择 single。若旧件尚无独立可辨特征，请按真实支承空区设计或明确拒绝。"
+    choice = run.ask("E", "propose", guide, context, task)
     log(run, task, "choice", request=context, reply=choice)
     if isinstance(choice, dict) and set(choice) == {"reject"}:
         raise Invalid("主区拒绝 · " + str(choice["reject"])[:160])
@@ -398,7 +491,10 @@ def choose(flow, task, initial, common, primary, agreed, point):
 
 def features(run, task, quotes, proof, paths):
     guide = """请按用户原话逐项核实当前这一件实物。不能从需求反推存在。先按盲辨确认对象，再核实每项形状和相对位置。parts 每行依次为匿名编号、最小XYZ、最大XYZ、材料。局部X向右Y向后Z向上，米。profiles 是逐件轮廓，block为长方体，cylinder轴为实心椭圆柱轴。仅可引用 visible 内可见的构件。不明确或与匿名辨认矛盾须留空。只交 {"checks":[{"ids":[实物编号],"reason":"可辨结构或缺口"}]}。严格按quotes顺序每项一行。"""
-    answer = run.ask("Q", "assess", guide, dict(quotes=quotes, **proof))
+    evidence = {
+        k: proof[k] for k in ("blind", "parts", "profiles", "visible") if k in proof
+    }
+    answer = run.ask("Q", "assess", guide, dict(quotes=quotes, **evidence))
     checks = (
         answer.get("checks")
         if isinstance(answer, dict) and set(answer) == {"checks"}
@@ -418,7 +514,8 @@ def features(run, task, quotes, proof, paths):
             + '仅复核 quote 一项。只交 {"ids":[可见编号],"reason":"依据或缺口"}。'
         )
         checks = [
-            run.ask("Q", "assess", individual, dict(quote=q, **proof)) for q in quotes
+            run.ask("Q", "assess", individual, dict(quote=q, **evidence))
+            for q in quotes
         ]
     result = []
     for quote, row in zip(quotes, checks):

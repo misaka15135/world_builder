@@ -1,0 +1,154 @@
+"""Responsibility-1. One owner for an activity gap. WIR-C2 ENU m, angles rad, HFOV deg."""
+
+from . import access, components, portable
+from .common import Invalid, canonical, digest, fields, require
+
+VERSION = "Responsibility-1"
+ROUTE = """先决定本次缺口的唯一负责人。supports 是由当前实物量取的可用表面候选，boxM 沿建筑东、北、上（米），freeM 为可用装配空区的局部宽深高。对照原句、分室和现有证据，明确主体与摆放位置。若两室需同一实物或上下游材料，主区 E 独占可携带样件设计权，辅区 E 仅负责接收与存取。即便同款物件在两处都缺失，也只分派一次。若本次缺口是独立落地设施、无实物流转或需要先保留或核实单室旧物，交 skip，回到原单室检查。不要把台面上的物件派去地面。不可仅凭房名、柜名假定实物充分。"""
+SCOPE = """你负责从用户原话中界定两室的共享物件，不看任何拟建零件名。只交 {"objectQuote":"可单独携带的物件自身的连续原文","quotes":["物件类别","原话点名的部位或外形逐项拆开"],"supportQuote":"主区支承面连续原文","kind":"assembly"}。quotes 每一项必须从 objectQuote 内逐字截取。对象本身与所在房间、支承家具、放置数量或取用方式分开。这些环境要求始终由两室整体核验。需要多个独立部件才能表现时选 assembly。明确仅需简单材料或单件实物选 simple。用户未指定要在两室传递的具体物件、由负责人自拟共享材料时选 proposed，objectQuote 空字符串且 quotes 空数组。未点名主区支承面则 supportQuote 留空。禁止补写用户没说的要求。"""
+
+
+def log(run, task, key, **data):
+    run.log("responsibility_" + key, version=VERSION, task=task.id, **data)
+
+
+def horizontal(b, path, frames):
+    x, y, _, u, v, t = b
+    if path.rpartition("/")[0] not in frames:
+        return False
+    return (
+        0.58 <= t <= 1.5
+        and max(u - x, v - y) >= 0.60 - 1e-6
+        and min(u - x, v - y) >= 0.33 - 1e-6
+        and t - b[2] <= 0.13 + 1e-6
+    )
+
+
+def surfaces(initial):
+    """Show real supports to D without suggesting which object should occupy them."""
+    c = initial[0]
+    frames = access.fronts(c)
+    boxes = access.geometry(*initial[:2])
+    result = []
+    for p in c.index.paths:
+        if not horizontal(boxes[p], p, frames):
+            continue
+        front = frames[p.rpartition("/")[0]]
+        free = portable.rects(boxes, p, front)
+        limits = sorted({tuple(r["limitM"]) for r in free.values()})
+        result.append(
+            dict(path=p, front=front, boxM=boxes[p], freeM=[list(v) for v in limits])
+        )
+    return result
+
+
+def decide(run, task, initial, context):
+    from . import handoff
+
+    supports = surfaces(initial)
+    data = dict(context, supports=supports)
+    require(len(canonical(data)) <= 26000, "首层支承面清单超出本次分派预算")
+    rooms = [r["id"] for r in context["inventory"]]
+    guide = handoff.PLAN + ROUTE
+    for attempt in (1, 2):
+        reply = run.ask("D", "propose", guide, data)
+        try:
+            if isinstance(reply, dict) and set(reply) == {"skip"}:
+                require(handoff.valid_text(reply["skip"]), "单室分派缺少依据")
+            else:
+                handoff.pair(reply, context["intent"], rooms)
+        except Invalid as exc:
+            log(run, task, "invalid", attempt=attempt, reason=str(exc), reply=reply)
+            if attempt == 2:
+                raise
+            guide += "上次字段或原文引用无效。只用所给房间编号和连续原文。"
+            continue
+        log(
+            run,
+            task,
+            "decision",
+            request=data,
+            reply=reply,
+            assetHash=initial[1].id,
+            route="fixture" if "skip" in reply else "handoff",
+        )
+        return reply
+
+
+def bind_scope(answer, text):
+    from . import sample_review
+
+    fields(answer, "objectQuote quotes supportQuote kind")
+    obj = answer["objectQuote"]
+    support = answer["supportQuote"]
+    kind = answer["kind"]
+    require(
+        isinstance(obj, str)
+        and obj in text
+        and isinstance(support, str)
+        and support in text
+        and (not support or support.strip() and support not in obj),
+        "主体与支承必须分开引用原文",
+    )
+    require(
+        kind in ("assembly", "simple", "proposed")
+        and (kind == "proposed") == (not obj),
+        "必须区分明示物件与代理自拟的共享材料",
+    )
+    # Preserve every part of the original text, including punctuation, quantities and locations.
+    before, _, after = text.partition(obj) if obj else (text, "", "")
+    parts = [s for s in (before, after) if s.strip()]
+    sample_review.check_scope(
+        dict(objectQuote=obj, quotes=answer["quotes"], surroundings=[]), text
+    )
+    return dict(answer, surroundings=parts)
+
+
+def scope(run, task, text, plan):
+    guide = SCOPE
+    for attempt in (1, 2):
+        answer = run.ask(
+            "Q",
+            "assess",
+            guide,
+            dict(intent=text, mainQuote=plan["mainQuote"], auxQuote=plan["auxQuote"]),
+        )
+        try:
+            result = bind_scope(answer, text)
+        except Invalid as exc:
+            log(
+                run,
+                task,
+                "scope_invalid",
+                reply=answer,
+                attempt=attempt,
+                reason=str(exc),
+            )
+            if attempt == 2:
+                raise
+            guide += "上次格式无效 · " + str(exc) + "。逐字摘录，不得组合多个片段。"
+            continue
+        log(run, task, "scope", **result)
+        return result
+
+
+def claim(run, main, aux, initial, plan, scope, point, points):
+    choices = [v for v in points.values() if v["path"] == point]
+    require(
+        len(choices) == 1
+        and components.within(point, plan["main"])
+        and main.id != aux.id,
+        "交接面或责任范围无效",
+    )
+    fact = dict(
+        assetHash=initial[1].id,
+        owner=main.id,
+        receiver=aux.id,
+        main=plan["main"],
+        aux=plan["aux"],
+        support=choices[0],
+        scope=scope,
+    )
+    fact["binding"] = digest(canonical(fact))
+    log(run, main, "claim", **fact)
+    return fact

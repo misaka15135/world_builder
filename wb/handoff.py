@@ -2,7 +2,15 @@
 
 from copy import deepcopy
 
-from . import access, activity_space, components, fixture_review, shelf_stock, sight
+from . import (
+    access,
+    activity_space,
+    components,
+    fixture_review,
+    responsibility,
+    shelf_stock,
+    sight,
+)
 from .common import Invalid, canonical, fields, require, uid
 
 VERSION = "RoomHandoff-1"
@@ -75,7 +83,7 @@ def inventory(built, plan, study, protected):
             round(t - z, 5),
         ]
         w, d, h = size
-        if 0.58 <= t <= 1.5 and w >= 0.60 and d >= 0.33 and h <= 0.13:
+        if responsibility.horizontal(boxes[p], p, frames):
             points[str(len(points) + 1)] = dict(
                 path=p, front=frames[parent], boxM=boxes[p]
             )
@@ -343,12 +351,15 @@ def observe(run, task, built, room, path, stage):
         if frames and getattr(run.model, "vision", False)
         else None
     )
-    blind = run.ask(
-        "Q",
-        "assess",
+    from .sample_review import read_blind
+
+    blind = read_blind(
+        run,
+        task,
         fixture_review.BLIND,
         dict(parts=info["parts"], side=info["side"]),
-        images=images,
+        images,
+        stage,
     )
     fields(blind, "observed unknown")
     require(all(valid_text(v) for v in blind.values()), "跨室匿名复核依据无效")
@@ -462,7 +473,7 @@ def proposal(run, task, guide, data, stage):
     return reply
 
 
-def adjustments(response):
+def adjustments(response, capacity=shelf_stock.MAX_UNITS):
     """Single-row reductions for a measured overflow, no deletion or auto-execution."""
     if (
         not isinstance(response, dict)
@@ -482,12 +493,12 @@ def adjustments(response):
     offers = []
     for n, row in enumerate(rows):
         total = sum(r[3] * r[4] for r in rows if r[0] == row[0])
-        if total <= shelf_stock.MAX_UNITS:
+        if total <= capacity:
             continue
         for idx in (3, 4):
             for value in range(row[idx] - 1, 0, -1):
                 count = total - (row[idx] - value) * row[7 - idx]
-                if count <= shelf_stock.MAX_UNITS:
+                if count <= capacity:
                     replacement = list(row)
                     replacement[idx] = value
                     offers.append(
@@ -504,19 +515,53 @@ def adjustments(response):
 
 
 def reduce_order(response, options, repair):
-    fields(repair, "pick reason")
-    i = repair["pick"]
+    """Require the owner to choose a correction for every overflowing bay."""
+    places = {option["replace"][0] for option in options}
+    if len(places) == 1:
+        fields(repair, "pick reason")
+        picks = [repair["pick"]]
+    else:
+        fields(repair, "picks reason")
+        picks = repair["picks"]
     require(
-        type(i) is int and 1 <= i <= len(options) and valid_text(repair["reason"]),
-        "未选择有效的局部修正",
+        isinstance(picks, list)
+        and len(picks) == len(places)
+        and all(type(i) is int and 1 <= i <= len(options) for i in picks)
+        and valid_text(repair["reason"]),
+        "请逐柜选择一个修正引用",
     )
-    selected = options[i - 1]
+    choices = [options[i - 1] for i in picks]
+    require(
+        {v["replace"][0] for v in choices} == places, "重复选择同柜，其他超额柜未修正"
+    )
     rows = deepcopy(response["rows"])
-    rows[selected["line"] - 1] = selected["replace"]
+    for selected in choices:
+        rows[selected["line"] - 1] = selected["replace"]
     return dict(response, rows=rows, reason=repair["reason"])
 
 
-def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
+def room_check(run, task, reply, paired):
+    """Keep every negative judgment and continue to sign-off with missing evidence marked."""
+    flags = ["supported", "recognizable"] + (["mainSupported"] if paired else [])
+    values = reply if isinstance(reply, dict) else {}
+    if (
+        set(values) == set(flags + ["reason"])
+        and valid_text(values["reason"])
+        and all(type(values[k]) is bool for k in flags)
+    ):
+        return values
+    log(run, task, "incomplete", reply=reply, required=flags)
+    # Never infer consent from absent, malformed or contradictory fields.
+    return dict(
+        {k: False for k in flags},
+        reason="联合复核格式不完整，保留原答复待核 · "
+        + str(values.get("reason", ""))[:240],
+    )
+
+
+def exchange(
+    flow, main, aux, text, plan, rooms, initial, summary, study, *, early=False
+):
     from .architecture import realize
     from .floor_review import check_trial
 
@@ -525,7 +570,7 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
     samples, points, cabinets = inventory(
         initial, plan, study, summary.get("existing", {}).get("choice", {}).get("path")
     )
-    from . import assembly
+    from . import assembly, portable
 
     locations = [dict(path=k, **v) for k, v in cabinets.items()]
     room = next(r for r in c.subdivision["level1"] if r["id"] == plan["aux"])
@@ -545,6 +590,19 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
         openings=space["measuredPortals"],
         standsAt060M=shared["stationsM"],
     )
+    scope = {}
+    binding = {}
+    if early:
+        scope = responsibility.scope(run, main, text, plan)
+        common["sampleScope"] = scope
+        boxes = access.geometry(c, initial[1])
+        for candidate in points.values():
+            candidate["freeM"] = [
+                site["limitM"]
+                for site in portable.rects(
+                    boxes, candidate["path"], candidate["front"]
+                ).values()
+            ]
     offer = proposal(
         run,
         main,
@@ -558,6 +616,11 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
         "offer",
     )
     agreed, point = contract(offer, samples, points, enabled)
+    if early:
+        binding = responsibility.claim(
+            run, main, aux, initial, plan, scope, point, points
+        )
+        common["binding"] = binding["binding"]
     primary = observe(
         run, main, initial, rooms[plan["main"]], point.rpartition("/")[0], "main"
     )
@@ -565,11 +628,13 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
     base = c
     instruction = ""
     if enabled:
-        from . import portable, sample_review
+        from . import sample_review
 
         model, proof = sample_review.choose(
             flow, main, initial, common, primary, agreed, point
         )
+        if early and scope["kind"] == "assembly":
+            require(model, "已绑定的组合件不能降为单片原料")
         if model:
             source = model["sourcePaths"][0]
             if source not in c.index.nodes:
@@ -634,11 +699,14 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
     options = []
     for step in (1, 2):
         if options:
+            overflow = sorted({v["replace"][0] for v in options})
             repair = proposal(
                 run,
                 aux,
-                '某处超出总件数预算。对照原提案和物料用途，自主选择一条单行修正，其他行保持原样。只交 {"pick":引用整数ref,"reason":"取用与数量依据"}。不合适交 {"reject":"原因"}。',
-                dict(proposal_data, options=options),
+                '某处超出总件数预算。对照原提案和物料用途，自主选择一条单行修正，其他行保持原样。只交 {"pick":引用整数ref,"reason":"取用与数量依据"}。不合适交 {"reject":"原因"}。'
+                if len(overflow) == 1
+                else '有多个柜超过实物预算。按 overflow 中的位置号逐柜在 options 中选择一个 ref。replace 首个整数是位置号。只交 {"picks":[各柜所选ref整数],"reason":"各柜取用与数量依据"}。不合适交 {"reject":"原因"}。',
+                dict(proposal_data, options=options, overflow=overflow),
                 "adjustment",
             )
             response = reduce_order(proposal_data["rejected"], options, repair)
@@ -663,7 +731,12 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
             proposal_data = dict(
                 proposal_data, rejected=response, measurement=str(exc)[:160]
             )
-            options = adjustments(response)
+            options = adjustments(
+                response,
+                shelf_stock.MAX_UNITS // len(model["parts"])
+                if model
+                else shelf_stock.MAX_UNITS,
+            )
             log(run, aux, "preflight", reason=str(exc)[:160], options=options)
     path = chosen[str(negotiation["places"][0])]["path"]
     width = order["widthM"]
@@ -695,7 +768,6 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
             site=site,
             trialHash=built[1].id,
         )
-    scope = {}
     pair_proof = {}
     features = {}
     receive = {}
@@ -713,10 +785,12 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
                 model["placements"][0],
                 model["sourcePaths"],
                 "joint",
+                previous=proof if early else None,
             ),
             aux=sample_review.observe(run, aux, built, kit, support, paths, "joint"),
         )
-        scope = sample_review.scope(run, main, text, plan)
+        if not early:
+            scope = sample_review.scope(run, main, text, plan)
         quotes = scope["quotes"]
         if quotes:
             features = dict(
@@ -777,6 +851,7 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
     facts = dict(
         approaches=approaches,
         pairedSamples=pair_proof,
+        binding=binding,
         sampleScope=scope,
         features=features,
         receiveView=receive,
@@ -803,25 +878,26 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
         after=after,
     )
     extra = (
-        "sampleScope.surroundings 由你独立在房间陈设、使用面和层架交接中逐条检查，不能用样件部件证明房间。核对 objectQuote 是否包含所有原文要求的样件部位，如遗漏必须拒收。主区 mainBefore 是试建之前的观察，试建后看 pairedSamples.main。请一并复查主区原有整室活动和原话要求，另交 mainSupported 布尔值，只有同时证明两室要求和每个样件特征时才可通过。"
+        "sampleScope.surroundings 由你独立在房间陈设、使用面和层架交接中逐条检查，不能用样件部件证明房间。核对 objectQuote 是否包含所有原文要求的样件部位，如遗漏必须拒收。主区 mainBefore 是试建之前的观察，试建后看 pairedSamples.main。请一并复查主区原有整室活动和原话要求，mainSupported 为主区复核布尔值，只有同时证明两室要求和每个样件特征时才可通过。"
         if model
         else ""
+    )
+    schema = (
+        '{"supported":true,"recognizable":true,"mainSupported":true,"reason":"主辅使用面、实物及缺口依据"}'
+        if model
+        else '{"supported":true,"recognizable":true,"reason":"结合实物与主区尺度说明活动是否成立"}'
     )
     check = run.ask(
         "Q",
         "assess",
-        '如附图，依次为旧辅区、试建主区、试建辅区门内。对照两室整体陈设、逐件几何、取用层可见性和独立盲辨，判定辅区是否已具备原话所需活动。另独立核对共享实物能否从匿名观察得到辨识。如有 pairedSamples，必须从主辅两个独立匿名结果各自确认原话的结构特征。若只见方盒、无法辨明使用或仅靠尺寸、名称、颜色相同推断用途，recognizable 必须为 false。只交 {"supported":true,"recognizable":true,"reason":"结合实物与主区尺度说明活动是否成立"}。'
-        + extra,
+        "如附图，依次为旧辅区、试建主区、试建辅区门内。对照两室整体陈设、逐件几何、取用层可见性和独立盲辨，判定辅区是否已具备原话所需活动。另独立核对共享实物能否从匿名观察得到辨识。如有 pairedSamples，必须从主辅两个独立匿名结果各自确认原话的结构特征。若只见方盒、无法辨明使用或仅靠尺寸、名称、颜色相同推断用途，recognizable 必须为 false。"
+        + extra
+        + " 按下列唯一格式作答，示例布尔值均须独立判断，证据不足填 false。"
+        + schema,
         dict(intent=text, plan=plan, facts=facts, rooms=list(current.values())),
         images=room_images or None,
     )
-    fields(
-        check,
-        "supported recognizable reason mainSupported"
-        if model
-        else "supported recognizable reason",
-    )
-    require(valid_text(check["reason"]), "活动复核缺少实物依据")
+    check = room_check(run, aux, check, bool(model))
     facts = dict(facts, roomCheck=check)
     log(run, aux, "check", result=check, imageCount=len(room_images))
     accept = proposal(
@@ -895,6 +971,7 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
         verdict=verdict,
         unproven=unproven,
         paired=bool(model),
+        binding=binding,
         reason=check["reason"],
         adopted=ok,
     )
@@ -902,7 +979,7 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
     return (built if ok else initial), record
 
 
-def review(flow, parent, owner, text, study, initial, summary, blind):
+def review(flow, parent, owner, text, study, initial, summary, blind, *, early=False):
     """An unverified exchange retains the original and the room's open question."""
     from . import assembly
 
@@ -921,14 +998,13 @@ def review(flow, parent, owner, text, study, initial, summary, blind):
     gap = None
     try:
         checks = summary["assessment"]["checks"]
-        plan = run.ask(
-            "D",
-            "propose",
-            PLAN,
-            dict(
-                intent=text, inventory=list(rooms.values()), blind=blind, checks=checks
-            ),
+        request = dict(
+            intent=text, inventory=list(rooms.values()), blind=blind, checks=checks
         )
+        if early:
+            plan = responsibility.decide(run, parent, initial, request)
+        else:
+            plan = run.ask("D", "propose", PLAN, request)
         log(run, parent, "plan", plan=plan, assetHash=initial[1].id)
         if isinstance(plan, dict) and set(plan) == {"skip"}:
             return initial, summary
@@ -955,7 +1031,7 @@ def review(flow, parent, owner, text, study, initial, summary, blind):
                 )
             )
         built, record = exchange(
-            flow, *tasks, text, plan, rooms, initial, summary, study
+            flow, *tasks, text, plan, rooms, initial, summary, study, early=early
         )
         if record["adopted"]:
             updated = assembly.update_review(
@@ -1009,7 +1085,12 @@ def review(flow, parent, owner, text, study, initial, summary, blind):
                 "跨室实物尚未核实 · " + str(exc)[:160],
             )
         return initial, dict(
-            summary, handoff=dict(adopted=False, reason=str(exc)[:240])
+            summary,
+            handoff=dict(
+                adopted=False,
+                reason=str(exc)[:240],
+                responsibility="handoff" if early else "legacy",
+            ),
         )
     finally:
         for child in tasks:

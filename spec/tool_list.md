@@ -519,3 +519,7 @@ RoomHandoff-1 由 D、两名 E、Q 和 F 校验跨室取用。ShelfStock-1 使�
 ## C2.67 跨室组合样件
 
 Portable-1 和 SampleReview-1 支持实测台面空区、构件贴面、椭圆柱端面、匿名视角、分层复用和局部改色。ShelfStock-2 单柜最多 64 个零件，一次最多 16 套，禁止堆叠。仅抽查静态实物和路径。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/69-portable.md)。
+
+## C2.68 跨室任务分派与复验
+
+Responsibility-1 支持交接前的实物分派。SampleReview-2 复用同实例观察，SampleTools-1 提供尺寸反馈与可选支承变更。BenchPiece-2 在制件输入为整数毫米，最多 12 台、合计 108 件。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/70-responsibility.md)。

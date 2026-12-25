@@ -1,13 +1,34 @@
-"""BenchPiece-1. Model-designed studies in bench-local millimetres, +Z up."""
+"""BenchPiece-2. Model-designed studies in bench-local millimetres, +Z up."""
 
 from .common import canonical, digest, fields, require, uid
 from .work_surfaces import PROCESSES
 
-VERSION = "BenchPiece-1"
+VERSION = "BenchPiece-2"
 COLORS = "maple oak walnut pine paper linen ivory limestone teal jade ochre wine cobalt ink iron brass zinc cherry".split()
 GUIDE = """你是工位上的实物设计师。请结合房间任务和项目背景，设计能说明当地具体用途的一个小作品或在制品。做什么、组成、轮廓、布局、颜色、工艺阶段都由你决定。现有工作台左边已有工具和原料，不需重复。若只做准备、明确留空、不合用途或无法在给定空间用板材和直条表现，返回 {"skip":true}。
-否则交 {"name":"具体作品名称","parts":[["部件名","色号",左,前,右,后,厚度]],"stages":[[工位编号,装到第几件]]}。可放在本室1至3张工作台上，以不同进度展示同一件作品。工位号只取available中的no，结合工序选择，至少有一台展示完整成果。进度为已放件数，从3到parts总数，须各不相同。
+否则交 {"name":"具体作品名称","parts":[["部件名","色号",左,前,右,后,厚度]],"stages":[[工位编号,装到第几件]]}。按原话和实际组别自行决定要交付到哪些工作台。可在多台用不同进度展示同一件作品。用户要求逐组可见时应覆盖明确指定的组别，保留不同工序与动作，不能只给同一组添样件。没有逐组要求则按需要选择。总装配件数为各台进度之和，不能超过108。多台还可由你指定等距进度，改交 "stages":{"order":[按你选择的装配先后排列的台号],"start":起点件数}，由起点到完整成果线性插值向下取整。spreadLimits 为各覆盖台数从3件起等距排列时允许的总设计部件数区间。工位号只取available中的no，结合工序选择，至少有一台展示完整成果。进度为已放件数，从3到parts总数，须各不相同。
 每件是轴对齐长方体，单位为实际整数毫米。台面可用区域左前角(0,0)，右后角(900,820)，x向右、y向后。平面厚度和边长至少4毫米。每个部件从上方落下，自动放在投影相交的最高构件上，投影不重叠就落在台面上。不能输入z。优先做一件精致的小型实体，建议用8至16件，避免重复零件。按从底到顶的实际装配顺序列5至36件，总高最多720毫米。注意承托，底座上放立柱再横向跨梁时，两端柱顶要等高。相邻的竖板边缘只贴齐，避免拐角重叠造成意外叠高。用厚度表达竖向高度。注意正面和侧面留出开口、空隙、进退和局部颜色，避免整块堆叠或只有底板。不能只做抽象占位或工具。"""
+
+
+def sequence(spec, count):
+    """Expand an explicitly ordered, linearly spaced sequence of construction stages."""
+    fields(spec, "order start")
+    order, start = spec["order"], spec["start"]
+    require(
+        isinstance(order, list)
+        and 2 <= len(order) <= 12
+        and type(start) is int
+        and 3 <= start <= count,
+        "等距进度需2至12个有序工位，起点至少3件",
+    )
+    span = len(order) - 1
+    require(
+        count - start >= span,
+        f"从{start}件开始覆盖{len(order)}台至少需{start + span}个部件",
+    )
+    return [
+        [bench, start + (count - start) * j // span] for j, bench in enumerate(order)
+    ]
 
 
 def assemble(data, available):
@@ -22,9 +43,11 @@ def assemble(data, available):
         and 5 <= len(parts) <= 36,
         f"作品须具名且含5至36件，当前{len(parts) if isinstance(parts, list) else 0}件。可缩减为约12件，不必在每张台上放置。",
     )
+    if isinstance(stages, dict):
+        stages = sequence(stages, len(parts))
     require(
-        isinstance(stages, list) and 1 <= len(stages) <= 3,
-        "stages 只选一至三张台，其余台保留原工具，勿按全室台数列阶段",
+        isinstance(stages, list) and 1 <= len(stages) <= min(12, len(available)),
+        "stages 只能选择本室有支承面的工位，每台最多一个阶段",
     )
     require(
         all(
@@ -42,6 +65,10 @@ def assemble(data, available):
         len(counts) == len(stages) == len(set(counts.values()))
         and max(counts.values()) == len(parts),
         "工位与进度分别不能重复，最大进度为" + str(len(parts)),
+    )
+    require(
+        sum(counts.values()) <= 108,
+        f"各台进度合计{sum(counts.values())}件，超过108。可用等距进度，按spreadLimits选部件数，保留用户点名的各组。",
     )
     built = []
     for i, row in enumerate(parts, 1):
@@ -91,6 +118,7 @@ def design(run, propose, parent, text, room):
     t = run.part(
         parent, next(iter(parent.scope)), "piece", room["name"] + " · 在制件装配"
     )
+    groups = room.get("workroom", {}).get("groups", [])
     piece = propose(
         run,
         "E",
@@ -100,8 +128,19 @@ def design(run, propose, parent, text, room):
             intent=text,
             room=room["name"],
             technology=room["technology"],
-            available=[dict(no=i, activity=PROCESSES[k]) for i, k in available.items()],
+            available=[
+                dict(
+                    no=i,
+                    activity=PROCESSES[k],
+                    group=groups[i - 1] if i <= len(groups) else None,
+                )
+                for i, k in available.items()
+            ],
             colors=COLORS,
+            spreadLimits=[
+                dict(benches=n, minParts=n + 2, maxParts=min(36, 216 // n - 3))
+                for n in range(2, len(available) + 1)
+            ],
         ),
         lambda data: assemble(data, available),
         t,
