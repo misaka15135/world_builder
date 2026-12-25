@@ -265,6 +265,7 @@ def programme(run, propose, task, text, item, p, pitch):
     if "study" in program:
         if getattr(run.model, "furniture_brief", False):
             study = program["study"]
+            requested_spaces = []
             study["requirements"], study["unsupported"] = furniture_brief.extract(
                 run,
                 propose,
@@ -273,7 +274,10 @@ def programme(run, propose, task, text, item, p, pitch):
                 item["name"],
                 program["floors"],
                 available(study),
+                requested_spaces=requested_spaces,
             )
+            if requested_spaces:
+                study["spaces"] = requested_spaces
         if getattr(run.model, "occupancy_brief", False):
             study = program["study"]
             needs = occupancy.extract(
@@ -526,6 +530,7 @@ def layout(run, propose, task, owner, text, item, p, program):
                 for room in rooms:
                     if max(room.get("quantities", [0])) >= 4:
                         room["activityBanks"] = True
+                    space_design.fit_service(room)
                 if study and getattr(run.model, "room_relations", False):
                     for room in rooms:
                         x0, y0, x1, y1 = room["boundsM"]
@@ -551,6 +556,14 @@ def layout(run, propose, task, owner, text, item, p, program):
             if program.get("study"):
                 shortfalls = {}
                 required_missing = 0
+                for need in furniture_brief.space_checks(
+                    output, study.get("spaces", [])
+                ):
+                    if not need["passed"]:
+                        required_missing += 1
+                        shortfalls["缺少具名房间 " + need["name"]] = {
+                            "door" if need["separate"] else "room": 1
+                        }
                 for floor, rooms in output.items():
                     actual = Counter()
                     for req in study.get("capacity", []):
@@ -622,6 +635,7 @@ def layout(run, propose, task, owner, text, item, p, program):
                 intent=text,
                 purpose=program["purpose"],
                 capacityRule="study.capacity 若存在，必须在指定 level 和房间放入至少 groups 组对应 kit。与点名实物共用，不要二次累加。按人数和同时活动组数分配面积，先保障工位和通行再考虑装饰。",
+                spaceRule="study.spaces 每项在指定层各占一间，房名严格使用 name，separate=true 必须用 door。点名家具优先与使用它的具名空间合设，禁止为柜台等挤掉必需房间。小空间公共活动可用 open。",
                 finishRule="除非用户要求同色，家具与地面要有明度差，避免桌面融入地面。",
                 floorFinish=p.get("floor"),
                 assigned=assigned,
@@ -769,6 +783,7 @@ def furnish(c, room, z):
         col = ("dark_" if lightness >= 123 else "light_") + col
     updated = room.get("placement") == VERSION
     for kind, x, y, turn in groups(room, c.repeat_limits.get(c.layer, 16)):
+        small = "serviceSlots" in room and kind in space_design.SMALL
         c.index.item(kind)
         c.counts["furnitureGroups"] += 1
         sign = -1 if room["northDoor"] else 1
@@ -787,9 +802,10 @@ def furnish(c, room, z):
             sign=sign,
             turn=turn,
             kind=kind,
+            small=small,
         ):
             if updated:
-                if kind in ("desk", "reception", "screen"):
+                if kind in ("desk", "reception", "screen") and not small:
                     dy -= 0.30
                 if turn == 2:
                     dx, dy = -dx, -dy
@@ -797,7 +813,12 @@ def furnish(c, room, z):
                     dx, dy, w, d = -turn * dy, turn * dx, d, w
             c.box(tool, mat, x + dx, y + sign * dy, z + bottom + h / 2, w, d, h)
 
-        if kind == "pair":
+        if small and kind == "reception":
+            block("case", col, 0, 0, 0, 1.22, 0.57, 0.96)
+            block("top", "walnut", 0, 0, 0.96, 1.30, 0.70, 0.08)
+            block("binding", "brass", 0, -0.30, 0.82, 1.14, 0.03, 0.048)
+            block("folio", "paper", -0.26, 0, 1.04, 0.44, 0.32, 0.035)
+        elif kind == "pair":
             block("top", col, 0, 0, 0.73, 1.04, 0.86, 0.07)
             block("leg", "walnut", 0, 0, 0.06, 0.15, 0.15, 0.67)
             block("base", "walnut", 0, 0, 0, 0.67, 0.6, 0.06)
@@ -816,13 +837,13 @@ def furnish(c, room, z):
         ):
             bar = kind in ("reception", "lab")
             ht = 0.96 if bar else 0.76
-            length = 3.12 if kind == "reading" else 1.86
-            block("top", col, 0, 0, ht, length, 0.86, 0.08)
+            length = 1.30 if small else 3.12 if kind == "reading" else 1.86
+            block("top", col, 0, 0, ht, length, 0.76 if small else 0.86, 0.08)
             for s in (-1, 1):
                 block(
                     "leg",
                     "walnut",
-                    s * (1.42 if kind == "reading" else 0.79),
+                    s * (0.53 if small else 1.42 if kind == "reading" else 0.79),
                     0,
                     0,
                     0.13,
@@ -834,18 +855,25 @@ def furnish(c, room, z):
                 block("binding", "brass", 0, -0.36, ht - 0.18, 1.44, 0.02, 0.04)
             if kind in ("dining", "meeting", "reading"):
                 for s in (-2, 0, 2) if kind == "reading" else (-1, 1):
+                    seat_x = s * (0.33 if small else 0.47)
                     for t in (-1, 1):
-                        block("chair", "walnut", s * 0.47, t * 0.78, 0, 0.40, 0.4, 0.44)
+                        seat_y = t * (0.68 if small else 0.78)
+                        block("chair", "walnut", seat_x, seat_y, 0, 0.40, 0.4, 0.44)
+                        block("seat", "linen", seat_x, seat_y, 0.44, 0.48, 0.48, 0.065)
                         block(
-                            "seat", "linen", s * 0.47, t * 0.78, 0.44, 0.48, 0.48, 0.065
-                        )
-                        block(
-                            "backrest", col, s * 0.47, t * 1.00, 0.505, 0.48, 0.04, 0.38
+                            "backrest",
+                            col,
+                            seat_x,
+                            t * (0.90 if small else 1.00),
+                            0.505,
+                            0.48,
+                            0.04,
+                            0.38,
                         )
                         block(
                             "tableware" if kind == "dining" else "folio",
                             "ivory",
-                            s * 0.47,
+                            seat_x,
                             t * 0.22,
                             ht + 0.08,
                             0.32,

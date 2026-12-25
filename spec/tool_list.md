@@ -367,3 +367,7 @@ Waterfront-1 生成桩基栈台、敞船、帆船和舱船，核对水位、实�
 ## C2.29 重点建筑剖面、共同选址与室内作业区
 
 Section-1 生成可组合的主跨、屋面与柜台，SitePair-1 仅在步行聚落为单栋地标成对选址。Interior-2 支持作业区布置和静态台面附具。WIR-C2 使用米、弧度，右手系 X 东、Y 北、Z 上。详见[设计与限制](design/31-sections-and-activity.md)。
+
+## C2.30 地表分区、跨河设施与室内分室
+
+FieldSurface-1 处理坡地田面、种植行、灌渠与田埂。LandRegions-1 支持新建纯景观按区重建、核对非目标签名和主水面调色。WIR-C2，局部 ENU 米制，角度为弧度。地块边界固定，无水流或交通仿真。详见[专题 32](design/32-land-regions.md)。

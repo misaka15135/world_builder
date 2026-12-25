@@ -215,7 +215,12 @@ def wing(model, origin, extent, kind, body, roof, detail, levels, bays):
     }[kind]
     sides = 8 if body == "octagon" else 4 * bays
     scale = 1
-    if body in ("works", "lancet"):
+    if body == "tower":
+        scale = 0.72
+        section.tower(m, top)
+    elif body == "stilt":
+        section.raised(m, top, bays)
+    elif body in ("works", "lancet"):
         section.hall(m, body, top, bays)
     elif body in ("stage", "rake", "frame", "stalls"):
         section.open_span(m, body, top, bays)

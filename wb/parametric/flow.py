@@ -228,6 +228,18 @@ def compact_review(value, evidence, changes, target):
         ),
     )
     cfg = value.data["settings"]
+    if cfg.get("generator") == "OpenLand-1":
+        for obj in objs:
+            if state := obj["geometry"].get("landRegions"):
+                cfg = dict(
+                    cfg,
+                    parametric=dict(
+                        cfg["parametric"],
+                        areas=state["areas"],
+                        measurements=state["measurements"],
+                        waterColor=state["waterColor"],
+                    ),
+                )
     if cfg.get("generator") == "Urban-1":
         src = cfg["parametric"]
         visual = src["visual"]
@@ -298,6 +310,8 @@ def compact_review(value, evidence, changes, target):
                 enclosure=town.get("enclosure"),
                 moat=town.get("moat"),
                 bridges=len(town["bridges"]),
+                bridgeMaterial=src["street"]["bridge"],
+                riverCrossings=src["graph"].get("riverCrossings"),
                 countryside=town["countryside"],
                 roadCount=len(town["roads"]),
                 buildingCount=compact["view"]["buildings"],

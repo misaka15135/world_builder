@@ -14,7 +14,7 @@ from .forms import Shapes
 
 BRIEF = """ 另加 civic 对象 {"preindustrial":false,"roundWall":false,"river":false,"dense":false}。依据语义独立判断是否前工业时代、是否要求环形城墙、是否有贯穿河道和高密度。按原文指定的时代选择材料与交通设施，不根据行业推断时代。没有明确夜景时日景。城墙、城门、水门和河流为跨区结构，绝不能写入 landmarks。环城场地优先接近正方形，未指定时建议 520–690 米，场高 55–90 米；密集低层 lotM 14–18 米。保留各具名机构，独立列出，明确用途和相对尺度。主要公共建筑应显著高于周围住宅，大厅宜高18–25米，教堂含尖塔宜高35–50米。环城外围保留农田和林地，全场覆盖目标含郊野，宜取0.18–0.22。"""
 ROUTES = """D 为步行城镇规划道路与跨区接口。返回 {"spokes":6,"interval":3,"mainM":6,"laneM":3,"bridges":3}。spokes 选4、6或8条放射街（无环墙时为纵街数），interval 每隔2至5排设置主巷，主街宽4至9米，次巷宽2至4米。bridges 是跨河桥数1到5，无河填0。环路和街巷、桥、墙门应共享路网预留。"""
-STREET = """你负责跨区城防、道路、桥和街景。返回 {"pavement":"sand","wall":"limestone","gateRoof":"tile","wallHeightM":13,"towers":24,"bridge":"stone","groves":1.0}。路面选sand、paving、stone、road，墙选limestone、stone、brick、ivory，塔顶选tile、clay、slate、brick、patina，墙高7至20米，塔数10至40，桥选stone或oak，林地密度0.4至1.6。按题材决定，未要求城墙或河流时相关值不执行。"""
+STREET = """你负责跨区城防、道路、桥和街景。返回 {"pavement":"sand","wall":"limestone","gateRoof":"tile","wallHeightM":13,"towers":24,"bridge":"stone","groves":1.0,"treeType":"mixed"}。路面选sand、paving、stone、road，墙选limestone、stone、brick、ivory，塔顶选tile、clay、slate、brick、patina，墙高7至20米，塔数10至40，桥选stone或oak。根据气候决定建成区外的树种 treeType，针叶林 pine、阔叶林 broad、混交林 mixed、棕榈 palm、无树 none。groves 仅指背景林地覆盖密度0至1.6，干旱环境宜无树或稀疏，专门的果园另行设计。按题材决定，未要求城墙或河流时相关值不执行。"""
 FACADE = """你是本区建造 E。按本区技能和题材决定外墙和木构用色，低层建筑为主，返回 {"walls":["cream","ivory"],"timber":"walnut","pitchM":3.3}。墙面选2至4种不同颜色，限 ivory,cream,limestone,stone,brick,clay,linen,white,ochre,sand,oak,slate,maple，梁柱选 oak,walnut,mahogany,cherry,brick,stone，层高2.7到5米。"""
 WALL = re.compile(r"城墙|城垣|城防围墙|环墙|city walls?", re.I)
 PARCELS = """ 前工业聚落只将单栋建筑和独立广场列为地标。灯、招牌和廊架由街景处理，不得列入。未要求逐栋数量尺寸的居住区、街区、片区由 B 分区派生，禁止将整片分区放入地标。露天公共广场使用 type=plaza、size=[宽,深,0.1]、finish=paving，预留空地，勿建楼。"""
@@ -89,7 +89,11 @@ def facade(r):
 
 
 def street(r):
-    fields(r, "pavement wall gateRoof wallHeightM towers bridge groves")
+    fields(
+        r,
+        "pavement wall gateRoof wallHeightM towers bridge groves"
+        + (" treeType" if "treeType" in r else ""),
+    )
     require(
         r["pavement"] in ("sand", "paving", "stone", "road")
         and r["wall"] in ("limestone", "stone", "brick", "ivory")
@@ -98,7 +102,8 @@ def street(r):
         and number(r["wallHeightM"], 7, 20)
         and type(r["towers"]) is int
         and 10 <= r["towers"] <= 40
-        and number(r["groves"], 0.4, 1.6),
+        and number(r["groves"], 0, 1.6)
+        and r.get("treeType", "pine") in ("pine", "broad", "mixed", "palm", "none"),
         "请核对城防和路面参数",
     )
     return r
@@ -124,7 +129,9 @@ def _parcel_centers(free, dx, dy, tx, ty):
     return np.vstack((np.clip([tx, ty], lo, hi), samples.reshape(-1, 2)))
 
 
-def _place_landmarks(p, free, plots, core, rng, water=None, *, pairs=(), receipt=None):
+def _place_landmarks(
+    p, free, plots, core, rng, water=None, *, pairs=(), receipt=None, bridges=()
+):
     from . import adjacency
     from .waterfront import beside
 
@@ -168,6 +175,7 @@ def _place_landmarks(p, free, plots, core, rng, water=None, *, pairs=(), receipt
                 water,
                 lambda name: beside(p, name),
                 _parcel_centers,
+                bridges,
             )
         if receipt is not None:
             receipt[:] = adjacency.evidence(pairs, positions)
@@ -616,7 +624,15 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
     # Site civic buildings before the housing lots, without treating a road as a parcel.
     pair_receipt = []
     fixed, areas, squares, free = _place_landmarks(
-        p, free, plots, core, rng, water.union(coast), pairs=pairs, receipt=pair_receipt
+        p,
+        free,
+        plots,
+        core,
+        rng,
+        water.union(coast),
+        pairs=pairs,
+        receipt=pair_receipt,
+        bridges=bridges,
     )
     if p.get("openAreas") and not reserves and not ring:
         from wb.open_land import blocks
@@ -867,7 +883,7 @@ def terrain(net, size, street, seed):
     base = "sand" if t["surface"] == "sand" else "grass"
     if base == street["pavement"]:
         # Keep packed-earth lanes distinct from the surrounding desert.
-        base = "stone"
+        base = "ochre"
     # Recess the plaza bedding. Two surfaces at z=0 caused speckling around
     # every courtyard, especially visible when approaching from above.
     pads = sh.union_all([sh.box(*b) for b in net["plazas"]])
@@ -894,15 +910,6 @@ def terrain(net, size, street, seed):
         # Only open squares can rise above the grass. Foundations start at z=0.
         z = -0.025 if index in net.get("squares", ()) else -0.05
         m.block("paving", (x + u) / 2, (y + v) / 2, z, u - x, v - y, 0.1)
-        # Timber benches and standards at the ends of a sufficiently wide forecourt.
-        if u - x >= 17 and v - y >= 15:
-            for side in (x + 0.68, u - 0.68):
-                m.block("oak", side, y + 2, 0.53, 0.53, 2.5, 0.18)
-                for yy in (y + 1.2, y + 2.8):
-                    m.block("walnut", side, yy, 0.25, 0.4, 0.28, 0.5)
-                m.rod("walnut", (side, y + 0.55, 0), (side, y + 0.55, 4.8), 0.09, 6)
-                m.block(street["gateRoof"], side, y + 1.15, 3.5, 0.1, 1.24, 2.1)
-                m.block("gold", side, y + 1.15, 2.66, 0.115, 1.26, 0.12)
     for bridge in net["bridges"]:
         (x, y), (u, v) = bridge["ends"]
         a = math.atan2(v - y, u - x)
@@ -968,8 +975,15 @@ def terrain(net, size, street, seed):
                         0.08,
                     )
                     fields_count += 1
+    species = street.get("treeType", "none" if t["surface"] == "sand" else "pine")
     trees = terraces.grove(
-        m, green.difference(sh.union_all(plots)), surface, size, seed, street["groves"]
+        m,
+        green.difference(sh.union_all(plots)),
+        surface,
+        size,
+        seed,
+        street["groves"],
+        species,
     )
-    net["countryside"] = dict(fields=fields_count, trees=trees)
+    net["countryside"] = dict(fields=fields_count, trees=trees, treeType=species)
     return m

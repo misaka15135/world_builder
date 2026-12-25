@@ -14,7 +14,53 @@ level 从1起，结合上下文的楼层和房间确定。room 填指明的房�
 未指定位置填 any。工具不支持、无法表达的相对关系和特殊位置在 unsupported 逐条摘录原文，不能假称已实现。只提到房间名或要求丰富陈设，不代表有点名物件。无要求时两个数组都为空。"""
 
 
-def extract(run, propose, task, text, name, floors, kits):
+SPACES = """ 另加 spaces 数组，用户明确要求的本栋各具名房间各一行 {"name":"房名原文","level":1,"separate":true,"quote":"连续原文"}。name 仅摘录房间名词，不带数量、方位或独立等形容词。separate 仅当明确要求独立分室、带门或私密时为 true，quote 包含相关原话。只列有明确房名的房间，不把整栋、家具、活动、共用区域或推测空间当成房间。未要求返回 []。"""
+
+
+def spaces(rows, text, levels):
+    require(isinstance(rows, list) and len(rows) <= 40, "具名空间清单最多40项")
+    seen = set()
+    for row in rows:
+        fields(row, "level name separate quote")
+        name, level, quote = row["name"], row["level"], row["quote"]
+        require(
+            isinstance(name, str)
+            and 0 < len(name.strip()) <= 24
+            and isinstance(quote, str)
+            and name in quote
+            and len(quote) <= 180
+            and quote in text
+            and type(level) is int
+            and 1 <= level <= levels
+            and type(row["separate"]) is bool
+            and (level, name) not in seen,
+            "房名须摘录自需求引文，不可由用途推测，同层同名合为一项",
+        )
+        seen.add((level, name))
+    return rows
+
+
+def space_checks(subdivision, requirements):
+    # One room cannot satisfy two different requests just by combining names.
+    checks = []
+    for req in requirements:
+        key = "level" + str(req["level"])
+        if key not in subdivision:
+            continue
+        room = next(
+            (
+                r
+                for r in subdivision[key]
+                if r["name"] == req["name"] and not r.get("entrySlots")
+            ),
+            None,
+        )
+        ok = bool(room and (not req["separate"] or room.get("opening") == "door"))
+        checks.append(dict(req, location=room["id"] if room else None, passed=ok))
+    return checks
+
+
+def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=None):
     clauses = {
         str(i): s
         for i, s in enumerate(
@@ -23,7 +69,7 @@ def extract(run, propose, task, text, name, floors, kits):
     }
 
     def check(data):
-        fields(data, "items unsupported")
+        fields(data, "items unsupported" + (" spaces" if "spaces" in data else ""))
         omitted = data["unsupported"]
         require(
             isinstance(omitted, list)
@@ -80,6 +126,8 @@ def extract(run, propose, task, text, name, floors, kits):
             row.pop("clause")
             if dict(row, quote=clause) not in found:
                 found.append(dict(row, quote=clause))
+        if requested_spaces is not None:
+            requested_spaces[:] = spaces(data.get("spaces", []), text, len(floors))
         return found, omitted
 
     def incomplete(exc):
@@ -94,6 +142,7 @@ def extract(run, propose, task, text, name, floors, kits):
             "无法表达的相对关系和特殊位置", "无法表达的特殊位置（垂直叠放等）"
         )
         + " 同室两件不同工具间的相邻、分离、并排、对齐、面向、正前方由后续专人复核，均列入 items，anchor 按实际墙面要求或 any，禁止写入 unsupported。楼层一直沿用至出现新楼层。房间本身和活动人数、座位数、并行组数由其他任务负责，不能作为家具 noun 或 count。noun 不可和 room 相同。未明确所在房间的柜台等只填 noun，room 为空。"
+        + (SPACES if requested_spaces is not None else "")
         if getattr(getattr(run, "model", None), "room_relations", False)
         else GUIDE,
         dict(intent=text, building=name, clauses=clauses, floors=floors, kits=kits),
@@ -286,6 +335,14 @@ def report(c, recipe, run):
             if link["quote"] and not link["passed"]:
                 run.warnings.append("未满足室内关系 · " + link["quote"])
     study = recipe.get("interiorStudy", {})
+    if study.get("spaces"):
+        checks = space_checks(c.subdivision, study["spaces"])
+        recipe["evidence"]["spaceChecks"] = checks
+        for row in checks:
+            if not row["passed"]:
+                run.warnings.append(
+                    f"第{row['level']}层具名空间缺失或分隔不符 · {row['quote']}"
+                )
     if study.get("capacity"):
         from .occupancy import audit
 

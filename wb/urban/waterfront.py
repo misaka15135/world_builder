@@ -37,8 +37,27 @@ ZONES = {
 }
 
 
+CROSSING = """ 另加 crossing。仅当明确需要横跨内河供通行的桥时，water 填 river，crossing 填 {"name":"原文中的桥名或名词","material":"auto"}，材质明确指定石或木才填 stone 或 oak。其他情况 crossing 为 null。桥头建筑、含桥的地名、栈台、水壕门桥和跨街通道均不算内河桥。跨河通行由路网负责，不得列入 adjacent 或 items。"""
+
+
 def check(r, text):
-    fields(r, "water zone items" + (" adjacent" if "adjacent" in r else ""))
+    fields(
+        r,
+        "water zone items"
+        + "".join(" " + k for k in ("adjacent", "crossing") if k in r),
+    )
+    if r.get("crossing") is not None:
+        crossing = r["crossing"]
+        fields(crossing, "name material")
+        name = crossing["name"]
+        require(
+            r["water"] == "river"
+            and isinstance(name, str)
+            and 0 < len(name.strip()) <= 32
+            and name in text
+            and crossing["material"] in ("stone", "oak", "auto"),
+            "跨河通行需指定 river 并摘录原文桥名，材质选 stone、oak 或 auto",
+        )
     names = r.get("adjacent", [])
     require(
         isinstance(names, list)
@@ -85,16 +104,35 @@ def check(r, text):
                 item["count"] == count(literal[1]) and literal[0] in quote,
                 "保留原文数量并将数量一起摘录",
             )
-    return r if items or names else None
+    return r if items or names or r.get("crossing") else None
+
+
+def land_only(brief, rows):
+    """Only an exact duplicate can be reassigned without re-planning the landmark."""
+    crossing = (brief or {}).get("crossing")
+    if not crossing:
+        return rows
+    return [
+        a for a in rows if not isinstance(a, dict) or a.get("name") != crossing["name"]
+    ]
 
 
 def beside(plan, name):
     return any(n in name for n in plan.get("waterfront", {}).get("adjacent", []))
 
 
+def needs_water(brief):
+    """A berth requires water. A location preference alone cannot create a sea."""
+    return bool(brief and (brief["items"] or brief["water"] != "any"))
+
+
 def compatible(brief, landmarks):
     if not brief:
         return
+    require(
+        landmarks == land_only(brief, landmarks),
+        "跨河桥已由路网建造，不得重复占用陆地地块",
+    )
     for item in brief["items"]:
         for landmark in landmarks:
             label = landmark["name"]

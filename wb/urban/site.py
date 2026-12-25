@@ -10,6 +10,25 @@ from wb.common import fields, require
 GUIDE = """你是 B，根据需求选择地貌，只返回 {"kind":"plain","axis":"y","river":false,"side":"low","surface":"grass"}。kind 选 plain 平原、hills 丘陵、mountain 山地、coast 海岸。城邦宜平原或丘陵，山林宜山地，海港须海岸。码头和港区可在内河，河谷、运河或河岸聚落若没有开阔水岸依据，使用内陆地貌与河流，不得另建海岸。axis 是河或海岸延伸轴 x 东西或 y 南北。side 为海所在一侧，low 西或南，high 东或北。river 仅明确有河流时为 true。surface 选 grass sand slabs concrete。"""
 
 
+def base_choice(plan, traits):
+    """A recovery proposal only. Apply all ordinary terrain checks before offering it."""
+    civic = plan.get("civic", {})
+    water = plan.get("waterfront") or {}
+    river = civic.get("river", False)
+    coast = (
+        "shore" in traits
+        or water.get("water") == "shore"
+        or (water.get("items") and not river and water["water"] == "any")
+    )
+    return dict(
+        kind="coast" if coast else "hills" if "upland" in traits else "plain",
+        river=river,
+        axis="x" if plan["size"][0] > plan["size"][1] else "y",
+        side="low",
+        surface="grass",
+    )
+
+
 def generate(choice, p, seed, *, upland=False):
     fields(choice, "kind axis river side surface")
     kind, axis = choice["kind"], choice["axis"]

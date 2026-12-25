@@ -86,9 +86,11 @@ def foundation(surface, x, y, width, depth, yaw, limit):
     )
 
 
-def grove(m, space, surface, size, seed, density):
+def grove(m, space, surface, size, seed, density, species="pine"):
     """Cluster native trees only in residual green areas."""
     w, d, h = size
+    if species == "none" or not density:
+        return 0
     rng = np.random.default_rng(seed)
     count = min(4500, round(w * d / 56 * density))
     sites = rng.uniform(0, [w, d], (count, 2))
@@ -100,6 +102,11 @@ def grove(m, space, surface, size, seed, density):
             continue
         used.add(key)
         r = rng.uniform(0.87, 1.64)
+        if species != "pine":
+            from wb.open_land import plant
+
+            plant(m, rng, x, y, z, min(5, r * 3.3), species)
+            continue
         m.rod("walnut", (x, y, z - 1), (x, y, z + 1.6), 0.16, 6)
         m.rod(
             rng.choice(["pine", "leaf", "olive"]),

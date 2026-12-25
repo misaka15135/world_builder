@@ -118,7 +118,8 @@ def test_desert_paths_have_distinct_finish():
     street = dict(pavement="sand", gateRoof="tile", groves=0.4)
     m = civic.terrain(net, p["size"], street, 17)
     # At grade we expect exposed ground and raised paths of different finishes.
-    assert any(v[:, 2].max() == 0 for v, _, _ in m.blocks["stone"])
+    assert any(v[:, 2].max() == 0 for v, _, _ in m.blocks["ochre"])
+    assert net["countryside"]["trees"] == 0
     assert any(v[:, 2].max() == pytest.approx(0.045) for v, _, _ in m.blocks["sand"])
 
 

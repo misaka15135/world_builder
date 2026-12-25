@@ -771,6 +771,14 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
         o = table(data["objects"])[target]
         if o["kind"] == "group" and not self.component:
             return object_edit.group(self, text, data, o)
+        if (
+            self.component
+            and o["geometry"].get("landRegions")
+            and data["settings"].get("generator") == "OpenLand-1"
+        ):
+            from . import land_regions
+
+            return land_regions.edit(self, text, data, o, self.component)
         require(o["assetRef"] and o["kind"] not in ("wall", "floor"), "请选择独立对象")
         a = self.assets[o["assetRef"]]
         if o["geometry"].get("architecture"):

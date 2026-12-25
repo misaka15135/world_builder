@@ -196,6 +196,8 @@ def accessible(width, depth, footprints):
 def placements(room, cap):
     if "entrySlots" in room:
         return [tuple(row) for row in room["entrySlots"][:cap]]
+    if "serviceSlots" in room:
+        return [tuple(row) for row in room["serviceSlots"][:cap]]
     rows = _arrange(
         tuple(room["boundsM"]),
         room["arrangement"],
@@ -226,6 +228,86 @@ def placements(room, cap):
             tuple(map(tuple, room["relations"])),
         )
     return list(rows)
+
+
+SMALL = {"reception": (1.32, 0.74), "dining": (1.34, 1.86), "meeting": (1.34, 1.86)}
+
+
+def fit_service(room):
+    """Try narrower tables and a standing counter if the regular kits lose seats."""
+    kinds = [room["fixture"], *room["suite"]]
+    amounts = room.get("quantities", [])
+    if not room.get("capacity") or not set(kinds) & SMALL.keys() or sum(amounts) > 6:
+        return
+    if any(wall != "any" for _, wall in room.get("anchors", ())):
+        return
+    if len(placements(room, 16)) == sum(amounts):
+        return
+    a, b, d, e = room["boundsM"]
+    w, h = d - a, e - b
+    full = room.get("opening") == "open"
+    # Only the actual full-width opening can use the continuous exterior passage
+    # as its approach. No furniture may project into it.
+    approach = 1.04 if full else 0
+    queue = [k for k, n in zip(kinds, amounts) for _ in range(n)]
+    queue.sort(key=lambda k: -SMALL.get(k, SIZES[k])[0] * SMALL.get(k, SIZES[k])[1])
+    limit = 180
+
+    def search(rows, footprints):
+        nonlocal limit
+        limit -= 1
+        if len(rows) == len(queue):
+            return rows
+        k = queue[len(rows)]
+        width, depth = SMALL.get(k, SIZES[k])
+        for turn in (0, 1, -1):
+            sx, sy = (depth, width) if turn else (width, depth)
+            xs = [0.2 + sx / 2, w - 0.2 - sx / 2, w / 2]
+            ys = [h - 0.22 - sy / 2, 0.19 + sy / 2]
+            if k == "reception":
+                ys.reverse()
+            for (l, f, r, t), _, _ in footprints:
+                xs.extend((r + 0.25 + sx / 2, l - 0.25 - sx / 2))
+                ys.extend((f - approach - 0.78 - sy / 2, t - approach + 0.78 + sy / 2))
+            for y in dict.fromkeys(ys):
+                for x in dict.fromkeys(xs):
+                    if limit <= 0:
+                        return None
+                    l, r = x - sx / 2, x + sx / 2
+                    f, t = y - sy / 2, y + sy / 2
+                    if min(l, w - r, f, h - t) < 0.18:
+                        continue
+                    if (
+                        f < 1.5
+                        and l < w / 2 + (0.36 if full else 0.7)
+                        and r > w / 2 - (0.36 if full else 0.7)
+                    ):
+                        continue
+                    rect = (l, f + approach, r, t + approach)
+                    if any(
+                        not (
+                            r + 0.17 <= u
+                            or l >= s + 0.17
+                            or rect[3] + 0.17 <= v
+                            or rect[1] >= q + 0.17
+                        )
+                        for (u, v, s, q), _, _ in footprints
+                    ):
+                        continue
+                    trial = footprints + [(rect, k, turn)]
+                    if not accessible(w, h + approach, trial):
+                        continue
+                    found = search(
+                        rows
+                        + [[k, a + x, e - y if room["northDoor"] else b + y, turn]],
+                        trial,
+                    )
+                    if found:
+                        return found
+        return None
+
+    if slots := search([], []):
+        room["serviceSlots"] = slots
 
 
 @lru_cache(maxsize=256)

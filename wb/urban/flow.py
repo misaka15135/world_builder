@@ -580,7 +580,8 @@ def generate(flow, text):
             "A",
             "propose",
             waterfront.BRIEF
-            + " 另加 adjacent 字符串数组，即使 items 为空也要单独检查临水、沿河或紧邻水域的陆地建筑，逐字列出其名称，未明确填 []。这些建筑仍由建筑代理处理。",
+            + waterfront.CROSSING
+            + " 另加 adjacent 字符串数组。即使 items 为空也要单独核对临水要求。仅摘录原话明确要求紧靠河道或开阔岸线的单体建筑名，未明确填 []。内陆灌溉、田间沟渠和小水池由用地代理负责，不能据此要求河道、海岸或把周边建筑都判为临水。这些建筑仍由建筑代理处理。",
             dict(intent=text),
             lambda r: waterfront.check(r, text),
             alternative=incomplete,
@@ -669,7 +670,9 @@ def generate(flow, text):
 
     def initial(row):
         if isinstance(row, dict) and isinstance(row.get("landmarks"), list):
-            row["landmarks"] = open_land.unclaimed(areas, row["landmarks"])
+            row["landmarks"] = waterfront.land_only(
+                waterfront_plan, open_land.unclaimed(areas, row["landmarks"])
+            )
         # preindustrial selects the walkable generator, including early industrial towns.
         if (
             ("historic" in traits or rural)
@@ -714,7 +717,9 @@ def generate(flow, text):
     )
 
     def audit(r):
-        rows = open_land.unclaimed(areas, r["landmarks"])
+        rows = waterfront.land_only(
+            waterfront_plan, open_land.unclaimed(areas, r["landmarks"])
+        )
         result = check_plan(dict(p, landmarks=rows))
         evidence.preserve(p["landmarks"], rows)
         if procedural:
@@ -806,6 +811,11 @@ def generate(flow, text):
                 "、".join(
                     [f"{i['name']} × {i['count']}" for i in p["waterfront"]["items"]]
                     + p["waterfront"].get("adjacent", [])
+                    + (
+                        [span["name"] + "（路网跨河，数量由路网决定）"]
+                        if (span := p["waterfront"].get("crossing"))
+                        else []
+                    )
                 )
                 + " · 按实际岸线选址，静态模型"
             )
@@ -944,7 +954,7 @@ def generate(flow, text):
         terrain_seed = run.site_seed
 
         def choose_site(t):
-            if waterfront_plan:
+            if waterfront.needs_water(waterfront_plan):
                 domain = waterfront_plan["water"]
                 require(
                     (domain != "shore" and t.get("river") is True)
@@ -986,7 +996,19 @@ def generate(flow, text):
             ctx,
             choose_site,
             recovery_title="B · 河道和坡地",
+            default=(
+                "按已确认水系保留聚落和用地，使用可容纳方案的基础地貌",
+                site.base_choice(p, traits),
+            )
+            if procedural
+            else None,
         )
+        if waterfront_plan and not (
+            terrain["waterM"] or terrain.get("site", {}).get("kind") == "coast"
+        ):
+            run.warnings.append(
+                "临水偏好没有对应的大型水域，沿用确认的内陆地貌，另行核对用地内的小水系"
+            )
         if period:
             if (
                 terrain["waterM"]
@@ -1096,7 +1118,9 @@ def generate(flow, text):
             for row in pairs:
                 if not any(entry["a"] == row["a"] for entry in paired):
                     run.warnings.append(
-                        f"{row['a']}与{row['b']}未能共用一个地块，已分开选址"
+                        f"{row['a']}与{row['b']}未找到同桥两岸的合适地块，已分开选址"
+                        if row["relation"] == "across"
+                        else f"{row['a']}与{row['b']}未能共用一个地块，已分开选址"
                     )
             if channel:
                 run.log("aqueduct_route", **net["aqueduct"])
@@ -1256,6 +1280,9 @@ def generate(flow, text):
     else:
         replies = parallel(design, range(len(ds) + 1 + bool(focus and not period)))
     styles, street = replies[: len(ds)], replies[len(ds)]
+    if period and (span := (waterfront_plan or {}).get("crossing")):
+        if span["material"] != "auto":
+            street = dict(street, bridge=span["material"])
     focused = (
         [replies[-1][owner] for owner in owners]
         if focus and not period and replies[-1]

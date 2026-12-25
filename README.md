@@ -1,6 +1,6 @@
 # World Builder
 
-World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.29**。
+World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.30**。
 
 [快速启动](#快速启动) · [使用指南](#使用指南) · [文件树](#文件树) · [版本更新手册](#版本更新手册) · [待解决问题](#待解决问题) · [历史版本与使用示例](HISTORY.md)
 
@@ -87,7 +87,7 @@ world_builder/
    git fetch origin
    git switch -c codex/improve-export origin/simplification4class
    ```
-2. **统一版本**　应用版本只在 [wb/__init__.py](wb/__init__.py) 的 `VERSION` 定义。下一次增量从 C2.29 开始。窗口标题、任务报告和打包脚本共用该值。同步更新本页当前版本、启动文件名、设计索引和四份规约修订表，历史记录保留原号。只有数据契约变化才调整 WIR、工具或适配器版本并补迁移测试。
+2. **统一版本**　应用版本只在 [wb/__init__.py](wb/__init__.py) 的 `VERSION` 定义。下一次增量从 C2.30 开始。窗口标题、任务报告和打包脚本共用该值。同步更新本页当前版本、启动文件名、设计索引和四份规约修订表，历史记录保留原号。只有数据契约变化才调整 WIR、工具或适配器版本并补迁移测试。
 3. **验证代码**　更新依赖并构建前端。执行下列检查，核对失败用例。对生成逻辑另用已配置的 DeepSeek 实测至少一个历史失败案例和一个未见题材，记录原文、工具路线、失败阶段、实际渲染与重开结果。把“生成成功”和“题材达标”分开记录。
 
 ```powershell
@@ -111,7 +111,7 @@ node spec/tools/docs/print.cjs
 ```powershell
 & .\tools\package.ps1
 # 将下面的目录名替换为本次实际构建名，重复打包时包括时间戳
-$name = 'WorldBuilder-C2.29'
+$name = 'WorldBuilder-C2.30'
 Compress-Archive -LiteralPath ".\dist\$name" -DestinationPath ".\dist\$name-win64.zip"
 Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
 ```
@@ -132,6 +132,12 @@ Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
    如果只有原仓库的读权限，先 Fork 并克隆自己的 Fork。将原仓库添加为 `upstream`，用 `git fetch upstream` 获取最新分支，从 `upstream/simplification4class` 创建工作分支，再推送到自己的 Fork（`origin`）。创建 PR 时选择 **compare across forks**，`base` 仍选原仓库的 `simplification4class`，`compare` 选自己 Fork 的工作分支。
 
    在 PR 中写明版本、改动范围、验收结果、已知问题和便携包位置（如有）。评审后继续向同一工作分支推送，GitHub 会更新原 PR。
+
+## C2.30 地表分区、跨河设施与室内分室
+
+- 可以直接描述没有房屋的河谷或梯田。新建纯景观后，从对象树展开地表，选中某片林地，切换到修改模式，输入“把这片林子改成稀疏的阔叶林，其他区域不动”。确认前检查用途和密度。主河只能改色，地块边界固定。
+- 传统聚落分别设计桥、果园和背景树木。重点建筑可以采用架空主体、附塔或围合内院。改室内时请写清哪一层、哪些房间要独立、多少人同时使用。
+- 分区名称沿用原名，田间小路可能分段，跨河选址不保证两栋正门相对。详见[设计与限制](spec/design/32-land-regions.md)。
 
 ## C2.29 重点建筑和室内作业区
 

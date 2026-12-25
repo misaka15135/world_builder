@@ -149,6 +149,9 @@ def apply(recipe, path, change, *, wall=None):
                 "anchors",
                 "relations",
                 "capacity",
+                "equipment",
+                "activityBanks",
+                "serviceSlots",
             ):
                 room.pop(k, None)
         subdesign.validate_leaf(room)

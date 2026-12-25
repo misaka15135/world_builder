@@ -6,17 +6,34 @@ import numpy as np
 
 from wb.common import fields, require
 
-BODIES = ("works", "frame", "stalls", "stage", "rake", "flue", "bell", "lancet")
+BODIES = (
+    "works",
+    "frame",
+    "stalls",
+    "stage",
+    "rake",
+    "flue",
+    "bell",
+    "lancet",
+    "tower",
+    "stilt",
+)
 CAPS = ("saw", "monitor", "swept", "tiered", "rim")
 OPTIONS = """可增加以下承重方式和屋面。body 选 works 大跨度高窗厂厅及装卸门、frame 仅通透柱架与斜撑、stalls 通透柱架与两侧服务柜台和陈列货品、stage 架高台基和三面开放的表演台、rake 逐排升高的看席、flue 收分无窗空口筒体、bell 悬钟与开敞钟架、lancet 尖拱采光高厅。cap 选 saw 连续锯齿采光跨、monitor 通长双侧高窗、swept 四角起翘曲檐、tiered 重檐、rim 开口压顶。flue 与 rim 必须成对，勿给排烟筒加住宅窗。新主体可配常规屋顶，曲檐与锯齿屋面也可搭配 rect 或 portico。"""
+OPTIONS += " stilt 为底层架空、上层围护的柱上建筑。tower 为有外挑环廊和上层小室的竖向塔身，可选 flat、dome、spire 或 hip。确保结构清单 features 得到落实。court 代表用数翼围出露天内院，绝不能盖住院心。highPoint 代表本栋的主厅另有突出窄塔翼，高于主跨至少四分之一，不可用尖屋顶代替，也不得借用独立地标。"
 GUIDE = (
-    """你是该建筑的剖面设计师。结合 intent、target 的实际尺寸和 building 提供的设计依据，找出最能从外部体现本栋用途的主跨。只返回 {"reason":"与该栋功能直接相关的空间或采光依据","body":"auto","cap":"auto"}。只决策主跨，附翼、具体位置和造型由后续独立建筑师决定。无突出结构特征时两项用 auto，不要为住宅硬套行业设施。各项均可单独选 auto 表示不约束。常规 body 还可选 rect、round、octagon、portico、terrace，常规 cap 可选 gable、hip、flat、vault、shell、dome、spire、windcatcher。用户指定的造型和用途优先，切勿把别栋的钟、烟囱、舞台、观众席等照搬进来。"""
+    """你是该建筑的剖面设计师。结合 intent、target 的实际尺寸和 building 提供的设计依据，找出最能从外部体现本栋用途的主跨。只返回 {"reason":"与该栋功能直接相关的空间或采光依据","body":"auto","cap":"auto","features":[]}。只决策主跨，附翼、具体位置和造型由后续独立建筑师决定。无突出结构特征时两项用 auto，不要为住宅硬套行业设施。各项均可单独选 auto 表示不约束。常规 body 还可选 rect、round、octagon、portico、terrace，常规 cap 可选 gable、hip、flat、vault、shell、dome、spire、windcatcher。用户指定的造型和用途优先，切勿把别栋的钟、烟囱、舞台、观众席等照搬进来。"""
     + OPTIONS
+    + ' 另加 features 字符串数组，记录本栋必须留空的内院 court 和附属于本栋的高塔 highPoint，如 ["court"]。根据原话和 target 识别，建筑有高塔且塔没有独立分派时必须填 highPoint，已有独立塔时忽略。不要凭风格臆造高塔。仅独立塔可直接用 tower 作主跨。明确要求架空时主体必须选 stilt。无附加要求填 []。'
     + " 若用途明确依赖无遮挡视线、露天通风、分层就座等，请明确选择相应的开放主体，不能只给 cap。观看席优先 rake，台前表演优先 stage，纯通道及空作业棚用 frame，有交易、展示或服务摊位的场所用 stalls。"
 )
 
 
 def compatible(body, cap):
+    require(
+        body != "tower" or cap in ("auto", "flat", "dome", "spire", "hip"),
+        "tower 的屋面应为 flat、dome、spire 或 hip",
+    )
     require(
         (body == "flue") == (cap == "rim"), "无窗筒体 flue 仅配开口 rim，二者一起使用"
     )
@@ -30,7 +47,15 @@ def compatible(body, cap):
 def check(r):
     from . import massing
 
-    fields(r, "reason body cap")
+    fields(r, "reason body cap" + (" features" if "features" in r else ""))
+    features = r.get("features", [])
+    require(
+        isinstance(features, list)
+        and len(features) <= 2
+        and all(s in ("highPoint", "court") for s in features)
+        and len(features) == len(set(features)),
+        "附加结构仅可选择 highPoint 和 court",
+    )
     require(
         isinstance(r["reason"], str)
         and 0 < len(r["reason"].strip()) <= 180
@@ -50,6 +75,10 @@ def check(r):
         "检查主跨的用途依据、主体与屋面结构，不填写材质",
     )
     compatible(r["body"], r["cap"])
+    require(
+        not features or r["body"] not in ("flue", "bell", "tower"),
+        "院落或带塔建筑请指定主厅剖面，附属高塔另用 highPoint",
+    )
     return r
 
 
@@ -67,10 +96,22 @@ def enforce(rows, brief, others=()):
                     wing[6] not in reserved,
                     f"{wing[6]} 已有独立建筑交付，不得在本栋重复",
                 )
-    if not brief or brief["body"] == brief["cap"] == "auto":
+    if not brief or (
+        brief["body"] == brief["cap"] == "auto" and not brief.get("features")
+    ):
         return
     require(rows and rows[0].get("wings"), "必须把已确认的剖面落实在建筑主跨")
     wings = rows[0]["wings"]
+    if "court" in brief.get("features", []):
+        require(
+            has_court(wings),
+            "必须由多翼围出至少占外廓6%、净宽深均不小于16%的露天内院，不准用屋顶覆盖院心",
+        )
+    if "highPoint" in brief.get("features", []):
+        require(
+            has_tower(wings),
+            "需附属的 tower 窄塔翼，高度100%，底面宽深分别不超过38%，其他翼高不超过80%",
+        )
     area = max(w[2] * w[3] for w in wings)
     require(
         any(
@@ -107,20 +148,117 @@ def enforce(rows, brief, others=()):
             )
 
 
+def has_court(wings):
+    """Find enclosed open sky, allowing narrow door gaps between the enclosing wings."""
+    import shapely as sh
+
+    solids = sh.union_all(
+        [sh.box(x - w / 2, y - d / 2, x + w / 2, y + d / 2) for x, y, w, d, *_ in wings]
+    )
+    for block in sh.get_parts(solids.buffer(2, join_style="mitre")):
+        for ring in block.interiors:
+            gap = sh.Polygon(ring)
+            if gap.area >= 600 and not gap.buffer(-8).is_empty:
+                return True
+    return False
+
+
+def has_tower(wings):
+    tall = [w for w in wings if len(w) == 7 and w[6] == "tower"]
+    halls = [w for w in wings if w not in tall]
+    return bool(
+        halls
+        and max(w[4] for w in halls) <= 80
+        and any(w[4] >= 99 and 7 <= w[2] <= 38 and 7 <= w[3] <= 38 for w in tall)
+    )
+
+
 def fallback(brief):
-    """A single bay with the independently selected section, for explicit recovery."""
+    """Recover the selected section and required open space before dropping detail."""
     body = brief["body"] if brief and brief["body"] != "auto" else "rect"
-    cap = brief["cap"] if brief and brief["cap"] != "auto" else "gable"
+    cap = (
+        brief["cap"]
+        if brief and brief["cap"] != "auto"
+        else ("hip" if body == "tower" else "gable")
+    )
+    features = brief.get("features", []) if brief else []
+    tower = "highPoint" in features
+    h = 62 if tower else 100
+    width = 80 if tower else 100
+    wings = [[width / 2, 50, width, 100, h, cap, body]]
+    if "court" in features:
+        wings = [
+            [width / 2, 83, width, 34, h, cap, body],
+            [width / 2, 10, width, 20, h * 0.71, "flat", "portico"],
+            [10, 43, 20, 46, h * 0.78, "flat", "rect"],
+            [width - 10, 43, 20, 46, h * 0.78, "flat", "rect"],
+        ]
+    if tower:
+        wings.append([90, 23, 20, 20, 100, "hip", "tower"])
     return dict(
         variants=[
             dict(
-                wings=[[50, 50, 100, 100, 100, cap, body]],
+                wings=wings,
                 roof="slate",
                 detail="plain",
                 bays=4,
             )
         ]
     )
+
+
+def tower(m, z):
+    """A solid shaft, projecting gallery with a parapet and a narrower lantern."""
+    m.block("wall", 0, 0, z * 0.36, 0.69, 0.69, z * 0.72)
+    m.block("trim", 0, 0, z * 0.035, 0.82, 0.82, z * 0.07)
+    for sign in (-1, 1):
+        for level in (0.22, 0.46):
+            m.block("window", 0, sign * 0.347, z * level, 0.105, 0.015, z * 0.097)
+            m.block("window", sign * 0.347, 0, z * level, 0.015, 0.105, z * 0.097)
+        for x in (-0.305, 0.305):
+            m.block("trim", x, sign * 0.348, z * 0.364, 0.047, 0.027, z * 0.596)
+        for i in range(5):
+            x = (i - 2) * 0.19
+            m.block("trim", x, sign * 0.388, z * 0.663, 0.064, 0.122, z * 0.06)
+            m.block("trim", sign * 0.388, x, z * 0.663, 0.122, 0.064, z * 0.06)
+    m.block("trim", 0, 0, z * 0.714, 0.97, 0.97, z * 0.049)
+    m.block("wall", 0, 0, z * 0.866, 0.48, 0.48, z * 0.268)
+    for s in (-1, 1):
+        m.block("wall", 0, s * 0.438, z * 0.779, 0.94, 0.058, z * 0.082)
+        m.block("wall", s * 0.438, 0, z * 0.779, 0.058, 0.818, z * 0.082)
+        m.block("window", 0, s * 0.244, z * 0.897, 0.224, 0.016, z * 0.128)
+        m.block("window", s * 0.244, 0, z * 0.897, 0.016, 0.224, z * 0.128)
+    m.block("trim", 0, 0, z * 0.985, 0.67, 0.67, z * 0.03)
+
+
+def raised(m, z, n):
+    """Stilt frame with a ventilated undercroft, balcony, stair and braced supports."""
+    for y in (-0.265, 0.319):
+        for x in np.linspace(-0.385, 0.385, n + 1):
+            m.block("wall", x, y, z * 0.029, 0.067, 0.07, z * 0.058)
+            m.block("trim", x, y, z * 0.194, 0.037, 0.043, z * 0.388)
+            m.beam("trim", (x, y, z * 0.233), (x, 0.58 * y, z * 0.376), 0.023)
+        m.block("trim", 0, y, z * 0.382, 0.91, 0.06, z * 0.048)
+    m.block("oak", 0, 0.028, z * 0.422, 0.938, 0.853, z * 0.055)
+    m.block("wall", 0, 0.108, z * 0.724, 0.85, 0.65, z * 0.552)
+    for s in (-1, 1):
+        for x in (-0.29, 0.29):
+            m.block("window", x, 0.108 + s * 0.326, z * 0.737, 0.165, 0.019, z * 0.279)
+            m.block("trim", x, -0.363, z * 0.723, 0.032, 0.032, z * 0.554)
+        for y in (-0.067, 0.26):
+            m.block("window", s * 0.427, y, z * 0.737, 0.024, 0.154, z * 0.27)
+        m.block("trim", s * 0.258, -0.39, z * 0.56, 0.367, 0.016, z * 0.029)
+        for j in range(5):
+            m.block(
+                "trim", s * (0.092 + j * 0.078), -0.39, z * 0.5, 0.012, 0.015, z * 0.112
+            )
+    m.block("walnut", 0, -0.22, z * 0.639, 0.154, 0.021, z * 0.386)
+    for j in range(8):
+        m.block(
+            "oak", 0, -0.49 + j * 0.031, z * (j + 0.5) * 0.056, 0.14, 0.02, z * 0.056
+        )
+    for x in (-0.054, 0.054):
+        m.beam("trim", (x, -0.47, z * 0.04), (x, -0.247, z * 0.422), 0.025)
 
 
 def truss(m, z, span):

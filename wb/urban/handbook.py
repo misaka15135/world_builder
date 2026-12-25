@@ -514,7 +514,7 @@ class Handbook:
                     replan=replan_envelope,
                     recovery_title="E · " + name,
                     default=(
-                        "保留已选主跨和外廓，先建一跨，附翼及细部待完善",
+                        "保留主跨、外廓和必要的院落及塔翼，其余细部待完善",
                         section.fallback(brief),
                     )
                     if brief

@@ -5,8 +5,9 @@ import random
 from collections import Counter
 
 from .common import canonical, digest, require, uid
-from .parametric.kit import Mesh, World
+from .parametric.kit import Mesh, World, rot
 from .review import review
+from .terraced_land import FARMS, slab, terrace, trail_evidence
 
 ZONES = dict(
     west=(0, 0.5),
@@ -16,8 +17,8 @@ ZONES = dict(
     center=(0.5, 0.5),
     free=(0.5, 0.5),
 )
-USES = "park wild forest meadow crop paddy rock wetland yard".split()
-FIELDS = """areas 每项严格为 {"name":"短名","use":"用途","zone":"方位","share":0.18}。use 取 park 公园、wild 荒郊、forest 森林、meadow 草地、crop 旱田、paddy 水稻田、rock 岩地、wetland 湿地。zone 取 west east north south center free。share 为可用地块的面积比例数字。"""
+USES = "park wild forest meadow crop paddy orchard rock wetland sand yard".split()
+FIELDS = """areas 每项严格为 {"name":"短名","use":"用途","zone":"方位","share":0.18}。use 取 park 公园、wild 荒郊、forest 自然林、meadow 草地、crop 行作旱田、paddy 水稻田、orchard 成行果树园、sand 沙地沙丘、rock 岩地、wetland 湿地。zone 取 west east north south center free。share 为可用地块的面积比例数字。"""
 BRIEF = (
     """从原文提取用户明确要求有独立占地的非建筑片区，返回 {"areas":[]}。没有独立空地要求返回空数组。不要推测添加任何区域。忽略零星绿化、背景、建筑、山坡地形、江河道路，灌溉设施归入农田。每项额外加 quote 为原文连续证据，最多6项，各占0.02到0.65，总和≤0.8，大面积需求注意比例。"""
     + FIELDS
@@ -28,7 +29,7 @@ PLAN = (
 尺寸为米整数，宽深60到600，高30到200，给山坡和树木留足高度。form 取 valley 谷地、plain 平原、ridge 山脊、hills 丘陵。水系单选 stream 蜿蜒溪流、pond 水塘、none 无。axis 为 x 或 y。列1至6种地表区域，share 各0.02到1，总和约1，溪流另算。按场景需要组合地表，不能凭空增添人工设施。"""
     + FIELDS
 )
-DETAIL = """只为分到的用地设计其内部，输出 {"trees":"pine/broad/mixed/none 四选一","density":0.6,"rocks":0.15,"path":false,"rows":7}。density 树木密度和 rocks 裸岩密度分别为0到1的数字，rows 为3至12的整数，耕地专用。没有植被时 trees=none。path 为园内步道布尔值，仅公园可选。田地只建种植行、田埂，水田另含灌渠和水面。"""
+DETAIL = """只为分到的用地设计其内部，输出 {"trees":"pine/broad/mixed/palm/none 五选一","density":0.6,"rocks":0.15,"path":false,"rows":7}。density 树木密度和 rocks 裸岩密度分别为0到1的数字，rows 为3至12的整数，耕地专用。没有植被时 trees=none。果园必须选树种，palm 为棕榈类。path 为步道布尔值，公园、耕地或果园可选，若要求田间道路请在涉及的每块田园填 true。田地和果园可增加 irrigation 布尔值表示明渠，水田始终有灌渠和水面。田间明渠不需要生成外海或大河。"""
 SHAPE = """为已确认地貌设置地势起伏和曲流，返回 {"rise":0.65,"bend":0.28,"width":0.08}。rise 为起伏占场地高度的比例，0.01到0.75，平原宜小、峡谷宜大。bend 为轴线横摆占半幅比例0到0.45，width 为溪面占场地宽度比例0.03到0.22，无水也填默认值。"""
 
 
@@ -124,7 +125,8 @@ def check_shape(r):
 def check_detail(r):
     require(
         isinstance(r, dict)
-        and r.get("trees") in ("pine", "broad", "mixed", "none")
+        and r.get("trees") in ("pine", "broad", "mixed", "none", "palm")
+        and type(r.get("irrigation", False)) is bool
         and number(r.get("density"), 0, 1)
         and number(r.get("rocks"), 0, 1)
         and type(r.get("path")) is bool
@@ -199,7 +201,20 @@ def plant(m, rng, x, y, z, h, trees):
         6,
         top=0.024 * h,
     )
-    if trees == "pine" or (trees == "mixed" and rng.random() < 0.5):
+    if trees == "palm":
+        for k in range(7):
+            a = math.tau * k / 7
+            dx, dy = math.cos(a) * h, math.sin(a) * h
+            tip = 0.72 + 0.08 * (k % 3)
+            m.ball(
+                "pine" if k % 2 else "leaf",
+                (x + dx * 0.155, y + dy * 0.155, z + tip * h),
+                [0.195 * h, 0.055 * h, 0.034 * h],
+                8,
+                angle=rot(a) @ rot((0.72 - tip) * 4, (0, 1, 0)),
+                flat=True,
+            )
+    elif trees == "pine" or (trees == "mixed" and rng.random() < 0.5):
         tint = rng.choice(["pine", "leaf", "teal"])
         for bottom, top, r in [(0.19, 0.74, 0.23), (0.43, 1, 0.185)]:
             m.rod(
@@ -290,12 +305,77 @@ def yard(m, t, w, d):
     return dict(equipment=kind, units=count)
 
 
+def sand_drift(m, rng, w, d):
+    """A closed, gently rippled patch tapering to the reserved boundary."""
+    phase = rng.uniform(0, math.tau)
+
+    def drift(u, v):
+        wave = math.sin(14 * u + 2 * math.sin(6 * v) + phase)
+        z = 0.12 + min(3.6, min(w, d) * 0.13) * math.sin(math.pi * u) * math.sin(
+            math.pi * v
+        ) * (0.56 + 0.44 * wave)
+        return (u - 0.5) * w, (v - 0.5) * d, z
+
+    slab(
+        m,
+        "sand",
+        drift,
+        [i / 24 for i in range(25)],
+        [j / 12 for j in range(13)],
+        0,
+        None,
+    )
+    return dict(sandAreaM2=round(w * d, 2))
+
+
+def orchard(m, rng, a, w, d):
+    detail = a["detail"]
+    species = detail["trees"] if detail["trees"] != "none" else "broad"
+    nx = min(detail["rows"], max(1, int(w / 4)))
+    ny = min(14, max(1, int(d / 4)))
+    dx, dy = w / nx, d / ny
+    h = min(6, dx, dy)
+    m.box("sand" if species == "palm" else "olive", (0, 0, 0.06), (w, d, 0.12))
+    stats = dict(trees=nx * ny, plantingRows=nx)
+    for i in range(nx):
+        x = (i + 0.5) * dx - w / 2
+        if detail.get("irrigation"):
+            m.box(
+                "water",
+                (x - dx * 0.37, -dy * 0.07, 0.15),
+                (min(dx * 0.1, 1), d - 0.14 * dy, 0.06),
+            )
+        for j in range(ny):
+            plant(
+                m,
+                rng,
+                x,
+                (j + 0.48) * dy - d / 2,
+                0.12,
+                h * rng.uniform(0.78, 1.02),
+                species,
+            )
+    if detail.get("irrigation"):
+        m.box("water", (0, (d - dy * 0.14) / 2, 0.15), (w, dy * 0.14, 0.06))
+        stats["channelLengthM"] = round(w + (d - 0.14 * dy) * nx, 3)
+    if detail["path"]:
+        m.box("ochre", (0, -d / 2 + dy * 0.07, 0.17), (w, dy * 0.14, 0.1))
+        stats["pathSpanM"] = w
+    return stats
+
+
 def plot(a, seed):
     rng = random.Random(seed)
     m = Mesh()
     t = a["detail"]
     if a["use"] == "yard":
         yard(m, t, 16, 16)
+        return m
+    if a["use"] == "orchard":
+        orchard(m, rng, a, 16, 16)
+        return m
+    if a["use"] == "sand":
+        sand_drift(m, rng, 16, 16)
         return m
     if a["use"] in ("paddy", "crop"):
         field(m, rng, 0, 0, 0, 16, 16, a)
@@ -342,14 +422,16 @@ def patch(m, color, points):
     m.add(color, points + [(x, y, 0) for x, y, z in points], f)
 
 
-def landscape(p, shape, areas, seed):
+def landscape(p, shape, areas, seed, *, layers=None):
     rng = random.Random(seed)
     phase = rng.uniform(0, 6.28)
     w, d, h = p["size"]
     swap = p["axis"] == "x"
     stream = p["water"] == "stream"
     pond = p["water"] == "pond"
-    crops = any(a["use"] in ("paddy", "crop") for a in areas)
+    # Freeze allocations against the approved plan across local region edits.
+    layout = p.get("areas", areas)
+    crops = any(a["use"] in FARMS for a in layout)
     n = 24 if not crops else 12
     band = shape["width"]
 
@@ -365,7 +447,7 @@ def landscape(p, shape, areas, seed):
         shift = shape["bend"] * (
             0.68 * math.sin(v * 5 + phase) + 0.3 * math.sin(v * 10 - phase)
         )
-        t = u + (1 - abs(u)) * shift if not crops else u
+        t = u + (1 - abs(u)) * shift
         x, y = (
             ((v + 1) * w / 2, (1 - t) * d / 2)
             if swap
@@ -388,12 +470,14 @@ def landscape(p, shape, areas, seed):
             slope *= min(1, max(0, (abs(u) - band) * 6))
         if pond:
             slope *= min(1, max(0, (r - 0.31 - 1.75 / n) * 4))
-        z = 0.32 + (0 if crops else h * shape["rise"] * slope)
+        z = 0.32 + h * shape["rise"] * slope
         return x, y, z
 
     grid = [[point(i, j) for i in range(2 * n + 1)] for j in range(2 * n + 1)]
     m = Mesh()
     counts = Counter()
+    path_cells = {}
+    bench_levels = []
     cells = []
     for j in range(n):
         for i in range(n):
@@ -410,58 +494,77 @@ def landscape(p, shape, areas, seed):
                 patch(m, "water", pts)
                 counts["waterCells"] += 1
             else:
-                cells.append((x / w, y / d, pts))
+                cells.append((x / w, y / d, pts, (i, j)))
     # Spatially coherent patches with exact per-region cell quotas.
+    if layers is not None and m.blocks:
+        layers["water"] = m
     evidence = [dict(name=a["name"], use=a["use"], cells=0) for a in areas]
-    remaining = sum(a["share"] for a in areas)
+    remaining = sum(a["share"] for a in layout)
+    allocator = rng
     for idx in sorted(
-        range(len(areas)), key=lambda i: (areas[i]["zone"] == "free", areas[i]["share"])
+        range(len(layout)),
+        key=lambda i: (
+            layout[i]["use"] not in FARMS,
+            layout[i]["zone"] == "free",
+            layout[i]["share"],
+        ),
     ):
+        if layers is not None:
+            layers[f"land{idx + 1}"] = m = Mesh()
+        rng = random.Random(f"{seed}:region:{idx}")
         a = areas[idx]
         t = a["detail"]
         zone = a["zone"]
         u, v = ZONES[zone]
         use = a["use"]
 
-        def rank(row, zone=zone, u=u, v=v, use=use):
-            x, y, pts = row
+        def rank(row, zone=zone, u=u, v=v, use=layout[idx]["use"]):
+            x, y, pts, _ = row
+            if use in FARMS:
+                # Keep low, gently sloping land together, respecting specified zones.
+                heights = [pt[2] for pt in pts]
+                rugged = (max(heights) - min(heights)) / h
+                low = pts[4][2] / h
+                return (
+                    math.hypot(x - u, y - v) * (0.4 if zone == "free" else 1)
+                    + 0.55 * rugged
+                    + (0.6 if use == "paddy" else 0.18) * low
+                    + allocator.uniform(-0.03, 0.03)
+                )
             if zone != "free":
-                return math.hypot(x - u, y - v) + rng.uniform(-0.055, 0.055)
+                return math.hypot(x - u, y - v) + allocator.uniform(-0.055, 0.055)
             if use == "rock":
-                return -pts[4][2] / h + rng.uniform(-0.08, 0.08)
+                return -pts[4][2] / h + allocator.uniform(-0.08, 0.08)
             return (
                 math.sin(10 * x + 3 * y + phase)
                 + math.sin(11 * y - 5 * x)
-                + rng.uniform(-0.7, 0.7)
+                + allocator.uniform(-0.7, 0.7)
             )
 
         cells.sort(key=rank)
         take = max(1, round(len(cells) * a["share"] / remaining))
         remaining -= a["share"]
         evidence[idx]["cells"] = len(cells[:take])
-        for x, y, pts in cells[:take]:
+        region_stats = Counter()
+        for x, y, pts, key in cells[:take]:
             x, y, z = pts[4]
+            if use in FARMS:
+                stats, levels = terrace(m, rng, pts, a, plant)
+                if t["path"]:
+                    path_cells[key] = pts
+                counts["fields"] += 1
+                region_stats.update(stats)
+                bench_levels.extend(levels)
+                continue
             color = dict(
                 forest="olive",
                 meadow="grass",
                 rock="stone",
                 wetland="olive",
                 wild="olive",
+                sand="sand",
             ).get(use, "grass")
             patch(m, color, pts)
-            if use in ("paddy", "crop"):
-                field(
-                    m,
-                    rng,
-                    x,
-                    y,
-                    z,
-                    min(abs(pts[8][0] - pts[0][0]), w / n) * 0.99,
-                    min(abs(pts[8][1] - pts[0][1]), d / n) * 0.99,
-                    a,
-                )
-                counts["fields"] += 1
-                continue
             step = min(w, d) / n
             scale = min(step, 5, h * 0.06)
             if (
@@ -470,24 +573,29 @@ def landscape(p, shape, areas, seed):
                 and abs(x / w - 0.5 - 0.09 * math.sin(7 * y / d)) < 0.55 / n
             ):
                 m.beam("sand", pts[1], pts[7], min(2, step * 0.5), 0.12)
-                counts["pathSegments"] += 1
+                region_stats["pathSegments"] += 1
                 continue
 
             # Sample the actual triangles so dispersed clusters root on slopes.
-            def sample(pts=pts):
-                corner, edge = rng.choice(
-                    ((0, 1), (0, 3), (8, 5), (8, 7), (1, 5), (3, 7))
-                )
-                a, b = rng.uniform(0.08, 0.4), rng.uniform(0.08, 0.4)
+            def sample(pts=pts, rng=rng):
+                i = rng.choice((0, 1, 3, 4))
+                corner, edge = i + 4, rng.choice((i + 1, i + 3))
+                a, b = rng.random(), rng.random()
+                if a + b > 1:
+                    a, b = 1 - a, 1 - b
+                a, b = 0.08 + 0.76 * a, 0.08 + 0.76 * b
                 return tuple(
                     (1 - a - b) * v + a * s + b * t
-                    for v, s, t in zip(pts[4], pts[corner], pts[edge])
+                    for v, s, t in zip(pts[i], pts[corner], pts[edge])
                 )
 
             if t["trees"] != "none" and rng.random() < t["density"] and use != "rock":
-                for _ in range(rng.randint(2, 4) if use == "forest" else 1):
+                cluster = min(18, max(3, round(w * d / n**2 / 50)))
+                for _ in range(
+                    rng.randint(max(2, cluster // 2), cluster) if use == "forest" else 1
+                ):
                     plant(m, rng, *sample(), rng.uniform(1, 2.1) * scale, t["trees"])
-                    counts["trees"] += 1
+                    region_stats["trees"] += 1
             elif rng.random() < t["rocks"] or use == "rock":
                 x, y, z = sample()
                 r = scale * rng.uniform(0.35, 1.35)
@@ -498,8 +606,24 @@ def landscape(p, shape, areas, seed):
                     6,
                     flat=True,
                 )
-                counts["rocks"] += 1
+                region_stats["rocks"] += 1
+        if region_stats:
+            if "channelLengthM" in region_stats:
+                region_stats["channelLengthM"] = round(
+                    region_stats["channelLengthM"], 3
+                )
+            evidence[idx].update(region_stats)
+            counts.update(region_stats)
         cells = cells[take:]
+    if bench_levels:
+        counts.update(trail_evidence(path_cells))
+        counts["terraceReliefM"] = round(max(bench_levels) - min(bench_levels), 3)
+    if stream:
+        counts["streamWanderM"] = round(
+            max(row[n][int(swap)] for row in grid)
+            - min(row[n][int(swap)] for row in grid),
+            3,
+        )
     heights = [z for row in grid for _, _, z in row]
     return m, dict(
         counts,
@@ -550,7 +674,10 @@ def generate(flow, text):
     ref = digest(canonical([p, shape, seed]))
     root = run.delegate(None, "地表与生境分区", ["world"], ref)
     areas = design(run, propose, root, text, p["areas"], shape)
-    m, measurements = landscape(p, shape, areas, seed)
+    from .land_regions import build
+
+    m, state = build(p, shape, areas, seed)
+    measurements = state["measurements"]
     w = World(p["name"], p["size"], "室外 · 非建筑景观")
     w.namespace = "openland"
     w.define("terrain", m)
@@ -558,6 +685,7 @@ def generate(flow, text):
         "terrain", [0, 0, 0], w.group("site", "地表区域"), name=p["name"], kind="floor"
     )
     scene = w.scene()
+    w.specs[floor][0]["geometry"]["landRegions"] = state
     if run.frame:
         run.frame.publish(w, [floor], w.assets, "地形、水系与地表区域")
     src = dict(
@@ -573,7 +701,7 @@ def generate(flow, text):
         generator="OpenLand-1",
         lighting="day",
         parametric=src,
-        limits="静态地表，耕地采用平地，水面无流体模拟，整块地表不可单株编辑",
+        limits="静态地表，可选分区调整用途和种植，不支持单株编辑。田间路不保证坡度或跨水连通，沟渠无水力模拟",
     )
     run.deliver(root, root.brief(), {"world": digest(canonical(src))}, uid())
     return scene, True
@@ -640,10 +768,14 @@ def district(a, seed, w, d):
     stats = Counter()
     if a["use"] == "yard":
         return m, yard(m, t, w, d)
+    if a["use"] == "orchard":
+        return m, orchard(m, rng, a, w, d)
+    if a["use"] == "sand":
+        return m, sand_drift(m, rng, w, d)
     if a["use"] in ("crop", "paddy"):
         nx = max(1, min(9, int(w / 20)))
         ny = max(1, min(8, int(d / 30)))
-        wet = a["use"] == "paddy"
+        wet = a["use"] == "paddy" or t.get("irrigation", False)
         strip = min(2, d * 0.08) if wet else 0
         if wet:
             m.box("water", (0, (d - strip) / 2, 0.035), (w, strip, 0.07))

@@ -178,7 +178,8 @@ function indexScene(s) {
         parentId: part.parentId ? prefix + part.parentId : o.id,
         component: part.id,
         owner: o.id,
-        appearanceOnly: !o.geometry?.architecture,
+        landRegion: part.kind === "landRegion",
+        appearanceOnly: !o.geometry?.architecture && part.kind !== "landRegion",
         name: part.name,
         kind: part.kind,
         room,
@@ -491,6 +492,7 @@ function select(id) {
       '<div class="levels"><button id="upPart">上一级</button><button id="wholePart">完整对象</button><button id="focusPart">聚焦</button></div>' +
         pairs({
           所属: parent?.name,
+          ...(o.landRegion ? { 修改能力: o.component === "water" ? "主水面色调" : "分区用途、种植与田间设施，边界固定" } : {}),
           ...(o.appearanceOnly ? { 修改能力: "独立材质" } : {}),
           选择范围: o.leaf
             ? "单个部件"
@@ -1182,9 +1184,13 @@ function setMode(m) {
       ? current()?.component
         ? current().appearanceOnly
           ? "描述所选部件的新材质…"
-          : current().room
-            ? "描述房间布局、陈设和精细程度…"
-            : "描述所选构件的材质、尺寸或位置…"
+          : current().landRegion
+            ? current().component === "water"
+              ? "描述主水面的新色调…"
+              : "描述本区的树种、密度、种植行数或田间步道…"
+            : current().room
+              ? "描述房间布局、陈设和精细程度…"
+              : "描述所选构件的材质、尺寸或位置…"
         : current()?.editableGroup
           ? "描述要修改的成员类别和外观，或整组平移、旋转…"
           : current()?.geometry?.architecture
