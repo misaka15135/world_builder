@@ -1345,7 +1345,12 @@ def furnish(c, room, z):
             block("case", col, 0, 0.24, 0, 1.86, 0.08, 2.06)
             for s in (-1, 1):
                 block("case", col, s * 0.89, -0.04, 0, 0.08, 0.48, 2.06)
-            if kind == "archive":
+            stock = room.get("shelfStock", {}).get(c.index.unit)
+            if stock is not None:
+                from . import shelf_stock
+
+                shelf_stock.furnish(c, stock, col, block)
+            elif kind == "archive":
                 for k in range(5):
                     block("shelf", col, 0, -0.04, 0.08 + 0.46 * k, 1.7, 0.48, 0.07)
                     if k < 4:
@@ -1503,6 +1508,10 @@ def furnish(c, room, z):
                         0.38,
                         0.48 + 0.28 * (k % 2),
                     )
+    if "exchangeSite" in room:
+        from . import shelf_stock
+
+        shelf_stock.rack(c, room, z)
     if room.get("workroom"):
         from . import workroom
 

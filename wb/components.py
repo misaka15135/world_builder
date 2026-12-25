@@ -40,6 +40,7 @@ NAMES = dict(
     noticeFace="版面",
     noticeCap="导视压顶",
     indexMark="导视刻度",
+    stockUnit="分层存放的实物",
     shelfLip="架沿",
     pamphlet="资料册",
     writingTop="填表台面",

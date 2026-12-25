@@ -1355,6 +1355,8 @@ def design(
                     for k in (
                         "placement",
                         "assemblies",
+                        "shelfStock",
+                        "exchangeSite",
                         "technology",
                         "quantities",
                         "anchors",

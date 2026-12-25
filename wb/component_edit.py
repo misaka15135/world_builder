@@ -156,6 +156,8 @@ def apply(recipe, path, change, *, wall=None):
             for k in (
                 "placement",
                 "assemblies",
+                "shelfStock",
+                "exchangeSite",
                 "technology",
                 "quantities",
                 "anchors",

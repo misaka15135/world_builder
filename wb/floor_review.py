@@ -151,7 +151,7 @@ def options(c, row, room_id, target, tool):
     return result
 
 
-def check_trial(old, new, study):
+def check_trial(old, new, study, *, added=()):
     before, after = old[3], new[3]
     require(
         all(
@@ -169,7 +169,10 @@ def check_trial(old, new, study):
             if u["kit"] != "fittings"
         )
 
-    require(groups(old[0]) == groups(new[0]), "返工改变已有实物组或工序")
+    require(
+        sorted(groups(old[0]) + [(key, "") for key in added]) == groups(new[0]),
+        "返工改变已有实物组或工序",
+    )
     require(
         all(r["unique"] and r["groups"] for r in after["interiorLevels"].values()),
         "复建后楼层重复或家具缺失",
@@ -395,6 +398,12 @@ def inspect(flow, task, owner, text, item, study, initial):
             chosen, checked, _ = fixture_review.review(
                 flow, task, owner, ctx, initial, summary
             )
+            if getattr(run.model, "room_handoff", False):
+                from . import handoff
+
+                return handoff.review(
+                    flow, task, owner, text, study, chosen, checked, blind
+                )
             return chosen, checked
         if getattr(run.model, "assembly_design", False):
             from . import assembly

@@ -22,6 +22,13 @@ def fronts(c):
     """Recover the construction frame, including mirrored rows and quarter turns."""
     result = {}
     for room in c.subdivision["level1"]:
+        if "exchangeSite" in room:
+            result[room["id"] + "/exchangeRack1"] = {
+                "north": "south",
+                "south": "north",
+                "east": "west",
+                "west": "east",
+            }[room["exchangeSite"]["wall"]]
         for i, kit in enumerate(room.get("assemblies", []), 1):
             result[f"{room['id']}/assembly{i}"] = {
                 "east": "west",
