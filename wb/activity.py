@@ -242,6 +242,41 @@ def evidence(room, catalog, binding):
     )
 
 
+def exact(room, catalog, selection):
+    """Resolve a measured subset without promoting every module of the same kind."""
+    path = selection["path"]
+    require(path in catalog and catalog[path]["room"] == room["id"], "旧物绑定跨房间")
+    kinds = catalog[path]["kinds"]
+    leaves = {
+        row["path"]: (kind, row["boxM"]) for kind, rows in kinds.items() for row in rows
+    }
+    masks = {k: selection[k] for k in ("corePaths", "primaryPaths", "surfacePaths")}
+    require(
+        all(
+            isinstance(paths, list)
+            and paths
+            and len(set(paths)) == len(paths)
+            and all(p in leaves for p in paths)
+            for paths in masks.values()
+        )
+        and set(masks["primaryPaths"]) <= set(masks["corePaths"]),
+        "使用面或辨认部件失效",
+    )
+    surface = masks["surfacePaths"]
+    binding = dict(
+        path=path,
+        room=room["id"],
+        core=list(dict.fromkeys(leaves[p][0] for p in masks["corePaths"])),
+        surface=leaves[surface[0]][0],
+        **masks,
+    )
+    result = evidence(room, catalog, binding)
+    result.update(
+        surfaceBoxesM=[leaves[p][1] for p in surface], surfaceCount=len(surface)
+    )
+    return result
+
+
 def refresh(built, previous):
     """Re-measure the same group and same leaves in the candidate's coordinate frame."""
     c, asset = built[:2]
@@ -250,12 +285,22 @@ def refresh(built, previous):
     room = next((r for r in rooms if r["id"] == old["room"]), None)
     require(room is not None, "试建后活动房间缺失")
     catalog = physical(c, asset, [room])
-    bound = bind(previous["selection"], catalog)
+    measured = previous["selection"].get("exact")
+    bound = (
+        exact(room, catalog, previous["selection"])
+        if measured
+        else bind(previous["selection"], catalog)
+    )
     require(
-        all(old[k] == bound[k] for k in ("corePaths", "primaryPaths", "surfacePaths")),
+        all(
+            old[k] == bound[k]
+            for k in ("path", "room", "corePaths", "primaryPaths", "surfacePaths")
+        ),
         "返工改变核心实物或使用面绑定",
     )
-    return dict(previous, physical=evidence(room, catalog, bound))
+    return dict(
+        previous, physical=bound if measured else evidence(room, catalog, bound)
+    )
 
 
 def choose(run, task, initial, ctx, spec):

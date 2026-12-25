@@ -315,11 +315,31 @@ def inspect(flow, task, owner, text, item, study, initial):
         report(run, task, "skip", reason="首层实物清单超出抽查预算")
         return initial, None
     spec = activity.plan(run, task, text) if enabled else None
+    fixtures = getattr(run.model, "fixture_review", False)
+    if fixtures:
+        from . import fixture_review
+
+        if spec and study.get("journey"):
+            spec = dict(spec, journey=study["journey"])
+        spec = fixture_review.scope(run, task, text, spec)
     focus = None
     if spec:
         if study.get("journey"):
             spec = dict(spec, journey=study["journey"])
         request, focus = activity.choose(run, task, initial, ctx, spec)
+        if fixtures:
+            chosen, checked, verified = fixture_review.targeted(
+                flow, task, owner, ctx, initial, spec, request, focus
+            )
+            if verified is None:
+                return chosen, checked
+            focus = verified
+            request = dict(
+                tool=focus["selection"]["tool"],
+                quote=spec["hard"],
+                target=focus["physical"]["path"],
+                reason=focus["qualification"],
+            )
         if not request:
             reason = "未找到足以证明活动的核心实物或使用面 · " + focus["reason"]
             return initial, dict(
@@ -371,6 +391,11 @@ def inspect(flow, task, owner, text, item, study, initial):
             evidence["supplement"] = extra
         report(run, task, "assessment", result=result, imageCount=0)
         summary = dict(query=request, assessment=result, **evidence)
+        if fixtures:
+            chosen, checked, _ = fixture_review.review(
+                flow, task, owner, ctx, initial, summary
+            )
+            return chosen, checked
         if getattr(run.model, "assembly_design", False):
             from . import assembly
 
@@ -449,7 +474,11 @@ def inspect(flow, task, owner, text, item, study, initial):
         (not sight_required or sufficient(views, tool))
         and (
             not route
-            or (route["routeVerified"] and route.get("journey", {}).get("passed", True))
+            or (
+                route["routeVerified"]
+                and route.get("journey", {}).get("passed", True)
+                and route.get("stationView", {}).get("sampled", True)
+            )
         )
         and result["decision"] != "repair"
     ):
@@ -513,7 +542,11 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
 
     def rank(views, route):
         return (
-            not route or route["routeVerified"],
+            not route
+            or (
+                route["routeVerified"]
+                and route.get("stationView", {}).get("sampled", True)
+            ),
             only_access or sufficient(views, tool),
             score(views, tool),
         )

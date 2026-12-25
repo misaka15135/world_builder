@@ -666,7 +666,19 @@ def remaining_sites(kit, offers, previous):
     return [s for s in offers if s["wall"] != previous and s["wall"] in kit["walls"]]
 
 
-def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), source=""):
+def attempt(
+    flow,
+    task,
+    ctx,
+    initial,
+    summary,
+    offers,
+    gap,
+    *,
+    catalog=(),
+    source="",
+    inspection=None,
+):
     from wb import architecture, sight
     from wb.common import Invalid
 
@@ -681,6 +693,9 @@ def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), sourc
         materials=list(MATERIALS),
     )
     guide = assembly_layout.DESIGN
+    if inspection:
+        brief["existing"] = inspection["proof"]
+        guide += " 依据旧组实测，保留已有成果。只补缺失部分。若近检已足够支撑活动，放弃试装。"
     if source:
         guide += REUSE
         brief["reusable"] = [k for k in catalog if k["id"] == source]
@@ -817,6 +832,15 @@ def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), sourc
             detail=detail,
             wall=proposal["wall"],
         )
+        guard = None
+        if inspection:
+            from . import fixture_review
+
+            data["existing"] = fixture_review.compact(inspection["proof"])
+            guard = fixture_review.verify_addition(
+                run, task, step, initial, built, data, inspection, frame
+            )
+            data["fieldCheck"] = guard
         decision = review_increment(
             run,
             task,
@@ -824,7 +848,10 @@ def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), sourc
             data,
             (frames + images + [frame]) if frames and images else None,
         )
-        verdict = run.ask("F", "check", VERIFY + EVIDENCE_RULE, data)
+        verify = VERIFY + EVIDENCE_RULE
+        if inspection:
+            verify += " 核对 existing 旧物与增量，若重复已有功能、缺使用面、站位、明确要求的动线/入口可见性或损失邻区通行，必须否决。fieldCheck.verified 必须为真。仅室内使用不要求入口看见。"
+        verdict = run.ask("F", "check", verify, data)
         fields(verdict, "pass issues")
         adopted = (
             decision["decision"] == "adopt"
@@ -832,7 +859,11 @@ def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), sourc
             and verdict["issues"] == []
             and not detail["blockedBy"]
             and detail["visiblePx"] > 100
-            and after["visiblePx"].get(path, 0) > 100
+            and (
+                guard["verified"]
+                if guard is not None
+                else after["visiblePx"].get(path, 0) > 100
+            )
         )
         run.log(
             "assembly_comparison",
@@ -848,6 +879,20 @@ def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), sourc
             revised = update_review(
                 summary, ctx["rooms"], gap, decision["status"], decision["reason"]
             )
+            if guard is not None:
+                revised.update(
+                    {
+                        k: guard[k]
+                        for k in (
+                            "activityEvidence",
+                            "access",
+                            "stationView",
+                            "views",
+                            "query",
+                        )
+                        if k in guard
+                    }
+                )
             return built, dict(
                 revised,
                 addition=dict(
@@ -872,7 +917,8 @@ def attempt(flow, task, ctx, initial, summary, offers, gap, *, catalog=(), sourc
                 decision=decision,
                 verdict=verdict,
                 doorwayPx=after["visiblePx"].get(path, 0),
-                requiredPxExclusive=100,
+                requiredPxExclusive=100 if guard is None else None,
+                fieldCheck=guard,
                 detail=detail,
             ),
         )

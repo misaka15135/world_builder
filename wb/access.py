@@ -22,6 +22,13 @@ def fronts(c):
     """Recover the construction frame, including mirrored rows and quarter turns."""
     result = {}
     for room in c.subdivision["level1"]:
+        for i, kit in enumerate(room.get("assemblies", []), 1):
+            result[f"{room['id']}/assembly{i}"] = {
+                "east": "west",
+                "west": "east",
+                "north": "south",
+                "south": "north",
+            }[kit["site"]["wall"]]
         if room.get("placement") != interiors.VERSION or "suite" not in room:
             continue
         counts = Counter()
@@ -475,6 +482,13 @@ def trace(c, physical, request, side, frames, space, boxes, base):
 def observe(run, task, built, focus, request, step):
     try:
         result = measure(built, focus, request)
+        if result["routeVerified"] and focus.get("selection", {}).get("exact"):
+            from .fixture_review import station
+
+            view, picture = station(built, focus, result)
+            result["stationView"] = view
+            if hasattr(run, "capture"):
+                run.capture(f"fixture-{task.id}-trial{step}", dict(station=picture))
     except Invalid as exc:
         result = dict(
             version=VERSION,
@@ -616,6 +630,10 @@ def check_access(before, after):
     ]
     require(not lost, "损失原有通行 " + ",".join(lost[:4]))
     require(after["routeVerified"], "试建未能到达指定使用面")
+    if "stationView" in before or "stationView" in after:
+        require(
+            after.get("stationView", {}).get("sampled"), "到达站位未能观察指定使用面"
+        )
     if before.get("journey"):
         require(after.get("journey", {}).get("passed"), "指定区域顺序或方位未证实")
 
@@ -640,3 +658,29 @@ def decision_input(record):
     }
     result["activityEvidence"] = dict(focus, selection=selection)
     return result
+
+
+def shared_state(built, width):
+    """Sample all original stations and room openings without inventing a target."""
+    c, asset = built[:2]
+    space = activity_space.snapshot(c, asset, None)
+    boxes = geometry(c, asset)
+    portals = [
+        p for p in space["measuredPortals"] if p["owner"].startswith("structure/")
+    ]
+    slabs = [
+        b
+        for path, b in boxes.items()
+        if path.startswith("level1/") and c.index.nodes[path]["kind"] == "slab"
+    ]
+    require(len(slabs) == len(portals) == 1, "邻区检查缺少可复核入口或楼板")
+    slab = slabs[0]
+    obstacles = {
+        k: rect(b)
+        for k, b in boxes.items()
+        if b[5] > slab[5] + 0.025 and b[2] < slab[5] + HEIGHT
+    }
+    walk = Walk(rect(slab), portals[0], obstacles, width)
+    frames = fronts(c)
+    result, stations = neighbors(walk, space, frames, groups_in(boxes, frames), None)
+    return dict(assetHash=asset.id, widthM=width, neighbors=result, stationsM=stations)

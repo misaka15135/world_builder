@@ -13,6 +13,30 @@ CHECK = """检查实际几何。mounts 每行为名称、父件编号、贴装�
 boxesM 列出中心、尺寸、顶高和局部边界。centerRangesM 是两轴中心的父面范围，maxThicknessM 是法向到场地边界的最大厚度，均未扣其他件。buildingBoundsM 为楼内东、北、上最小及最大XYZ，normalBuilding 为面朝向。overlapsM 列出冲突编号及三轴穿入量，outside 为越界编号及超出量。必须消除冲突，检查实际动作尺度、间隔、使用面和遮挡。改父件会联动所有子件。只交 {"replace":[[编号,替换后的完整行]],"reason":"依据尺寸解释保留或修改"}。无需改则 replace 为空。若另有 fit 可选 {"useFit":true,"reason":"采用理由"}。"""
 
 
+def locked_pairs(boxes, overlaps):
+    """Lower bounds on sibling penetration across *all* u/v alignments."""
+    locked = []
+    for i, j, *_ in overlaps:
+        a, b = boxes[i - 1], boxes[j - 1]
+        if (a["parent"], a["face"]) != (b["parent"], b["face"]):
+            continue
+        axes = assembly_faces.AXES[a["face"]][2:]
+        minimum = []
+        for k, left, right in zip(axes, a["centerRangesM"], b["centerRangesM"]):
+            distance = max(left[1] - right[0], right[1] - left[0])
+            minimum.append((a["size"][k] + b["size"][k]) / 2 - distance)
+        # Each centre may round by half a micrometre in resolve().
+        if min(minimum) > 3e-6:
+            locked.append(
+                dict(
+                    ids=[i, j],
+                    axes=a["axes"],
+                    minOverlapM=[round(t, 6) for t in minimum],
+                )
+            )
+    return locked
+
+
 def preview(rows, limit, materials, site=None):
     """Convert continuous alignment into a reusable recipe and diagnostics."""
     require(isinstance(rows, list) and 3 <= len(rows) <= 24, "需要3至24件")
@@ -60,6 +84,7 @@ def preview(rows, limit, materials, site=None):
         )
     result = dict(boxesM=boxes, overlapsM=overlaps, outside=outside)
     if faces:
+        result["lockedPairs"] = locked_pairs(boxes, overlaps)
         result["freeUV"] = assembly_faces.clearance(boxes, overlaps, outside, limit)
         result["blockedFaces"] = [
             dict(
@@ -77,6 +102,7 @@ def preview(rows, limit, materials, site=None):
 
 
 FACE_CHECK = """核对装配。boxesM 中 localBoundsM、buildingBoundsM 是局部和楼内 XYZ 最小及最大值，米。局部X向右Y向墙Z向上，normalBuilding 给出楼内贴装面外法线，axes 为 u、v 各自控制的轴。uv从-1到1，只能在所选面内移动，不能改变法向厚度。maxThicknessM 是到场地边界的最大厚度，未扣其他件。front/back贴装厚度为 d，left/right 为 w，top/bottom 为 h。地面下空间为零。
+lockedPairs 中两件在当前父面上无论如何同时改 u、v 或 spread 都会相交。minOverlapM 是两轴最小穿入量。必须改变结构，例如将叠层外件的 on 改为内件编号并指定外表面（父件编号必须更小），或改尺寸、改面、remove 非必要件。实心件没有镂空。
 blockedFaces 所列编号完全没有贴装空间，改薄或偏移一律无效。必须换父件、换面、移动父件或用 remove 删除自拟附件。
 freeUV 给出各件可改的新 u 或 v 区间。仅改单轴时，整支相对其他固定件无穿插、在场地内。空数组表示无可调区间。每对冲突先移其中一件，另一件保持不动。不要把两件移到同一个位置。支内冲突仍需另解。禁止原样重交冲突位置。
 outside 中为编号和XYZ越界量，overlapsM 是冲突双方和穿入量。检查尺度与遮挡，必须消除越界和碰撞。你可以给主体留空间、改薄突出件、另选面或移除不必要的附属件。父件变化会联动子件，不许以名称假设空腔或机械动作。

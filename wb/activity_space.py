@@ -57,7 +57,9 @@ def face_counts(pieces, pose, width):
 
 def snapshot(c, asset, focus, *, slots=None):
     """Rebind the selected leaves. Reject stale IDs before deriving a shared record."""
-    physical = activity.refresh((c, asset), focus)["physical"]
+    physical = (
+        activity.refresh((c, asset), focus)["physical"] if focus is not None else None
+    )
     rows = [r for r in c.subdivision["level1"] if "entrySlots" not in r]
     rooms = {r["id"] + "/fittings": r for r in rows}
     spans = components.binding(c, asset.mesh)["spans"]
@@ -115,6 +117,15 @@ def snapshot(c, asset, focus, *, slots=None):
                 yM=v if reverse else y,
                 side="north" if reverse else "south",
             )
+        )
+    if physical is None:
+        require(slots is None, "无目标不能测使用面视角")
+        return dict(
+            version=VERSION,
+            assetHash=asset.id,
+            localENU="m",
+            measuredPortals=portals,
+            plannedFronts=fronts,
         )
     surfaces = {path: bounds(path) for path in physical["surfacePaths"]}
     require(surfaces, "使用面构件缺失")

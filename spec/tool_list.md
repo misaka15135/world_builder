@@ -495,3 +495,7 @@ Journey-1 使用首层 WIR 分室边界与 Access-1 的同一条实测路径。j
 ## C2.61 多面装配与实物接触复核
 
 AssemblyLayout-3 可选六面与两轴，freeUV 是其他支件不变时的单轴终点区间。blockedFaces 表示该面法向厚度不足。Assembly-2 保留零件编号、接触与网格边界证据。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/63-faces.md)。
+
+## C2.62 既有实物取证与增补复验
+
+FixtureReview-1 只读首层实际物件。geometry 读取匿名尺寸和材料，face 取一个方向，pair 加斜侧。每项最多两次取证。Access-1 可记录到达站位的使用面像素。AssemblyLayout-3 的 lockedPairs 是当前父面、尺寸下的约束事实，不输出改案。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/64-fixtures.md)。
