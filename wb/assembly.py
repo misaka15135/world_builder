@@ -679,7 +679,7 @@ def attempt(
     source="",
     inspection=None,
 ):
-    from wb import architecture, sight
+    from wb import architecture, assembly_draft, sight
     from wb.common import Invalid
 
     run = flow.run
@@ -692,10 +692,18 @@ def attempt(
         sites=offers,
         materials=list(MATERIALS),
     )
-    guide = assembly_layout.DESIGN
+    staged = bool(
+        inspection and not source and getattr(run.model, "assembly_drafts", False)
+    )
+    drafts = None
+    guide = assembly_draft.CORE if staged else assembly_layout.DESIGN
     if inspection:
         brief["existing"] = inspection["proof"]
         guide += " 依据旧组实测，保留已有成果。只补缺失部分。若近检已足够支撑活动，放弃试装。"
+    if staged:
+        criteria = assembly_draft.criteria(run, task, ctx["intent"], gap)
+        inspection = dict(inspection, criteria=criteria)
+        brief["criteria"] = criteria
     if source:
         guide += REUSE
         brief["reusable"] = [k for k in catalog if k["id"] == source]
@@ -714,6 +722,7 @@ def attempt(
             )
         else:
             proposal = run.ask("E", "propose", guide, brief, task)
+        resume = None
         run.log("assembly_proposal", task=task.id, step=step, proposal=proposal)
         if isinstance(proposal, dict) and set(proposal) == {"skip"}:
             break
@@ -750,6 +759,17 @@ def attempt(
                     source=kit["id"],
                     wall=site["wall"],
                 )
+            elif staged:
+                if drafts is None:
+                    drafts = assembly_draft.Drafts(site, brief["materials"])
+                selected = assembly_draft.draft(
+                    run, task, step, brief, proposal, site, drafts
+                )
+                if selected is None:
+                    break
+                proposal, parts = selected
+                name = proposal["name"]
+                resume = proposal
             else:
                 name = proposal["name"]
                 parts = assembly_layout.prepare(run, task, step, brief, proposal, site)
@@ -783,6 +803,8 @@ def attempt(
             run.check()
             if str(exc).startswith(("拒绝", "动作未获授权", "鉴权", "访问被拒")):
                 raise
+            if staged and drafts is not None and not drafts.states:
+                drafts = None
             if isinstance(exc, assembly_layout.Unresolved) and step == 1:
                 resume = exc.proposal
                 brief = dict(brief, resumeMounts=True)
@@ -855,6 +877,7 @@ def attempt(
         fields(verdict, "pass issues")
         adopted = (
             decision["decision"] == "adopt"
+            and (not staged or decision["status"] == "supported")
             and verdict.get("pass") is True
             and verdict["issues"] == []
             and not detail["blockedBy"]
@@ -900,6 +923,11 @@ def attempt(
                     detail=detail,
                     observed=after,
                     reusedAsMeasured=bool(source),
+                    **(
+                        dict(features=guard["features"], blind=data["blind"])
+                        if staged
+                        else {}
+                    ),
                 ),
                 floorParts=[
                     dict(
@@ -919,6 +947,7 @@ def attempt(
                 doorwayPx=after["visiblePx"].get(path, 0),
                 requiredPxExclusive=100 if guard is None else None,
                 fieldCheck=guard,
+                blind=data["blind"],
                 detail=detail,
             ),
         )

@@ -112,6 +112,7 @@ class ModelClient:
     journey_review = True
     assembly_design = True
     fixture_review = True
+    assembly_drafts = True
     studio_design = True
     habitat_design = True
     gallery_design = True

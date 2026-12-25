@@ -499,3 +499,7 @@ AssemblyLayout-3 可选六面与两轴，freeUV 是其他支件不变时的单�
 ## C2.62 既有实物取证与增补复验
 
 FixtureReview-1 只读首层实际物件。geometry 读取匿名尺寸和材料，face 取一个方向，pair 加斜侧。每项最多两次取证。Access-1 可记录到达站位的使用面像素。AssemblyLayout-3 的 lockedPairs 是当前父面、尺寸下的约束事实，不输出改案。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/64-fixtures.md)。
+
+## C2.63 装配草稿与分步试建
+
+AssemblyDraft-1 在任务内接受 inspect、edit、attach、resize、append、array、build、stop。试装前每稿 3 至 24 个实心长方体，初稿 3 至 5 个。可用操作取决于有效性、已有实物和剩余预算。日志与快照不是 WIR 资产。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/65-drafts.md)。

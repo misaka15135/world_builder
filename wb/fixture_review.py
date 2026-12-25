@@ -159,6 +159,27 @@ def sample_features(built, evidence, verdict):
     return dict(verdict, samples=samples)
 
 
+REPROBE = """从 nextProbes 选一项新的取证操作。每行依次为选项编号、实建组路径、工具、观察者所在方位。pair 为正对与斜侧，geometry 仅量几何。沿用原引句和必需特征。只交 {"option":选项编号,"observer":"使用者与观察理由"}。没有有用的新证据可选 0。"""
+
+
+def probe_options(groups, fronts, bound, previous):
+    """Offer different physical observation sides, accounting for front aliases."""
+    choices = []
+    for group in groups:
+        path = group["path"]
+        if bound and path != bound:
+            continue
+        same = path == previous["path"]
+        old = fronts.get(path) if previous["side"] == "front" else previous["side"]
+        for side in SIDES:
+            if same and side == old and previous["tool"] == "pair":
+                continue
+            choices.append([len(choices) + 1, path, "pair", side])
+        if not same:
+            choices.append([len(choices) + 1, path, "geometry", "front"])
+    return choices
+
+
 def inspect(run, task, built, room, intent, goal, bound="", previous=None):
     catalog = activity.physical(*built[:2], [room])
     groups = activity.inventory(catalog, [room])[0]["groups"]
@@ -166,7 +187,25 @@ def inspect(run, task, built, room, intent, goal, bound="", previous=None):
     request = dict(
         intent=intent, goal=goal, groups=groups, bound=bound, previous=previous
     )
-    choice = run.ask("Q", "assess", PICK, request)
+    if previous and getattr(run.model, "fixture_review", False):
+        options = probe_options(
+            groups, access.fronts(built[0]), bound, previous["choice"]
+        )
+        reply = run.ask("Q", "assess", REPROBE, dict(request, nextProbes=options))
+        log(run, task, "probe_options", options=options, reply=reply)
+        fields(reply, "option observer")
+        n = reply["option"]
+        require(type(n) is int and 1 <= n <= len(options), "未选择不同的取证操作")
+        _, path, tool, side = options[n - 1]
+        choice = dict(
+            previous["choice"],
+            path=path,
+            tool=tool,
+            side=side,
+            observer=reply["observer"],
+        )
+    else:
+        choice = run.ask("Q", "assess", PICK, request)
     fields(choice, "path tool side quote features observer")
     require(
         all(activity.short(x) for x in choice.values())
@@ -489,7 +528,12 @@ def verify_addition(run, task, step, initial, built, data, inspection, frame):
         images=[frame] if getattr(run.model, "vision", False) else None,
     )
     paths = [built[0].index.paths[i] for i in built[0].index.members(path)]
-    verdict = bind(recognition, paths)
+    try:
+        verdict = bind(recognition, paths)
+    except Invalid as exc:
+        if "criteria" not in inspection:
+            raise
+        verdict = dict(status="uncertain", reason="复绑缺证 · " + str(exc)[:160])
     log(
         run,
         task,
@@ -499,8 +543,15 @@ def verify_addition(run, task, step, initial, built, data, inspection, frame):
         verdict=verdict,
         assetHash=built[1].id,
     )
+    features = []
+    if "criteria" in inspection:
+        from .assembly_draft import check_features
+
+        features = check_features(
+            run, task, step, inspection["criteria"], data, paths, frame
+        )
     if verdict["status"] != "match":
-        return dict(verified=False, reason=verdict["reason"])
+        return dict(verified=False, reason=verdict["reason"], features=features)
     current = checked_focus(built, room, path, verdict, spec, inspection["tool"])
     req = access.ask(run, task, built, current)
     previous = access.shared_state(initial, req["widthM"])
@@ -511,6 +562,7 @@ def verify_addition(run, task, step, initial, built, data, inspection, frame):
         if v and not route["neighbors"].get(k)
     ]
     result = dict(
+        features=features,
         activityEvidence=current,
         access=route,
         lost=lost,
@@ -536,6 +588,6 @@ def verify_addition(run, task, step, initial, built, data, inspection, frame):
         )
         result["views"] = views
         valid = valid and sufficient(views, inspection["tool"])
-    result["verified"] = valid
+    result["verified"] = valid and all(item["paths"] for item in features)
     log(run, task, "trial_check", step=step, path=path, **result)
     return result

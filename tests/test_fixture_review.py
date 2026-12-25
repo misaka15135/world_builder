@@ -399,3 +399,34 @@ def test_inspect_then_f_veto_retains_source_and_never_starts_movement(built):
         and report["assessment"]["decision"] == "uncertain"
     )
     assert "F 未确认" in report["assessment"]["reason"]
+
+
+def test_followup_probe_menu_cannot_repeat_front_under_a_different_name(built):
+    room = sight.inventory(built[0])[2]
+    first = choice()
+    front = access.fronts(built[0])[PATH]
+    menu = fixture.probe_options(room["groups"], {PATH: front}, PATH, first)
+    assert len(menu) == 3 and all(
+        side != front and path == PATH for _, path, _, side in menu
+    )
+    run = Replay(
+        dict(option=1, observer="核查另一侧"),
+        dict(observed="结构", unknown="功能"),
+        answer(status="uncertain", core=[], surface=0),
+    )
+    run.model = SimpleNamespace(vision=False, fixture_review=True)
+    result = fixture.inspect(
+        run,
+        TASK,
+        built,
+        room,
+        "检查桌面",
+        {},
+        PATH,
+        previous=dict(choice=first, verdict=dict(status="uncertain")),
+    )
+    assert result["choice"]["quote"] == first["quote"]
+    assert (
+        result["choice"]["side"] == menu[0][-1]
+        and run.calls[0][1]["nextProbes"] == menu
+    )
