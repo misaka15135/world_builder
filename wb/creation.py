@@ -11,6 +11,7 @@ from time import monotonic
 from . import architecture, interior_design, object_edit, static_building
 from .common import Invalid, canonical, digest, fields, number, require, uid, vector
 from .composition import flow as composition
+from .composition import skywalk
 from .composition.plan import GUIDE as COMPOSE_GUIDE
 from .geometry import DEFAULT_RING, PALETTE, Asset, basic, check_input, material
 from .library import WebSearch
@@ -501,6 +502,7 @@ class CreationFlow:
                 else ""
             )
             + COMPOSE_GUIDE
+            + (skywalk.PLAN if skywalk.applies(run) else "")
             + (
                 "沿街少量建筑的场景，由 D 统一安排街面、人行道、退界和后勤巷。各楼的院子、门廊等外部附体在 detail 说明，独立于楼体外廓，不另列原型。成组住宅用一个 building 原型和准确 count，逐户差异交分区代理。沿街设施按真实尺寸单列原型，路侧设施宽度沿街、深度垂街。没有点名的独立树、灯等配景合计不超过建筑数量，优先确保点名物件。"
                 if (run.intent or {}).get("scope") == "site"

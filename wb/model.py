@@ -92,6 +92,7 @@ class ModelClient:
     frontage_design = True
     street_blocks = True
     district_programs = True
+    skywalks = True
 
     def __init__(self, model=DEFAULT_MODEL, ref=SERVICE, *, vision=False):
         self.vision = vision

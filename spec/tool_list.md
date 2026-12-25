@@ -415,3 +415,7 @@ StreetBlock-1 支持单条主街及相交道路、后巷、前院与路侧种植
 ## C2.41 街区内的分室建筑与楼间步廊
 
 DistrictProgram-1 核对建筑归属。Gallery-1 生成同地块双楼与步廊候厅，不提供垂直交通。DistrictViews-1 从 Urban-1 的 WIR-C2 派生总平、街面、重点建筑及桥面 PNG。右手 ENU，米、弧度，水平视场角以度记。参见[设计与限制](design/43-district-program.md)。
+
+## C2.42 分栋建筑的楼间步廊与入口前场
+
+Skywalk-1 生成平地分栋侧墙端口和楼间架空步廊。Forecourt-1 按楼设置入口前场。LinkViews-1 从 Compose-1 的 WIR-C2 派生总平、桥面、端口、入口及桥下 PNG。右手 ENU，米、弧度，水平视场角以度记。仅测局部净区与端口，不提供通行模拟。参见[设计与限制](design/44-skywalk.md)。

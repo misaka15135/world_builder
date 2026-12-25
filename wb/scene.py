@@ -565,6 +565,24 @@ class SceneCheck:
             from .composition.habitat import inspect
 
             connections["pressureNetwork"] = inspect(value)
+        if (
+            cfg.get("generator") == "Compose-1"
+            and isinstance(design := cfg["parametric"].get("design"), dict)
+            and design.get("version") == "Skywalk-1"
+        ):
+            from .composition.skywalk import inspect
+
+            connections["skywalks"] = inspect(value)
+            initial = cfg["parametric"].get("initialLinks", [])
+            require(
+                all(
+                    not original["clear"] or current["clear"]
+                    for original, current in zip(
+                        initial, connections["skywalks"], strict=True
+                    )
+                ),
+                "局部修改阻断原有跨楼步廊",
+            )
         return dict(
             **connections,
             frame=frame,

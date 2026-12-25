@@ -13,7 +13,7 @@ from wb.parametric.kit import COLORS, World
 from wb.scene import solids
 from wb.tasks import parallel
 
-from . import block, courts, landscape, recovery, upland
+from . import block, courts, forecourt, landscape, recovery, skywalk, upland
 from .geometry import PARTS, PRIMITIVES, assemble, check_ops
 from .plan import LAYOUT, VERSION, fit_layout, size_site, summary, validate
 from .site import SURFACES, WALLS, add_site
@@ -451,7 +451,7 @@ def rearrange(run, value, error, text):
     from wb.scene import Scene, SceneCheck, table, trs
 
     cfg = value.data["settings"]["parametric"]
-    if cfg.get("design", {}).get("version") == block.VERSION:
+    if cfg.get("design", {}).get("version") in (block.VERSION, skywalk.VERSION):
         # A matrix relocation would detach the gates from their graded plots.
         raise error
     plan = cfg["plan"]
@@ -641,11 +641,21 @@ def generate(flow, text, p):
     p = size_site(p, specs)
     from wb.review import review
 
-    def check(draft):
-        interior_design.check_ownership(flow.run.intent, draft)
-        return size_site(draft, validate(draft))
+    choice = skywalk.decide(flow.run, p, text, specs, propose)
 
-    p, text = review(flow, text, p, summary, check)
+    def describe(candidate):
+        return skywalk.describe(candidate, choice, summary)
+
+    def check(draft):
+        nonlocal choice
+        interior_design.check_ownership(flow.run.intent, draft)
+        confirmed = validate(draft)
+        candidate = size_site(draft, confirmed)
+        if choice:
+            choice = skywalk.decide(flow.run, candidate, text, confirmed, propose)
+        return candidate
+
+    p, text = review(flow, text, p, describe, check)
     specs = validate(p)
     run = flow.run
     from . import guidance
@@ -654,7 +664,16 @@ def generate(flow, text, p):
     site, palette = environment(run, p, text)
     guide_ctx = dict(sceneGuide=book.scene, zoningGuide=book.zoning) if book else {}
 
-    street = block.plan(run, p, site, specs, text, propose)
+    if choice and ("terrain" in site or "upland" in site):
+        run.warnings.append("地形场地暂不支持跨楼接口，步廊退回常规布局")
+        choice = None
+    linked = skywalk.layout(p, specs, choice) if choice else None
+    if linked:
+        court = forecourt.design(run, text, linked, specs, propose)
+        if court:
+            linked[0]["forecourt"] = court
+        run.log("skywalk_layout", network=linked[0])
+    street = None if linked else block.plan(run, p, site, specs, text, propose)
     if not street and "terrain" in site:
         if getattr(run.model, "terrain_protocol", None) == "Site-1":
             site = landscape.seed_banks(site, run.site_seed)
@@ -685,30 +704,34 @@ def generate(flow, text, p):
         run.log("local_repair", reason=str(exc), change="按实际占用调整矩阵布局")
         return result
 
-    design, fitted, positions = street or propose(
-        run,
-        "D",
-        "propose",
-        LAYOUT
-        + (
-            " regionalProposals 是各区偏好，须核对场地、通道和跨区冲突。"
-            if regional
-            else ""
-        ),
-        dict(
-            intent=text,
-            plan=p,
-            site=site,
-            palette=palette,
-            **guide_ctx,
-            **(
-                dict(interiorExamples=interior_design.notes())
-                if p["environment"] == "indoor"
-                else {}
+    design, fitted, positions = (
+        linked
+        or street
+        or propose(
+            run,
+            "D",
+            "propose",
+            LAYOUT
+            + (
+                " regionalProposals 是各区偏好，须核对场地、通道和跨区冲突。"
+                if regional
+                else ""
             ),
-        ),
-        layout,
-        alternative=layout_recovery,
+            dict(
+                intent=text,
+                plan=p,
+                site=site,
+                palette=palette,
+                **guide_ctx,
+                **(
+                    dict(interiorExamples=interior_design.notes())
+                    if p["environment"] == "indoor"
+                    else {}
+                ),
+            ),
+            layout,
+            alternative=layout_recovery,
+        )
     )
     if fitted["size"] != initial_size:
         run.log("site_expanded", initialM=initial_size, finalM=fitted["size"])
@@ -741,6 +764,8 @@ def generate(flow, text, p):
         network = courts.add(w, design, site)
     else:
         add_site(w, p, site, palette, grid)
+        if linked:
+            forecourt.add(w, design, positions, specs)
     route_ids = landscape.reserve(w, p) if p.get("terrain") else {}
     by_key = {}
     for k, item in specs.items():
@@ -816,14 +841,21 @@ def generate(flow, text, p):
 
     from wb.urban import hubs
 
-    site_briefs = {} if street else hubs.site_briefs(run, text, specs, propose)
+    site_briefs = (
+        {} if street or linked else hubs.site_briefs(run, text, specs, propose)
+    )
 
     def construct_one(task, k, item):
         part = {k: item}
+        if linked and k in design["bridges"]:
+            return skywalk.construct(k, design["bridges"][k])
         if "building" in item["features"]:
             require(flow.builder is not None, "Blender 未检测，精细建筑暂不可用")
             local_text, rooms = site_briefs.get(k, (text, []))
-            if rooms:
+            if linked:
+                local_text, params = skywalk.brief(text, k, design)
+                item = dict(item, **params)
+            elif rooms:
                 item = dict(item, requireInterior=True, districtRooms=rooms)
             if interior_design.standalone(run.intent) and len(specs) == 1:
                 item = dict(item, requireInterior=True)
@@ -942,7 +974,7 @@ def generate(flow, text, p):
     require(total <= 3000000, "模型展开超过300万三角面，请减少重复数量")
     w.assets.update(w.construct(w.specs, run.check))
     for k, recipe in programs.items():
-        if isinstance(recipe, dict):
+        if isinstance(recipe, dict) and recipe.get("version") != skywalk.VERSION:
             for i in by_key[k]:
                 objs[i]["geometry"]["architecture"] = individual.get(i, recipe)
     token = root.brief()
@@ -964,6 +996,18 @@ def generate(flow, text, p):
         substitutions=[e for e in run.events if e["event"] == "substitution"],
     )
     cfg.update(generator=VERSION, parametric=recipe, layoutRef=ref, aisleM=p["aisle"])
+    if linked:
+        cfg["limits"] = (
+            "同排建筑的静态楼间步廊。仅检查端口和步廊中心净区，不模拟全楼通行。"
+        )
+        report = skywalk.inspect(v)
+        recipe["initialLinks"] = report
+        for r in report:
+            run.log("skywalk_assembled", **r)
+            if not r["clear"]:
+                run.warnings.append(
+                    r["instance"] + " · 步廊端楼或净区未通过，暂保留可检查外形"
+                )
     for k, it in specs.items():
         require(cfg["counts"]["item_" + k] == it["count"], "确认数量不符")
     run.log(

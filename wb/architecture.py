@@ -136,6 +136,7 @@ class Construction:
         sheltered=False,
         deck_inset=0.03,
         street_front=None,
+        sky_ports=None,
     ):
         self.pitch = validate(p, size)
         self.sheltered = sheltered
@@ -153,6 +154,7 @@ class Construction:
         self.cell_limit = SHELL_BUDGET + (INTERIOR_BUDGET if p["rooms"] else 0)
         self.elevation = elevation
         self.frontage = street_front or {}
+        self.sky_ports = sky_ports or {}
         self.subdivision = subdivision or {}
         self.overrides = overrides or {}
         self.index = components.Index()
@@ -217,13 +219,23 @@ class Construction:
         self.index.front = face
         for j in range(p["levels"]):
             z = j * pitch
+            connected = (
+                side in (1, 3)
+                and self.sky_ports.get("east" if side == 1 else "west") == j + 1
+            )
             for i in range(n):
                 u = -length + (i + 0.5) * step
                 door = p["door"] and i == n // 2 and j == 0 and entry
-                kind = "door" if door else "window" if p["windows"] else "bay"
+                portal = connected and i == (0 if side == 1 else n - 1)
+                kind = "door" if door or portal else "window" if p["windows"] else "bay"
                 front = face + f"/level{j + 1}"
                 self.index.group(front, f"{j + 1}F", face, "facadeLevel")
                 self.index.front = self.index.numbered(front, kind)
+                if portal:
+                    from .composition.skywalk import doorway
+
+                    doorway(self, side, panel, point, step, z)
+                    continue
                 if kind == "window":
                     self.index.links[self.index.front] = (
                         self.index.front,
@@ -450,7 +462,7 @@ class Construction:
             self.index.front = face
             if not side and not j and self.frontage:
                 continue
-            if p["trim"] != "none":
+            if p["trim"] != "none" and not connected:
                 for dz, thick, depth in [(0.062, 0.124, 0.16), (0.148, 0.048, 0.21)]:
                     if not j and entry and p["door"]:
                         width = min(step * 0.62, 2.8) + 0.32
@@ -1070,6 +1082,7 @@ def design(
     run = flow.run
     size = item["size"]
     sheltered = item.get("sheltered", False) or bool((prior or {}).get("sheltered"))
+    ports = item.get("skyPorts", (prior or {}).get("skyPorts", {}))
     whole_interior = item.get("requireInterior") and interiors.can_partition(size, 1)
 
     def build(reply, *, basic=False):
@@ -1079,6 +1092,17 @@ def design(
             p.update(guidance["sharedMaterials"])
         if item.get("requireInterior"):
             check_envelope_echo(p, size)
+        if ports and not prior:
+            p.update(roof=item["skyRoof"], levels=item["districtLevels"])
+            if type(p.get("sides")) is int:
+                p["sides"] = min(p["sides"], int((size[1] - 1.16) / 2.25))
+        if ports and prior:
+            require(
+                all(p.get(k) == prior["plan"][k] for k in ("roof", "levels"))
+                and p.get("rooms")
+                and (size[1] - 1.16) / max(1, p["sides"]) >= 2.25,
+                "修改会破坏步廊端口，请保留层高、楼板与侧墙开间",
+            )
         if item.get("districtLevels"):
             require(
                 p.get("levels") == item["districtLevels"],
@@ -1146,6 +1170,20 @@ def design(
                 raw["delegate"] = sorted(set(raw["delegate"] + [replan]))
         if program:
             raw = dict(raw or fallback, delegate=list(range(1, p["levels"] + 1)))
+        if (
+            ports
+            and not prior
+            and isinstance(raw, dict)
+            and raw.get("importance") == "landmark"
+            and raw.get("facade") == "plain"
+            and raw.get("elevation", "plain") == "plain"
+        ):
+            raw = dict(raw, elevation="fins")
+            run.log(
+                "port_facade",
+                building=item["id"],
+                change="保留地标重要性，以竖向遮阳肋补足素面立面",
+            )
         decision = subdesign.strategy(
             fallback if raw is None else raw, p, size, measured=bool(program)
         )
@@ -1299,6 +1337,7 @@ def design(
                     dict(caps),
                     sheltered=sheltered,
                     street_front=street,
+                    sky_ports=ports,
                 ).make()
 
             while True:
@@ -1410,6 +1449,8 @@ def design(
             overrides=c.overrides,
             evidence=evidence,
         )
+        if ports:
+            recipe["skyPorts"] = ports
         if street:
             recipe["streetFront"] = street
         if sheltered:
@@ -1504,6 +1545,8 @@ def design(
     if requested is not None:
         ctx.update(approved=requested)
         guide += "。本次仅实现 approved 中的完整建筑，严格逐项返回 approved，不能调整其余属性。"
+    if ports:
+        guide += " 本栋有跨楼接口。按 skyRoof 与 districtLevels 锁定层高。系统按 skyPorts 在侧墙靠南的走道预留门洞与连接板，不需另建步廊或接口房间。"
     if item.get("districtLevels"):
         guide += " 本次只做街区中的这一栋。levels 严格取 building.districtLevels，districtRooms 每项为独立分室，不属于背景建筑。按照临街用途设置入口、开间与采光，工商业建筑可选 monitor 和 parapet。"
     if whole_interior:

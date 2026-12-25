@@ -328,6 +328,7 @@ def restore(recipe):
         sheltered=recipe.get("sheltered", False),
         deck_inset=inset,
         street_front=recipe.get("streetFront"),
+        sky_ports=recipe.get("skyPorts"),
     ).make()
 
 
