@@ -448,6 +448,14 @@ class CreationFlow:
                         )
                 try:
                     validate({"problem": "", **r})
+                    if (
+                        estimate
+                        and estimate.get("roomsByLevel")
+                        and not r.get("fixedSite")
+                        and len(r["items"]) == 1
+                        and "building" in r["items"][0]["features"]
+                    ):
+                        floor_load.check_plate(estimate, r["items"][0]["size"])
                     if street_count:
                         built = sum(
                             o["count"]

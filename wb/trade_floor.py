@@ -1,11 +1,11 @@
-"""TradeFloor-2. Replays TradeFloor-1. Open shop, local metres, entry at -Y, vertical +Z."""
+"""TradeFloor-3. Replays TradeFloor-1 and 2. Open shop, local metres, entry at -Y, vertical +Z."""
 
 from collections import Counter
 
 from . import work_surfaces
 from .common import fields, require
 
-VERSION = "TradeFloor-2"
+VERSION = "TradeFloor-3"
 PROCESSES = {
     **work_surfaces.PROCESSES,
     "stitch": "缝制，机头、针杆、线轴、压脚、台下踏板与布件",
@@ -168,8 +168,28 @@ def sewing(c, s, x, y, z, col):
         )
 
 
+def ceramic(put, f):
+    if f["version"] != VERSION:
+        return put
+
+    def rounded(kind, *args):
+        tool = {
+            "turntable": "wheelPlate",
+            "vessel": "potBody",
+            "bowl": "glazeCup",
+            "neck": "potShoulder",
+            "lip": "potLip",
+        }.get(kind, kind)
+        if kind == "vessel" and len(args) == 9:
+            # Preserve the broad shoulder of the old tapered clay stock.
+            args = (*args[:4], args[4] * 1.34, args[5] * 1.34, args[6], args[7], 1)
+        put(tool, *args)
+
+    return rounded
+
+
 def pottery(c, s, x, y, z, col):
-    box = c.box
+    box = ceramic(c.box, c.frontage["fitout"])
     box("turntable", "slate", x, y, z + 1, 0.66, 0.66, 0.10, 0.034)
     vessel(box, x, y, z + 1.05, "ochre", 1)
     for i in range(3):
@@ -220,7 +240,7 @@ def vessel(box, x, y, z, color, scale):
 
 def stock(c, x, y, z, kind, col):
     c.index.item("supply")
-    box = c.box
+    box = ceramic(c.box, c.frontage["fitout"]) if kind == "clay" else c.box
     for side in (-1, 1):
         box("leg", "walnut", x, y + side * 0.78, z + 0.97, 0.49, 0.07, 1.94)
     palette = ("wine", "sage", "linen", col, "ochre", "cobalt")
@@ -341,7 +361,7 @@ def furnish(c, s, z, f, col):
         )
     if f["screen"]:
         privacy(c, s, -s * (c.x - 2.16), c.y - 0.90, z, col)
-    if f["version"] == VERSION:
+    if f["version"] in ("TradeFloor-2", VERSION):
         from .trade_display import dress
 
         dress(c, s, z, f, col)
@@ -365,6 +385,8 @@ def measure(kinds, groups):
         if kinds[group] != "craftBench":
             continue
         for key, required in parts.items():
+            if key == "throw" and g["wheelPlate"]:
+                required = {"wheelPlate", "potBody", "potShoulder", "potLip", "stylus"}
             if g["table"] and set(g) >= required:
                 benches[group.split("/")[-1]] = key
                 break
@@ -394,6 +416,8 @@ def measure(kinds, groups):
 def window(panel, f, u, low, width, high, index, col):
     """Merchandise inside sill depth, below sightline samples, in local metres."""
     kind = f["stock"]
+    if kind == "clay":
+        panel = ceramic(panel, f)
     room = min(0.68, (high - low) * 0.39 - 0.07)
     if room < 0.29 or width < 0.95:
         return

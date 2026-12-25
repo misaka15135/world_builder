@@ -192,6 +192,13 @@ def bay(c, panel, point, span, step, u, door, index):
             trade_floor.emblem(panel, u, high, row["fitout"], col)
         else:
             trade_floor.window(panel, row["fitout"], u, low, width, high, index, col)
+    elif row.get("fitout", {}).get("use") == "shop":
+        from . import shop_fittings
+
+        if door:
+            shop_fittings.fascia(panel, row["fitout"], u, high, step, col)
+        else:
+            shop_fittings.window(panel, row["fitout"], u, low, width, high, index, col)
     elif door and mode != "home" and row.get("fitout"):
         from . import street_life
 
@@ -367,11 +374,19 @@ def measure(c):
                 "sampleFrame",
                 "clockCase",
                 "vessel",
+                "potBody",
                 "sampleBox",
                 "sampleBolt",
+                "stockRound",
+                "stockBox",
+                "stockBulb",
             ):
                 goods += 1
-        elif path.startswith("level1/") and tool == "displayCounter":
+        elif (path.startswith("level1/") and tool == "displayCounter") or (
+            path.startswith("level1/open/serviceCounter")
+            and tool == "counter"
+            and c.frontage.get("fitout", {}).get("counter") == "show"
+        ):
             counters.append((path, cell))
     return dict(
         version=VERSION,

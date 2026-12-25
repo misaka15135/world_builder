@@ -10,7 +10,7 @@ from .interior_design import SIZES
 GUIDE = """只依据原话 intent，独立核对本栋用户明确要求的实物。不可从房间用途或常识推断物品。只返回
 {"items":[{"clause":1,"noun":"实物原文","kit":"工具英文键","count":1,"exact":true,"level":1,"room":"","anchor":"any"}],"unsupported":[]}。
 clause 是 clauses 中包含该物件的分句编号。noun 逐字摘录实物名，不含数量。禁止把建筑、房间、功能、风格当成家具。
-每个独立落地的实物一行。手工具、台上物品、在制品不能独立占用一行 items，同属一张工作台时仅返回一行工作台，将附具归入该行。原话有明确数量时 exact=true，至少、若干或未指定数量为 false，count 填组数或下限，默认1。
+每个独立落地的实物一行。washroom 按成套盥洗设施计数，现代版每套自带一套洗手台、淋浴和坐便器。多部件属于同一组时合并成一条，noun 选同句中一个代表部件，count 不累加部件数。若指定不同数量或不同墙面而无法用成套设备表达，须把冲突要求逐字列入 unsupported。手工具、台上物品、在制品不能独立占用一行 items，同属一张工作台时仅返回一行工作台，将附具归入该行。原话有明确数量时 exact=true，至少、若干或未指定数量为 false，count 填组数或下限，默认1。
 level 从1起，结合上下文的楼层和房间确定。room 填指明的房间名原文，无指定用空串。anchor 仅限 any、east、west、north、south（靠对应墙）、entrance（建筑总入口旁，首层，room 为空）。
 未指定位置填 any。工具不支持、无法表达的相对关系和特殊位置在 unsupported 逐条摘录原文，不能假称已实现。只提到房间名或要求丰富陈设，不代表有点名物件。无要求时两个数组都为空。"""
 
@@ -329,6 +329,13 @@ def extract(
             row.pop("clause")
             if dict(row, quote=clause) not in found:
                 found.append(dict(row, quote=clause))
+        suites = [
+            (r["level"], r["room"], r["quote"]) for r in found if r["kit"] == "washroom"
+        ]
+        require(
+            len(set(suites)) == len(suites),
+            "同一句同一房间内 washroom 的内含设施合为一项，按成套数量计数。无法同时满足的单项数量或方位请摘录到 unsupported",
+        )
         check_benches(found)
         apply_reservations(found, reserved)
         if requested_spaces is not None:

@@ -151,6 +151,7 @@ def depth_share(north, south):
 SIZES = {
     "archive": (1.94, 0.66),
     "locker": (1.94, 0.70),
+    "washroom": (2.44, 1.08),
     "kitchen": (1.98, 1.12),
     "bed": (2.12, 2.18),
     "desk": (1.88, 1.48),
@@ -169,7 +170,7 @@ SIZES = {
     "fitness": (1.08, 2.10),
     "garden": (1.98, 1.16),
 }
-BACK = ("archive", "locker", "kitchen", "bed", "stage")
+BACK = ("archive", "locker", "washroom", "kitchen", "bed", "stage")
 
 
 def accessible(width, depth, footprints):
@@ -181,7 +182,15 @@ def accessible(width, depth, footprints):
     obstacles = []
     for (l, f, r, t), kind, turn in footprints:
         obstacles.append(sh.box(l - radius, f - radius, r + radius, t + radius))
-        if kind in ("archive", "locker", "kitchen", "reception", "stage", "workbench"):
+        if kind in (
+            "archive",
+            "locker",
+            "washroom",
+            "kitchen",
+            "reception",
+            "stage",
+            "workbench",
+        ):
             # Storage, lecterns and counters must present a usable face.
             x = r if turn == 1 else l if turn == -1 else (l + r) / 2
             targets.append(sh.Point(x, t if turn == 2 else (f + t) / 2 if turn else f))

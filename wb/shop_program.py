@@ -1,0 +1,273 @@
+"""ShopProgram-1. A public counter, storage and a task line. Local metres, +Y inward."""
+
+from collections import Counter
+
+from .common import fields, require
+
+VERSION = "ShopProgram-1"
+STATIONS = {
+    "mirror": "顾客对镜试戴、试妆或坐式护理，带框镜、扶手椅、抽屉台",
+    "rinse": "湿作清洗，水盆、龙头和毛巾",
+    "bake": "现代烘烤，双层烤箱、控温钮和盘架",
+    "prep": "手工备制，案板、擀杖和料罐",
+    "weigh": "称量，托盘、表盘秤和小袋",
+    "wrap": "剪裁整理与包装，操作台、纸卷、剪刀与系带",
+    "consult": "咨询与登记，桌面、纸笔、台账与坐凳",
+    "sort": "分拣与挑选，双层陈列托盘和样品",
+    "work": "一般操作与修整，工作面、抽屉和备料格",
+}
+COUNTERS = {
+    "pickup": "交接台与账册",
+    "show": "双层敞开展售台",
+    "pack": "包装台与纸袋",
+}
+GUIDE = """你负责本栋经营空间复案。专用设备库没有合适成套设备。若是单层开放店铺、对客作业或销售空间，须按本户业务在 stations 选通用实物，分别组织操作线和顾客区。不可因缺少专机而放弃可行的工作台、接待、展示与收纳。独立房间、明确空壳、多层、非营业用途或无法保留用户明确数量才交 {"use":"none"}，走通用分室。只就本栋判断，勿带入邻栋。
+适用时交 {"use":"shop","line":["工位编号"],"side":"left","counter":"柜台编号","seats":整数,"samples":"主要实物名称","display":"group","island":"open"}。
+line 从临街到后场排列 1 至 maxUnits 个独立操作位，可重复，按实际工作顺序和人数选择互补活动，勿用不相干设备凑数。side 为进门后的工位墙 left 或 right。另一侧有靠前柜台 counters、0至maxSeats个等候座、靠后多层收纳架。seats 仅计额外等候座。samples 写一至两种本业典型小件实物（商品、耗材或样品），供后续设计展示，最多32字符。选不同的主货品，不要用包装、支座替代商品，明确不展示时留空。display 选 group 重点展示或 dense 密集陈列。island 选 open 留空或在 canIsland 时增加中部低柜，retail 选 sales 用于挑选陈列，操作间可选 bench 备料整理，有坐式工位时加岛须 canSeatedIsland。岛台位于操作线一侧，顾客区和中线仍畅通。原话中点名的动作和物品优先于推测工序，按可见实物核对，不可将试用、制作、清洗等工位替换为一般咨询或包装。"""
+SAMPLE_GUIDE = """为本店自行设计一至两件有辨识度的小型商品、耗材或成品，放在窗台、陈列柜和备货架。只画 samples 中实际物品，按真实尺度，不要机器、文字或人。提交 {"models":[{"name":"实物名称","layers":[["round","色号",宽,深,高,数量]]}]}。
+每件用2到6层表现从底到顶的截面变化。每层6项，形体选 round 椭圆柱、bulb 鼓腹椭球、box 倒角块。颜色取 colors。宽深高为本层整体包围框的整数毫米，宽24至320，深12至280，高6至300。数量1至4，沿宽度平分横排，占同一层，自动留缝，单格宽至少20。各层自动居中落在下层，保持接触与稳固，避免上重下轻或悬空。每件总高至多380毫米。形体和材料应能表现用途，用层间差异塑造轮廓、边口、支座和部件。"""
+COLORS = "walnut oak maple ivory ink teal cobalt wine ochre red orange bronze gold silver steel lime leaf pine cream honey clay rose sky jade linen plum white black".split()
+
+
+def validate(r, item, cap):
+    if r.get("use") == "none":
+        fields(r, "use")
+        return None
+    # Bind the verified building title here. E need not retype an existing field.
+    if "quote" not in r:
+        r = dict(r, quote=item["name"][:96])
+    r = dict({"island": "open", "display": "group"}, **r)
+    fields(r, "use line side counter seats samples quote island display")
+    require(
+        r["display"] in ("group", "dense")
+        and r["island"] in ("open", "sales", "bench"),
+        "核对 display 与 island",
+    )
+    q = r["quote"]
+    require(
+        isinstance(q, str)
+        and 1 <= len(q.strip()) <= 96
+        and any(q in item.get(k, "") for k in ("name", "detail")),
+        "请引用本栋用途原文",
+    )
+    require(
+        r["use"] == "shop"
+        and r["side"] in ("left", "right")
+        and isinstance(r["counter"], str)
+        and r["counter"] in COUNTERS
+        and isinstance(r["samples"], str)
+        and len(r["samples"]) <= 32,
+        "核对 use、side、counter 和 samples",
+    )
+    require(
+        type(r["seats"]) is int
+        and 0 <= r["seats"] <= cap["maxSeats"]
+        and isinstance(r["line"], list)
+        and 1 <= len(r["line"]) <= cap["maxUnits"]
+        and all(isinstance(i, str) and i in STATIONS for i in r["line"]),
+        "按 maxUnits 取 line 的工位编号，等候座须在0到maxSeats之间",
+    )
+    if r["island"] != "open":
+        require(
+            cap["canIsland"]
+            and (
+                cap["canSeatedIsland"]
+                or not {"mirror", "consult"}.intersection(r["line"])
+            ),
+            "中部净宽不足，保留工位，把 island 改为 open",
+        )
+    return dict(r, version=VERSION, models=[])
+
+
+def contacts(layer):
+    shape, _, w, _, _, n = layer
+    step = w / n
+    width = (step - (4 if n > 1 else 0)) * {"box": 2 / 3, "round": 0.94, "bulb": 0.56}[
+        shape
+    ]
+    return [(step * (i - (n - 1) / 2), width / 2) for i in range(n)]
+
+
+def profiles(reply):
+    fields(reply, "models")
+    models = reply["models"]
+    require(isinstance(models, list) and 1 <= len(models) <= 2, "交一至两个样品")
+    for model in models:
+        fields(model, "name layers")
+        layers = model["layers"]
+        require(
+            isinstance(model["name"], str)
+            and 1 <= len(model["name"].strip()) <= 32
+            and isinstance(layers, list)
+            and 2 <= len(layers) <= 6,
+            "每件样品须有名称和2至6层",
+        )
+        total = 0
+        for i, layer in enumerate(layers):
+            require(
+                isinstance(layer, list) and len(layer) == 6,
+                "每层须有形状、色号、宽深高和数量",
+            )
+            shape, color, w, d, h, n = layer
+            require(
+                shape in ("box", "round", "bulb")
+                and color in COLORS
+                and all(type(v) is int for v in (w, d, h, n))
+                and 24 <= w <= 320
+                and 12 <= d <= 280
+                and 6 <= h <= 300
+                and 1 <= n <= 4
+                and w >= 20 * n,
+                f"第{i + 1}层须符合形状、色号、整数毫米范围和单格宽度",
+            )
+            if i:
+                prev = layers[i - 1]
+                require(
+                    all(
+                        any(abs(a - b) + 1 < ra + rb for b, rb in contacts(prev))
+                        for a, ra in contacts(layer)
+                    ),
+                    f"第{i + 1}层有部件接触不到下层，请收窄本层、增宽下层或改为单件",
+                )
+            total += h
+        require(total <= 380, f"总高{total}毫米，须降至380以内")
+    return models
+
+
+def select(run, task, row, item, text, propose):
+    check_guide = """独立审查本户设备组合。以 intent 原话为准，专查工位与实际用途和时代的对应关系。用户明确点名本栋活动或器具，available 有对应工位而 proposed 无法执行时须否决，指出缺项和可用编号。禁止用一般桌柜或名称代替有条件实现的活动，也不能引入异业设备。楼层、独立房间或空壳与开放营业厅冲突也要退回。不要扩张要求至未指定的配套、原型细节中的推测、外立面、其他楼栋或货物造型。返回 {"action":"check","arguments":{"pass":true,"issues":[]}}，失败置false并说明原因。"""
+
+    cap = dict(
+        canIsland=row["sizeM"][0] >= 8.6 and row["sizeM"][1] >= 6.1,
+        canSeatedIsland=row["sizeM"][0] >= 10.5 and row["sizeM"][1] >= 6.1,
+        maxUnits=min(6, int((row["sizeM"][1] - 1.56) / 1.72)),
+        maxSeats=min(4, int((row["sizeM"][1] - 3.68) / 0.64)),
+    )
+
+    def check(reply):
+        f = validate(reply, item, cap)
+        if not f:
+            return
+        kit = dict(
+            work=[STATIONS[s] for s in f["line"]],
+            counter=COUNTERS[f["counter"]],
+            samples=f["samples"],
+            island=f["island"],
+            waiting=f["seats"],
+        )
+        verdict = run.ask(
+            "F",
+            "check",
+            check_guide,
+            dict(intent=text, building=item, proposed=kit, available=STATIONS),
+        )
+        passed = verdict["pass"] and not verdict["issues"]
+        run.log(
+            "equipment_review",
+            lot=row["id"],
+            proposed=kit,
+            accepted=passed,
+            issues=verdict["issues"][:3],
+        )
+        require(
+            passed, "换用相符的工位或通用操作台。" + " ".join(verdict["issues"])[:196]
+        )
+        return f
+
+    def failed(exc):
+        run.warnings.append(row["id"] + " · 店内操作线未通过，保留一般建筑设计")
+
+    f = propose(
+        run,
+        "E",
+        "propose",
+        GUIDE,
+        dict(intent=text, building=item, stations=STATIONS, counters=COUNTERS, **cap),
+        check,
+        task,
+        alternative=failed,
+    )
+    if not f:
+        return
+    if f["samples"].strip():
+
+        def omit(exc):
+            run.warnings.append(row["id"] + " · 样品未通过，保留已核对的操作与对客设施")
+            return []
+
+        f["models"] = propose(
+            run,
+            "E",
+            "propose",
+            SAMPLE_GUIDE,
+            dict(building=item["name"], samples=f["samples"], colors=COLORS),
+            profiles,
+            task,
+            alternative=omit,
+        )
+    run.log(
+        "shop_program",
+        lot=row["id"],
+        stations=f["line"],
+        counter=f["counter"],
+        samples=[m["name"] for m in f["models"]],
+    )
+    return f
+
+
+PARTS = {
+    "mirror": dict(counter=1, mirrorGlass=1, armRest=2, seatPad=1, backrest=1),
+    "rinse": dict(counter=1, basin=1, tap=2, linen=2),
+    "bake": dict(oven=2, ovenWindow=2, handle=2, dialSide=4, tray=2),
+    "prep": dict(counter=1, board=1, rollingPin=1, handle=2, jar=2),
+    "weigh": dict(counter=1, scale=1, dialSide=1, pan=1, bag=2),
+    "wrap": dict(counter=1, rollerSide=1, shear=2, ribbon=1),
+    "consult": dict(counter=1, book=1, pen=1, stool=1),
+    "sort": dict(tray=2, leg=2, rim=4),
+    "work": dict(counter=1, drawer=2, handle=2, bin=2),
+}
+
+
+def measure(kinds, groups, f, centers):
+    units = {}
+    for path, g in groups.items():
+        name = kinds[path]
+        key = path.rsplit("/", 1)[-1]
+        if name.startswith("station_"):
+            op = name.removeprefix("station_")
+            if op in PARTS and g >= Counter(PARTS[op]):
+                units[key] = dict(activity=STATIONS[op], centerM=centers[path])
+    counter = next(
+        (
+            p
+            for p, g in groups.items()
+            if kinds[p] == "serviceCounter"
+            and g["counter"]
+            and g[{"show": "shelf", "pickup": "book", "pack": "bag"}[f["counter"]]]
+        ),
+        None,
+    )
+    return dict(
+        units=len(units),
+        activities=units,
+        plannedUnits=len(f["line"]),
+        customerCounter=dict(type=COUNTERS[f["counter"]], centerM=centers[counter])
+        if counter
+        else None,
+        racks=sum(
+            kinds[p] == "shopStorage" and g >= Counter(leg=2, shelf=4)
+            for p, g in groups.items()
+        ),
+        sampleParts=sum(
+            g[k]
+            for g in groups.values()
+            for k in ("stockRound", "stockBulb", "stockBox")
+        ),
+        centerIslands=[
+            dict(key=p.rsplit("/", 1)[-1], centerM=centers[p])
+            for p, g in groups.items()
+            if kinds[p] in ("salesIsland", "prepIsland")
+            and g >= Counter(top=1, leg=2, shelf=1)
+        ],
+        sampleLabels=[m["name"] for m in f["models"]],
+    )

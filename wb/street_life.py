@@ -66,7 +66,9 @@ def select(run, task, row, item, text, propose):
                     "equipment_declined",
                     lot=row["id"],
                     building=item["name"],
-                    fallback="generic",
+                    fallback="shop_review"
+                    if getattr(run.model, "shop_program", False)
+                    else "generic",
                 )
             return None
         q = r.get("quote")
@@ -98,6 +100,10 @@ def select(run, task, row, item, text, propose):
         task,
         alternative=fallback,
     )
+    if not plan and craft and getattr(run.model, "shop_program", False):
+        from . import shop_program
+
+        plan = shop_program.select(run, task, row, item, text, propose)
     if plan:
         row["fitout"] = plan
         row["goods"] = "none"
@@ -263,6 +269,11 @@ def furnish(c, j, z):
     s = -1 if f["side"] == "left" else 1
     col = c.frontage["color"]
     x = s * (c.x - 0.60)
+    if f["use"] == "shop":
+        from . import shop_fittings
+
+        shop_fittings.furnish(c, s, z, f, col)
+        return True
     if f["use"] == "craft":
         trade_floor.furnish(c, s, z, f, col)
         return True
@@ -340,6 +351,7 @@ def measure(mesh, front):
     xyz = np.asarray(mesh["positions"]).reshape(-1, 3)
     tools = Counter()
     groups = {}
+    bounds = {}
     back = False
     narrow = []
     for path, (first, count) in comp["spans"].items():
@@ -351,6 +363,9 @@ def measure(mesh, front):
             back = True
         points = xyz[indices[first : first + count]]
         lo, hi = points.min(0), points.max(0)
+        if path.startswith("level1/open/"):
+            a, b = bounds.get(group, (lo, hi))
+            bounds[group] = np.minimum(a, lo), np.maximum(b, hi)
         if (
             lo[0] < 0.45 - 1e-5
             and hi[0] > -0.45 + 1e-5
@@ -364,13 +379,28 @@ def measure(mesh, front):
     )
     if f["use"] == "home":
         report.update(kitchens=tools["hob"], tables=tools["table"])
+    elif f["use"] == "shop":
+        from . import shop_program
+
+        centers = {
+            key: ((a + b) / 2).round(4).tolist() for key, (a, b) in bounds.items()
+        }
+        report.update(
+            **shop_program.measure(kinds, groups, f, centers),
+            centerClearM=0.9
+            if not any(
+                not path.startswith("structure/facade/north/") for path in narrow
+            )
+            else 0,
+            throughBandM=0.9 if back and not narrow else 0,
+        )
     elif f["use"] == "craft":
         report.update(
             **trade_floor.measure(kinds, groups),
             throughBandM=0.9 if back and not narrow else 0,
             stock={
                 k: tools[k]
-                for k in ("stockBar", "stockSheet", "rollerSide", "vessel")
+                for k in ("stockBar", "stockSheet", "rollerSide", "vessel", "potBody")
                 if tools[k]
             },
             stools=tools["stool"],

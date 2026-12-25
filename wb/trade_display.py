@@ -1,6 +1,6 @@
-"""Sales and work zones of TradeFloor-2. Open single-level halls, local metres."""
+"""Sales and work zones of TradeFloor-2 and 3. Open single-level halls, local metres."""
 
-from .trade_floor import vessel
+from .trade_floor import ceramic, vessel
 
 
 def goods(c, x, y, z, kind, i, col):
@@ -41,7 +41,7 @@ def goods(c, x, y, z, kind, i, col):
             )
         box("tag", "ivory", x - 0.07, y + 0.067, z + 0.271, 0.15, 0.07, 0.014)
     elif kind == "clay":
-        vessel(box, x, y, z, tint, 1.23)
+        vessel(ceramic(box, c.frontage["fitout"]), x, y, z, tint, 1.23)
 
 
 def island(c, s, z, f, col):

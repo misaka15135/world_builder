@@ -344,6 +344,19 @@ def fit(p, specs, street, lots, props):
     planting = street.get("planting", "none")
     if planting != "none" and not p["fixedSite"]:
         verge = max(verge, 2.8)
+    minimum = sum(widths) + (n - 1) * gap + apron + 1
+    drift = street.get("driftM", 0)
+    grade = 0
+    if drift and p["fixedSite"]:
+        return None
+    if drift:
+        length = max(minimum, along) - apron
+        drift = max(-length * 0.24, min(length * 0.24, drift))
+        grade = drift / length
+        # An axis-aligned prop needs the full curb offset across its width.
+        for prop in props:
+            w, d, _ = prop["sizeM"]
+            verge = max(verge, d + abs(grade) * w + 0.18)
     half = street["widthM"] / 2
     walk = half + verge + 1.6
     rear = 4 if street["service"] else 0
@@ -362,17 +375,7 @@ def fit(p, specs, street, lots, props):
         )
         for s in (1, -1)
     }
-    minimum = sum(widths) + (n - 1) * gap + apron + 1
-    drift = street.get("driftM", 0)
-    grade = 0
-    if drift and p["fixedSite"]:
-        return None
     if drift:
-        # Both sides keep rectangular lots. The clear apron bridges the skew
-        # between the front gate and the street-normal setback at each end.
-        length = max(minimum, along) - apron
-        drift = max(-length * 0.24, min(length * 0.24, drift))
-        grade = drift / length
         for s in (-1, 1):
             margins[s] += abs(drift) / 2 + abs(grade) * max(
                 [0] + [r["sizeM"][0] / 2 + 0.85 for r in lots if r["side"] == s]

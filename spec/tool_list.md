@@ -439,3 +439,7 @@ StreetLife-2 设计并实测开放营业厅设备，RearLane-1 按后院用途�
 ## C2.47 沿街工序、斜向街面与同机位光照
 
 TradeFloor-2 组合手工工位，StreetPath-2 联动斜街、铺装与空地。LightViews-1 读取同源透视机位并派生固定光照图。WIR-C2，右手 ENU，米、弧度，镜头视角为度。当前仅支持纯色材质，灯具不保证发光。 见[设计与限制](design/49-trade-and-street-path.md)。
+
+## C2.48 开放店铺复案、分室恢复与独栋前场
+
+ShopProgram-1、TradeFloor-3 支持组合工位与分层样品。FloorLoad-3、Washroom-1 和 EntryCourt-1 覆盖分室容量、组合设施与入口前场。WIR-C2，右手 ENU，米、弧度。样品层输入为整数毫米。仅生成静态几何。见[设计与限制](design/50-shop-program.md)。

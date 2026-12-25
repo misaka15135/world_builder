@@ -49,6 +49,17 @@ def rod(label, a, b, r, slot=1):
     capture(label, slot)
 
 
+UPRIGHT = {
+    "stockRound",
+    "stockBulb",
+    "wheelPlate",
+    "potBody",
+    "potShoulder",
+    "potLip",
+    "glazeCup",
+}
+
+
 def radial(bm, kind, w, d, h, r):
     """Extrude a closed toothed or smooth profile along its local shaft."""
     side = kind.endswith("Side")
@@ -57,18 +68,54 @@ def radial(bm, kind, w, d, h, r):
     length, span = (w, d) if side else (d, w)
     lip = min(r, length * 0.2, min(span, h) * 0.04)
     rings = []
-    for depth, f in (
+    sections = (
         (-length / 2, 1 - 2 * lip / min(span, h)),
         (-length / 2 + lip, 1),
         (length / 2 - lip, 1),
         (length / 2, 1 - 2 * lip / min(span, h)),
-    ):
+    )
+    upright = kind in UPRIGHT
+    if upright:
+        span, h, length = w, d, h
+        lip = min(r, length * 0.2, min(span, h) * 0.04)
+        sections = (
+            [
+                (-0.5 * length, 0.56),
+                (-0.32 * length, 0.89),
+                (0, 1),
+                (0.32 * length, 0.89),
+                (0.5 * length, 0.56),
+            ]
+            if kind == "stockBulb"
+            else [
+                (-length / 2, 0.94),
+                (-length / 2 + lip, 1),
+                (length / 2 - lip, 1),
+                (length / 2, 0.94),
+            ]
+        )
+        if kind in ("potBody", "glazeCup", "potShoulder"):
+            shape = {
+                "potBody": [(-0.5, 0.54), (-0.41, 0.59), (0.27, 1), (0.5, 0.991)],
+                "glazeCup": [(-0.5, 0.47), (-0.32, 0.68), (0.41, 1), (0.5, 0.96)],
+                "potShoulder": [(-0.5, 1), (-0.25, 0.89), (0.26, 0.54), (0.5, 0.53)],
+            }[kind]
+            sections = [(t * length, radius) for t, radius in shape]
+    for depth, f in sections:
         ring = []
         for i in range(count):
             radius = 0.5 * f * (0.79 if teeth and i % 4 >= 2 else 1)
             angle = math.tau * i / count
             a, b = radius * span * math.cos(angle), radius * h * math.sin(angle)
-            ring.append(bm.verts.new((depth, a, b) if side else (a, depth, b)))
+            ring.append(
+                bm.verts.new(
+                    (a, b, depth)
+                    if upright
+                    else (depth, a, b)
+                    if side
+                    else (a, depth, b)
+                )
+            )
         if rings:
             prev = rings[-1]
             for j in range(count):
@@ -92,7 +139,8 @@ def architecture():
     for _, tool, _, x, y, z, w, d, h, r, taper in job["cells"]:
         profile = (
             tool
-            if tool.removesuffix("Side") in ("cog", "dial", "roller", "flange")
+            if tool in UPRIGHT
+            or tool.removesuffix("Side") in ("cog", "dial", "roller", "flange")
             else ""
         )
         gable = tool if tool in ("gable", "crossGable") else ""

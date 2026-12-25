@@ -10,6 +10,37 @@ from .geometry import Asset
 
 VERSION = "Components-1"
 NAMES = dict(
+    washroom="盥洗与沐浴",
+    cistern="水箱",
+    showerHead="花洒",
+    showerTray="淋浴底盘",
+    washTub="浴桶",
+    ewer="水壶",
+    seatLid="坐便盖",
+    station_mirror="镜前试用与护理位",
+    station_rinse="清洗台",
+    station_bake="烘焙柜",
+    station_prep="备制台",
+    station_weigh="称量台",
+    station_wrap="包装与整理台",
+    station_consult="咨询席",
+    station_sort="分拣台",
+    station_work="整备台",
+    serviceCounter="对客柜台",
+    shopStorage="备货架",
+    salesIsland="选购岛台",
+    prepIsland="备制岛台",
+    mirrorGlass="镜面",
+    armRest="座椅扶手",
+    seatPad="坐垫",
+    oven="烤箱",
+    ovenWindow="烤箱视窗",
+    rollingPin="擀杖",
+    scale="秤体",
+    shear="剪刃",
+    stockRound="圆柱样品部件",
+    stockBulb="鼓腹样品部件",
+    stockBox="方形样品部件",
     craftBench="作业台",
     finishing="整理与展示岛台",
     sampleWall="成品展示架",
@@ -22,6 +53,11 @@ NAMES = dict(
     pedal="踏板",
     stylus="修坯棒",
     turntable="拉坯转盘",
+    wheelPlate="拉坯盘",
+    potBody="器腹",
+    potShoulder="器肩",
+    potLip="器口",
+    glazeCup="釉碗",
     curtain="遮挡帘组",
     curtainPost="帘架立柱",
     stretcher="脚撑",
@@ -450,7 +486,7 @@ def binding(c, mesh):
         start = part["first"]
         end = start + part["count"]
         while start < end:
-            for n in (132, 324, 576, 1152):
+            for n in (132, 324, 576, 720, 1152):
                 if start + n > end:
                     continue
                 v = xyz[indices[start : start + n]]
@@ -482,6 +518,13 @@ def binding(c, mesh):
                     cell = c.cells[found[-1]]
                     profile = cell[1].removesuffix("Side")
                     expected = {
+                        "stockBulb": 720,
+                        "stockRound": 576,
+                        "wheelPlate": 576,
+                        "potBody": 576,
+                        "potShoulder": 576,
+                        "potLip": 576,
+                        "glazeCup": 576,
                         "cog": 1152,
                         "roller": 576,
                         "dial": 576,

@@ -25,12 +25,13 @@ KITS = {
     "garden": "室内种植池",
     "fitness": "健身器材",
     "kitchen": "带灶具的备餐台，仅限烹饪",
-    "locker": "储物柜",
+    "locker": "储物柜，仅收纳，不表示其他设施",
     "stage": "演讲台",
     "reading": "六座共用长桌与读写席",
     "divider": "落地屏风、视线隔断",
     "pair": "独立双人对坐小桌，适合一对一交流和桌面活动",
     "workbench": "手工或机械操作台，可装在制件与工具或机械附具，带置物层和抽屉，无厨具或电子设备",
+    "washroom": "独立盥洗间组合，现代含洗手台、坐便器和淋浴位，传统为盆架、水壶和木浴桶，须留门保证私密",
 }
 
 
@@ -455,8 +456,8 @@ def divide(level, title, spec, bounds, study=None):
                     entry[6] in ("door", "open", "wide"), "开口只选 door、wide 或 open"
                 )
                 require(
-                    "bed" not in kits or entry[6] == "door",
-                    "寝居空间须保留分隔与常规门洞",
+                    not {"bed", "washroom"}.intersection(kits) or entry[6] == "door",
+                    "寝居、盥洗空间须保留分隔与常规门洞",
                 )
             if len(entry) >= 6:
                 counts = entry[5]
@@ -549,6 +550,22 @@ def contrast(rooms, floor, text):
             room["contrastFloor"] = floor
 
 
+def sparse_storage(rooms, text):
+    result = []
+    for room in rooms:
+        x0, y0, x1, y1 = room["boundsM"]
+        area = (x1 - x0) * (y1 - y0)
+        if (
+            room["name"] not in text
+            and room["fixture"] == "locker"
+            and not room["suite"]
+            and sum(room["quantities"]) == 1
+            and area > 20
+        ):
+            result.append(f"{room['id']} {room['name']} {area:.1f}平方米")
+    return result
+
+
 def layout(run, propose, task, owner, text, item, p, program):
     result = {}
     previous = set()
@@ -609,19 +626,6 @@ def layout(run, propose, task, owner, text, item, p, program):
                     space_design.line_kinds(r) for r in rooms
                 ):
                     space_design.recover_width(rooms)
-                if study and getattr(run.model, "room_relations", False):
-                    for room in rooms:
-                        x0, y0, x1, y1 = room["boundsM"]
-                        if (
-                            room["name"] not in text
-                            and room["fixture"] == "locker"
-                            and not room["suite"]
-                            and sum(room["quantities"]) == 1
-                            and (x1 - x0) * (y1 - y0) > 20
-                        ):
-                            raise Invalid(
-                                "仅一个柜子不应独占大房间。将它放到本层使用它的房间，并把多余面积还给主空间",
-                            )
                 sig = signature(rooms)
                 require(
                     sig not in seen,
@@ -702,16 +706,37 @@ def layout(run, propose, task, owner, text, item, p, program):
                     if required:
                         shortfalls[floor + " 用户点名家具缺失"] = required
                         required_missing += sum(required.values())
-                if shortfalls:
+                sparse = (
+                    sparse_storage(
+                        [
+                            r
+                            for rooms in output.values()
+                            for r in rooms
+                            if "entrySlots" not in r
+                        ],
+                        text,
+                    )
+                    if getattr(run.model, "room_relations", False)
+                    else []
+                )
+                if shortfalls or sparse:
                     feasible.append(
                         (
                             (
                                 required_missing,
                                 sum(sum(row.values()) for row in shortfalls.values()),
+                                len(sparse),
                             ),
                             output,
                         )
                     )
+                    if sparse and not shortfalls:
+                        require(
+                            len(feasible) >= 2,
+                            "仅一个柜子不应独占大房间 "
+                            + str(sparse)
+                            + "。检查本层用途。将收纳放到使用它的房间，或补上该空间本身的主要活动与对应家具。保留指定房间和明确数量。",
+                        )
                     require(
                         len(feasible) >= (3 if required_missing else 2),
                         "分室后保留通道无法放入 "
@@ -730,17 +755,22 @@ def layout(run, propose, task, owner, text, item, p, program):
             run,
             "E",
             "delegate",
-            '你只负责 assigned 指定的楼层。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，reservedAtEntry 中的成品已经落位，分室清单不要再重复这些物件。只有入口负责的功能无需另建同用途的分室。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
+            '你只负责 assigned 指定的楼层。若有 streetScope，原话中属于 others 各栋的需求不得加入本栋。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，reservedAtEntry 中的成品已经落位，分室清单不要再重复这些物件。只有入口负责的功能无需另建同用途的分室。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
             '有 workbench 的房间提交八项，如 ["作业区",5,"oak","paired",["workbench"],[4],"open","frame"]。第八项按真实工艺选台面附具：clamp 夹具、frame 立架、spindles 纱线锭架、trays 分类料盒、winch 卷筒与手摇柄、gears 齿轮组和指针表盘（参考镂空钟的金属传动与可读刻度面关系）、none 空台。机械展示优先 workbench 和可见附具，不能只用展台和房名代替。不同工位各有分工时第八项按台逐一写成数组，长度须与操作台总数相同，例如一个卷绕设备与两张空台共用三个位，附具各只安装一次。保留台面前部操作空间。'
             "核对 confirmedDetail 中本层约定的房间、门洞和家具。已确认带门的房间用 door。与用户原话冲突时优先用户原话。"
             "第八项也可选 benchProcesses 中的工序键。按原文区分备料、加工、完成品展示，已指定 mount 的工位须匹配，台上材料与手工具随工序建造，不另计为展台。未要求空台且工艺适合时，按工序分配工位。"
             "若 study.streetFront.mode=retail，首层临街对客空间优先放在 south。开放展示区优先用 open，使临入口一侧为低墙。外侧橱窗与篷由立面负责。要求室内展示时必须为展品保留 altar 陈列柜，goods 非 none 会随柜台建出对应展品，接待与展示分别使用 reception 和 altar，先保障两者再放可选陈设。"
             "以本栋主入口为南，south 是前区（band=front），north 是后区（band=rear）。有明确前后分区且 doubleRow=true 时必须分两排。把入口附近的陈设组合成同一前室，前区不要求封闭时可用 open。实际最低进深见 minDepthM，优先给后区大跨度，勿因楼层用途摘要而忽略原话。"
-            "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空。doubleRow=false 时只能使用北排。双排中间留1.8米走廊，可加 northShare 指北排占可用进深比例0.2到0.8，每排至少 minDepthM 米。首层南排受入口影响最多 entranceRooms 间。每排最多 maxPerRow 间，每层合计不超过5间。走廊、楼梯和入口通道已经预留，不要再为它们分室。按实际进深选择单双排，避免长条小隔间。"
-            "服从用户及 study 的空间决策。每间前七项：房间名、面积权重1至10、材质、排列(perimeter沿墙向内/axial中央聚焦/paired中部通道/offset错列)、1至4种工具组成的数组、对应数量数组（正整数，合计至多16组）、面向通道的开口（开放公共空间选open、较宽门洞选wide、寝居和私密房间选door）。按服务人数、实用面积与家具尺寸合理选择数量，保留活动余地。小办公室或私用空间不应复制大量工位。工具按重要程度排序。主空间权重要大于后勤小室，单间最小宽度以 minRoomWidthM 为准。优先把各独立空间排在同一排。若一大一小只有两间，优先放同排，主厅和小室按实际面积需求分配宽度。长桌选reading。工具和材质只能使用清单英文键。历史空间禁用现代器件。",
+            "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空。doubleRow=false 时只能使用北排。双排中间留1.8米走廊，可加 northShare 指北排占可用进深比例0.2到0.8，每排至少 minDepthM 米。首层南排受入口影响最多 entranceRooms 间。每排最多 maxPerRow 间，每层合计不超过5间。走廊、楼梯和入口通道已经预留，不要再为它们分室。收纳柜优先与实际使用空间合设，不得仅为一个柜子新增超过20平方米的独立房间。按实际进深选择单双排，避免长条小隔间。"
+            "服从用户及 study 的空间决策。每间前七项：房间名、面积权重1至10、材质、排列(perimeter沿墙向内/axial中央聚焦/paired中部通道/offset错列)、1至4种工具组成的数组、对应数量数组（正整数，合计至多16组）、面向通道的开口（开放公共空间选open、较宽门洞选wide、寝居和私密房间选door，盥洗与卫生用途用washroom，不以柜子替代）。按服务人数、实用面积与家具尺寸合理选择数量，保留活动余地。小办公室或私用空间不应复制大量工位。工具按重要程度排序。主空间权重要大于后勤小室，单间最小宽度以 minRoomWidthM 为准。优先把各独立空间排在同一排。若一大一小只有两间，优先放同排，主厅和小室按实际面积需求分配宽度。长桌选reading。工具和材质只能使用清单英文键。历史空间禁用现代器件。",
             dict(
                 intent=text,
                 confirmedDetail=item.get("detail", ""),
+                **(
+                    {"streetScope": item["streetScope"]}
+                    if item.get("streetScope")
+                    else {}
+                ),
                 purpose=program["purpose"],
                 benchProcesses=work_surfaces.PROCESSES,
                 capacityRule="study.capacity 若存在，必须在指定 level 和房间放入至少 groups 组对应 kit。与点名实物共用，不要二次累加。按人数和同时活动组数分配面积，先保障工位和通行再考虑装饰。",
@@ -797,6 +827,15 @@ def layout(run, propose, task, owner, text, item, p, program):
             alternative=fallback,
         )
         if study and getattr(run.model, "room_relations", False):
+            sparse = sparse_storage(
+                [r for group in batch.values() for r in group if "entrySlots" not in r],
+                text,
+            )
+            if sparse:
+                run.log("sparse_floor", task=t.id, rooms=sparse)
+                run.warnings.append(
+                    item["name"] + " · 复案后仍有大间仅设一柜，请核对 " + str(sparse)
+                )
             from .room_relations import design
 
             design(run, propose, t, text, batch, study)
@@ -1233,6 +1272,10 @@ def furnish(c, room, z):
                 for x0 in (-0.6, 0, 0.6):
                     block("case", "walnut", x0, 0.26, 0.95, 0.54, 0.36, 0.14)
                     block("panel", "linen", x0, 0.26, 1.09, 0.43, 0.25, 0.02)
+        elif kind == "washroom":
+            from .washroom import build
+
+            build(block, col, room.get("technology") == "modern")
         elif kind == "kitchen":
             block("case", col, 0, 0, 0, 1.86, 0.92, 0.90)
             block("top", "ivory", 0, 0, 0.9, 1.96, 1.02, 0.09)
@@ -1325,6 +1368,23 @@ def audit(c):
                 a, b, d, e = r["boundsM"]
                 missing = missing_groups(r, groups)
                 stations = {}
+                if "washroom" in groups:
+                    stations["sanitaryParts"] = dict(
+                        Counter(
+                            c.cells[i][1]
+                            for i in ids
+                            if c.cells[i][1]
+                            in (
+                                "basin",
+                                "showerHead",
+                                "cistern",
+                                "bowl",
+                                "washTub",
+                                "ewer",
+                            )
+                            and "/washroom" in c.index.paths[i]
+                        )
+                    )
                 if "workbench" in groups:
                     by_bench = {}
                     for i in ids:

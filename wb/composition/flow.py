@@ -17,6 +17,7 @@ from . import (
     bank_walk,
     block,
     courts,
+    entry_court,
     forecourt,
     landscape,
     passage,
@@ -461,7 +462,9 @@ def rearrange(run, value, error, text):
     from wb.scene import Scene, SceneCheck, table, trs
 
     cfg = value.data["settings"]["parametric"]
-    if cfg.get("design", {}).get("version") in (block.VERSION, skywalk.VERSION):
+    if "entryCourt" in cfg.get("design", {}) or cfg.get("design", {}).get(
+        "version"
+    ) in (block.VERSION, skywalk.VERSION):
         # A matrix relocation would detach the gates from their graded plots.
         raise error
     plan = cfg["plan"]
@@ -723,8 +726,22 @@ def generate(flow, text, p):
         guide_ctx["regionalProposals"] = regional
         book.data["regionalProposals"] = regional
 
+    entries = not (street or linked) and entry_court.eligible(run, p, site, specs)
+
     def layout(reply):
-        fitted, positions = fit_layout(p, specs, reply, run.check)
+        requested = reply.get("entryCourt") if entries else None
+        zones = (
+            {k: v for k, v in reply.items() if k != "entryCourt"} if entries else reply
+        )
+        fitted, positions = fit_layout(p, specs, zones, run.check)
+        if requested is not None:
+            candidate = entry_court.fit(requested, text, fitted, specs, positions)
+            if candidate is None:
+                run.warnings.append("固定场地没有足够的入口前场净空，保留主楼")
+                return zones, fitted, positions
+            court, fitted, positions = candidate
+            return dict(zones, entryCourt=court), fitted, positions
+        reply = zones
         return reply, fitted, positions
 
     def layout_recovery(exc):
@@ -746,6 +763,7 @@ def generate(flow, text, p):
             "D",
             "propose",
             LAYOUT
+            + (entry_court.GUIDE if entries else "")
             + (
                 " regionalProposals 是各区偏好，须核对场地、通道和跨区冲突。"
                 if regional
@@ -756,6 +774,7 @@ def generate(flow, text, p):
                 plan=p,
                 site=site,
                 palette=palette,
+                **({"courtPalette": block.PALETTE} if entries else {}),
                 **guide_ctx,
                 **(
                     dict(interiorExamples=interior_design.notes())
@@ -798,6 +817,9 @@ def generate(flow, text, p):
         network = courts.add(w, design, site)
     else:
         add_site(w, p, site, palette, grid)
+        if "entryCourt" in design:
+            entry_court.add(w, design["entryCourt"])
+            run.log("entry_court", design=design["entryCourt"])
         if linked:
             forecourt.add(w, design, positions, specs)
     route_ids = landscape.reserve(w, p) if p.get("terrain") else {}

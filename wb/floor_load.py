@@ -1,4 +1,4 @@
-"""FloorLoad-2. Estimate room rows and furniture before confirming a shell. ENU m."""
+"""FloorLoad-3. Estimate room rows and furniture before confirming a shell. ENU m."""
 
 import math
 from collections import Counter
@@ -31,7 +31,7 @@ def room_demand(rows, text):
             and quote in text,
             "各层仅报一次，给出实际房间数和连续原文",
         )
-        if n >= 3:
+        if n >= 2:
             result[level] = n
     return result
 
@@ -50,6 +50,25 @@ def reserve_rooms(budget, demand):
         roomsByLevel={str(k): v for k, v in demand.items()},
     )
     return hint
+
+
+def check_plate(estimate, size):
+    """Reject only demonstrably impossible room counts on an unconstrained plate."""
+    from .interiors import space
+
+    demand = estimate["roomsByLevel"]
+    levels = max(int(k) for k in demand)
+    a, b, d, e = space(size, "east", levels)
+    for level, n in demand.items():
+        if n > 5:
+            # Keep larger requests on the existing capacity/recovery path.
+            continue
+        one = min(4, int((d - a + 1e-6) / (2.8 if n <= 4 else 3.4)))
+        two = 2 * min(4, int((d - a + 1e-6) / 3.4)) if e - b >= 8.6 else 0
+        require(
+            n <= max(one, two),
+            f"第{level}层扣除交通后净宽{d - a:.2f}米、净深{e - b:.2f}米，无法分出{n}间。核对 floorLoad，单栋建议宽{estimate['widthM']}米、进深{estimate['depthM']}米。保留用户明确的尺寸与房间数。",
+        )
 
 
 def load(row, text):

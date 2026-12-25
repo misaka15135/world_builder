@@ -14,7 +14,9 @@ def review(run, context):
     if context.get("settings", {}).get("generator") == "OpenLand-1":
         spatial += " 纯景观不要求建筑或车行路网。measurements 记录实建地表。树木、岩石和水面整合在地表网格。roads 只统计车行道路。田间土路看 pathLengthM，pathGroups 为不跨水的连续片数。channelLengthM 仅为田间沟渠长度，不代表通水。terraceReliefM 是田面高差，reliefM 是地形高差，streamWanderM 是河心横摆。若原话要求山地、层叠、弯曲、沟渠或小路，对应实测为零或缺失时应指出。"
     if context.get("settings", {}).get("generator") == "Compose-1":
-        spatial += " supportedProcesses 为工具、工件和支承实测齐备的操作台数，按工序区分。plane 手刨加工、join 木槌凿子组装、draft 制图、cut 尺刀裁切、paint 调色画笔。supplyRacks 是备料架，taskLights 仅计灯具模型。不可把未实现的特定工具或光效判为已交付。"
+        spatial += " supportedProcesses 为工具、工件和支承实测齐备的操作台数，按工序区分。plane 手刨加工、join 木槌凿子组装、draft 制图、cut 尺刀裁切、paint 调色画笔。supplyRacks 是备料架，taskLights 仅计灯具模型。这些是可选工具编号，只按用户点名工序核实，不要求集齐，不适用的行业严禁据此要求补装。不可把未实现的特定工具或光效判为已交付。"
+        if context.get("evidence", {}).get("entryCourt"):
+            spatial += " entryCourt 是外部附体，meshMatched 表示主入口前场网格与配方对应。wing=porch 是有柱和顶盖的入口门廊，pergola 是花架，bay 是侧屋。只核对实际网格，不从建筑室内的数据推断附体。"
         spatial += " streetFront 实测 openingsM 是首层临街窗宽，shadedBays 是带篷开间数，displayParts 为外窗展品部件数，indoorCounters 为室内陈列柜数。entryView 是从门内单点到每个柜面四角的包围盒遮挡抽查。clearCorners 表示未遮挡角点数，零表示视线尚未证实。不可由此断言整柜可见或动线可达。"
         spatial += " capacityChecks 按实建桌面、座位、工作台分室统计，people 是可用人数，stations 为独立活动组数，不能按工具组数代替人数。"
         spatial += " spaceChecks 按实际分室编号核对明确房名与独立门洞。缺少指定空间时不得以家具达标或设计说明代替。"
@@ -39,9 +41,10 @@ def review(run, context):
     if context.get("evidence", {}).get("streetPath"):
         guide += " streetPath.driftM 是实建主街平面横移米数，正值沿街左偏，负值右偏。riseM 为独立的纵坡升高。pocket 是较短一侧的末端开放空间。"
     if context.get("evidence", {}).get("streetInteriors"):
-        guide += " streetInteriors 是从逐户实存网格量取的设备证据，wash、repair、parcel 的 units 分别为滚筒、带台钳的维修台和四层包裹架数量。assemblies 中 plannedGroups 是选型的组数，completeGroups 为实测完整组数，partsPerGroup 是每组实测零件，eachAtLeast 是单组构造条件，不能当作要求的设备组数。层板数与架数分别核对。不要将已满足的项目写入 issues。seats 为等候座位数，不能推断进深。throughBandM 为室内前后直线净带抽查，不证明室外路线。陈列柜 indoorCounters 和展品 displayParts 不统计服务设备。逐户先核对 name 与实际设备用途和时代是否一致，尤其不能把非电器的工作当作电器维修。craft 的 operations 是从同组台面和工具核实的工序，stitch 缝制、throw 拉坯、cut 裁切、join 木件装配、plane 刨削、paint 手绘、draft 制图，racks 是完整备料架数，screens 是围帘组数，不等于独立房间。按原话逐项核实，未指定的附加设施不作硬要求。"
+        guide += " streetInteriors 是从逐户实存网格量取的设备证据，wash、repair、parcel 的 units 分别为滚筒、带台钳的维修台和四层包裹架数量。assemblies 中 plannedGroups 是选型的组数，completeGroups 为实测完整组数，partsPerGroup 是每组实测零件，eachAtLeast 是单组构造条件，不能当作要求的设备组数。层板数与架数分别核对。不要将已满足的项目写入 issues。seats 为等候座位数，不能推断进深。throughBandM 为室内前后直线净带抽查，不证明室外路线。indoorCounters 只统计展售台与室内陈列柜，普通交接台与操作台另计。displayParts 是外窗陈列部件数，与后场库存分开。逐户先核对 name 与实际设备用途和时代是否一致，尤其不能把非电器的工作当作电器维修。craft 的 operations 是从同组台面和工具核实的工序，stitch 缝制、throw 拉坯、cut 裁切、join 木件装配、plane 刨削、paint 手绘、draft 制图，racks 是完整备料架数，screens 是围帘组数，不等于独立房间。按原话逐项核实，未指定的附加设施不作硬要求。"
+        guide += " shop 中 activities 按成组构件实测，centerM 是本栋局部中心，负Y朝街。customerCounter 是对客柜台，racks 为四层备货架数量，seats 只计等候座。centerClearM 为室内中线净带抽查，rearDoor 为背门，两者均有时才计 throughBandM。sampleParts 只证明陈列实体数量，sampleLabels 是设计意图，不能据此推断形似或机器功能。每个工位独立验收，勿以房间列表为空判定缺少已实建的操作台。核对原话中的分区与独立房间，开放厅的工作位和对客柜台可以由位置分区，勿自行要求封墙、后门、独立进货道或指定方位。"
     if context.get("evidence", {}).get("buildings"):
-        guide += " interiorLevels.spaces 中 partitionCells 为本室实体隔断构件数，opening 是朝公共通道一侧的开口类型。open 不取消与侧室之间的隔墙，door 指室内常规门洞，建筑外门数不能用来判断内室数。spaceChecks 的 separate 是请求的分隔条件，false 表示用户未要求带门，不能据此断言没有隔断。核实房间位置看实际 location 和 passed。furnitureChecks 中 band 指本层前后分区，centersYM 是实测本地纵坐标，前负后正。只按原话与用户确认稿验收，勿把设计参考的其他建议列为硬性要求。mechanisms 按实建零件计，cog 齿轮、dial 表盘、roller 卷筒、flange 挡盘。"
+        guide += " interiorLevels.spaces 中 partitionCells 为本室实体隔断构件数，opening 是朝公共通道一侧的开口类型。open 不取消与侧室之间的隔墙，door 指室内常规门洞，建筑外门数不能用来判断内室数。spaceChecks 的 separate 是请求的分隔条件，false 表示用户未要求带门，不能据此断言没有隔断。核实房间位置看实际 location 和 passed。furnitureChecks 中 band 指本层前后分区，centersYM 是实测本地纵坐标，前负后正。只按原话与用户确认稿验收，勿把设计参考的其他建议列为硬性要求。sanitaryParts 的 basin、showerHead、cistern、bowl 是洗手盆、花洒、水箱、坐便器。一套现代 washroom 的多个零件只算一组，传统 washTub、ewer 表示浴桶与水壶，不含现代设施。mechanisms 按实建零件计，cog 齿轮、dial 表盘、roller 卷筒、flange 挡盘。"
     if context.get("evidence", {}).get("settlement"):
         guide += " Settlement-1 的跨区城墙、门洞、河流、桥梁、郊野均在地形网格内，按 settlement 的实测数据核验，不列入独立建筑。enclosure 是闭合环墙的段数、半径及陆门水门，贯穿河流由 terrain.waterM 验证，moat 是独立的环形水壕，bridges 含两座跨壕门桥（如有水壕）。完整地标清单以 parametric.landmarks 为准，builtEvidence.landmarks 仅抽取专用结构。openAreas 的 bankGapM 是实际地面到指定水域的最短平面间隔，nearBankEdgeM 是十米带内边缘长度，nearBank 只核对临岸，不说明供水或步道通达。rural.common 与 sharedOutdoorCenter 是住宅围合的公共中心，树、井与公共空地在地形内。openCourtCenters 只指单体建筑露天内院。millRaces 给出水轮槽退水渠至真实水域的平面连通及路下段，不能证明动力和水流。landmarkForms 是依序实际建造的各地标或各组的翼楼。"
     if context.get("componentEdit", {}).get("group"):

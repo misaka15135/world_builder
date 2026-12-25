@@ -93,6 +93,7 @@ class ModelClient:
     street_blocks = True
     street_life = True
     trade_floor = True
+    shop_program = True
     district_programs = True
     skywalks = True
     station_design = True

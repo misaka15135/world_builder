@@ -412,6 +412,10 @@ def compact_review(value, evidence, changes, target):
                 source["passage"],
                 limits="实测核对两侧栈台与船只水线，仅静态，不证明可登船或航行。",
             )
+        if alignment.get("entryCourt"):
+            from wb.composition import entry_court
+
+            compact["entryCourt"] = entry_court.verify(value, alignment["entryCourt"])
         if alignment.get("version") == "StreetBlock-1":
             from wb import street_life
 
