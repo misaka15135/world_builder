@@ -223,13 +223,14 @@ def inspect(scene, check, cache, views=None):
     light = float((lit & skyline).sum() / max(1, skyline.sum()))
     seen = set(np.unique(front))
     forms = scene.data["settings"]["parametric"]["forms"]
-    distinct = len(
-        {
-            tuple(forms[scene.assets[objs[i - 1]["assetRef"]].tool.split(".")[-1]][:3])
-            for i in towers
-            if i in seen
-        }
-    )
+
+    def form(o):
+        if a := o["geometry"].get("architecture"):
+            p = a["plan"]
+            return ("architecture", p["roof"], p["levels"], p["bays"])
+        return tuple(forms[scene.assets[o["assetRef"]].tool.split(".")[-1]][:3])
+
+    distinct = len({form(objs[i - 1]) for i in towers if i in seen})
     luma = b[skyline] @ np.array([0.2126, 0.7152, 0.0722]) / 255
     contrast = float(np.std(luma)) if len(luma) else 0
     highlights = float(np.mean(luma > 0.86)) if len(luma) else 0

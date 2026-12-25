@@ -20,7 +20,9 @@ from . import (
     envelope,
     evidence,
     forms,
+    gallery,
     highland,
+    hubs,
     layout,
     marine,
     observer,
@@ -124,7 +126,20 @@ def furniture(w, p, blocks, kit, fixed, seed):
                 )
 
 
-def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache, first):
+def build(
+    run,
+    source,
+    fixed,
+    lots,
+    blocks,
+    styles,
+    street,
+    adjust,
+    seed,
+    cache,
+    first,
+    occupied=None,
+):
     p = source["plan"]
     ds = source["districts"]
     w = World(p["name"], p["size"], "室外 · 多分区街网")
@@ -293,9 +308,16 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
         adjust = dict(
             adjust, districtFill=min(1.04, max(0.86, adjust["fill"])), focusScale=0.48
         )
-    for index, (i, x, y, width, depth, h, a, j) in enumerate(
-        layout.buildings(p, ds, fixed, lots, adjust, seed)
-    ):
+    buildings = list(layout.buildings(p, ds, fixed, lots, adjust, seed))
+    gallery_plans = source.get("galleryPlans")
+    spans = (
+        gallery.select(buildings, gallery_plans, source["districtProgram"]["links"])
+        if gallery_plans
+        else set()
+    )
+    bridges = []
+    native = {}
+    for index, (i, x, y, width, depth, h, a, j) in enumerate(buildings):
         run.check()
         # Shared designs must keep their silhouette and finishes across districts.
         sample, style_index = (index, i)
@@ -424,6 +446,27 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             receipt["areaM2"] = round(receipt["areaM2"] + width * depth, 2)
             receipt["centersM"].append([round(x, 2), round(y, 2)])
             continue
+        if a and occupied and a["name"] in occupied:
+            entry = occupied[a["name"]]
+            ident = hubs.place(w, a["name"], entry, [x, y, z], groups[i], yaw)
+            native[ident] = entry[0]
+            if surface:
+                pads[ident] = (x, y, z, width, depth, yaw)
+            landmark.append(
+                dict(
+                    id=ident,
+                    name=a["name"],
+                    size=a["size"],
+                    centerM=[round(x, 2), round(y, 2)],
+                    finish=entry[0]["plan"]["wall"],
+                    form=[
+                        entry[0]["version"],
+                        entry[0]["plan"]["roof"],
+                        entry[0]["plan"]["bays"],
+                    ],
+                )
+            )
+            continue
         floors = max(2, min(32, round(h / style["pitchM"])))
         if not a:
             floors = min((2, 3, 4, 5, 8, 12, 17, 23, 30), key=lambda n: abs(n - floors))
@@ -457,6 +500,12 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             else []
         )
         recipe = variants[rank % len(variants)] if variants else None
+        if (
+            not a
+            and gallery_plans
+            and (gallery_plans[i] or {}).get("context") == "tower"
+        ):
+            recipe = None
         traits = source.get("traits", {})
         use = a.get("use") if a else None
         if settlement and not a:
@@ -531,6 +580,18 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             colors.update(trim="stone", window="warm_window" if sample % 3 else "glass")
         if quiet and p["night"]:
             colors.update(trim="steel", shop="warm_window", window="warm_window")
+        detail = (
+            gallery.dimensions(gallery_plans[i], width, depth, h)
+            if index in spans
+            else None
+        )
+        if detail:
+            key = (
+                "gallery_" + digest(canonical([gallery_plans[i], width, depth, h]))[:16]
+            )
+            if key not in w.catalog:
+                w.define(key, gallery.mesh(gallery_plans[i], width, depth, h, detail))
+            catalog[key] = [gallery.VERSION, i, detail["deckLevel"]]
         ident = w.put(
             key,
             [x, y, z],
@@ -541,6 +602,10 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             name=a["name"] if a else ds[i]["name"] + "楼 " + str(index + 1),
             kind="item_landmark" if a else "item_tower",
         )
+        if detail:
+            bridges.append(
+                dict(instance=ident, district=i, sizeM=[width, depth, h], **detail)
+            )
         if surface:
             pads[ident] = (x, y, z, width, depth, yaw)
         if a:
@@ -572,6 +637,10 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
     stage(initial, "布置沿街设施与交通")
     for g, d in zip(groups, ds):
         stage([i for i, (o, _, _) in w.specs.items() if o["parentId"] == g], d["name"])
+    for ident, recipe in native.items():
+        w.specs[ident][0]["geometry"]["architecture"] = recipe
+    if gallery_plans:
+        source = dict(source, galleries=bridges)
     scene = w.scene()
     if areas:
         source = dict(source, openEvidence=open_evidence)
@@ -585,7 +654,9 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
         generator=plan.VERSION,
         lighting="night" if p["night"] else "day",
         layoutRef=digest(canonical([source, adjust])),
-        limits="城市外观与静态设施，发光材质，无交通模拟",
+        limits="重点建筑按实例记录内部，背景楼和楼间连廊仅外观，无通行模拟"
+        if native
+        else "城市外观与静态设施，发光材质，无交通模拟",
         parametric=dict(
             source,
             forms=catalog,
@@ -739,8 +810,17 @@ def generate(flow, text):
             channel_guide += " 住宅围合中心已归组团建造，树、井或公共空地已随住宅一并交付，禁止再把该中心或其替代模型列为任何地标、建筑、广场或独立用地。"
     channel_guide += " 外露转动机构所需的净空计入地标外廓，给靠风力工作的高置转子预留接近总高的宽度，横向叶斗轴和提升架也要有足够的作业面。"
 
+    program = (
+        hubs.identify(run, text, propose)
+        if natural
+        and not (rural or channel or "historic" in traits or "moat" in traits)
+        else None
+    )
+    channel_guide += hubs.instruction(program)
+
     def check_plan(row, water=waterfront_plan, open_areas=areas):
         plan.brief(row)
+        hubs.verify(row, program)
         waterfront.compatible(water, row["landmarks"])
         open_land.distinct(open_areas, row["landmarks"])
         if (water and water["water"] == "river") or "river" in shore_land.domains(
@@ -894,6 +974,15 @@ def generate(flow, text):
                     else ""
                 )
             )
+        if program:
+            for b in program["buildings"]:
+                labels[b["name"] + " · 内部"] = (
+                    str(b["levels"])
+                    + " 层 · "
+                    + ("、".join(b["rooms"]) or "按用途分室")
+                )
+            if program["gallery"]:
+                labels["楼间步廊"] = "分区内双楼静态连廊，未模拟室内通行"
         if p.get("civic"):
             c = p["civic"]
             labels["时代与围合"] = (
@@ -1309,7 +1398,8 @@ def generate(flow, text):
         run.log("shared_designs", instances=len(focus), designs=len(designs))
 
     facades = {}
-    if book and not refine:
+    active_program = program if not (period or offshore) else None
+    if book and not refine and not active_program:
         facades = batch.collect(
             run,
             root,
@@ -1467,6 +1557,19 @@ def generate(flow, text):
         ]
     if period:
         require(book and all(extra["envelopes"]), "传统建筑必须有独立的翼楼设计")
+    occupied = {}
+    if active_program:
+        extra["districtProgram"] = active_program
+        if active_program["gallery"]:
+            extra["galleryPlans"] = gallery.design(
+                run, root, ds, lots, styles, active_program, text, propose
+            )
+        occupied = hubs.prepare(flow, root, text, active_program, p, book, propose)
+        extra["occupiedAssets"] = {
+            name: entry[1][0].id for name, entry in occupied.items()
+        }
+    elif program:
+        run.warnings.append("所选聚落流程仅交付外部，未建单体内部或楼间连廊")
     source = dict(
         version=plan.VERSION,
         **extra,
@@ -1517,6 +1620,7 @@ def generate(flow, text):
                     seed,
                     cache,
                     step == 0 and trial == 0,
+                    **(dict(occupied=occupied) if occupied else {}),
                 )
                 try:
                     SceneCheck().run(value)
@@ -1831,6 +1935,22 @@ def generate(flow, text):
             selected=index + 1,
         )
     )
+    if (
+        program
+        and program["gallery"]
+        and len(cfg.get("galleries", [])) < max(1, program["links"])
+    ):
+        run.warnings.append(
+            "楼间连廊可用地块不足，实际交付 "
+            + str(len(cfg.get("galleries", [])))
+            + " 跨"
+        )
+    if active_program:
+        run.log(
+            "district_delivery",
+            occupied=hubs.measure(value.data["objects"]),
+            bridges=cfg.get("galleries", []),
+        )
     run.log("city_selected", step=index + 1, loss=history[index]["loss"])
     run.deliver(
         root, root.brief(), {"world": value.data["settings"]["layoutRef"]}, uid()

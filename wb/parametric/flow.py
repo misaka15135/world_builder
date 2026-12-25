@@ -243,6 +243,16 @@ def compact_review(value, evidence, changes, target):
     if cfg.get("generator") == "Urban-1":
         src = cfg["parametric"]
         visual = src["visual"]
+        if src.get("districtProgram"):
+            from wb.urban import hubs
+
+            compact["districtProgram"] = src["districtProgram"]
+            compact["occupied"] = hubs.measure(objs)
+            compact["upperWalkways"] = dict(
+                count=len(src.get("galleries", [])),
+                sample=src.get("galleries", [])[:4],
+                limits="仅分区双楼外部步廊，未核对室内通行",
+            )
         if src.get("openEvidence"):
             updated = {
                 o["id"]: o["geometry"]["districtLand"]["measured"]

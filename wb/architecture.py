@@ -1079,6 +1079,11 @@ def design(
             p.update(guidance["sharedMaterials"])
         if item.get("requireInterior"):
             check_envelope_echo(p, size)
+        if item.get("districtLevels"):
+            require(
+                p.get("levels") == item["districtLevels"],
+                "须按已确认的独立楼层数 districtLevels 建造",
+            )
         fittings = p.pop("fittings", [])
         raw = p.pop("strategy", None)
         fallback = dict(importance="standard", facade="plain", delegate=[])
@@ -1196,6 +1201,11 @@ def design(
                 replan,
             )
         )
+        if item.get("districtRooms"):
+            interiors.distinct_rooms(
+                [room for group in floors.values() for room in group],
+                item["districtRooms"],
+            )
         changed_level = "level" + str(replan) if replan else None
         if room_edit:
             changed_level = room_edit["id"].split("/")[0]
@@ -1494,6 +1504,8 @@ def design(
     if requested is not None:
         ctx.update(approved=requested)
         guide += "。本次仅实现 approved 中的完整建筑，严格逐项返回 approved，不能调整其余属性。"
+    if item.get("districtLevels"):
+        guide += " 本次只做街区中的这一栋。levels 严格取 building.districtLevels，districtRooms 每项为独立分室，不属于背景建筑。按照临街用途设置入口、开间与采光，工商业建筑可选 monitor 和 parapet。"
     if whole_interior:
         if item.get("retainedExterior"):
             if item.get("raisedBaseM"):

@@ -411,3 +411,7 @@ Frontage-1 生成沿街开间与静态展品。Roofline-1 支持连续女儿墙�
 ## C2.40 沿街地块、逐户建造与街道取景
 
 StreetBlock-1 支持单条主街及相交道路、后巷、前院与路侧种植。StreetViews-1 从 Compose-1 的 WIR-C2 派生总平和人视 PNG，右手 ENU，米、弧度，视场角以度记。局部地面采样不能证明通行。参见[设计与限制](design/42-street-block.md)。
+
+## C2.41 街区内的分室建筑与楼间步廊
+
+DistrictProgram-1 核对建筑归属。Gallery-1 生成同地块双楼与步廊候厅，不提供垂直交通。DistrictViews-1 从 Urban-1 的 WIR-C2 派生总平、街面、重点建筑及桥面 PNG。右手 ENU，米、弧度，水平视场角以度记。参见[设计与限制](design/43-district-program.md)。

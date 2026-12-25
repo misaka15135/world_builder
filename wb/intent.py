@@ -54,7 +54,7 @@ def _label(value):
     return isinstance(value, str) and 0 < len(value.strip()) <= 64
 
 
-def decide(row, text):
+def decide(row, text, *, district_programs=False):
     fields(
         row,
         "scope interior network links special quote"
@@ -127,10 +127,14 @@ def decide(row, text):
             and network in ("optional", "forbidden"),
             "标准舱群仅用于无街网的室外密封设施",
         )
-    # City generators require a street network and cannot build interiors.
+    mixed = (
+        district_programs
+        and special == "none"
+        and not {"historic", "floating", "moat"}.intersection(traits)
+    )
     urban = (
         scope == "district"
-        and not row["interior"]
+        and (not row["interior"] or mixed)
         and (network != "forbidden" or "floating" in traits)
         and not limits["blocked"]
         and "sealed" not in modes
@@ -184,11 +188,12 @@ def verify_scope(r, text):
 
 def classify(run, text, propose):
     reduced = None
+    mixed = getattr(getattr(run, "model", None), "district_programs", False)
 
     def check(row):
         nonlocal reduced
         try:
-            return decide(row, text)
+            return decide(row, text, district_programs=mixed)
         except Invalid:
             # A bad optional quotation should not discard the entire site type
             # and network. Recheck the reduced draft before offering it.
@@ -202,7 +207,7 @@ def classify(run, text, propose):
                 if valid != traits and row.get("special") == "none":
                     candidate = dict(row, traits=valid)
                     try:
-                        decide(candidate, text)
+                        decide(candidate, text, district_programs=mixed)
                     except Invalid:
                         pass
                     else:
@@ -211,7 +216,7 @@ def classify(run, text, propose):
 
     def recovery():
         if reduced:
-            scope = decide(reduced, text)["scope"]
+            scope = decide(reduced, text, district_programs=mixed)["scope"]
             return (
                 f"沿用已核对的{SCOPES[scope]}范围和连接方式，略去无法逐字核对的特征，确认后再建造",
                 reduced,
@@ -230,6 +235,11 @@ def classify(run, text, propose):
         "A",
         "propose",
         GUIDE
+        + (
+            " 成片街区中还要求个别建筑能进入、分室时，保持 scope=district，interior=true，partition 留空，后续独立核对楼内功能。不得因一栋的室内需求舍弃整个街区。"
+            if mixed
+            else ""
+        )
         + (
             " 只描述数栋楼组成的沿街地块或单个街角且不需要背景填充时用 site，network 可选 streets。成片城区、自然用地和有公共中心的聚落仍按原规则。"
             if getattr(getattr(run, "model", None), "street_blocks", False)

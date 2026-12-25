@@ -814,10 +814,17 @@ def generate(flow, text, p):
         )
         jobs.append((task, {k: specs[k] for k in g["ids"]}))
 
+    from wb.urban import hubs
+
+    site_briefs = {} if street else hubs.site_briefs(run, text, specs, propose)
+
     def construct_one(task, k, item):
         part = {k: item}
         if "building" in item["features"]:
             require(flow.builder is not None, "Blender 未检测，精细建筑暂不可用")
+            local_text, rooms = site_briefs.get(k, (text, []))
+            if rooms:
+                item = dict(item, requireInterior=True, districtRooms=rooms)
             if interior_design.standalone(run.intent) and len(specs) == 1:
                 item = dict(item, requireInterior=True)
             owner = by_key[k][0]
@@ -829,7 +836,7 @@ def generate(flow, text, p):
             try:
                 result = architecture.design(
                     flow,
-                    text,
+                    local_text,
                     item,
                     scope,
                     propose,

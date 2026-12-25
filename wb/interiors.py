@@ -592,6 +592,8 @@ def layout(run, propose, task, owner, text, item, p, program):
                 if level == "1":
                     spec = furniture_brief.omit_reserved_rooms(spec, entry, study, text)
                 rooms = divide(int(level), name, spec, bounds, program.get("study"))
+                if len(rows) == 1 and item.get("districtRooms"):
+                    distinct_rooms(rooms, item["districtRooms"])
                 contrast(rooms, p.get("floor"), text)
                 if getattr(getattr(run, "model", None), "room_relations", False):
                     check_room_names(rooms, study.get("requirements", []))
@@ -741,6 +743,14 @@ def layout(run, propose, task, owner, text, item, p, program):
                 benchProcesses=work_surfaces.PROCESSES,
                 capacityRule="study.capacity 若存在，必须在指定 level 和房间放入至少 groups 组对应 kit。与点名实物共用，不要二次累加。按人数和同时活动组数分配面积，先保障工位和通行再考虑装饰。",
                 spaceRule="study.spaces 每项在指定层各占一间，若有 count 则分成 count 间。重复的房名也严格使用同一个 name，不加方位或序号，房间编号由系统生成。separate=true 必须用 door。若只命名了独立后勤房且点名物品或容量指向另一主活动，同排另列主活动区，主活动区优先用 open。点名家具优先与使用它的具名空间合设，禁止为柜台等挤掉必需房间。若容量与具名房间同层，应把每个名称原样列入对应分区。同一活动的分桌与人数共用一套桌椅，不能放入额外活动组。小空间公共活动可用 open。",
+                **(
+                    dict(
+                        separateRooms=item["districtRooms"],
+                        roomRule="本栋每个 separateRooms 词须原样包含在一个独立房名，禁止多项合成一间，结合接待与作业方向安排前后位置。",
+                    )
+                    if item.get("districtRooms")
+                    else {}
+                ),
                 finishRule="除非用户要求同色，家具与地面要有明度差，避免桌面融入地面。",
                 floorFinish=p.get("floor"),
                 assigned=assigned,
@@ -794,6 +804,31 @@ def layout(run, propose, task, owner, text, item, p, program):
             t, t.brief(), {next(iter(t.scope)): digest(canonical(batch))}, uid()
         )
     return result
+
+
+def distinct_rooms(rooms, required):
+    # Bipartite assignment prevents a joint label from satisfying two rooms.
+    claimed = {}
+
+    def match(word, seen):
+        for room in rooms:
+            key = room["id"]
+            if key in seen or word.casefold() not in room["name"].casefold():
+                continue
+            seen.add(key)
+            if key not in claimed or match(claimed[key], seen):
+                claimed[key] = word
+                return True
+        return False
+
+    require(
+        all(match(word, set()) for word in required),
+        "须把指定功能分别落实到不同房间，房名逐字保留 "
+        + str(required)
+        + "。实际房名 "
+        + str([r["name"] for r in rooms]),
+    )
+    return claimed
 
 
 def check_room_names(rooms, requirements):

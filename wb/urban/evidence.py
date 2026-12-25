@@ -85,7 +85,11 @@ def verify(plan, objects, town):
             kind = kind.removeprefix("item_focus_")
         else:
             continue
-        actual[key(obj["name"], kind, obj["transform"]["scale"])] += 1
+        size = obj["transform"]["scale"]
+        if recipe := obj.get("geometry", {}).get("architecture"):
+            require(size == [1, 1, 1], "米制建筑不可再按街区单位立方体缩放")
+            size = recipe["sizeM"]
+        actual[key(obj["name"], kind, size)] += 1
     if town:
         for i in town.get("squares", []):
             x, y, u, v = town["plazas"][i]
