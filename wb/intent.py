@@ -75,16 +75,13 @@ def decide(row, text):
         isinstance(partition, str)
         and len(partition) <= 160
         and partition in text
-        and (
-            not partition
-            or (
-                partition.strip()
-                and scope == "object"
-                and row["interior"]
-                and row["special"] == "none"
-            )
-        ),
-        "单栋分室或多层设计应选 object、interior=true、special=none，partition 仅引述用户的分隔要求，其余任务留空",
+        and (not partition or partition.strip()),
+        "partition 必须是 intent 中一段不超过160字的连续原文。只摘一个说明楼层或分室的短语即可，切勿拼接多处、补写房名或更改标点。其余任务留空",
+    )
+    require(
+        not partition
+        or (scope == "object" and row["interior"] and row["special"] == "none"),
+        "partition 非空时须同时选 scope=object、interior=true、special=none。多栋或无须分室时清空 partition",
     )
     if scope in ("city", "settlement", "town"):
         scope = "district"

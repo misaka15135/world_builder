@@ -399,3 +399,7 @@ ShoreLand-1 计算水域、候选地块与沿岸长度。FloorLoad-1 调用家�
 ## C2.37 梯级农地、架空仓室与入口布置
 
 ContourFarm-1 在连片用地内建分层田面、田埂、供水沟和石阶。Section-1 新增 vented 主跨。Retained-1 可标明 raisedBaseM。FloorLoad-1 支持入口预留。WIR-C2 本地 ENU 以米计，限静态几何。参见[设计与限制](design/39-contours-and-entries.md)。
+
+## C2.38 工作台工序、实物核查与固定视图
+
+BenchProcess-1 提供裁切、装配与手绘的静态在制件和工具。GameViews-1 从已提交的 WIR-C2 派生建筑与构件局部视图。右手 ENU，米、弧度，不模拟受力或实时照明。参见[设计与限制](design/40-work-surfaces.md)。

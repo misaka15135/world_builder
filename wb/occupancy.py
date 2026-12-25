@@ -73,7 +73,7 @@ def parse(reply, text, levels, kits):
         )
         require(
             isinstance(n, str) and quoted_number(text, q, n),
-            "number 仅填 quote 中的数字原文字符串，不转为阿拉伯数字，不能附单位或截断",
+            "number 须逐字出自 quote 和 numberOptions。尺寸、楼层及家具件数由其他任务核对，从 needs 删除这些项。没有明确人数、座位或独立工位数量时返回空数组",
         )
         require(
             0 < len(q) <= 160

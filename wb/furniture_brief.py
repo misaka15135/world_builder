@@ -3,18 +3,20 @@
 import re
 from collections import Counter, defaultdict
 
-from .common import fields, require
+from . import work_surfaces
+from .common import Invalid, fields, require
 from .interior_design import SIZES
 
 GUIDE = """只依据原话 intent，独立核对本栋用户明确要求的实物。不可从房间用途或常识推断物品。只返回
 {"items":[{"clause":1,"noun":"实物原文","kit":"工具英文键","count":1,"exact":true,"level":1,"room":"","anchor":"any"}],"unsupported":[]}。
 clause 是 clauses 中包含该物件的分句编号。noun 逐字摘录实物名，不含数量。禁止把建筑、房间、功能、风格当成家具。
-每个点名实物一行。原话有明确数量时 exact=true，至少、若干或未指定数量为 false，count 填组数或下限，默认1。
+每个独立落地的实物一行，台上物品一律并入其所属工作台。原话有明确数量时 exact=true，至少、若干或未指定数量为 false，count 填组数或下限，默认1。
 level 从1起，结合上下文的楼层和房间确定。room 填指明的房间名原文，无指定用空串。anchor 仅限 any、east、west、north、south（靠对应墙）、entrance（建筑总入口旁，首层，room 为空）。
 未指定位置填 any。工具不支持、无法表达的相对关系和特殊位置在 unsupported 逐条摘录原文，不能假称已实现。只提到房间名或要求丰富陈设，不代表有点名物件。无要求时两个数组都为空。"""
 
 
-GUIDE += """ 若点名机械附具可直接在 kit 字段选 gears（机械传动、齿轮或指针表盘的实物展示）、winch（卷筒及手柄）。这些专用工具由工作台承载，每组配一台，非机械展品才用 altar。只要求普通工作台时不填 mount，若另提到机器，与空台分开计数。"""
+GUIDE += """ 若点名机械附具可直接在 kit 字段选 gears（机械传动、齿轮或指针表盘的实物展示）、winch（卷筒及手柄）。这些专用工具由工作台承载，每组配一台，非机械展品才用 altar。只要求普通工作台时不填 mount，若另提到机器，与空台分开计数。
+原话明确说明工作台上的材料、在制件或手工具时，按 benchProcesses 选择能表达该工序的键，在同一条 kit=workbench 上加 mount 和 detail（逐字引用描述台上物品的原话，可跨分句）。noun 和 count 仍按工作台填写，禁止为台上物品另建工作台、展台或柜子。不支持的具体器具仍列入 unsupported。"""
 
 
 DEPTH = """ 若原话要求某个物件或具名空间处在本层前区或后区，在对应的 items 或 spaces 项中另加 band（front 靠主入口的前区、rear 靠后部）。同一分句中并列的物件按实际要求分别填。只对明确指定本层前后分区的项目填写，禁止推断。不代表靠墙、房间内部相对位置、某件家具之前或之后。不等同于紧挨大门，anchor 仍可为 any。前后分区不列入 unsupported。"""
@@ -89,6 +91,25 @@ def space_checks(subdivision, requirements):
     return checks
 
 
+def check_room_references(items, rooms):
+    """Resolve inconsistent references before using the brief to size rooms."""
+    for item in items:
+        name = item["room"]
+        if not name:
+            continue
+        floor = [r for r in rooms if r["level"] == item["level"]]
+        if any(name == r["name"] for r in floor):
+            continue
+        candidates = [
+            r["name"] for r in floor if r["name"] in name and name in r["quote"]
+        ]
+        require(
+            not candidates,
+            f"「{item['noun']}」的 room={name} 与同层 spaces 的 {candidates} 名称不一致。"
+            "同一房间使用完全相同的名词，修饰语只保留在 quote。若确实为不同房间请分别列入 spaces。",
+        )
+
+
 def apply_reservations(rows, reserved):
     """Carry over a matched entrance reservation only for an unanchored item."""
     for item in reserved:
@@ -107,6 +128,41 @@ def apply_reservations(rows, reserved):
             and hits[0].get("band") != "rear"
         ):
             hits[0]["anchor"] = "entrance"
+
+
+def check_benches(rows):
+    """Ask E to distinguish loose tools from additional furniture before sizing."""
+    by_location = defaultdict(list)
+    for row in rows:
+        if row["kit"] == "workbench":
+            by_location[
+                row["level"], row["room"], row["anchor"], row.get("band")
+            ].append(row)
+        else:
+            require("independent" not in row, "independent 只可用在独立工作台上")
+    for group in by_location.values():
+        quoted = set()
+        for r in group:
+            if "detail" in r:
+                key = (r["mount"], r["detail"])
+                require(
+                    key not in quoted,
+                    "同一批台面物品重复占用工位。在原工作台条目合并 mount 与 detail，保留工作台数量",
+                )
+                quoted.add(key)
+            if r.pop("independent", False):
+                continue
+            if (
+                len(group) > 1
+                and not r["exact"]
+                and ("mount" not in r or r["noun"] in r.get("detail", ""))
+            ):
+                raise Invalid(
+                    f"「{r['noun']}」与同一位置的其他工作台可能重复占用工位。"
+                    "台上物品只作为原工作台条目的 mount 和 detail，保留工作台原词与数量。"
+                    "从 benchProcesses 选择工序，不支持的器具列入 unsupported。"
+                    "若原文确实另需一张未定数量的独立操作台，才在该项填 independent=true。"
+                )
 
 
 def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=None):
@@ -140,9 +196,14 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
                 "clause noun kit count exact level room anchor"
                 + (" singleRow" if "singleRow" in row else "")
                 + (" mount" if "mount" in row else "")
+                + (" detail" if "detail" in row else "")
+                + (" independent" if "independent" in row else "")
                 + band_fields(row),
             )
             require(type(row.get("singleRow", False)) is bool, "singleRow 只允许布尔值")
+            require(
+                type(row.get("independent", False)) is bool, "independent 必须为布尔值"
+            )
             clause = clauses.get(str(row["clause"]), "")
             noun, room, anchor = row["noun"], row["room"], row["anchor"]
             require(
@@ -187,17 +248,30 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
                 continue
             if "mount" in row:
                 require(
-                    row["kit"] == "workbench" and row["mount"] in ("gears", "winch"),
-                    "机械附具只用于 workbench，选 gears 或 winch",
+                    row["kit"] == "workbench"
+                    and row["mount"] in ("gears", "winch", *work_surfaces.PROCESSES),
+                    "附具只用于 workbench，选 gears、winch 或 benchProcesses 中的键",
+                )
+            if row.get("mount") in work_surfaces.PROCESSES or "detail" in row:
+                detail = row.get("detail")
+                require(
+                    row.get("mount") in work_surfaces.PROCESSES
+                    and isinstance(detail, str)
+                    and 0 < len(detail.strip()) <= 200
+                    and detail in text,
+                    "手工工序须用 mount 选 benchProcesses 中的键，detail 逐字引用台上物品原文",
                 )
             if noun == room:
                 row["room"] = ""
             row.pop("clause")
             if dict(row, quote=clause) not in found:
                 found.append(dict(row, quote=clause))
+        check_benches(found)
         apply_reservations(found, reserved)
         if requested_spaces is not None:
-            requested_spaces[:] = spaces(data.get("spaces", []), text, len(floors))
+            named = spaces(data.get("spaces", []), text, len(floors))
+            check_room_references(found, named)
+            requested_spaces[:] = named
         return found, omitted
 
     def incomplete(exc):
@@ -220,6 +294,7 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
         dict(
             intent=text,
             doorReservations=reserved,
+            benchProcesses=work_surfaces.PROCESSES,
             building=name,
             clauses=clauses,
             floors=floors,
@@ -237,6 +312,7 @@ def entrance(study, bounds):
     """Reserve a strip beside the main door, leaving the original gallery behind."""
     a, b, d, e = bounds
     slots = []
+    mounts = []
     standing = False
     free = {-1: -a - 1.55, 1: d - 1.55}
     depth = 0
@@ -260,6 +336,8 @@ def entrance(study, bounds):
             side = max(free, key=free.get)
             x = side * (1.55 + width / 2)
             slots.append([kind, x, b - 1.41 + h / 2, 2])
+            if kind == "workbench":
+                mounts.append(row.get("mount", "none"))
             del free[side]
             depth = max(depth, h + 0.30)
     if not slots:
@@ -277,6 +355,7 @@ def entrance(study, bounds):
         northDoor=False,
         arrangement="perimeter",
         entrySlots=slots,
+        **(dict(equipment=mounts) if any(m != "none" for m in mounts) else {}),
         **(dict(standingCounter=True) if standing else {}),
         technology=study["technology"],
     )
@@ -434,7 +513,7 @@ def units(c):
                     if {"dial", "cog"} <= tools
                     else "winch"
                     if {"roller", "flange"} <= tools
-                    else None
+                    else work_surfaces.measured(tools, parts)
                 )
                 yield dict(
                     **(dict(mount=mechanism) if mechanism else {}),
@@ -517,6 +596,7 @@ def measure(c, rows):
             dict(
                 **(dict(rowAligned=aligned) if r.get("singleRow") else {}),
                 quote=r["quote"],
+                **(dict(detail=r["detail"]) if "detail" in r else {}),
                 **(
                     dict(
                         band=r["band"],
