@@ -1,4 +1,4 @@
-"""BenchProcess-1, static WIR-C2 solids in local ENU metres."""
+"""BenchProcess-2, static WIR-C2 solids in local ENU metres."""
 
 from copy import deepcopy
 
@@ -21,7 +21,8 @@ def test_mounted_process_fits_and_reopens(process, anchor):
     check = furniture_brief.measure(c, [row])[0]
     assert check["detail"] == row["detail"]
     assert check["passed"] and len(check["matched"]) == 2
-    grip = next(v for v in c.cells if v[1] == "toolGrip")
+    probe = {"draft": "pencil", "plane": "planeGrip"}.get(process, "toolGrip")
+    grip = next(v for v in c.cells if v[1] == probe)
     grip[5] += 0.1
     assert not furniture_brief.measure(c, [row])[0]["passed"]
     grip[5] -= 0.1

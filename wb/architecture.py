@@ -1264,6 +1264,8 @@ def design(
                         "quantities",
                         "anchors",
                         "lineSlots",
+                        "stations",
+                        "workroom",
                         "singleRow",
                         "shortTop",
                         "compactBench",

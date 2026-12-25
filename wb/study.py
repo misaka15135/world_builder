@@ -14,6 +14,7 @@ def review(run, context):
     if context.get("settings", {}).get("generator") == "OpenLand-1":
         spatial += " 纯景观不要求建筑或车行路网。measurements 记录实建地表。树木、岩石和水面整合在地表网格。roads 只统计车行道路。田间土路看 pathLengthM，pathGroups 为不跨水的连续片数。channelLengthM 仅为田间沟渠长度，不代表通水。terraceReliefM 是田面高差，reliefM 是地形高差，streamWanderM 是河心横摆。若原话要求山地、层叠、弯曲、沟渠或小路，对应实测为零或缺失时应指出。"
     if context.get("settings", {}).get("generator") == "Compose-1":
+        spatial += " supportedProcesses 为工具、工件和支承实测齐备的操作台数，按工序区分。plane 手刨加工、join 木槌凿子组装、draft 制图、cut 尺刀裁切、paint 调色画笔。supplyRacks 是备料架，taskLights 仅计灯具模型。不可把未实现的特定工具或光效判为已交付。"
         spatial += " streetFront 实测 openingsM 是首层临街窗宽，shadedBays 是带篷开间数，displayParts 为外窗展品部件数，indoorCounters 为室内陈列柜数。entryView 是从门内单点到每个柜面四角的包围盒遮挡抽查。clearCorners 表示未遮挡角点数，零表示视线尚未证实。不可由此断言整柜可见或动线可达。"
         spatial += " capacityChecks 按实建桌面、座位、工作台分室统计，people 是可用人数，stations 为独立活动组数，不能按工具组数代替人数。"
         spatial += " spaceChecks 按实际分室编号核对明确房名与独立门洞。缺少指定空间时不得以家具达标或设计说明代替。"

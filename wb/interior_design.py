@@ -200,6 +200,8 @@ def accessible(width, depth, footprints):
 
 # x, y and quarter turns relative to the entrance. Positive local y faces the back.
 def placements(room, cap):
+    if "stations" in room:
+        return [tuple(row) for row in room["stations"]["poses"][:cap]]
     if "entrySlots" in room:
         return [tuple(row) for row in room["entrySlots"][:cap]]
     if "lineSlots" in room:

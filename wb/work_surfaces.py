@@ -1,15 +1,19 @@
-"""BenchProcess-1. Static equipment in bench-local metres, +Z up, -Y aisle."""
+"""BenchProcess-2. Static equipment in bench-local metres, +Z up, -Y aisle."""
 
 PROCESSES = {
     "cut": "片材裁切，叠料、展开的半成品、直尺与裁刀",
     "join": "硬质条板装配，备料、组装中的框架、锤与凿",
     "paint": "手绘上色，画板、颜料格与画笔",
+    "draft": "制图，铺开的图纸、线稿、样板、平行尺与铅笔",
+    "plane": "木工刨削，工件、手刨、压块和边角料",
 }
 
 PARTS = {
     "cut": {"stockSheet", "workpiece", "ruler", "knifeBlade", "toolGrip"},
     "join": {"stockBar", "workpiece", "malletHead", "chisel", "toolGrip"},
     "paint": {"paintWell", "workpiece", "brushTip", "toolGrip"},
+    "draft": {"workpiece", "linework", "ruler", "pencil", "swatch"},
+    "plane": {"workpiece", "planeBody", "planeGrip", "planeIron", "offcut"},
 }
 
 
@@ -44,7 +48,70 @@ def build(block, process, index):
     def part(name, color, x, y, z, w, d, h):
         block(name, color, side * x, y, 0.95 + z, w, d, h)
 
-    if process == "cut":
+    if process == "draft":
+        part("workpiece", "paper", -0.22, -0.01, 0, 1.26, 0.80, 0.015)
+        part("ruler", "brass", -0.22, -0.335, 0.015, 1.16, 0.05, 0.014)
+        for j in range(4):
+            height = 0.085 + 0.053 * ((index + j) % 4)
+            x = -0.59 + j * 0.25
+            part(
+                "linework", "night", x, -0.17 + height / 2, 0.015, 0.018, height, 0.006
+            )
+            part(
+                "linework", "night", x + 0.09, -0.16 + height, 0.015, 0.18, 0.02, 0.006
+            )
+        for j in range(2):
+            part(
+                "pencil",
+                "ochre" if j else "wine",
+                0.50 + j * 0.066,
+                0,
+                0,
+                0.032,
+                0.38,
+                0.032,
+            )
+        for j, mat in enumerate(("burr", "slate", "maple")):
+            part("swatch", mat, 0.82, 0.27 - j * 0.27, 0, 0.26, 0.23, 0.035)
+    elif process == "plane":
+        part("workpiece", "maple", -0.15, -0.10, 0, 1.6, 0.44, 0.083)
+        part(
+            "planeBody",
+            "iron",
+            -0.1 + index % 2 * 0.25,
+            -0.10,
+            0.083,
+            0.51,
+            0.16,
+            0.079,
+        )
+        shift = -0.1 + index % 2 * 0.25
+        part("planeIron", "zinc", shift, -0.10, 0.162, 0.045, 0.12, 0.125)
+        for s in (-1, 1):
+            part(
+                "planeGrip",
+                "walnut",
+                shift + 0.165 * s,
+                -0.10,
+                0.162,
+                0.094,
+                0.092,
+                0.084 if s > 0 else 0.126,
+            )
+        for j in range(4):
+            part(
+                "offcut",
+                ("oak", "maple")[j % 2],
+                -0.52 + 0.026 * j,
+                0.23 + 0.059 * j,
+                0,
+                0.52 + 0.058 * j,
+                0.048,
+                0.043,
+            )
+        for y in (-0.26, 0.06):
+            part("offcut", "walnut", 0.79, y, 0, 0.18, 0.17, 0.12)
+    elif process == "cut":
         for i, color in enumerate(("mahogany", "cherry", "linen")[: 3 - index % 2]):
             part(
                 "stockSheet",

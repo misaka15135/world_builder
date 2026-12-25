@@ -419,3 +419,7 @@ DistrictProgram-1 核对建筑归属。Gallery-1 生成同地块双楼与步廊�
 ## C2.42 分栋建筑的楼间步廊与入口前场
 
 Skywalk-1 生成平地分栋侧墙端口和楼间架空步廊。Forecourt-1 按楼设置入口前场。LinkViews-1 从 Compose-1 的 WIR-C2 派生总平、桥面、端口、入口及桥下 PNG。右手 ENU，米、弧度，水平视场角以度记。仅测局部净区与端口，不提供通行模拟。参见[设计与限制](design/44-skywalk.md)。
+
+## C2.43 工位试排、台面工序与分室修改
+
+Stations-1 试排与调整现有工位。Workroom-1 按层组织工序和材料，BenchProcess-2 增加刨削与制图，UseFace-1 检查柜凳前方净空。StationViews-1 从 WIR-C2 生成门内和台前 PNG。右手 ENU，米、弧度，水平视场角用度。未模拟实际操作、灯光或人员疏散。见[设计与限制](design/45-stations.md)。

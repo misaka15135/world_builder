@@ -137,6 +137,14 @@ def extend(room, rows, wall=None):
             item["rowOffsetM"] = 1.14
         if room.get("placement"):
             item["approach"] = True
+            if item["kind"] in (
+                "cabinet",
+                "sideboard",
+                "rack",
+                "bench",
+                "desk",
+            ) and not item.get("near"):
+                item["access"] = "UseFace-1"
         if wall and item["side"] == wall:
             item["wall"] = True
         items.append(item)
@@ -171,7 +179,7 @@ def best_prefix(rows, minimum, build, wall=None):
     return best
 
 
-def reachable(room, boxes, front=None):
+def reachable(room, boxes, front=None, faces=None):
     """Check group access in door-relative coordinates, including the proposed item."""
     from .interior_design import accessible
 
@@ -180,11 +188,14 @@ def reachable(room, boxes, front=None):
     for l, f, r, t in boxes:
         y0, y1 = (e - t, e - f) if room.get("northDoor") else (f - b, t - b)
         units.append(((l - a, y0, r - a, y1), "group", 0))
-    if front:
-        turn = {"west": 1, "east": -1, "north": 0, "south": 2}[front]
+    for index, side in {
+        **(faces or {}),
+        **({len(units) - 1: front} if front else {}),
+    }.items():
+        turn = {"west": 1, "east": -1, "north": 0, "south": 2}[side]
         if room.get("northDoor") and turn in (0, 2):
             turn = 2 - turn
-        units[-1] = (units[-1][0], "archive", turn)
+        units[index] = (units[index][0], "archive", turn)
     return accessible(d - a, e - b, units)
 
 
@@ -205,6 +216,66 @@ def seat_candidates(room, offset=1.14):
                     mid + sign * (offset + 0.83 * i),
                     b + inset if room["northDoor"] else e - inset,
                 )
+
+
+def wall_candidates(room, dimensions, kind):
+    """Try the rear wall for storage and side walls for seating before free placement."""
+    a, b, d, e = room["boundsM"]
+    rear, front = ("south", "north") if room.get("northDoor") else ("north", "south")
+    order = (
+        ("west", "east", rear, front)
+        if kind == "bench"
+        else (rear, "west", "east", front)
+    )
+    for side in order:
+        vertical = side in ("west", "east")
+        w, h = dimensions[::-1] if vertical else dimensions
+        left, right = a + 0.25 + w / 2, d - 0.25 - w / 2
+        low, high = b + 0.30 + h / 2, e - 0.25 - h / 2
+        if right < left or high < low:
+            continue
+        span = (high - low) if vertical else (right - left)
+        m = min(80, max(1, ceil(span / 0.16)))
+        for j in sorted(range(m + 1), key=lambda v: abs(2 * v - m)):
+            x = (left if side == "west" else right) if vertical else left + j * span / m
+            y = low + j * span / m if vertical else (low if side == "south" else high)
+            yield x, y, w, h, side
+
+
+def use_face(rect, side):
+    l, b, r, t = rect
+    return {
+        "west": (r, b, r + 0.90, t),
+        "east": (l - 0.90, b, l, t),
+        "north": (l, b - 0.90, r, b),
+        "south": (l, t, r, t + 0.90),
+    }[side]
+
+
+def existing_faces(room, boxes):
+    """Actual door-facing furniture before any new storage or seating is placed."""
+    from collections import Counter
+
+    from .interior_design import placements
+
+    seen = Counter()
+    index = {}
+    back = "south" if room["northDoor"] else "north"
+    opposite = "north" if room["northDoor"] else "south"
+    for kind, _, _, turn in placements(room, 16):
+        seen[kind] += 1
+        if kind in ("workbench", "archive", "locker", "kitchen", "reception", "lab"):
+            index[kind + str(seen[kind])] = {
+                0: back,
+                2: opposite,
+                1: "west",
+                -1: "east",
+            }[turn]
+    return {
+        i: back if key.startswith("supply") else index[key]
+        for i, key in enumerate(boxes)
+        if key.startswith("supply") or key in index
+    }
 
 
 def place(c, r, z, start):
@@ -235,6 +306,9 @@ def place(c, r, z, start):
     # The tallest add-on is 2.10 m. Overhead items clear of it need not reserve floor area.
     high = [box for k, box in boxes.items() if base_z[k] >= 2.15]
     occupied.extend(box for k, box in boxes.items() if base_z[k] < 2.15)
+    aisles = []
+    faces = {}
+    initialized = False
     for idx, row in enumerate(r.get("extras", []), 1):
         kind, col, side = row["kind"], row["color"], row["side"]
         if row.get("contrastFloor") == col == c.p.get("floor"):
@@ -304,28 +378,61 @@ def place(c, r, z, start):
                     coords.append((x, y))
             wall = "north" if r["northDoor"] else "south"
         approach = row.get("approach")
+        reserve = row.get("access") == "UseFace-1"
+        if reserve and not initialized:
+            initialized = True
+            faces = existing_faces(
+                r, [key for key in boxes if base_z.get(key, 0) < 2.15]
+            )
+            aisles.extend(
+                use_face(occupied[index + 1], side) for index, side in faces.items()
+            )
+
+        candidates = [(x, y, w, h, wall) for x, y in coords]
+        if reserve and side == "free":
+            candidates[:0] = wall_candidates(r, dimensions, kind)
+
         options = (
-            (x, y, obstacles)
+            (x, y, w1, h1, face, obstacles)
             for obstacles in (
                 [occupied + high, occupied] if high and not approach else [occupied]
             )
-            for x, y in coords
+            for x, y, w1, h1, face in candidates
         )
-        for x, y, obstacles in options:
+        for x, y, w, h, wall, obstacles in options:
+            rect = (x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+            front = wall or "north"
+            if reserve:
+                from .room_relations import clear
+
+                strip = use_face(rect, front)
+                if (
+                    strip[0] < a + 0.14
+                    or strip[1] < b + 0.14
+                    or strip[2] > d - 0.14
+                    or strip[3] > e - 0.14
+                    or not clear(strip, obstacles[1:])
+                ):
+                    continue
             if all(
                 x + w / 2 + 0.14 <= l
                 or x - w / 2 - 0.14 >= u
                 or y + h / 2 + 0.14 <= t
                 or y - h / 2 - 0.14 >= s
-                for l, t, u, s in obstacles
+                for l, t, u, s in [*obstacles, *aisles]
             ) and (
                 not approach
                 or reachable(
                     r,
                     [*occupied[1:], (x - w / 2, y - h / 2, x + w / 2, y + h / 2)],
-                    wall
-                    if kind in ("rack", "fireplace", "desk", "cabinet", "sideboard")
-                    else None,
+                    front
+                    if reserve
+                    else (
+                        wall
+                        if kind in ("rack", "fireplace", "desk", "cabinet", "sideboard")
+                        else None
+                    ),
+                    faces,
                 )
             ):
                 break
@@ -333,7 +440,10 @@ def place(c, r, z, start):
             raise Invalid(
                 "无空位放置" + LABELS[kind] + "，请减少新增数量或改用较小物件"
             )
-        occupied.append((x - w / 2, y - h / 2, x + w / 2, y + h / 2))
+        if reserve:
+            aisles.append(strip)
+            faces[len(occupied) - 1] = front
+        occupied.append(rect)
         boxes["extra" + str(idx)] = occupied[-1]
         c.index.unit = c.index.group(
             r["id"] + "/extra" + str(idx),

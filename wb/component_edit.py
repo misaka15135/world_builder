@@ -7,7 +7,7 @@ from copy import deepcopy
 import numpy as np
 
 from . import components as parts
-from . import finish_brief, furniture_brief, subdesign
+from . import finish_brief, furniture_brief, stations, subdesign
 from .common import Invalid, canonical, digest, fields, number, require, uid, vector
 from .parametric.kit import COLORS, EDIT_COLORS, surface
 from .scene import Scene, candidate_pairs, table
@@ -103,6 +103,10 @@ def apply(recipe, path, change, *, wall=None):
     patch = dict(change)
     room = room_at(recipe, path)
     overrides = recipe.setdefault("overrides", {})
+    if "stations" in patch:
+        require(room and len(patch) == 1, "请只为目标房间提交 stations")
+        stations.edit(recipe, room, patch["stations"])
+        return
     if "rooms" in patch:
         require(len(patch) == 1, "请仅提交楼层分室方案")
         partition(recipe, path, patch["rooms"])
@@ -142,6 +146,8 @@ def apply(recipe, path, change, *, wall=None):
             "layout" in change or "detail" in change or "fixture" in change
         ):
             room.pop("suite")
+            room.pop("stations", None)
+            room.pop("workroom", None)
             room.pop("arrangement", None)
             for k in (
                 "placement",
@@ -460,11 +466,21 @@ def edit(flow, text, data, obj, path):
     room_ids = {n["id"] for n in children if n["kind"] == "room"}
     if room:
         room_ids.add(path)
+    inventory = {
+        k: available
+        for k in sorted(room_ids)
+        if (
+            available := stations.inventory(
+                room_at(prior, k), old.repeat_limits.get(k.split("/")[0], 16)
+            )
+        )
+    }
     sample = [old.cells[i] for i in old.index.members(path)]
     ctx = dict(
         intent=text,
         selected=nodes[path],
         room=room,
+        **(dict(stationInventory=inventory) if inventory else {}),
         children=children,
         furnishingColors=sorted(COLORS) if room_ids else [],
         floorFinish=prior["plan"].get("floor"),
@@ -494,10 +510,11 @@ def edit(flow, text, data, obj, path):
     off_wall = None
     concessions = {}
     requested_add = None
+    station_goal = None
     concession = ""
 
     def plan(r, *, partial=False, relaxed=False, compact=False):
-        nonlocal requested_add, off_wall
+        nonlocal requested_add, off_wall, station_goal
         r.setdefault("related", [])
         r.setdefault("problem", "")
         if "change" not in r and set(r) <= {
@@ -511,6 +528,7 @@ def edit(flow, text, data, obj, path):
             "layout",
             "detail",
             "fixture",
+            "stations",
             "related",
             "problem",
         }:
@@ -559,9 +577,48 @@ def edit(flow, text, data, obj, path):
             ):
                 patch["add"] = expand(patch["add"])
         localize_additions(changes, targets, nodes)
+        if station_goal and not partial:
+            require(
+                changes == station_goal,
+                "不得自行缩减工位或变更范围，用户选择让步后才可调整",
+            )
         recipe = deepcopy(prior)
         for k, patch in changes.items():
-            apply(recipe, k, patch, wall=wall if k in targets and not relaxed else None)
+            try:
+                apply(
+                    recipe,
+                    k,
+                    patch,
+                    wall=wall if k in targets and not relaxed else None,
+                )
+            except stations.NoFit:
+                if (
+                    partial
+                    or len(changes) != 1
+                    or station_goal
+                    or requested_add
+                    or not run.choose
+                ):
+                    raise
+                station_goal = deepcopy(changes)
+                goal = patch["stations"]
+                existing = inventory[k][goal["kit"]]
+                for count in range(min(goal["count"] - 1, 16), existing, -1):
+                    if goal["pattern"] == "paired" and count % 2:
+                        continue
+                    try:
+                        alternative_plan = plan(
+                            dict(
+                                change=dict(child=k, stations=dict(goal, count=count))
+                            ),
+                            partial=True,
+                        )
+                    except Invalid:
+                        continue
+                    note = f"「{nodes[k]['name']}」现有 {existing} 组，目标 {goal['count']} 组，可按原排列要求调整到 {count} 组，其余陈设不动"
+                    concessions[note] = alternative_plan
+                    break
+                raise
             if "add" in patch and room_at(recipe, k):
                 from .interiors import contrast
 
@@ -666,6 +723,17 @@ def edit(flow, text, data, obj, path):
                             break
             raise
         changed = parts.difference(old, c)
+        for k, patch in changes.items():
+            if request := patch.get("stations"):
+                measured = stations.measure(c, room_at(recipe, k))
+                prefix = k + "/" + request["kit"]
+                require(
+                    measured["count"] == request["count"]
+                    and all(
+                        p.startswith(prefix) for p in changed if parts.within(p, k)
+                    ),
+                    "实建工位数不符或会移动其他陈设，保留原房间",
+                )
         require(
             changed
             and all(any(parts.within(k, root) for k in changed) for root in changes),
@@ -678,9 +746,23 @@ def edit(flow, text, data, obj, path):
         return recipe, c, changes, changed
 
     def alternative(exc):
-        nonlocal concession
+        nonlocal concession, station_goal
         if not run.choose or not (feasible or off_wall or concessions):
             raise exc
+        if station_goal:
+            note, result = next(iter(concessions.items()))
+            choice = run.alternative(
+                "完整工位布局无法放入",
+                "已核对房间边界、现有家具和几何冲突。可确认较少的组数，或返回恢复选项。",
+                dict(partial=note, retry="返回，可重试或保留原场景"),
+            )
+            if choice != "partial":
+                concessions.clear()
+                station_goal = None
+                raise exc
+            concession = note
+            run.warnings.append(note)
+            return result
         n = max(feasible, default=0)
 
         names = "、".join(
@@ -714,7 +796,7 @@ def edit(flow, text, data, obj, path):
         run,
         "A",
         "propose",
-        GUIDE + finish_brief.GUIDE,
+        GUIDE + finish_brief.GUIDE + (stations.GUIDE if inventory else ""),
         ctx,
         plan,
         alternative=alternative,
@@ -763,6 +845,14 @@ def edit(flow, text, data, obj, path):
                 scopeName=nodes[k]["name"],
                 related=not parts.within(k, path),
                 change=patch,
+                **(
+                    dict(
+                        originalGroups=inventory.get(k),
+                        stationsBuilt=stations.measure(c, room_at(recipe, k)),
+                    )
+                    if patch.get("stations")
+                    else {}
+                ),
                 changedCells=len(subset),
                 attachments=attachment_gaps(bounds, room_at(prior, k), patch["add"])
                 if patch.get("add") and room_at(prior, k)
@@ -862,6 +952,10 @@ def edit(flow, text, data, obj, path):
             requestedCount=len(requested_add[1]),
             acceptedCount=len(accepted),
             acceptedKinds=[r["kind"] for r in accepted],
+        )
+    if concession and station_goal:
+        details["acceptedAlternative"] = dict(
+            note=concession, requested=station_goal, accepted=changes
         )
     if room:
         details["room"] = room_at(recipe, path)

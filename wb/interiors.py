@@ -798,6 +798,10 @@ def layout(run, propose, task, owner, text, item, p, program):
             from .room_relations import design
 
             design(run, propose, t, text, batch, study)
+        if study and getattr(run.model, "station_design", False):
+            from . import workroom
+
+            workroom.design(run, propose, t, text, batch, study)
         previous.update(signature(group) for group in batch.values())
         result.update(batch)
         run.deliver(
@@ -1188,6 +1192,22 @@ def furnish(c, room, z):
                 block("case", col, s * 0.4, 0, 0.61, 0.77, 0.82, 0.25)
                 block("handle", "bronze", s * 0.4, -0.445, 0.71, 0.29, 0.07, 0.045)
             block("panel", "oak", 0, 0, 0.2, 1.68, 0.8, 0.065)
+            if room.get("workroom"):
+                for rail in (-0.32, 0.32):
+                    block("binding", "walnut", 0, rail, 0.112, 1.70, 0.082, 0.088)
+                for j in range(3):
+                    block(
+                        "reserveStock",
+                        "maple" if j % 2 else "oak",
+                        -0.30,
+                        0.23 - j * 0.20,
+                        0.265,
+                        1.02 - j * 0.13,
+                        0.16,
+                        0.073,
+                    )
+                block("case", "slate", 0.55, 0.08, 0.265, 0.42, 0.52, 0.26)
+                block("handle", "brass", 0.55, -0.20, 0.40, 0.14, 0.04, 0.042)
             equipment = next(assigned, "none") if assigned is not None else mounts
             if equipment in work_surfaces.PROCESSES:
                 work_surfaces.build(block, equipment, bench_index)
@@ -1258,6 +1278,12 @@ def furnish(c, room, z):
                         0.38,
                         0.48 + 0.28 * (k % 2),
                     )
+    if room.get("workroom"):
+        from . import workroom
+
+        workroom.build(c, room, z)
+        if room["workroom"]["lights"]:
+            return
     c.index.item("pendant")
     x = (room["boundsM"][0] + room["boundsM"][2]) / 2
     y = (room["boundsM"][1] + room["boundsM"][3]) / 2
@@ -1296,8 +1322,28 @@ def audit(c):
             if r.get("placement") == VERSION and "suite" in r:
                 a, b, d, e = r["boundsM"]
                 missing = missing_groups(r, groups)
+                stations = {}
+                if "workbench" in groups:
+                    by_bench = {}
+                    for i in ids:
+                        unit = c.index.paths[i][len(r["id"]) + 1 :].split("/")[0]
+                        if unit.startswith("workbench"):
+                            by_bench.setdefault(unit, []).append(c.cells[i])
+                    processes = Counter()
+                    for parts_on_table in by_bench.values():
+                        tools = {v[1] for v in parts_on_table}
+                        if process := work_surfaces.measured(tools, parts_on_table):
+                            processes[process] += 1
+                    if processes:
+                        stations["supportedProcesses"] = dict(processes)
+                if "workroom" in r:
+                    stations.update(
+                        supplyRacks=sum(u.startswith("supply") for u in units),
+                        taskLights=sum(u.startswith("taskLight") for u in units),
+                    )
                 spaces.append(
                     dict(
+                        **stations,
                         room=r["name"],
                         opening=r.get("opening", "door"),
                         partitionCells=sum(

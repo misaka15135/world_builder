@@ -10,7 +10,7 @@ from .interior_design import SIZES
 GUIDE = """只依据原话 intent，独立核对本栋用户明确要求的实物。不可从房间用途或常识推断物品。只返回
 {"items":[{"clause":1,"noun":"实物原文","kit":"工具英文键","count":1,"exact":true,"level":1,"room":"","anchor":"any"}],"unsupported":[]}。
 clause 是 clauses 中包含该物件的分句编号。noun 逐字摘录实物名，不含数量。禁止把建筑、房间、功能、风格当成家具。
-每个独立落地的实物一行，台上物品一律并入其所属工作台。原话有明确数量时 exact=true，至少、若干或未指定数量为 false，count 填组数或下限，默认1。
+每个独立落地的实物一行。手工具、台上物品、在制品不能独立占用一行 items，同属一张工作台时仅返回一行工作台，将附具归入该行。原话有明确数量时 exact=true，至少、若干或未指定数量为 false，count 填组数或下限，默认1。
 level 从1起，结合上下文的楼层和房间确定。room 填指明的房间名原文，无指定用空串。anchor 仅限 any、east、west、north、south（靠对应墙）、entrance（建筑总入口旁，首层，room 为空）。
 未指定位置填 any。工具不支持、无法表达的相对关系和特殊位置在 unsupported 逐条摘录原文，不能假称已实现。只提到房间名或要求丰富陈设，不代表有点名物件。无要求时两个数组都为空。"""
 
@@ -198,7 +198,7 @@ def check_benches(rows):
                 and ("mount" not in r or r["noun"] in r.get("detail", ""))
             ):
                 raise Invalid(
-                    f"「{r['noun']}」与同一位置的其他工作台可能重复占用工位。"
+                    f"「{r['noun']}」与同一位置的其他工作台可能重复占用工位。当前 noun 为 {[row['noun'] for row in group][:5]}。同一工位只返回一行，删除附具对应的整行。"
                     "台上物品只作为原工作台条目的 mount 和 detail，保留工作台原词与数量。"
                     "从 benchProcesses 选择工序，不支持的器具列入 unsupported。"
                     "若原文确实另需一张未定数量的独立操作台，才在该项填 independent=true。"
@@ -350,6 +350,7 @@ def extract(
         dict(
             intent=text,
             doorReservations=reserved,
+            toolingRule="台上工具或在制品与台位可以在原文相邻分句。若用途明确并有适合的 benchProcesses，原工作台一行填写 mount 与 detail，detail 引用工具原词，不重复列入 unsupported。只在确实不能表达时列入缺项。",
             benchProcesses=work_surfaces.PROCESSES,
             streetFront=street_front or {},
             building=name,
