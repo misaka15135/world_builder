@@ -501,6 +501,12 @@ class CreationFlow:
                 else ""
             )
             + COMPOSE_GUIDE
+            + (
+                "沿街少量建筑的场景，由 D 统一安排街面、人行道、退界和后勤巷。各楼的院子、门廊等外部附体在 detail 说明，独立于楼体外廓，不另列原型。成组住宅用一个 building 原型和准确 count，逐户差异交分区代理。沿街设施按真实尺寸单列原型，路侧设施宽度沿街、深度垂街。没有点名的独立树、灯等配景合计不超过建筑数量，优先确保点名物件。"
+                if (run.intent or {}).get("scope") == "site"
+                and getattr(run.model, "street_blocks", False)
+                else ""
+            )
             + architecture.PLAN_GUIDE
             + (
                 " floorLoad 估算入口、前后分区或同层分室所需外廓。roomsByLevel 为各层明确房间数，横向已考虑楼梯与侧廊。除非原文明确限制，单栋 items[0].size 的宽深分别不小于 floorLoad.widthM 和 depthM，场地要能容纳外廓。每层至多5间，更多时明确报告限制。"

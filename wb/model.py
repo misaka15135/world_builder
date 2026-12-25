@@ -90,6 +90,7 @@ class ModelClient:
     architecture_guides = True
     building_sections = True
     frontage_design = True
+    street_blocks = True
 
     def __init__(self, model=DEFAULT_MODEL, ref=SERVICE, *, vision=False):
         self.vision = vision

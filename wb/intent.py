@@ -162,6 +162,26 @@ def decide(row, text):
     return dict(row, scope=scope, network=network, route=route)
 
 
+BLOCK_SCOPE = """核对场景规模。仅需沿一条街道或交叉口布置总数明确的少量建筑（2至16座），无须填充周边城区时，返回 {"kind":"frontage","quote":"原文中限定范围与数量的连续引文","count":建筑总数}。只算建筑，不把树、设备、家具、候车棚算作房屋。
+城市名称、地貌、车辆、建筑风格不等于要求制作整片城市。若需要多街区或片区填充、古镇聚落、自然用地、跨水构筑物、区域基础设施，或明确的数量只是地标子集，请保留原判，只返回 {"kind":"district"}。"""
+
+
+def verify_scope(r, text):
+    if r.get("kind") == "district":
+        return None
+    fields(r, "kind quote count")
+    require(
+        r["kind"] == "frontage"
+        and isinstance(r["quote"], str)
+        and r["quote"].strip()
+        and r["quote"] in text
+        and type(r["count"]) is int
+        and 2 <= r["count"] <= 16,
+        "沿街小场地须有原话依据及可核对的建筑总数",
+    )
+    return r
+
+
 def classify(run, text, propose):
     reduced = None
 
@@ -209,12 +229,45 @@ def classify(run, text, propose):
         run,
         "A",
         "propose",
-        GUIDE,
+        GUIDE
+        + (
+            " 只描述数栋楼组成的沿街地块或单个街角且不需要背景填充时用 site，network 可选 streets。成片城区、自然用地和有公共中心的聚落仍按原规则。"
+            if getattr(getattr(run, "model", None), "street_blocks", False)
+            else ""
+        ),
         dict(intent=text),
         check,
         recovery_title="A · 需求与连接方式",
         default=recovery,
     )
+    if (
+        getattr(getattr(run, "model", None), "street_blocks", False)
+        and result["route"] == "urban"
+        and result["special"] == "none"
+        and set(result.get("traits", {})) <= {"activity", "court", "upland"}
+        and not any(
+            v["mode"] in ("water", "span", "enclose", "aqueduct")
+            for v in result["links"]
+        )
+    ):
+        check_scope = propose(
+            run,
+            "A",
+            "propose",
+            BLOCK_SCOPE,
+            dict(intent=text, prior=result),
+            lambda r: verify_scope(r, text),
+            alternative=lambda _: None,
+        )
+        if check_scope:
+            run.log("scope_checked", prior=result, decision=check_scope)
+            result = dict(
+                result,
+                scope="site",
+                route="compose",
+                traits={},
+                frontageCount=check_scope["count"],
+            )
     run.intent = result
     run.log("scene_intent", **result)
     return result["route"]

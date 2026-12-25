@@ -33,7 +33,7 @@ PLAN_GUIDE = """全场地面、石板广场、道路铺装由 B 提供，严禁�
 完整建筑或跨楼层室内必须用 outdoor 场地承载 building。每栋内部功能与陈设全写入该栋 detail，交由楼层设计师建造，不得作为并列落地原型，未要求的场外通道填 [0,0,0]。若只需单个开敞室内环境，可选 indoor，直接列家具，不再嵌套一栋房屋。参考 interiorExamples 的空间组织方法，禁止额外套用参考案例里的设施。
 建筑 detail 是用户要确认的建造范围。完整保留用户要求。用户未指定的细节交给下级设计，不在确认稿额外承诺特定房间方位、开口、设备或精确构造。工具范围只有单体正中主入口、窗洞、室内朝通道的开口和 interiorKitM 等可用家具，未支持的特殊实物保留需求并注明待核对。"""
 GUIDE = (
-    """你是建筑师 E，选择 Blender 工具和参数。只给出 {"levels":3,"bays":5,"sides":3,"door":true,"windows":true,"trim":"classic","roof":"flat","wall":"limestone","accent":"stone","roofColor":"tile","floor":"oak","stairs":"east","rooms":[]}。levels 为1至16的整层数，按高度安排层数。高塔优先采用多层立面，非重点建筑不必生成内部，仅外观预算4800个实体，有内部时共享9600个实体，优先保留层数和功能。bays 为正背面每层开间数(1,3,5,7,9)，正中底层门占一个开间。sides 为每侧1至8开间。每开间至少1.45米，沿街展示、作业和住宅需要真实入口与窗户，适合时用至少3个开间，零售优先保留每开间2.3米以上。door、windows 分别选择真实入口及窗洞。trim 线脚 none/simple/classic，roof 选 flat 简洁平顶、parapet 女儿墙与分段压顶（沿街商住的平顶优先）、monitor 带连续高侧窗的抬高屋脊（需要顶部采光、通风的作业或展览空间）、hip 坡顶、battlement 城垛。只有防御、堡垒语义或用户指定才用城垛。坡顶层高不足时先考虑 parapet，仍不足用 flat。立面标志无依据选 plain。wall、accent、roofColor、floor 是材质。stairs 是楼梯位置 east/west。只做外观时 rooms=[]，有内部时 rooms 按楼层从低到高列出用途，每层一个英文值，hall 大厅、banquet 宴会、library 图书室、council 议事、bedroom 卧室、empty 空房。内部自动组合楼板、楼梯、栏杆与对应陈设。所有字段都要提供。材质仅可选 """
+    """你是建筑师 E，选择 Blender 工具和参数。只给出 {"levels":3,"bays":5,"sides":3,"door":true,"windows":true,"trim":"classic","roof":"flat","wall":"limestone","accent":"stone","roofColor":"tile","floor":"oak","stairs":"east","rooms":[]}。levels 为1至16的整层数，按高度安排层数。高塔优先采用多层立面，非重点建筑不必生成内部，仅外观预算4800个实体，有内部时共享9600个实体，优先保留层数和功能。bays 为正背面每层开间数(1,3,5,7,9)，正中底层门占一个开间。sides 为每侧1至8开间。每开间至少1.45米，沿街展示、作业和住宅需要真实入口与窗户，适合时用至少3个开间，零售优先保留每开间2.3米以上。door、windows 分别选择真实入口及窗洞。trim 线脚 none/simple/classic，roof 选 flat 简洁平顶、parapet 女儿墙与分段压顶（沿街商住的平顶优先）、monitor 带连续高侧窗的抬高屋脊（需要顶部采光、通风的作业或展览空间）、hip 四坡顶、lowHip 浅四坡、gable 正面山墙、crossGable 侧面山墙、battlement 城垛。只有防御、堡垒语义或用户指定才用城垛。坡顶层高不足时先考虑 parapet，仍不足用 flat。立面标志无依据选 plain。wall、accent、roofColor、floor 是材质。stairs 是楼梯位置 east/west。只做外观时 rooms=[]，有内部时 rooms 按楼层从低到高列出用途，每层一个英文值，hall 大厅、banquet 宴会、library 图书室、council 议事、bedroom 卧室、empty 空房。内部自动组合楼板、楼梯、栏杆与对应陈设。所有字段都要提供。材质仅可选 """
     + ", ".join(COLORS)
 )
 KEYS = (
@@ -212,13 +212,14 @@ class Construction:
                 edge,
             )
 
+        entry = side == 0 or (side == 2 and self.frontage.get("rearDoor", False))
         face = "structure/facade/" + ("south", "east", "north", "west")[side]
         self.index.front = face
         for j in range(p["levels"]):
             z = j * pitch
             for i in range(n):
                 u = -length + (i + 0.5) * step
-                door = p["door"] and i == n // 2 and j == 0 and side == 0
+                door = p["door"] and i == n // 2 and j == 0 and entry
                 kind = "door" if door else "window" if p["windows"] else "bay"
                 front = face + f"/level{j + 1}"
                 self.index.group(front, f"{j + 1}F", face, "facadeLevel")
@@ -451,7 +452,7 @@ class Construction:
                 continue
             if p["trim"] != "none":
                 for dz, thick, depth in [(0.062, 0.124, 0.16), (0.148, 0.048, 0.21)]:
-                    if not j and not side and p["door"]:
+                    if not j and entry and p["door"]:
                         width = min(step * 0.62, 2.8) + 0.32
                         for s in (-1, 1):
                             panel(
@@ -859,7 +860,26 @@ class Construction:
             self.box("cornice", cap_color, 0, 0, z + 0.20, w, d, 0.16, 0.02)
         if p["roof"] == "parapet":
             roofline.parapet(self, z)
-        if p["roof"] == "hip":
+        if p["roof"] in ("gable", "crossGable"):
+            self.box(
+                p["roof"],
+                p["roofColor"],
+                0,
+                0,
+                z + 0.77,
+                w - 0.04,
+                d - 0.04,
+                0.98,
+                0.012,
+                0.035,
+            )
+            rw, rd = (
+                (0.045 * (w - 0.04), d - 0.04)
+                if p["roof"] == "gable"
+                else (w - 0.04, 0.045 * (d - 0.04))
+            )
+            self.box("ridge", p["accent"], 0, 0, z + 1.31, rw, rd, 0.1)
+        if p["roof"] in ("hip", "lowHip"):
             self.box(
                 "hip",
                 p["roofColor"],

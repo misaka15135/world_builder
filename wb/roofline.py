@@ -1,6 +1,12 @@
 """Roofline-1. A continuous coping or a ventilated roof lantern, local ENU m."""
 
-CAPS = {"parapet": 0.98, "monitor": 1.48}
+CAPS = {
+    "parapet": 0.98,
+    "monitor": 1.48,
+    "lowHip": 1.16,
+    "gable": 1.36,
+    "crossGable": 1.36,
+}
 
 
 def ring(c, tool, color, w, d, sx, sy, bottom, thickness):

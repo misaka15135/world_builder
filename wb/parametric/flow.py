@@ -366,6 +366,20 @@ def compact_review(value, evidence, changes, target):
         ]
     if cfg.get("generator") == "Compose-1":
         source = cfg["parametric"]
+        alignment = source.get("design", {})
+        if alignment.get("version") == "StreetBlock-1":
+            compact["streetLots"] = [
+                dict(
+                    instance=r["objectId"],
+                    court=r["courtId"],
+                    edge=r["gate"],
+                    wing=r["wing"],
+                    setbackM=r["setbackM"],
+                    gateM=r["gatePose"][:3],
+                    initial=r.get("built"),
+                )
+                for r in alignment["lots"]
+            ]
         cfg = {
             **cfg,
             "parametric": {

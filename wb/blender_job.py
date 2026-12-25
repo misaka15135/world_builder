@@ -95,7 +95,8 @@ def architecture():
             if tool.removesuffix("Side") in ("cog", "dial", "roller", "flange")
             else ""
         )
-        key = (w, d, h, r, taper, profile)
+        gable = tool if tool in ("gable", "crossGable") else ""
+        key = (w, d, h, r, taper, profile, gable)
         if key not in cache:
             bm = bmesh.new()
             if profile:
@@ -105,7 +106,9 @@ def architecture():
                 bmesh.ops.create_cube(bm, size=1)
                 for v in bm.verts:
                     f = taper if v.co.z > 0 else 1
-                    v.co = (v.co.x * w * f, v.co.y * d * f, v.co.z * h)
+                    fx = 1 if gable == "crossGable" else f
+                    fy = 1 if gable == "gable" else f
+                    v.co = (v.co.x * w * fx, v.co.y * d * fy, v.co.z * h)
                 bmesh.ops.bevel(
                     bm,
                     geom=list(bm.edges),

@@ -13,7 +13,7 @@ from wb.parametric.kit import COLORS, World
 from wb.scene import solids
 from wb.tasks import parallel
 
-from . import landscape, recovery, upland
+from . import block, courts, landscape, recovery, upland
 from .geometry import PARTS, PRIMITIVES, assemble, check_ops
 from .plan import LAYOUT, VERSION, fit_layout, size_site, summary, validate
 from .site import SURFACES, WALLS, add_site
@@ -451,6 +451,9 @@ def rearrange(run, value, error, text):
     from wb.scene import Scene, SceneCheck, table, trs
 
     cfg = value.data["settings"]["parametric"]
+    if cfg.get("design", {}).get("version") == block.VERSION:
+        # A matrix relocation would detach the gates from their graded plots.
+        raise error
     plan = cfg["plan"]
     specs = validate(plan)
     reason = error.detail
@@ -651,7 +654,8 @@ def generate(flow, text, p):
     site, palette = environment(run, p, text)
     guide_ctx = dict(sceneGuide=book.scene, zoningGuide=book.zoning) if book else {}
 
-    if "terrain" in site:
+    street = block.plan(run, p, site, specs, text, propose)
+    if not street and "terrain" in site:
         if getattr(run.model, "terrain_protocol", None) == "Site-1":
             site = landscape.seed_banks(site, run.site_seed)
         p = dict(
@@ -661,7 +665,7 @@ def generate(flow, text, p):
             routes=landscape.connect(run, p, site, text, propose),
         )
 
-    regional = guidance.districts(book, p, site, specs, propose)
+    regional = {} if street else guidance.districts(book, p, site, specs, propose)
     if regional:
         guide_ctx["regionalProposals"] = regional
         book.data["regionalProposals"] = regional
@@ -681,7 +685,7 @@ def generate(flow, text, p):
         run.log("local_repair", reason=str(exc), change="按实际占用调整矩阵布局")
         return result
 
-    design, fitted, positions = propose(
+    design, fitted, positions = street or propose(
         run,
         "D",
         "propose",
@@ -710,14 +714,21 @@ def generate(flow, text, p):
         run.log("site_expanded", initialM=initial_size, finalM=fitted["size"])
     p = fitted
     grid = (
-        upland.grade(p, site["upland"], specs, positions) if "upland" in site else None
+        upland.grade(p, site["upland"], specs, positions)
+        if not street and "upland" in site
+        else None
     )
     ref = digest(canonical([p, site, palette, design, positions]))
     run.log("layout", ref=ref, design=design, positions=positions)
+    if street:
+        # Object identities and construction results belong to the WIR only.
+        design = deepcopy(design)
     w = World(
         p["name"],
         p["size"],
-        "室内 · 南面开放"
+        "室外 · 沿街台地"
+        if street
+        else "室内 · 南面开放"
         if p["environment"] == "indoor"
         else "室外 · 随机地形"
         if grid is not None
@@ -726,7 +737,10 @@ def generate(flow, text, p):
         else "室外 · 平地",
     )
     w.namespace = "compose"
-    add_site(w, p, site, palette, grid)
+    if street:
+        network = courts.add(w, design, site)
+    else:
+        add_site(w, p, site, palette, grid)
     route_ids = landscape.reserve(w, p) if p.get("terrain") else {}
     by_key = {}
     for k, item in specs.items():
@@ -746,7 +760,8 @@ def generate(flow, text, p):
         ]
     objs = {o["id"]: o for o in w.objects}
     root = run.delegate(None, p["name"], objs, ref)
-    network = landscape.build(run, root, w, p, text, propose, route_ids)
+    if not street:
+        network = landscape.build(run, root, w, p, text, propose, route_ids)
     if run.frame:
         site_ids = {
             i for i, (_, key, _) in w.specs.items() if not key.startswith("shape_")
@@ -775,7 +790,7 @@ def generate(flow, text, p):
 
     groups = (
         guidance.jobs(specs, network)
-        if regional
+        if regional or street
         else propose(
             run,
             "E",
@@ -787,6 +802,11 @@ def generate(flow, text, p):
             alternative=local_groups,
         )
     )
+    # A deferred street proposal still owns one completed planning scope.
+    available = 8 - sum(not t.virtual for t in run.tasks.values())
+    for extra in groups[available:]:
+        min(groups[:available], key=lambda g: len(g["ids"]))["ids"].extend(extra["ids"])
+    groups = groups[:available]
     jobs = []
     for g in groups:
         task = run.delegate(
@@ -864,6 +884,8 @@ def generate(flow, text, p):
         )
         return patch[k], shapes[k]
 
+    individual = {}
+
     def build(job):
         from .salvage import substitute
 
@@ -881,8 +903,22 @@ def generate(flow, text, p):
                     if answer is not None:
                         break
                 program[k], compiled[k] = answer
+                if street and "building" in item["features"]:
+                    block.install(
+                        flow,
+                        w,
+                        [v for v in design["lots"] if v["key"] == k],
+                        by_key[k],
+                        item,
+                        *answer,
+                        individual,
+                    )
                 stage(k, compiled[k])
-            result = {i: compiled[k][0].id for k in local for i in by_key[k]}
+            result = {
+                i: (w.ready[w.specs[i][1]] if i in individual else compiled[k])[0].id
+                for k in local
+                for i in by_key[k]
+            }
             run.deliver(task, token, result, uid())
             return program, compiled
 
@@ -892,15 +928,16 @@ def generate(flow, text, p):
         for k, pair in compiled.items():
             w.ready["shape_" + k] = pair
     total = sum(
-        len(w.ready["shape_" + k][0].mesh["indices"]) // 3 * obj["count"]
-        for k, obj in specs.items()
+        len(w.ready[w.specs[i][1]][0].mesh["indices"]) // 3
+        for ids in by_key.values()
+        for i in ids
     )
     require(total <= 3000000, "模型展开超过300万三角面，请减少重复数量")
     w.assets.update(w.construct(w.specs, run.check))
     for k, recipe in programs.items():
         if isinstance(recipe, dict):
             for i in by_key[k]:
-                objs[i]["geometry"]["architecture"] = recipe
+                objs[i]["geometry"]["architecture"] = individual.get(i, recipe)
     token = root.brief()
     run.deliver(
         root, token, {i: objs[i]["assetRef"] for i in token["write_scope"]}, uid()

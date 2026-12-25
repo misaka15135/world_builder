@@ -299,6 +299,16 @@ class SceneCheck:
             from .composition.landscape import reserved
 
             corridors = list(reserved(plan))
+        else:
+            alignment = cfg.get("parametric", {}).get("design", {})
+            corridors = []
+            if (
+                isinstance(alignment, dict)
+                and alignment.get("version") == "StreetBlock-1"
+            ):
+                from .composition.block import corridors as street_corridors
+
+                corridors = list(street_corridors(alignment))
         require(vector(extent, 3, 0.01), "房间尺寸无效")
         for k in styles:
             seen = set()
@@ -415,7 +425,7 @@ class SceneCheck:
                     maxM=hi.tolist(),
                     sizeM=extent,
                 )
-            if plan.get("terrain") and o["kind"].startswith("item_"):
+            if corridors and o["kind"].startswith("item_"):
                 require(
                     not any(
                         lo[0] < x1 - 1e-6

@@ -407,3 +407,7 @@ BenchProcess-1 提供裁切、装配与手绘的静态在制件和工具。GameV
 ## C2.39 沿街首层、顶部采光与分室容量
 
 Frontage-1 生成沿街开间与静态展品。Roofline-1 支持连续女儿墙及架高采光顶。FloorLoad-2 估算分室容量。GameViews-2 从 WIR-C2 派生首层分离图。建筑局部右手 ENU，米、弧度。窗格为开放洞口，视线抽查无法证明可行走。参见[设计与限制](design/41-frontage.md)。
+
+## C2.40 沿街地块、逐户建造与街道取景
+
+StreetBlock-1 支持单条主街及相交道路、后巷、前院与路侧种植。StreetViews-1 从 Compose-1 的 WIR-C2 派生总平和人视 PNG，右手 ENU，米、弧度，视场角以度记。局部地面采样不能证明通行。参见[设计与限制](design/42-street-block.md)。
