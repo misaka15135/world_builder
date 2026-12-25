@@ -395,3 +395,7 @@ Common-1 接受单组 3–18 户的共享中心，输出朝内的住宅地块、
 ## C2.36 临水用地、室内前后分区与按范围修改
 
 ShoreLand-1 计算水域、候选地块与沿岸长度。FloorLoad-1 调用家具摆放器试算底层两区。房间增设支持 nearEach 参照路径数组与 each 逐处数量。测量采用 WIR-C2 本地 ENU 米制坐标，限静态几何。参见[设计与限制](design/38-banks-and-depth.md)。
+
+## C2.37 梯级农地、架空仓室与入口布置
+
+ContourFarm-1 在连片用地内建分层田面、田埂、供水沟和石阶。Section-1 新增 vented 主跨。Retained-1 可标明 raisedBaseM。FloorLoad-1 支持入口预留。WIR-C2 本地 ENU 以米计，限静态几何。参见[设计与限制](design/39-contours-and-entries.md)。

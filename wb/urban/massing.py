@@ -230,6 +230,8 @@ def wing(model, origin, extent, kind, body, roof, detail, levels, bays):
         section.tower(m, top)
     elif body == "stilt":
         section.raised(m, top, bays)
+    elif body == "vented":
+        section.vented(m, top, bays)
     elif body in ("works", "lancet"):
         section.hall(m, body, top, bays)
     elif body in ("stage", "rake", "frame", "stalls"):

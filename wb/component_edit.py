@@ -295,6 +295,76 @@ def selected_children(path, children, text, patch):
     return keys
 
 
+def edit_measurements(old, current, prior, evidence, changed):
+    """Compare the same checks and actual parts, independently of the proposal."""
+    carried = []
+    for key in ("spaceChecks", "furnitureChecks", "capacityChecks", "relationChecks"):
+        for row in evidence.get(key, []):
+            if row.get("passed") is False and row in prior.get(key, []):
+                carried.append(dict(check=key, result=row))
+    before = dict(zip(old.index.paths, old.cells))
+    after = dict(zip(current.index.paths, current.cells))
+    sample = [
+        dict(
+            path=p,
+            before=before[p][2] if p in before else None,
+            after=after[p][2] if p in after else None,
+        )
+        for p in sorted(changed)[:24]
+    ]
+    added = []
+    windows = {}
+    for p, cell in after.items():
+        if (
+            p.startswith("structure/facade/")
+            and "/window" in p
+            and cell[1] == "mullion"
+        ):
+            windows.setdefault(p.split("/")[3], []).append(cell)
+    if any("/extra" in p and p not in before for p in changed):
+        for unit in furniture_brief.units(current):
+            path = unit["path"]
+            if "/extra" not in path or path in old.index.nodes:
+                continue
+            prefix = path + "/"
+            parts_here = [
+                after[p] for p in changed if p.startswith(prefix) and p in after
+            ]
+            if not parts_here:
+                continue
+            lo, hi = [
+                np.array(
+                    [
+                        extreme(c[j] + sign * c[j + 3] / 2 for c in parts_here)
+                        for j in (3, 4)
+                    ]
+                )
+                for extreme, sign in ((min, -1), (max, 1))
+            ]
+            posts = windows.get(path.split("/")[0], [])
+            gap = min(
+                (
+                    float(
+                        np.linalg.norm(
+                            np.maximum(0, np.maximum(lo - v[3:5], v[3:5] - hi))
+                        )
+                    )
+                    for v in posts
+                ),
+                default=None,
+            )
+            added.append(
+                dict(
+                    path=path,
+                    kind=current.index.nodes[path]["kind"],
+                    room=unit["room"],
+                    centerM=[round(v, 3) for v in unit["centerM"]],
+                    windowPostGapM=None if gap is None else round(gap, 3),
+                )
+            )
+    return dict(unchangedFailures=carried, sampleFinishes=sample, addedUnits=added)
+
+
 def attachment_gaps(boxes, room, items):
     """Measure floor-plan gaps for independently assigned furniture groups."""
 
@@ -775,6 +845,7 @@ def edit(flow, text, data, obj, path):
     data["materials"].extend(surface(v) for v in slots if v not in known)
     details = dict(
         path=path,
+        actual=edit_measurements(old, c, prior["evidence"], evidence, changed),
         operations=changes,
         changedCells=len(changed),
         lockedLayers=locked,

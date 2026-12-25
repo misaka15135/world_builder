@@ -348,6 +348,11 @@ def divide(level, title, spec, bounds, study=None):
     require(type(spec["level"]) is int and spec["level"] == level, f"需要第 {level} 层")
     a, b, d, e = bounds
     north, south = spec["north"], spec["south"]
+    closed = {
+        r["name"]
+        for r in (study or {}).get("spaces", [])
+        if r["level"] == level and r["separate"]
+    }
     minimum = min_width(study, level, d - a)
     maximum = min(4, int((d - a + 1e-6) / minimum))
     require(
@@ -468,7 +473,11 @@ def divide(level, title, spec, bounds, study=None):
                             placement=VERSION,
                             technology=study["technology"] if study else "modern",
                             quantities=amounts[0] if amounts else [1] * len(kits),
-                            opening=amounts[1] if len(amounts) > 1 else "door",
+                            # Apply the confirmed separation before testing furniture
+                            # access, so a wide opening cannot pass as a private room.
+                            opening=amounts[1]
+                            if len(amounts) > 1 and name not in closed
+                            else "door",
                             **(
                                 dict(equipment=amounts[2])
                                 if len(amounts) > 2 and amounts[2] != "none"
@@ -567,6 +576,8 @@ def layout(run, propose, task, owner, text, item, p, program):
             output = {}
             seen = previous.copy()
             for (level, name), spec in zip(assigned.items(), batch):
+                if level == "1":
+                    spec = furniture_brief.omit_reserved_rooms(spec, entry, study, text)
                 rooms = divide(int(level), name, spec, bounds, program.get("study"))
                 contrast(rooms, p.get("floor"), text)
                 if getattr(getattr(run, "model", None), "room_relations", False):
@@ -662,6 +673,13 @@ def layout(run, propose, task, owner, text, item, p, program):
                         missing = missing_groups(room, [k for k, *_ in placement])
                         if missing:
                             shortfalls[room["id"] + " " + room["name"]] = dict(missing)
+                    for kit, extra in furniture_brief.entry_duplicates(
+                        study, rooms, int(floor[5:])
+                    ).items():
+                        shortfalls["入口已经安排，不要在普通房间重复建造 " + kit] = {
+                            kit: extra
+                        }
+                        required_missing += extra
                     required = unfulfilled(program["study"], floor, actual)
                     if required:
                         shortfalls[floor + " 用户点名家具缺失"] = required
@@ -694,7 +712,7 @@ def layout(run, propose, task, owner, text, item, p, program):
             run,
             "E",
             "delegate",
-            '你只负责 assigned 指定的楼层。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，任何楼层的分室都不要重复添加。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
+            '你只负责 assigned 指定的楼层。必须把 study.requirements 中本层的物件列入指定房间，房名保留 room 原文，按数量和靠墙方向留空间。建筑总入口 entrance 物件由系统在入口两侧专门布置，reservedAtEntry 中的成品已经落位，分室清单不要再重复这些物件。只有入口负责的功能无需另建同用途的分室。其他楼层的任务和已完成的空间见 allUses 与 completed。只返回 {"floors":[{"level":1,"north":[["功能名",4,"walnut","perimeter",["archive","reading"],[4,1],"wide"]],"south":[]}]}。'
             '有 workbench 的房间提交八项，如 ["作业区",5,"oak","paired",["workbench"],[4],"open","frame"]。第八项按真实工艺选台面附具：clamp 夹具、frame 立架、spindles 纱线锭架、trays 分类料盒、winch 卷筒与手摇柄、gears 齿轮组和指针表盘（参考镂空钟的金属传动与可读刻度面关系）、none 空台。机械展示优先 workbench 和可见附具，不能只用展台和房名代替。不同工位各有分工时第八项按台逐一写成数组，长度须与操作台总数相同，例如一个卷绕设备与两张空台共用三个位，附具各只安装一次。保留台面前部操作空间。'
             "以本栋主入口为南，south 是前区（band=front），north 是后区（band=rear）。有明确前后分区且 doubleRow=true 时必须分两排。把入口附近的陈设组合成同一前室，前区不要求封闭时可用 open。实际最低进深见 minDepthM，优先给后区大跨度，勿因楼层用途摘要而忽略原话。"
             "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空。doubleRow=false 时只能使用北排。双排中间留1.8米走廊，可加 northShare 指北排占可用进深比例0.2到0.8，每排至少 minDepthM 米。首层南排受入口影响最多 entranceRooms 间。每排最多 maxPerRow 间，每层合计不超过5间。走廊、楼梯和入口通道已经预留，不要再为它们分室。按实际进深选择单双排，避免长条小隔间。"
@@ -707,6 +725,7 @@ def layout(run, propose, task, owner, text, item, p, program):
                 finishRule="除非用户要求同色，家具与地面要有明度差，避免桌面融入地面。",
                 floorFinish=p.get("floor"),
                 assigned=assigned,
+                reservedAtEntry=entry["entrySlots"] if entry else [],
                 completed={
                     k: [r["name"] for r in group] for k, group in result.items()
                 },

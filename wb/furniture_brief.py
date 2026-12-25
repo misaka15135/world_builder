@@ -89,7 +89,30 @@ def space_checks(subdivision, requirements):
     return checks
 
 
+def apply_reservations(rows, reserved):
+    """Carry over a matched entrance reservation only for an unanchored item."""
+    for item in reserved:
+        hits = [
+            r
+            for r in rows
+            if r["level"] == 1
+            and not r["room"]
+            and r["kit"] == item["kit"]
+            and r["count"] == item["count"]
+            and (r["quote"] in item["quote"] or item["quote"] in r["quote"])
+        ]
+        if (
+            len(hits) == 1
+            and hits[0]["anchor"] == "any"
+            and hits[0].get("band") != "rear"
+        ):
+            hits[0]["anchor"] = "entrance"
+
+
 def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=None):
+    source, reserved = getattr(run, "entry_reservation", (None, []))
+    if source != text:
+        reserved = []
     clauses = {
         str(i): s
         for i, s in enumerate(
@@ -172,6 +195,7 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
             row.pop("clause")
             if dict(row, quote=clause) not in found:
                 found.append(dict(row, quote=clause))
+        apply_reservations(found, reserved)
         if requested_spaces is not None:
             requested_spaces[:] = spaces(data.get("spaces", []), text, len(floors))
         return found, omitted
@@ -188,12 +212,14 @@ def extract(run, propose, task, text, name, floors, kits, *, requested_spaces=No
             "无法表达的相对关系和特殊位置", "无法表达的特殊位置（垂直叠放等）"
         )
         + " 同类多件明确要求并排成一行或一列时在对应物件增加 singleRow=true，同时保留靠墙方位。不要把同行列为 unsupported。其余不加。 同室两件不同工具间的相邻、分离、并排、对齐、面向、正前方由后续专人复核，均列入 items，anchor 按实际墙面要求或 any，禁止写入 unsupported。楼层一直沿用至出现新楼层。房间本身和活动人数、座位数、并行组数由其他任务负责，不能作为家具 noun 或 count。noun 不可和 room 相同。未明确所在房间的柜台等只填 noun，room 为空。"
+        + " doorReservations 是先前入口试排时抽取的原话与件数，同一批实物保持 anchor=entrance。若明确要求入口两边分别设置，应分别标记 entrance；不要把入口关系写入 unsupported。"
         + DEPTH
         + (SPACES if requested_spaces is not None else "")
         if getattr(getattr(run, "model", None), "room_relations", False)
         else GUIDE,
         dict(
             intent=text,
+            doorReservations=reserved,
             building=name,
             clauses=clauses,
             floors=floors,
@@ -214,9 +240,9 @@ def entrance(study, bounds):
     standing = False
     free = {-1: -a - 1.55, 1: d - 1.55}
     depth = 0
-    for row in study.get("requirements", []):
-        if row.get("anchor") != "entrance":
-            continue
+    needs = [r for r in study.get("requirements", []) if r.get("anchor") == "entrance"]
+    # The stair-side bay can be narrower. Give the wider kit first choice.
+    for row in sorted(needs, key=lambda r: -SIZES[r["kit"]][0]):
         kind = row["kit"]
         width, h = SIZES[kind]
         if e - b - h - 0.30 < 4.8:
@@ -254,6 +280,70 @@ def entrance(study, bounds):
         **(dict(standingCounter=True) if standing else {}),
         technology=study["technology"],
     )
+
+
+def omit_reserved_rooms(spec, entry, study, text):
+    """Omit only optional rooms whose entire inventory is already at the door."""
+    if not entry or not isinstance(spec, dict):
+        return spec
+    rows = study.get("requirements", [])
+    reserved = Counter(k for k, *_ in entry["entrySlots"])
+    exclusive = {
+        r["kit"]
+        for r in rows
+        if r.get("anchor") == "entrance"
+        and r.get("exact")
+        and reserved[r["kit"]] >= r["count"]
+    }
+    exclusive.difference_update(r["kit"] for r in rows if r.get("anchor") != "entrance")
+    protected = [s["name"] for s in study.get("spaces", [])]
+    protected += [r["room"] for r in rows + study.get("capacity", []) if r.get("room")]
+
+    def redundant(room):
+        return (
+            isinstance(room, list)
+            and len(room) >= 5
+            and isinstance(room[0], str)
+            and room[0] not in text
+            and not any(name in room[0] for name in protected)
+            and isinstance(room[4], list)
+            and room[4]
+            and all(isinstance(k, str) and k in exclusive for k in room[4])
+        )
+
+    if not exclusive or any(
+        not isinstance(spec.get(k), list) for k in ("north", "south")
+    ):
+        return spec
+    sides = {
+        side: [r for r in spec[side] if not redundant(r)] for side in ("north", "south")
+    }
+    return dict(spec, **sides) if sides["north"] else spec
+
+
+def entry_duplicates(study, rooms, level):
+    """Report proposed duplicates without discarding a separate room request."""
+    needs = study.get("requirements", [])
+    reserved = {
+        r["kit"] for r in needs if r.get("anchor") == "entrance" and r.get("exact")
+    }
+    if not reserved:
+        return {}
+    excess = Counter()
+    for room in rooms:
+        if "entrySlots" in room:
+            continue
+        for kind, amount in zip([room["fixture"], *room["suite"]], room["quantities"]):
+            if kind in reserved:
+                excess[kind] += amount
+    for r in needs:
+        if (
+            r.get("level") == level
+            and r.get("anchor") != "entrance"
+            and r.get("kit") in excess
+        ):
+            excess[r["kit"]] -= r["count"]
+    return +excess
 
 
 def assign(rooms, rows, level):

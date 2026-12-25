@@ -4,7 +4,7 @@ import math
 import random
 from collections import Counter
 
-from . import land_fittings, planting, shore_land
+from . import contour_farm, land_fittings, planting, shore_land
 from .common import canonical, digest, require, uid
 from .parametric.kit import COLORS, Mesh, World, rot
 from .review import review
@@ -264,6 +264,7 @@ def design(run, propose, root, text, areas, site):
             "E",
             "build",
             DETAIL
+            + (contour_farm.GUIDE if a["use"] in FARMS and "rise" not in site else "")
             + (planting.GUIDE if a["use"] in ("crop", "orchard") else "")
             + land_fittings.COVER
             + (
@@ -280,7 +281,9 @@ def design(run, propose, root, text, areas, site):
             dict(intent=text, site=site, area=a, allAreas=areas),
             check_yard
             if a["use"] == "yard"
-            else lambda r, use=a["use"]: planting.validate(check_detail(r), use),
+            else lambda r, use=a["use"]: contour_farm.validate(
+                planting.validate(check_detail(r), use), use
+            ),
             task,
             recovery_title="E · " + a["name"],
         )
@@ -1079,12 +1082,15 @@ def blocks(space, p, waters=None):
     return result, free
 
 
-def district(a, seed, w, d):
+def district(a, seed, w, d, *, clearance=8):
     """One continuous park path or a common head ditch feeding every field."""
     m = Mesh()
     rng = random.Random(seed)
     t = a["detail"]
     stats = Counter()
+    contour_farm.validate(t, a["use"])
+    if t.get("uphill", "none") != "none":
+        return m, contour_farm.build(m, rng, a, w, d, plant, clearance)
     if a["use"] == "yard":
         return m, yard(m, t, w, d, rng)
     if is_orchard(a):

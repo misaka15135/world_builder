@@ -1434,6 +1434,8 @@ def design(
         guide += "。本次仅实现 approved 中的完整建筑，严格逐项返回 approved，不能调整其余属性。"
     if whole_interior:
         if item.get("retainedExterior"):
+            if item.get("raisedBaseM"):
+                guide += " 本净区整体位于架空层之上，原屋顶、底层柱架和外梯已经保留。上层房间按净区第一层分配。除非明确要求在上层内部再分层，使用 levels=1。"
             ctx["usableBoundsM"] = {
                 "single": interiors.space(size, "east", 1, sheltered=sheltered),
                 "multiple": interiors.space(size, "east", 2),

@@ -22,11 +22,14 @@ BODIES = (
     "tower",
     "taper",
     "stilt",
+    "vented",
 )
 CAPS = ("saw", "monitor", "swept", "tiered", "rim")
 LOCAL_OPTIONS = """可增加以下承重方式和屋面。body 选 frame 仅通透柱架与斜撑、stalls 通透柱架与两侧服务柜台和陈列货品、stage 架高台基和三面开放的表演台、rake 逐排升高的看席、flue 收分无窗空口筒体、bell 悬钟与开敞钟架、lancet 尖拱采光高厅。cap 选 swept 四角起翘曲檐、tiered 重檐、rim 开口压顶。flue 只能配 rim，勿给排烟筒加住宅窗。新主体可配常规屋顶，曲檐也可搭配 rect 或 portico。"""
 LOCAL_OPTIONS += " stilt 为底层架空、上层围护的柱上建筑。taper 为下宽上窄、带检修门窗和封闭顶盖的圆锥台塔身，适合收分的高置动力塔、灯标或储藏筒仓，单翼即可，不套 flue。taper 可配 hip、dome、spire 或 flat。tower 为有外挑环廊和上层小室的竖向塔身，可选 flat、dome、spire 或 hip。确保结构清单 features 得到落实。court 代表用数翼围出露天内院，绝不能盖住院心。highPoint 代表本栋的主厅另有突出窄塔翼，高于主跨至少四分之一，不可用尖屋顶代替，也不得借用独立地标。"
 LOCAL_OPTIONS += hearth.GUIDE
+# The reference supplies principles, not a copied plan or region-specific style.
+LOCAL_OPTIONS += """ vented 为架高隔潮、带板条通风面和装卸廊的封闭干储空间。参考加利西亚 hórreo 的抬高仓室与通风围护原理，按当地材料与工序改造。需要干藏、晾制或防潮存放农产品时优先评估 vented，普通住宅、湿作业和要求车辆直入的库房不适用。配 gable、hip 或 swept，主体宜占足宽深及高度，装卸廊与阶梯已在主翼南侧，附翼不得堵门。"""
 OPTIONS = (
     LOCAL_OPTIONS
     + " 工业构造还可选 body 为 works 大跨度高窗厂厅及装卸门，cap 为 saw 连续锯齿采光跨、monitor 通长双侧高窗。"
@@ -34,12 +37,13 @@ OPTIONS = (
 GUIDE = (
     """你是该建筑的剖面设计师。结合 intent、target 的实际尺寸和 building 提供的设计依据，找出最能从外部体现本栋用途的主跨。只返回 {"reason":"与该栋功能直接相关的空间或采光依据","body":"auto","cap":"auto","features":[]}。只决策主跨，附翼、具体位置和造型由后续独立建筑师决定。无突出结构特征时两项用 auto，不要为住宅硬套行业设施。各项均可单独选 auto 表示不约束。常规 body 还可选 rect、round、octagon、portico、terrace，常规 cap 可选 gable、hip、flat、vault、shell、dome、spire、windcatcher。用户指定的造型和用途优先，切勿把别栋的钟、烟囱、舞台、观众席等照搬进来。"""
     + OPTIONS
-    + ' 另加 features 字符串数组，记录本栋必须留空的内院 court 和附属于本栋的高塔 highPoint，如 ["court"]。根据原话和 target 识别，建筑有高塔且塔没有独立分派时必须填 highPoint，已有独立塔时忽略。不要凭风格臆造高塔。仅独立塔可直接用 tower 作主跨。明确要求架空时主体必须选 stilt。无附加要求填 []。'
+    + ' 另加 features 字符串数组，记录本栋必须留空的内院 court 和附属于本栋的高塔 highPoint，如 ["court"]。根据原话和 target 识别，建筑有高塔且塔没有独立分派时必须填 highPoint，已有独立塔时忽略。不要凭风格臆造高塔。仅独立塔可直接用 tower 作主跨。明确要求架空时，居住接待用 stilt、防潮干储用 vented。无附加要求填 []。'
     + " 若用途明确依赖无遮挡视线、露天通风、分层就座等，请明确选择相应的开放主体，不能只给 cap。观看席优先 rake，台前表演优先 stage，纯通道及空作业棚用 frame，有交易、展示或服务摊位的场所用 stalls。"
 )
 
 
 GUIDE += apparatus.GUIDE
+GUIDE += """ 先独立判断本栋主功能是否为易受潮物资的晾制、通风干燥、隔潮储存。若是，且没有指定地面装卸、筒仓或其他冲突构造，则主跨 body 选 vented。auto 与 rect 不含防潮架空和通风板墙，stilt 是有住宅窗的架空居室，不得只在 reason 声称有功能而使用不支持的主体。只有本栋独立承担该活动时才使用，普通厂房中的物料间无需改变整栋。"""
 
 TECHNOLOGY = """ 本场为步行聚落。先按原文和当地建造技术判断本栋能否使用工业厂房构造。另给 industrialBasis，默认空字符串。只有原话明确要求工业化生产、机器厂房、相应时代的工业建筑或指定这些构造时才逐字摘录对应依据。手工业、作坊、货物交易、自然采光需求本身不足为据。空依据时所有翼均禁用 works 大窗装卸厂厅、saw 连续锯齿天窗、monitor 连续玻璃采光带。请从场地与工序推导适合的采光通风和装卸办法，如露天院落、通透檐廊、分进的高低屋架。"""
 
@@ -65,6 +69,10 @@ def local_section(row, text):
 
 
 def compatible(body, cap):
+    require(
+        body != "vented" or cap in ("auto", "gable", "hip", "swept"),
+        "vented 需要带挑檐的坡屋顶 gable、hip 或 swept",
+    )
     require(
         body not in ("taper", "tower")
         or cap in ("auto", "flat", "dome", "spire", "hip"),
@@ -135,6 +143,23 @@ def check(r):
 
 
 def enforce(rows, brief, others=()):
+    # Exterior stairs occupy the centre of the south elevation even when the
+    # architect, rather than the section brief, selected the raised structure.
+    for row in rows:
+        wings = row.get("wings", [])
+        for main in wings:
+            if len(main) != 7 or main[6] not in ("vented", "stilt"):
+                continue
+            x, y, w, d = main[:4]
+            for other in wings:
+                if other is main:
+                    continue
+                require(
+                    abs(other[0] - x) >= other[2] * 0.5 + w * 0.13
+                    or other[1] - other[3] * 0.5 >= y - d * 0.20
+                    or other[1] + other[3] * 0.5 < y - d * 0.5 - 1,
+                    "架空主跨已有南侧中央楼梯，附翼不能占用楼梯和入口净空。移除叠加门廊，侧翼放到两侧或北面。",
+                )
     if brief and brief.get("apparatus"):
         require(rows and rows[0].get("wings"), "有附装机构时须给出主跨翼楼")
         wings = rows[0]["wings"]
@@ -332,6 +357,68 @@ def tower(m, z):
         m.block("window", 0, s * 0.244, z * 0.897, 0.224, 0.016, z * 0.128)
         m.block("window", s * 0.244, 0, z * 0.897, 0.016, 0.224, z * 0.128)
     m.block("trim", 0, 0, z * 0.985, 0.67, 0.67, z * 0.03)
+
+
+def vented(m, z, n):
+    """Dry store with pier caps, ventilated cladding and a loading gallery."""
+    # Unit footprint, chamber above a full supported deck. Keep clear of the
+    # middle loading bay so that subsequent interior edits retain the stair.
+    count = min(6, max(3, n))
+    for x in np.linspace(-0.385, 0.385, count):
+        for y in (-0.234, 0.08, 0.394):
+            m.block("stone", x, y, 0.082 * z, 0.047, 0.055, 0.164 * z)
+            m.block("stone", x, y, 0.179 * z, 0.098, 0.103, 0.03 * z)
+        m.block("trim", x, 0.077, 0.206 * z, 0.056, 0.746, 0.024 * z)
+    m.block("oak", 0, 0.075, 0.237 * z, 0.934, 0.75, 0.038 * z)
+    m.block("wall", 0, 0.08, 0.628 * z, 0.86, 0.70, 0.744 * z)
+    # Thin spaced slats and recessed horizontal bands, not domestic glazing.
+    for side in (-1, 1):
+        m.block("oak", side * 0.295, -0.345, 0.237 * z, 0.344, 0.09, 0.038 * z)
+        x = side * 0.438
+        for y in np.linspace(-0.26, 0.42, count + 1):
+            m.block("trim", x, y, 0.63 * z, 0.032, 0.029, 0.74 * z)
+        for line in range(7):
+            m.block("oak", x, 0.08, z * (0.342 + 0.092 * line), 0.013, 0.696, 0.057 * z)
+        for y in (-0.356, 0.415):
+            m.block("trim", side * 0.399, y, 0.629 * z, 0.032, 0.033, 0.742 * z)
+        for line in range(7):
+            m.block(
+                "oak",
+                side * 0.283,
+                -0.278,
+                z * (0.342 + 0.092 * line),
+                0.27,
+                0.018,
+                0.057 * z,
+            )
+        m.block("walnut", side * 0.071, -0.283, 0.532 * z, 0.138, 0.024, 0.552 * z)
+        for level in (0.29, 0.759):
+            m.block("trim", side * 0.071, -0.302, level * z, 0.138, 0.016, 0.032 * z)
+        m.beam(
+            "trim",
+            (side * 0.012, -0.304, 0.302 * z),
+            (side * 0.129, -0.304, 0.74 * z),
+            0.016,
+        )
+        m.beam(
+            "trim",
+            (side * 0.399, -0.356, 0.76 * z),
+            (side * 0.24, -0.356, 0.977 * z),
+            0.021,
+        )
+    for line in range(7):
+        m.block("oak", 0, 0.439, z * (0.342 + 0.092 * line), 0.86, 0.015, 0.057 * z)
+    m.block("trim", 0, -0.355, 0.973 * z, 0.918, 0.054, 0.054 * z)
+    for i in range(8):
+        m.block(
+            "stone",
+            0,
+            -0.5 + (i + 0.5) * 0.025,
+            z * (i + 1) * 0.016,
+            0.224,
+            0.025,
+            z * (i + 1) * 0.032,
+        )
 
 
 def raised(m, z, n):

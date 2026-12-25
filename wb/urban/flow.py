@@ -3,7 +3,7 @@
 import math
 import random
 
-from wb import open_land, shore_land
+from wb import contour_farm, open_land, shore_land
 from wb.common import Invalid, canonical, digest, require, uid
 from wb.composition import landscape
 from wb.composition.flow import propose
@@ -251,7 +251,14 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             else 0
         )
         key = f"open_{region}"
-        mesh, stats = open_land.district(areas[region], seed + region, width, depth)
+        mesh, stats = open_land.district(
+            areas[region],
+            seed + region,
+            width,
+            depth,
+            clearance=max(8, p["size"][2] - z),
+        )
+        contour_farm.scaled(stats, min(1, (p["size"][2] - z) / 8))
         bank = areas[region].get("bank")
         if bank in waters:
             stats.update(shore_land.evidence(mesh, (x, y), waters[bank], bank))
@@ -1795,7 +1802,13 @@ def generate(flow, text):
         "rural", {}
     ).get("common"):
         run.warnings.append("未能在既有道路与地块间容纳完整住宅围合，保留普通组团")
-    for area, proof in zip(areas, cfg.get("openEvidence", [])):
+    for area, proof in zip(cfg.get("openAreas", areas), cfg.get("openEvidence", [])):
+        if area.get("detail", {}).get("uphill", "none") != "none" and not proof.get(
+            "terraceReliefM"
+        ):
+            run.warnings.append(
+                area["name"] + " · 分散地块无法满足连续梯级要求，需扩大连片用地"
+            )
         if area.get("bank") in shore_land.LABELS:
             run.log("land_bank", name=area["name"], proof=proof)
             if not proof.get("nearBank"):

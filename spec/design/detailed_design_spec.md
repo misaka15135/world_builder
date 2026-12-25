@@ -42,6 +42,7 @@
 | 2026-12-25 | — | C2.34 | 建筑外露机构、室内工位和露天作业场 | — | — | — | — | — |
 | 2026-12-25 | — | C2.35 | 围合聚落、生产设施与多房间修改 | — | — | — | — | — |
 | 2026-12-25 | — | C2.36 | 临水用地、室内前后分区与按范围修改 | — | — | — | — | — |
+| 2026-12-25 | — | C2.37 | 梯级农地、架空仓室与入口布置 | — | — | — | — | — |
 
 ## 1 引言
 
@@ -1044,3 +1045,7 @@ rural.common 保存中心、半径和户数。millRaces 保存水轮退水渠的
 ## C2.36 临水用地、室内前后分区与按范围修改
 
 openAreas.bank 取 none、river、shore。复核记录 bankGapM、nearBankEdgeM 与 nearBank。单体的 band 使用建筑局部前后方向。批量增设以 nearEach 和 each 轮流分配，按 attachments 核对间距。参见[设计与限制](38-banks-and-depth.md)。
+
+## C2.37 梯级农地、架空仓室与入口布置
+
+uphill 表示农地由低向高的方向，terraceLevels 和 terraceReliefM 记录实际级数与高差。架空主体上层按承台包围盒选取净区。组件修改提供 addedUnits 与 unchangedFailures，旧检查仍保留。参见[设计与限制](39-contours-and-entries.md)。

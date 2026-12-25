@@ -100,10 +100,14 @@ def carve(data, obj, asset, metric):
         candidates.append((lo, hi))
     candidates = [(a, b) for a, b in candidates if b[2] - a[2] >= 3.26]
     frame = None
+    raised = False
     if not candidates:
         form = source(data["settings"].get("parametric") or {}, obj, asset)
         wings = form["recipe"].get("wings", []) if form else []
-        if any(len(w) == 7 and w[6] == "frame" for w in wings):
+        if any(len(w) == 7 and w[6] in ("vented", "stilt") for w in wings):
+            candidates = raised_chambers(boxes)
+            raised = bool(candidates)
+        if not candidates and any(len(w) == 7 and w[6] == "frame" for w in wings):
             bounds = [
                 np.reshape(s.bounding_box(), (2, 3)) for group in groups for s in group
             ]
@@ -152,9 +156,28 @@ def carve(data, obj, asset, metric):
         source=asset.id,
         tool=asset.tool,
         coreM=size.tolist(),
+        **(
+            dict(raisedBaseM=round(float(lo[2] - xyz[:, 2].min()), 6)) if raised else {}
+        ),
         **(dict(sheltered=True) if frame else {}),
         materials=list(dict.fromkeys(g[-1] for g in layers)),
     ), layers
+
+
+def raised_chambers(boxes):
+    """A raised core needs a thin, supporting deck directly below its footprint."""
+    return [
+        (lo, hi)
+        for lo, hi in boxes
+        if hi[2] - lo[2] >= 3.26
+        and any(
+            0 < b[2] - a[2] <= 0.2 * (hi[2] - lo[2])
+            and -0.0001 <= b[2] - lo[2] <= min(0.05, (b[2] - a[2]) * 0.12)
+            and np.all(a[:2] <= lo[:2])
+            and np.all(b[:2] >= hi[:2])
+            for a, b in boxes
+        )
+    ]
 
 
 def join(asset, slots, recipe, meta, layers):

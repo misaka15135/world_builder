@@ -20,9 +20,9 @@ def review(run, context):
         spatial += "plan.fixedSite 为 false 时，允许场地超过估算尺寸以容纳构件，保留明确要求的原型尺寸和净空。reserved 为空即无附加保留空间。如含 componentEdit，依据当前实例和改动测量判断目标，初始 plan 仅用于追溯。rows 表示按正交等距行列排布，spine 是书脊烫金，frame 是包边，sign 是标牌。建筑 measured.rooms 是各室中心陈设在建筑局部坐标中的实测包围盒，altar 对应 display_dais 展台。"
     spatial += " relationChecks 中 quote 为空的条目是代理推断的偏好，不能据此认定违反用户要求。用户接受的部分新增只复核接受范围，原缺额在提示中保留。"
     if context.get("settings", {}).get("generator") == "Urban-1":
-        spatial += " openAreas 的 channelLengthM 是用地内部已经建出的沟渠长度，不是沿河码头，不要求另有 waterfront 记录。stilt 是实建架空层和楼梯，tower 是带环廊的小塔。features 中 court 要求围合露天院心，highPoint 是在主厅旁突出的小塔。以实建翼楼和用地测量为准。"
+        spatial += " openAreas 的 channelLengthM 是用地内部已经建出的沟渠长度，不是沿河码头，不要求另有 waterfront 记录。vented 具有隔潮墩、临空仓室、板条护面、出货门与阶梯，只表达构造，未模拟空气流动。stilt 是实建架空层和楼梯，tower 是带环廊的小塔。features 中 court 要求围合露天院心，highPoint 是在主厅旁突出的小塔。以实建翼楼和用地测量为准。"
         spatial += " waterfront 的 instances 按已验证水面上的实际设施列出，vessel 为独立船，pier 为栈台，pierId 指对应靠泊位置。请对照 requested 核实数量与形式，不能拿地标名称代替水面设施。access=bank 仅登岸，未核实街道连通。"
-        spatial += " openAreas 单独列出非建筑区域。areaM2 是实际占地，channelLengthM 是田间静态干支沟长度，与主河道 water 独立，pathSpanM 是园路贯穿长度。"
+        spatial += " openAreas 单独列出非建筑区域。areaM2 是实际占地，channelLengthM 是田间静态干支沟长度，与主河道 water 独立，pathSpanM 是地块内路径长度。uphill 是由低到高方向，terraceLevels 是独立田面标高数，terraceReliefM 是最高与最低田面高差，stairSteps 为跨田石阶数，不能以 fields 或 rows 替代实际高差。"
         spatial += (
             " water.riverWidthM 和 terrain.waterM 仅表示贯穿河道宽度。"
             "coastalAreaM2 是地形岸线外水域面积，terrainWaterTriangles 是地面网格中实际水面材质的三角面数。"
@@ -44,6 +44,11 @@ def review(run, context):
         guide += " 新纯景观各区的独立步道看 trailLengthM 与 trailCells，maxTrailGrade 为最陡中心段的高差除以水平距离。pools 为湿地浅水池，reedClumps 为芦苇丛。步道与田路证据分开。"
     if context.get("componentEdit", {}).get("group"):
         guide += " 批量饰面修改逐件回读材质槽。operations 的 finishMatched 是最终满足该补丁的数目，含 alreadyMatched 原已符合数，changed 只计发生变更的成员，不得据此认定其余成员漏改。仍需核验补丁含义和目标范围。"
+    if (
+        "actual" in context.get("componentEdit", {})
+        and "changedCells" in context["componentEdit"]
+    ):
+        guide += " 本次仅按 intent 及实际修改范围审核。componentEdit.actual.unchangedFailures 是修改前后完全相同的旧缺口，不涉及本次要求的仅作建议，不能据此否决局部改动。若本次要求修复该缺口，仍须核验。sampleFinishes 记录实物材质前后值。addedUnits 逐件实测新增物品，优先于初始设计数量和旧 furnitureChecks。windowPostGapM 是同层到最近窗棂的平面距离，不保证视线畅通。"
     if context.get("componentEdit", {}).get("acceptedAlternative"):
         guide += " 本次增设已由用户在选项和修改预览中确认让步，当前验收以 componentEdit.acceptedAlternative 为准。只按 acceptedCount 和 acceptedKinds 对照 operations 实际增设数量及种类，requestedCount 及 intent 原数量仅为历史目标。仍须核查其他未被放宽的明确要求。"
     if context.get("componentEdit", {}).get("upgrade"):

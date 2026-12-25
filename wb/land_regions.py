@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import numpy as np
 
-from . import components, land_fittings, open_land, planting
+from . import components, contour_farm, land_fittings, open_land, planting
 from .common import canonical, digest, fields, require, uid
 from .geometry import Asset
 from .parametric.kit import surface
@@ -231,6 +231,7 @@ def edit_district(flow, text, data, selected, obj, i, block, current, report):
         '若仅整体平移、旋转、缩放或者替换材质，单独返回 {"instance":true}。'
         + open_land.FIELDS
         + open_land.DETAIL
+        + contour_farm.GUIDE
         + planting.GUIDE
         + land_fittings.COVER
         + " 也可选 yard 表示空场、围合场地或露天生产用地，带围栏时必须使用 yard。"
@@ -260,7 +261,16 @@ def edit_district(flow, text, data, selected, obj, i, block, current, report):
         )
         planting.validate(detail, use)
         after = dict(current, use=use, detail=detail)
-        model, stats = open_land.district(after, src["seed"] + i, width, depth)
+        tr = obj["transform"]
+        available = data["settings"]["sizeM"][2] - tr["translationM"][2]
+        model, stats = open_land.district(
+            after,
+            src["seed"] + i,
+            width,
+            depth,
+            clearance=max(8, available / tr["scale"][2]),
+        )
+        contour_farm.scaled(stats, obj["transform"]["scale"][2])
         from . import shore_land
 
         if after.get("bank") in shore_land.LABELS:
