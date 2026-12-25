@@ -50,6 +50,7 @@ def rod(label, a, b, r, slot=1):
 
 
 UPRIGHT = {
+    "moduleVertical",
     "cup",
     "hopper",
     "lens",
@@ -212,6 +213,7 @@ def architecture():
                 "cog",
                 "dial",
                 "roller",
+                "moduleRound",
                 "flange",
                 "waist",
                 "hoop",

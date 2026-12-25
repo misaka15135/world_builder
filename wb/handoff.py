@@ -96,12 +96,12 @@ def inventory(built, plan, study, protected):
     return samples, points, cabinets
 
 
-def contract(offer, samples, points):
+def contract(offer, samples, points, allow_empty=False):
     fields(offer, "samples point widthM reason")
     ids = offer["samples"]
     require(
         isinstance(ids, list)
-        and 1 <= len(ids) <= 6
+        and (0 if allow_empty else 1) <= len(ids) <= 6
         and all(type(i) is int and str(i) in samples for i in ids)
         and len(ids) == len(set(ids))
         and type(offer["point"]) is int
@@ -209,7 +209,7 @@ def allocate(response, chosen, agreement):
     )
 
 
-def construct(c, key, stock, site=None):
+def construct(c, key, stock, site=None, kit=None):
     from .architecture import Construction
 
     floors = deepcopy(c.subdivision)
@@ -224,6 +224,9 @@ def construct(c, key, stock, site=None):
         require(site in assembly.sites(c, room), "交接空地已改变")
         room["exchangeSite"] = site
     room["shelfStock"] = stock
+    if kit:
+        require("portableKit" not in room, "禁止覆盖已有样件")
+        room["portableKit"] = kit
     trial = Construction(
         c.p,
         c.size,
@@ -417,8 +420,8 @@ def verify_stock(built, stock, pickup):
     return measured, selected
 
 
-def station(run, task, built, travelled, selected):
-    leg = travelled["collect"]
+def station(run, task, built, travelled, selected, role="collect"):
+    leg = travelled[role]
     if leg["status"] != "reached":
         return {}
     surface = leg["surface"]
@@ -429,9 +432,20 @@ def station(run, task, built, travelled, selected):
         core=dict(corePaths=selected, primaryPaths=selected, surfacePaths=[surface]),
     )
     b = leg["surfaceBoxM"]
+    aim = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[5] + 0.06]
+    if role == "receive":
+        boxes = access.geometry(*built[:2])
+        aim = [
+            (
+                min(boxes[p][k] for p in selected)
+                + max(boxes[p][k + 3] for p in selected)
+            )
+            / 2
+            for k in range(3)
+        ]
     pose = (
         [*leg["standingM"], 1.62],
-        [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[5] + 0.06],
+        aim,
         96,
     )
     record, png = sight.measure(pieces, path, pose)
@@ -520,7 +534,8 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
             locations.append(dict(path=plan["aux"] + "/exchangeRack1", site=site))
     locations = {str(i): item for i, item in enumerate(locations, 1)}
     require(locations, "该室无可开放的自拟柜体或足够空地")
-    require(samples and points, "主区没有可复制的实物尺度或可核实的交接面")
+    enabled = getattr(run.model, "portable_design", False)
+    require((samples or enabled) and points, "主区没有可复制的实物尺度或可核实的交接面")
     require(len(canonical([samples, points])) <= 20000, "主区样件超出单次交接预算")
     shared = access.shared_state(initial, 0.60)
     space = activity_space.snapshot(c, initial[1], None)
@@ -531,12 +546,59 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
         standsAt060M=shared["stationsM"],
     )
     offer = proposal(
-        run, main, OFFER, dict(common, samples=samples, points=points), "offer"
+        run,
+        main,
+        OFFER
+        + (
+            "若缺少合适的实物，可给 samples 空数组并选真实台面，下一步可在空区装配新样件。"
+            if enabled
+            else ""
+        ),
+        dict(common, samples=samples, points=points),
+        "offer",
     )
-    agreed, point = contract(offer, samples, points)
+    agreed, point = contract(offer, samples, points, enabled)
     primary = observe(
         run, main, initial, rooms[plan["main"]], point.rpartition("/")[0], "main"
     )
+    model = kit = None
+    base = c
+    instruction = ""
+    if enabled:
+        from . import portable, sample_review
+
+        model, proof = sample_review.choose(
+            flow, main, initial, common, primary, agreed, point
+        )
+        if model:
+            source = model["sourcePaths"][0]
+            if source not in c.index.nodes:
+                base = portable.realize_source(c, model)
+            across, _ = shelf_stock.limits(model["sizeM"])
+            agreed = {
+                "1": dict(
+                    source=source,
+                    sizeM=model["sizeM"],
+                    material=model["parts"][0][-1],
+                    maxAcross=min(across, 64 // len(model["parts"])),
+                    maxLayers=1,
+                    parts=model["parts"],
+                    roundParts=model["roundParts"],
+                    front=model["placements"][0]["front"],
+                    sourcePaths=model["sourcePaths"],
+                    blind=proof,
+                )
+            }
+            offer = dict(
+                offer,
+                samples=[1],
+                reason="主区交接面及宽度沿用初案，样件改为实测组合件，详见 samples。",
+            )
+            instruction = (
+                "本次转用的是完整组合样件。parts依次为名称、父件序号、局部XY米、宽深高米、接触面、中心高度米、材料。roundParts 为实心椭圆柱体编号，轴向为其贴装面法向。面朝取用者，不可替换子件。不得叠放，单柜全部层合计最多"
+                + str(64 // len(model["parts"]))
+                + "套，所有柜合计最多16套。依据实际结构与辨识决定是否接受。"
+            )
     room_images = []
     for which, task in (("main", main), ("aux", aux)):
         _, frames = sight.room_probe(
@@ -547,7 +609,7 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
     negotiation = proposal(
         run,
         aux,
-        NEGOTIATE,
+        NEGOTIATE + instruction,
         dict(
             common,
             offer=offer,
@@ -581,11 +643,18 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
             )
             response = reduce_order(proposal_data["rejected"], options, repair)
         else:
-            response = proposal(run, aux, ORDER, proposal_data, "order")
+            response = proposal(run, aux, ORDER + instruction, proposal_data, "order")
         try:
             order = allocate(response, chosen, negotiation)
             stock = schedule(order, offer, agreed, {v["path"] for v in chosen.values()})
-            trial, diff = construct(c, plan["aux"], stock, site)
+            if model:
+                frames = access.fronts(c)
+                if site:
+                    frames[plan["aux"] + "/exchangeRack1"] = portable.WALL[site["wall"]]
+                kit = portable.copies(model, stock, frames)
+            trial, diff = construct(base, plan["aux"], stock, site, kit)
+            if base is not c:
+                diff = components.difference(c, trial)
             break
         except Invalid as exc:
             run.check()
@@ -615,13 +684,57 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
     check_trial(
         initial, built, study, added=[plan["aux"] + "/exchangeRack1"] if site else []
     )
-    measured, selected = verify_stock(built, stock, pickup)
+    if model:
+        log(
+            run,
+            aux,
+            "instances",
+            model=model,
+            kit=kit,
+            stock=stock,
+            site=site,
+            trialHash=built[1].id,
+        )
+    scope = {}
+    pair_proof = {}
+    features = {}
+    receive = {}
+    if model:
+        measured, selected = portable.verify_pair(built, model, kit, pickup)
+        _, support, paths = next(
+            t for t in portable.addresses(kit) if t[1]["support"] == pickup
+        )
+        pair_proof = dict(
+            main=sample_review.observe(
+                run,
+                main,
+                built,
+                model,
+                model["placements"][0],
+                model["sourcePaths"],
+                "joint",
+            ),
+            aux=sample_review.observe(run, aux, built, kit, support, paths, "joint"),
+        )
+        scope = sample_review.scope(run, main, text, plan)
+        quotes = scope["quotes"]
+        if quotes:
+            features = dict(
+                main=sample_review.features(
+                    run, main, quotes, pair_proof["main"], model["sourcePaths"]
+                ),
+                aux=sample_review.features(run, aux, quotes, pair_proof["aux"], paths),
+            )
+    else:
+        measured, selected = verify_stock(built, stock, pickup)
     after = access.shared_state(built, width)
     lost = [
         p for p, v in before["neighbors"].items() if v and not after["neighbors"].get(p)
     ]
     route = travel(built, point, pickup, width)
     use = station(run, aux, built, route, selected)
+    if model:
+        receive = station(run, main, built, route, model["sourcePaths"], "receive")
     current = {r["id"]: r for r in sight.inventory(trial)}
     post = observe(run, aux, built, current[plan["aux"]], path, "after")
     # Render the same measured post-edit poses in the baseline, including empty sites.
@@ -663,9 +776,13 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
     doors = {p: after["neighbors"].get(p, False) for p in (plan["main"], plan["aux"])}
     facts = dict(
         approaches=approaches,
+        pairedSamples=pair_proof,
+        sampleScope=scope,
+        features=features,
+        receiveView=receive,
         original=initial[1].id,
         candidate=built[1].id,
-        main=primary,
+        mainBefore=primary,
         old=prior,
         new=post,
         deliveries=measured,
@@ -685,14 +802,25 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
         before=before,
         after=after,
     )
+    extra = (
+        "sampleScope.surroundings 由你独立在房间陈设、使用面和层架交接中逐条检查，不能用样件部件证明房间。核对 objectQuote 是否包含所有原文要求的样件部位，如遗漏必须拒收。主区 mainBefore 是试建之前的观察，试建后看 pairedSamples.main。请一并复查主区原有整室活动和原话要求，另交 mainSupported 布尔值，只有同时证明两室要求和每个样件特征时才可通过。"
+        if model
+        else ""
+    )
     check = run.ask(
         "Q",
         "assess",
-        '如附图，依次为旧辅区、试建主区、试建辅区门内。对照两室整体陈设、逐件几何、取用层可见性和独立盲辨，判定辅区是否已具备原话所需活动。另独立核对共享实物能否从匿名观察得到辨识。若只见方盒、无法辨明使用或仅靠尺寸、名称、颜色相同推断用途，recognizable 必须为 false。只交 {"supported":true,"recognizable":true,"reason":"结合实物与主区尺度说明活动是否成立"}。',
+        '如附图，依次为旧辅区、试建主区、试建辅区门内。对照两室整体陈设、逐件几何、取用层可见性和独立盲辨，判定辅区是否已具备原话所需活动。另独立核对共享实物能否从匿名观察得到辨识。如有 pairedSamples，必须从主辅两个独立匿名结果各自确认原话的结构特征。若只见方盒、无法辨明使用或仅靠尺寸、名称、颜色相同推断用途，recognizable 必须为 false。只交 {"supported":true,"recognizable":true,"reason":"结合实物与主区尺度说明活动是否成立"}。'
+        + extra,
         dict(intent=text, plan=plan, facts=facts, rooms=list(current.values())),
         images=room_images or None,
     )
-    fields(check, "supported recognizable reason")
+    fields(
+        check,
+        "supported recognizable reason mainSupported"
+        if model
+        else "supported recognizable reason",
+    )
     require(valid_text(check["reason"]), "活动复核缺少实物依据")
     facts = dict(facts, roomCheck=check)
     log(run, aux, "check", result=check, imageCount=len(room_images))
@@ -725,8 +853,20 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
         dict(intent=text, plan=plan, offer=offer, order=order, facts=facts),
     )
     fields(verdict, "pass issues")
+    unproven = [
+        f"{which} · {item['quote']}"
+        for which, rows in features.items()
+        for item in rows
+        if not item["paths"]
+    ]
     ok = bool(
         accept["accept"] is True
+        and (
+            not model
+            or (receive.get("primaryPx", 0) > 100 and check["mainSupported"] is True)
+        )
+        and all(feature["paths"] for checks in features.values() for feature in checks)
+        and all(len(p["visible"]) >= 2 for p in pair_proof.values())
         and all(r["verified"] for r in approaches.values())
         and check["recognizable"] is True
         and check["supported"] is True
@@ -749,8 +889,12 @@ def exchange(flow, main, aux, text, plan, rooms, initial, summary, study):
         lost=lost,
         deliveries=measured,
         viewPx=use.get("primaryPx", 0),
+        receivePx=receive.get("primaryPx", 0),
+        features=features,
         agreement=accept,
         verdict=verdict,
+        unproven=unproven,
+        paired=bool(model),
         reason=check["reason"],
         adopted=ok,
     )
@@ -817,6 +961,16 @@ def review(flow, parent, owner, text, study, initial, summary, blind):
             updated = assembly.update_review(
                 summary, list(rooms.values()), gap, "supported", record["reason"]
             )
+            if record.get("paired"):
+                primary = next(r for r in checks if r["id"] == plan["main"])
+                updated = assembly.update_review(
+                    updated,
+                    list(rooms.values()),
+                    primary,
+                    "supported",
+                    record["reason"],
+                )
+                updated.pop("existing", None)
             # Rebind the inventory. The earlier probe remains in the event stream only.
             from collections import Counter
 
@@ -838,7 +992,7 @@ def review(flow, parent, owner, text, study, initial, summary, blind):
                 gap,
                 "uncertain",
                 "交接方案未通过实物与通行复核 · "
-                + str(record["verdict"]["issues"])[:150],
+                + str(record.get("unproven") or record["verdict"]["issues"])[:150],
             )
         return selected, dict(updated, handoff=record)
     except Invalid as exc:

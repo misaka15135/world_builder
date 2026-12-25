@@ -4,6 +4,7 @@ from .common import fields, number, require
 from .parametric.kit import COLORS
 
 VERSION = "ShelfStock-1"
+GROUP = "ShelfStock-2"
 MAX_UNITS = 64
 
 
@@ -57,12 +58,13 @@ def cells(rows):
 
 def furnish(c, recipe, col, block):
     fields(recipe, "version rows")
-    require(recipe["version"] == VERSION, "层架版本无效")
+    require(recipe["version"] in (VERSION, GROUP), "层架版本无效")
     c.index.nodes[c.index.unit]["name"] = "开放层架"
     for k in range(5):
         block("shelf", col, 0, -0.04, 0.08 + 0.46 * k, 1.7, 0.48, 0.07)
     for params in cells(recipe["rows"]):
-        block("stockUnit", *params)
+        if recipe["version"] == VERSION:
+            block("stockUnit", *params)
 
 
 def rack(c, room, z):

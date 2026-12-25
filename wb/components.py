@@ -423,6 +423,8 @@ class Index:
             parent = self.unit or self.room + "/fittings"
         self.group(parent)
         label = "浮雕" if tool.startswith("emblem_") else None
+        if tool in ("moduleVertical", "moduleRound", "moduleRoundSide"):
+            tool = "module"
         key = self.numbered(parent, tool, label)
         self.paths.append(key)
 
@@ -526,6 +528,10 @@ def apply_overrides(c):
         from . import assembly
 
         assembly.verify(c)
+    if any("portableKit" in r for r in c.subdivision.get("level1", [])):
+        from . import portable
+
+        portable.verify(c)
 
 
 def signatures(c):
@@ -620,6 +626,8 @@ def binding(c, mesh):
                         "fallBar": 60,
                         "cog": 1152,
                         "roller": 576,
+                        "moduleVertical": 576,
+                        "moduleRound": 576,
                         "dial": 576,
                         "flange": 576,
                     }.get(profile, 324 if cell[9] > 0.016 or cell[10] < 1 else 132)

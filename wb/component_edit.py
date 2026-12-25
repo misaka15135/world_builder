@@ -158,6 +158,7 @@ def apply(recipe, path, change, *, wall=None):
                 "assemblies",
                 "shelfStock",
                 "exchangeSite",
+                "portableKit",
                 "technology",
                 "quantities",
                 "anchors",

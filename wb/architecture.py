@@ -864,6 +864,21 @@ class Construction:
 
                         for kit in room["assemblies"]:
                             assembly.build(self, room, z + 0.16, kit)
+                    if "shelfStock" in room:
+                        from . import shelf_stock
+
+                        require(
+                            all(
+                                s["version"] != shelf_stock.GROUP
+                                or "portableKit" in room
+                                for s in room["shelfStock"].values()
+                            ),
+                            "组合货架缺少复用样件",
+                        )
+                    if "portableKit" in room:
+                        from . import portable
+
+                        portable.build(self, room)
                 if not j and self.arrival:
                     arrival.furnish(self, rooms)
                 continue
@@ -1357,6 +1372,7 @@ def design(
                         "assemblies",
                         "shelfStock",
                         "exchangeSite",
+                        "portableKit",
                         "technology",
                         "quantities",
                         "anchors",
