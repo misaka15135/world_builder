@@ -418,6 +418,25 @@ def compact_review(value, evidence, changes, target):
             compact["entryCourt"] = entry_court.verify(value, alignment["entryCourt"])
         if alignment.get("version") == "StreetBlock-1":
             from wb import street_life
+            from wb.composition import courts, doorstep, street_edge
+
+            street_objects = {o["id"]: o for o in objs}
+            if alignment.get("edges"):
+                compact["streetEdges"] = list(
+                    street_edge.verify(street_objects, alignment["edges"])
+                )
+            if "grade" in alignment:
+                _, road = courts.surfaces(alignment, "grass")
+                mesh, _ = road.pack("street", "compose")
+                from wb.scene import trs as street_trs
+
+                g = street_objects.get(source["network"]["road"], {})
+                compact["streetGrade"] = (
+                    alignment["grade"] | {"meshMatched": True}
+                    if g.get("assetRef") == mesh.id
+                    and g.get("transform") == street_trs([0, 0, 0], 0)
+                    else dict(meshMatched=False)
+                )
 
             for o in objs:
                 front = o["geometry"].get("architecture", {}).get("streetFront", {})
@@ -448,6 +467,11 @@ def compact_review(value, evidence, changes, target):
                     setbackM=r["setbackM"],
                     gateM=r["gatePose"][:3],
                     initial=r.get("built"),
+                    **(
+                        {"doorstep": doorstep.verify(street_objects, r)}
+                        if r.get("doorstep")
+                        else {}
+                    ),
                 )
                 for r in alignment["lots"]
             ]

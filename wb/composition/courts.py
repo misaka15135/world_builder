@@ -11,6 +11,11 @@ from .landscape import strip
 
 
 def levels(block):
+    if grade := block.get("grade"):
+        points = grade["pointsM"]
+        for (a, h), (b, k) in zip(points, points[1:]):
+            yield a, b, h, k
+        return
     shelves = block["shelves"]
     end = 0
     z0 = shelves[0][2]
@@ -319,6 +324,10 @@ def court(row):
                     0.03,
                     1.12,
                 )
+    if row.get("doorstep"):
+        from . import doorstep
+
+        doorstep.furnish(m, box, row)
     if row["goods"] == "drums":
         # Keep the centre path free for entry and the working face toward the street.
         x = hand * (half / 2 + 0.42)
@@ -424,6 +433,10 @@ def add(world, block, site):
         kind="road",
         name="街面与交叉口" if block["turn"] else "沿街车道",
     )
+    if edges := block.get("edges"):
+        from . import street_edge
+
+        street_edge.add(world, edges)
     if pocket := block.get("pocket"):
         world.define("pocket", streetscape.build(pocket))
         x, y, z, yaw = pocket["pose"]
@@ -456,6 +469,7 @@ def add(world, block, site):
         widthM=block["street"]["widthM"],
         riseM=block["riseM"],
         profileM=block["shelves"],
+        **({"grade": block["grade"]} if "grade" in block else {}),
         **({"path": block["path"]} if "path" in block else {}),
         sidewalkM=1.45,
         crossStreet=block["turn"],

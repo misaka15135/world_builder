@@ -54,6 +54,20 @@ def recipe(size, side, ops, counter="show", mode="retail"):
             ]
         )
     )
+    if "exhibit" in ops:
+        from wb import shop_stations
+
+        f["exhibit"] = shop_stations.validate(
+            dict(
+                name="立式成品",
+                layers=[
+                    ["box", "teal", 600, 420, 450, "disc"],
+                    ["bulb", "oak", 560, 350, 500, "none"],
+                    ["box", "teal", 80, 70, 340, "ribs"],
+                    ["box", "cream", 110, 80, 210, "label"],
+                ],
+            )
+        )
     return dict(
         sizeM=list(size),
         plan=plan,
@@ -97,7 +111,12 @@ def test_reserved_floor(size, side):
 
 @pytest.mark.skipif(not geometry.detect(), reason="Blender is required")
 @pytest.mark.parametrize(
-    "ops,mode", [(list(shop.STATIONS)[:5], "work"), (list(shop.STATIONS)[5:], "retail")]
+    "ops,mode",
+    [
+        (list(shop.STATIONS)[:5], "work"),
+        (list(shop.STATIONS)[5:9], "retail"),
+        (list(shop.STATIONS)[9:], "retail"),
+    ],
 )
 def test_rebuild_and_measure(ops, mode):
     r = recipe((11, 11, 4), "right", ops, mode=mode)
@@ -129,7 +148,9 @@ def test_rebuild_and_measure(ops, mode):
         and measured["sampleParts"] > 40
     )
     path = next(
-        k for k in m["components"]["spans"] if k.endswith(("/mirrorGlass1", "/shear1"))
+        k
+        for k in m["components"]["spans"]
+        if k.endswith(("/mirrorGlass1", "/shear1", "/pegboard1"))
     )
     del m["components"]["spans"][path]
     assert street_life.measure(m, front)["units"] == len(ops) - 1

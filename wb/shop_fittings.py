@@ -1,4 +1,4 @@
-"""Static shop furniture, ShopProgram-1. Metres. u points from a side wall into the room."""
+"""Static shop furniture, ShopProgram-2. Metres. u points from a side wall into the room."""
 
 
 def sample(put, f, i, u, v, z):
@@ -104,6 +104,13 @@ def bags(put, u, v, z):
 
 
 def station(put, f, i, op, col):
+    if op in ("browse", "exhibit", "mechanic", "pour"):
+        from . import shop_stations
+
+        if op in ("mechanic", "pour"):
+            desk(put, col)
+        shop_stations.build(put, f, i, op, col)
+        return
     if op == "bake":
         put("plinth", "iron", 0.59, 0, 0.09, 0.70, 1.46, 0.18)
         for j in range(2):

@@ -462,6 +462,11 @@ def rearrange(run, value, error, text):
     from wb.scene import Scene, SceneCheck, table, trs
 
     cfg = value.data["settings"]["parametric"]
+    design = cfg.get("design", {})
+    if design.get("version") == block.VERSION and design.get("edges"):
+        from . import street_edge
+
+        return street_edge.recover(run, value, error)
     if "entryCourt" in cfg.get("design", {}) or cfg.get("design", {}).get(
         "version"
     ) in (block.VERSION, skywalk.VERSION):
@@ -947,6 +952,16 @@ def generate(flow, text, p):
                         ),
                     )
                 fronts = [lot for lot in design["lots"] if lot["key"] == k]
+                if (
+                    fronts
+                    and all("brief" in lot for lot in fronts)
+                    and "streetScope" in item
+                ):
+                    item["streetScope"]["inside"] = list(
+                        dict.fromkeys(
+                            q for lot in fronts for q in lot["brief"]["inside"]
+                        )
+                    )
                 if len(fronts) == 1:
                     item = dict(
                         item,

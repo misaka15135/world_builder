@@ -27,6 +27,17 @@ def select(run, task, row, item, text, propose):
     ):
         return
 
+    if (
+        getattr(getattr(run, "model", None), "street_design", False)
+        and row.get("brief", {}).get("operation") == "goods"
+    ):
+        from . import shop_program
+
+        plan = shop_program.select(run, task, row, item, text, propose)
+        if plan:
+            row["fitout"] = plan
+            row["goods"] = "none"
+        return
     if craft:
         budget.update(trade_floor.capacity(row["sizeM"]))
 

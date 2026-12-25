@@ -6,13 +6,21 @@ from wb import street_life
 from wb.common import canonical, digest, fields, number, require, uid
 from wb.tasks import parallel
 
-from . import landscape, recovery, streetscape
+from . import (
+    doorstep,
+    landscape,
+    recovery,
+    street_brief,
+    street_edge,
+    street_grade,
+    streetscape,
+)
 
 VERSION = "StreetBlock-1"
 
 STREET = """你是道路与地块规划师 D。决定建筑是否适合沿同一条地面街道面对面排列。适用于有明确街道需求的紧凑用地。院落在单体外廓之外另占地。园区、禁路、中央广场围合、跨水、高架、独立山谷、需要多条平行主路或不适合此布局时只返回 {"kind":"free"} 让其他规划师接管。
 沿街时返回 {"kind":"street","axis":"x","widthM":6,"corner":true,"service":false,"riseM":0,"deck":"road","planting":"broadleaf","sides":{"原型id":"both"}}。
-axis 为主街正向 x 东或 y 北。widthM 宽4至9米。corner 表示在主街起点设相交次街，service 表示需要从次街接通两侧后勤巷。只有主街时两项均为 false。riseM 是顺主街从低到高的地形总升高量，平地取0，坡地按需要给0至8米，实际按坡段长度限幅。deck 为 road、paving 或 stone。planting 选适合气候与时代的路侧植物，palm 棕榈、broadleaf 阔叶、pine 针叶。指定数量的树、禁树或不适合绿化时选 none。
+axis 为主街正向 x 东或 y 北。widthM 宽4至9米。corner 表示在主街起点设相交次街，service 表示需要从次街接通两侧后勤巷。只有主街时两项均为 false。riseM 是顺主街的地形总高差，平地取0，坡地按需要给出高差，实际按坡段长度限幅。deck 为 road、paving 或 stone。planting 选适合气候与时代的路侧植物，palm 棕榈、broadleaf 阔叶、pine 针叶。指定数量的树、禁树或不适合绿化时选 none。
 sides 覆盖每个原型 id。沿街正向行进时，left 左侧、right 右侧、both 分列两侧。面向街道的设施与树木分配在步行道外缘，建筑留出主入口。街角服务建筑优先靠近路口。按原文而非设计师推测判断道路、坡度与运货需求。"""
 
 PATH_GUIDE = """ 街道朝向和高程分别设计。另交 driftM 表示主街末端相对起点的横向偏移（米），正向行进时向左为正，向右为负，范围 -20 到20。正交、明确方位或固定场地取0。原话需要斜向走街、偏轴街巷时按街长的约一至两成给非零横移，可正可负。仅有坡度则用 riseM。传统步行街按实际材料选 stone 或 paving，road 含现代车道线和路口斑马线。道路规划必须考虑两侧后门如何进货，后勤运输不能只靠门前人行道。"""
@@ -67,7 +75,7 @@ def distribute(r, specs, text):
         and number(r["widthM"], 4, 9)
         and type(r["corner"]) is bool
         and type(r["service"]) is bool
-        and number(r["riseM"], 0, 8)
+        and number(r["riseM"], -8, 8)
         and number(r.get("driftM", 0), -20, 20)
         and r.get("planting", "none") in ("none", "palm", "broadleaf", "pine")
         and r["deck"] in ("road", "stone", "paving"),
@@ -224,7 +232,9 @@ def plan(run, p, site, specs, text, propose):
         run,
         "D",
         "propose",
-        STREET + (PATH_GUIDE if getattr(run.model, "trade_floor", False) else ""),
+        STREET
+        + (PATH_GUIDE if getattr(run.model, "trade_floor", False) else "")
+        + (street_grade.GUIDE if getattr(run.model, "street_design", False) else ""),
         dict(intent=text, site=site, plan=p),
         lambda r: distribute(r, specs, text),
         alternative=lambda exc: None,
@@ -232,6 +242,11 @@ def plan(run, p, site, specs, text, propose):
     if not decision:
         return None
     street, lines, props = decision
+    if getattr(run.model, "street_design", False) or street["riseM"] < 0:
+        street = dict(street, profileVersion=street_grade.VERSION)
+        street.setdefault("driftM", 0)
+        if getattr(run.model, "street_design", False):
+            street = street_brief.reconcile(run, street, lines, specs, text, propose)
     root = run.delegate(
         None, "沿街地块分配", ["fronts"], digest(canonical([p, street]))
     )
@@ -272,11 +287,40 @@ def plan(run, p, site, specs, text, propose):
                 rows,
             )
 
+        modern = getattr(run.model, "street_design", False)
+        extras = {
+            k: spec for k, spec in specs.items() if "building" not in spec["features"]
+        }
+
+        retained = []
+
+        def check_row(reply):
+            decided = decisions(reply, rows)
+            if modern:
+                doorstep.assign(reply, decided, text, street)
+                retained.append([dict(row) for row in decided])
+                street_edge.finish(reply, decided, street)
+            return decided
+
+        def retain_base(exc):
+            if retained:
+                run.warnings.append(
+                    title + "材质或坡侧景观未通过，保留已核对的院界、入口和屋面"
+                )
+                return retained[-1]
+            return fallback(exc)
+
         result = propose(
             run,
             "E",
             "propose",
             ROW
+            + (street_edge.GUIDE if modern else "")
+            + (
+                (doorstep.ASSIGNED if "brief" in rows[0] else doorstep.GUIDE)
+                if modern
+                else ""
+            )
             + (
                 streetscape.GUIDE
                 if "driftM" in street
@@ -297,10 +341,19 @@ def plan(run, p, site, specs, text, propose):
                 types={r["key"]: specs[r["key"]] for r in rows},
                 palette=PALETTE,
                 style=p["style"],
+                **(
+                    {
+                        "otherProps": extras,
+                        "wallPalette": street_edge.WALL,
+                        "roofPalette": street_edge.TOP,
+                    }
+                    if modern
+                    else {}
+                ),
             ),
-            lambda r: decisions(r, rows),
+            check_row,
             task,
-            alternative=fallback,
+            alternative=retain_base,
         )
         if getattr(run.model, "street_life", False):
             for row in result:
@@ -315,8 +368,18 @@ def plan(run, p, site, specs, text, propose):
         return result
 
     lots = [v for rows in parallel(design, [1, -1]) for v in rows]
+    for lot in lots:
+        if lot.get("brief", {}).get("entry", "none") != "none" and not lot.get(
+            "doorstep"
+        ):
+            run.warnings.append(lot["id"] + " · 门前设施未能布置，保留原型与出入空间")
     run.deliver(root, root.brief(), {"fronts": digest(canonical(lots))}, uid())
     result = fit(p, specs, street, lots, props)
+    if result and "grade" in result[0]:
+        profile = result[0]["grade"]
+        run.log("street_grade", **profile)
+        if not profile["riseM"]:
+            run.warnings.append("固定场地缺少坡段或净高，未实现纵坡")
     if not result:
         run.log("street_deferred", reason="固定场地或路侧带不能容纳全部原型")
     return result
@@ -345,6 +408,9 @@ def fit(p, specs, street, lots, props):
     if planting != "none" and not p["fixedSite"]:
         verge = max(verge, 2.8)
     minimum = sum(widths) + (n - 1) * gap + apron + 1
+    tallest = max(o["size"][2] for o in specs.values())
+    reach, delta = street_grade.reserve(street, p, along, minimum, h - tallest - 0.125)
+    minimum += 2 * reach
     drift = street.get("driftM", 0)
     grade = 0
     if drift and p["fixedSite"]:
@@ -386,11 +452,11 @@ def fit(p, specs, street, lots, props):
     across = max(across, sum(margins.values()))
     centre = margins[-1] + (across - sum(margins.values())) / 2
     rise = floor(8 * min(street["riseM"], 0.375 * (n - 1))) / 8
-    tallest = max(o["size"][2] for o in specs.values())
-    if p["fixedSite"] and tallest + 0.125 + rise > h:
-        return None
-    h = max(h, tallest + 0.125 + rise)
-    size = [along, across, h] if axis == "x" else [across, along, h]
+    graded = (
+        street.get("profileVersion") == street_grade.VERSION and street["riseM"] != 0
+    )
+    if graded:
+        rise = 0
 
     path = dict(version=streetscape.VERSION, startM=apron, endM=along, driftM=drift)
 
@@ -400,12 +466,19 @@ def fit(p, specs, street, lots, props):
 
     pos = {k: [None] * o["count"] for k, o in specs.items()}
     shelves = []
-    start = apron
+    start = apron + reach
     for j, width in enumerate(widths):
         stop = start + width + (along - minimum) / n
         z = 0.125 + round(rise * 8 * j / max(1, n - 1)) / 8
         shelves.append([start, stop, z])
         start = stop + gap
+    if graded:
+        longitudinal = street_grade.profile(street, shelves, reach, delta, along)
+        rise = longitudinal["riseM"]
+    if p["fixedSite"] and tallest + 0.125 + abs(rise) > h + 1e-7:
+        return None
+    h = max(h, tallest + 0.125 + abs(rise))
+    size = [along, across, h] if axis == "x" else [across, along, h]
     for lot in lots:
         a, b, z = shelves[lot["column"]]
         s = lot["side"]
@@ -497,9 +570,12 @@ def fit(p, specs, street, lots, props):
         turn=turn,
         riseM=shelves[-1][2] - shelves[0][2],
     )
+    if graded:
+        block.update(grade=longitudinal, riseM=rise)
     if "driftM" in street:
         block["path"] = path
         streetscape.propose(block, h, pose)
+        street_edge.plan(block, h, pose)
     return block, dict(p, size=size), pos
 
 
@@ -542,6 +618,8 @@ def variant(recipe, row, item):
         return recipe
     revised = deepcopy(recipe)
     p = revised["plan"]
+    if finish := row.get("finish"):
+        p.update(wall=finish["wall"], roofColor=finish["roofColor"])
     cap = architecture.capacity(revised["sizeM"])
     roof = row["roof"]
     if roof == "hip" and cap["maxLevels"][roof] < p["levels"]:
@@ -555,7 +633,7 @@ def variant(recipe, row, item):
         or recipe.get("streetFront")
         or any(recipe.get("fittings", []))
     ):
-        return recipe
+        return revised if row.get("finish") else recipe
     if roof != "keep" and cap["maxLevels"][roof] >= p["levels"]:
         p["roof"] = roof
     if (
@@ -654,6 +732,8 @@ def install(flow, w, rows, ids, item, recipe, pair, individual):
         w.ready[name] = built
         row["built"] = dict(
             roof=actual["plan"]["roof"],
+            wall=actual["plan"]["wall"],
+            roofColor=actual["plan"]["roofColor"],
             bays=actual["plan"]["bays"],
             levels=actual["plan"]["levels"],
             front=actual.get("streetFront", {}).get("mode", "plain"),

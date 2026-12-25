@@ -229,6 +229,14 @@ def extract(
     street_front=None,
     street_scope=None,
 ):
+    if street_scope and "inside" in street_scope:
+        # Narrow only the furniture task. Overall design and final review retain the full request.
+        scope = street_scope["inside"]
+        require(all(q in text for q in scope), "室内归属引文与场景不一致")
+        run.log("interior_scope", task=task.id, owner=name, inside=scope)
+        if not scope:
+            return [], []
+        text = "。".join(scope)
     source, reserved = getattr(run, "entry_reservation", (None, []))
     if source != text:
         reserved = []

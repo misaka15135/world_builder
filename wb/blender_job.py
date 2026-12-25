@@ -50,6 +50,8 @@ def rod(label, a, b, r, slot=1):
 
 
 UPRIGHT = {
+    "cup",
+    "hopper",
     "stockRound",
     "stockBulb",
     "wheelPlate",

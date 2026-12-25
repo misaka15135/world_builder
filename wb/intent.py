@@ -7,7 +7,7 @@ from .common import Invalid, fields, require
 GUIDE = """先分析用户描述，暂不画图或选择预设。只输出以下字段：
 {"scope":"object","interior":false,"partition":"","network":"optional","links":[{"from":"起点","to":"终点","mode":"walk"}],"special":"none","quote":"","traits":{}}
 每个对象的每个键只能写一次。多条联系在 links 数组里分成多个对象。同一特征有多处证据时，只选一段最有代表性的原文，不重复键。
-仅对 district 在 traits 中用逐字原文短语列出明确特征。键 historic 汽车普及前的历史聚落、moat 围绕城防的护城河、court 内院住宅、bends 曲折街巷、activity 主要活动或产业（不限行业）、floating 整座建于海面浮台。例 {"historic":"中世纪","court":"内院式住宅"}。不要推断未提及或否定的特征，没有则空对象。步行街巷与水上栈桥也属于 district。
+仅对 district 在 traits 中用逐字原文短语列出明确特征。键 historic 汽车普及前的历史聚落、moat 围绕城防的护城河、court 内院住宅、bends 曲折街巷、activity 主要活动或产业（不限行业）、floating 整座建于海面浮台。例 {"historic":"中世纪","court":"内院式住宅"}。不要推断未提及或否定的特征，没有则空对象。成片街巷与大型水上聚落属于 district，单条步行街上明确列全的几栋楼属于 site。
 district 还需分别检查两项可共存的地形条件。若明确要求场地与开阔水域共用岸线，traits.shore 填对应原文（单独一条河、运河、壕沟不算）。若明确要求陆地有坡度或高差，traits.upland 填对应原文。没有要求的键省略。
 scope 按任务的实际范围取 object 单体、room 单个室内、site 设施群、district 成片聚落或城市、landscape 纯景观。地名、背景、单体所在位置不扩大任务范围。
 单栋内部若有不同楼层、独立分室、前厅与后勤房间等空间分隔，必须 scope=object、interior=true、special=none，partition 逐字摘录说明分室或楼层的原文（至多160字）。单栋里的多个房间不属于 site。单个开敞房间中的功能区、家具间相邻、遮挡屏风不要求独立房间。其他任务 partition 填空字符串。
@@ -276,7 +276,12 @@ def classify(run, text, propose):
         getattr(getattr(run, "model", None), "street_blocks", False)
         and result["route"] == "urban"
         and result["special"] == "none"
-        and set(result.get("traits", {})) <= {"activity", "court", "upland"}
+        and set(result.get("traits", {}))
+        <= (
+            {"activity", "court", "upland", "bends", "historic"}
+            if getattr(run.model, "street_design", False)
+            else {"activity", "court", "upland"}
+        )
         and not any(
             v["mode"] in ("water", "span", "enclose", "aqueduct")
             for v in result["links"]
@@ -302,7 +307,18 @@ def classify(run, text, propose):
             )
     if (
         getattr(run.model, "street_life", False)
-        and result["scope"] == "site"
+        and (
+            result["scope"] == "site"
+            or (
+                getattr(run.model, "street_design", False)
+                and result["scope"] == "district"
+                and result["network"] == "streets"
+                and not any(
+                    v["mode"] in ("water", "span", "enclose", "aqueduct", "sealed")
+                    for v in result["links"]
+                )
+            )
+        )
         and result["route"] == "compose"
         and (
             result["network"] == "streets"
@@ -327,7 +343,7 @@ def classify(run, text, propose):
         )
         if counted:
             run.log("scope_checked", prior=result, decision=counted)
-            result = dict(result, frontageCount=counted["count"])
+            result = dict(result, scope="site", frontageCount=counted["count"])
     run.intent = result
     run.log("scene_intent", **result)
     return result["route"]

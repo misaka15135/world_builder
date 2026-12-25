@@ -443,3 +443,7 @@ TradeFloor-2 组合手工工位，StreetPath-2 联动斜街、铺装与空地。
 ## C2.48 开放店铺复案、分室恢复与独栋前场
 
 ShopProgram-1、TradeFloor-3 支持组合工位与分层样品。FloorLoad-3、Washroom-1 和 EntryCourt-1 覆盖分室容量、组合设施与入口前场。WIR-C2，右手 ENU，米、弧度。样品层输入为整数毫米。仅生成静态几何。见[设计与限制](design/50-shop-program.md)。
+
+## C2.49 坡街、门前设施与店内实物
+
+StreetBrief-1、StreetGrade-1、Doorstep-1、StreetEdge-1、ShopProgram-2 提供街道分户复核、纵坡、门前设施、坡旁台地和营业工位。展品层用整数毫米。WIR-C2，右手 ENU，米、弧度。仅支持静态几何。见[设计与限制](design/51-graded-streets.md)。
