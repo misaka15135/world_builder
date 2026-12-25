@@ -13,7 +13,17 @@ from wb.parametric.kit import COLORS, World
 from wb.scene import solids
 from wb.tasks import parallel
 
-from . import block, courts, forecourt, landscape, recovery, skywalk, upland
+from . import (
+    bank_walk,
+    block,
+    courts,
+    forecourt,
+    landscape,
+    passage,
+    recovery,
+    skywalk,
+    upland,
+)
 from .geometry import PARTS, PRIMITIVES, assemble, check_ops
 from .plan import LAYOUT, VERSION, fit_layout, size_site, summary, validate
 from .site import SURFACES, WALLS, add_site
@@ -510,9 +520,11 @@ def environment(run, p, text):
 
     def prepare(role):
         if role == "B":
-            if getattr(
-                run.model, "terrain_protocol", None
-            ) == "Site-1" and upland.applies(p, text):
+            if (
+                getattr(run.model, "terrain_protocol", None) == "Site-1"
+                and "riverService" not in p
+                and upland.applies(p, text)
+            ):
                 seed = run.site_seed
                 return propose(
                     run,
@@ -523,13 +535,28 @@ def environment(run, p, text):
                     lambda reply: upland.select(reply, p, text, seed),
                     recovery_title="B · 生成陆地",
                 )
-            if p.get("landscape") and not upland.flat_site(p, text):
+            if p.get("landscape") and (
+                "riverService" in p or not upland.flat_site(p, text)
+            ):
                 return propose(
                     run,
                     role,
                     "propose",
-                    landscape.SITE,
-                    dict(intent=text, size=p["size"]),
+                    landscape.SITE
+                    + (
+                        " 严格沿用 riverService.axis，渡线要求水面宽至少 6 米。terrain 内另加 bankCover，硬质或无覆盖岸线选 clear，碎石岸选 gravel，乡野自然岸边可选 rush 生成石滩和成丛水草。"
+                        if "riverService" in p
+                        else ""
+                    ),
+                    dict(
+                        intent=text,
+                        size=p["size"],
+                        **(
+                            {"riverService": p["riverService"]}
+                            if "riverService" in p
+                            else {}
+                        ),
+                    ),
                     lambda r: landscape.directional_site(
                         run, p, landscape.validate_site(r, p), text
                     ),
@@ -631,6 +658,9 @@ def site_choices(run, plan, specs, default, exc):
 
 def generate(flow, text, p):
     p = {"problem": "", "fixedSite": False, **p}
+    if p.get("riverService"):
+        validate(p)
+        p = passage.assign(flow.run, p, text, propose)
     specs = validate(p)
     if any("building" in it["features"] for it in specs.values()):
         require(
@@ -650,6 +680,8 @@ def generate(flow, text, p):
         nonlocal choice
         interior_design.check_ownership(flow.run.intent, draft)
         confirmed = validate(draft)
+        if passage.applies(text, flow.run.intent):
+            passage.brief(draft, text)
         candidate = size_site(draft, confirmed)
         if choice:
             choice = skywalk.decide(flow.run, candidate, text, confirmed, propose)
@@ -684,6 +716,8 @@ def generate(flow, text, p):
             routes=landscape.connect(run, p, site, text, propose),
         )
 
+    if "riverService" in p:
+        p["ferryAt"] = passage.stations(run, p, text, propose)
     regional = {} if street else guidance.districts(book, p, site, specs, propose)
     if regional:
         guide_ctx["regionalProposals"] = regional
@@ -767,6 +801,17 @@ def generate(flow, text, p):
         if linked:
             forecourt.add(w, design, positions, specs)
     route_ids = landscape.reserve(w, p) if p.get("terrain") else {}
+    piers = passage.reserve(w, p)
+    walks = bank_walk.build(
+        w,
+        p,
+        specs,
+        positions,
+        not landscape.road_limits(text)["ban"]
+        and (run.intent or {}).get("network") != "forbidden",
+    )
+    if walks:
+        run.log("bank_walk", **walks)
     by_key = {}
     for k, item in specs.items():
         parent = w.group("group_" + k, item["name"])
@@ -777,6 +822,7 @@ def generate(flow, text, p):
                 "shape_" + k,
                 pos[:3],
                 parent,
+                scale=item["size"] if "use" in item else 1,
                 yaw=pos[3],
                 kind="item_" + k,
                 name=item["name"],
@@ -787,6 +833,9 @@ def generate(flow, text, p):
     root = run.delegate(None, p["name"], objs, ref)
     if not street:
         network = landscape.build(run, root, w, p, text, propose, route_ids)
+    service = passage.build(run, root, w, p, text, propose, piers)
+    if service and walks:
+        service["approaches"] = walks
     if run.frame:
         site_ids = {
             i for i, (_, key, _) in w.specs.items() if not key.startswith("shape_")
@@ -849,6 +898,8 @@ def generate(flow, text, p):
         part = {k: item}
         if linked and k in design["bridges"]:
             return skywalk.construct(k, design["bridges"][k])
+        if "use" in item:
+            return passage.hall(run, task, k, item, text, propose)
         if "building" in item["features"]:
             require(flow.builder is not None, "Blender 未检测，精细建筑暂不可用")
             local_text, rooms = site_briefs.get(k, (text, []))
@@ -974,7 +1025,10 @@ def generate(flow, text, p):
     require(total <= 3000000, "模型展开超过300万三角面，请减少重复数量")
     w.assets.update(w.construct(w.specs, run.check))
     for k, recipe in programs.items():
-        if isinstance(recipe, dict) and recipe.get("version") != skywalk.VERSION:
+        if isinstance(recipe, dict) and recipe.get("version") == "Farmstead-1":
+            for i in by_key[k]:
+                objs[i]["geometry"]["envelope"] = deepcopy(recipe["envelope"])
+        elif isinstance(recipe, dict) and recipe.get("version") != skywalk.VERSION:
             for i in by_key[k]:
                 objs[i]["geometry"]["architecture"] = individual.get(i, recipe)
     token = root.brief()
@@ -993,6 +1047,7 @@ def generate(flow, text, p):
         **(dict(handbook=book.data) if book else {}),
         programs=programs,
         network=network,
+        **(dict(passage=service) if service else {}),
         substitutions=[e for e in run.events if e["event"] == "substitution"],
     )
     cfg.update(generator=VERSION, parametric=recipe, layoutRef=ref, aisleM=p["aisle"])

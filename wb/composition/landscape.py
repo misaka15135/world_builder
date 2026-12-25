@@ -23,7 +23,15 @@ def dimensions(p, t):
 def validate_site(r, p):
     fields(r, "surface wall terrain")
     t = r["terrain"]
-    fields(t, "axis center waterM reliefM")
+    fields(
+        t,
+        "axis center waterM reliefM"
+        + (" bankCover" if "riverService" in p and "bankCover" in t else ""),
+    )
+    require(
+        t.get("bankCover", "clear") in ("clear", "rush", "gravel"),
+        "自然护岸选 rush、gravel 或 clear",
+    )
     w, d, h = dimensions(p, t)
     require(
         r["wall"] == "none"
@@ -34,6 +42,10 @@ def validate_site(r, p):
         and number(t["reliefM"], 0, h * 0.6),
         "地形范围超限",
     )
+    if "riverService" in p:
+        from . import passage
+
+        passage.site(p, t)
     return r
 
 
@@ -55,7 +67,14 @@ def road_limits(text):
         elif m["neg"] and not m["type"].startswith("桥") and "高架" not in m[0]:
             ban = True
     ban |= bool(re.search(r"\b(?:no|without)\s+(?:any\s+)?roads?\b", text, re.I))
-    return dict(ban=ban, blocked=blocked, required=required)
+    limits = dict(ban=ban, blocked=blocked, required=required)
+    if re.search(
+        r"(?:不要|不需要|禁止|不允许|不应|不能|不|没有|无需|无|取消|去掉|避免)(?:设置|修建|建设|建造|修|架设|架|建|有|设)?(?:任何|一座)?(?:跨河|过河)?桥(?:梁)?(?!头|旁|下)|\b(?:no|without)\s+(?:any\s+|a\s+)?bridges?\b",
+        text,
+        re.I,
+    ):
+        limits["bridgeBan"] = True
+    return limits
 
 
 def transverse_axes(text):
@@ -71,6 +90,9 @@ def basic_site(p, text):
         else 0
     )
     axis = "x" if re.search(r"东西(?:走向|向)?(?:的)?(?:运河|河|溪)", text) else "y"
+    if service := p.get("riverService"):
+        axis = service["axis"]
+        water = 6
     terrain = dict(axis=axis, center=50, waterM=water, reliefM=relief)
     label = (
         "采用草地，"
@@ -107,6 +129,10 @@ def connect(run, p, site, text, propose):
     intent = getattr(run, "intent", None) or {}
     banned = limits["ban"] or intent.get("network") == "forbidden"
     modes = {link["mode"] for link in intent.get("links", [])}
+    if limits.get("bridgeBan") and t["waterM"]:
+        require(not explicit, "明确要求贯通横向车道又禁桥，当前河道不支持隧道")
+        run.log("route_policy", reason="禁桥，保留水路和岸内场地", axis=t["axis"])
+        return []
     if (
         not explicit
         and intent.get("network") == "optional"
@@ -137,6 +163,7 @@ def connect(run, p, site, text, propose):
                 and (not road["liftM"] or road["liftM"] >= 1),
                 "道路或抬高量无效",
             )
+            require(not limits.get("bridgeBan") or not road["liftM"], "明确禁止架桥")
             y = road["at"] * d / 100
             a, b = y - road["widthM"] / 2, y + road["widthM"] / 2
             require(
@@ -222,6 +249,9 @@ def reserved(p):
         yield rect(w - edge, 0, w, d)
     if half:
         yield rect(mid - bank, 0, mid + bank, d)
+    for at in p.get("ferryAt", []):
+        y = d * at / 100
+        yield rect(mid - half - 5.65, y - 3, mid + half + 5.65, y + 3)
     for r in p["routes"]:
         y = d * r["at"] / 100
         v = r["widthM"] / 2
@@ -273,6 +303,10 @@ def ground(world, p, palette):
         strip(m, "stone", mid - bank, mid - half, 0, d, 0, -1.2, -1.6)
         strip(m, "stone", mid + half, mid + bank, 0, d, -1.2, 0, -1.6)
         strip(m, "sand", mid - half, mid + half, 0, d, -1.2, -1.2, -1.6)
+        if "riverService" in p:
+            from . import passage
+
+            passage.revetment(m, p)
         river = Mesh()
         strip(river, "water", mid - half, mid + half, 0, d, -0.35, -0.35, -1.2)
         put(world, p, river, "river", "贯通河道")

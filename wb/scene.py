@@ -411,6 +411,9 @@ class SceneCheck:
                             else -1.210001
                         )
                         if waterfront and o["kind"] in ("item_pier", "item_vessel")
+                        else -0.350001
+                        if plan.get("riverService")
+                        and o["kind"] in ("landing", "ferry")
                         else -1.200001
                         if o["kind"] == "river" and plan.get("terrain")
                         else -1e-6,
@@ -436,6 +439,10 @@ class SceneCheck:
                     ),
                     i + " 侵占坡地、河岸或公共路线",
                 )
+        if plan.get("riverService"):
+            from .composition import passage
+
+            passage.verify(cfg, objs, vertices)
         if waterfront:
             from .urban.waterfront import verify
 
@@ -676,6 +683,16 @@ def project(value, header, candidate=None, select=True):
         or kind == "hall"
         or (cfg.get("generator") == "Showcase-1" and "case" in cfg["counts"])
     )
+    if (
+        cfg.get("generator") == "OpenLand-1"
+        and cfg["parametric"]["plan"].get("water") == "stream"
+    ):
+        # Look along the water. A low cross-valley view hides the channel behind the near slope.
+        along_x = cfg["parametric"]["plan"]["axis"] == "x"
+        eye = (
+            center
+            + np.array([1.77, -0.40, 1.49] if along_x else [0.40, -1.77, 1.49]) * radius
+        )
     if kind == "urban":
         eye = center + np.array([0.67, -1.47, 0.94]) * radius
         center[2] = cfg["sizeM"][2] * 0.21

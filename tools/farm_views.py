@@ -16,7 +16,7 @@ from wb.urban.observer import png
 def capture(source, destination):
     doc, scene = ProjectFile(source).read()
     require(
-        scene and scene.data["settings"]["generator"] == "Urban-1",
+        scene and scene.data["settings"]["generator"] in ("Urban-1", "Compose-1"),
         "需要已提交的街区场景",
     )
     cfg = scene.data["settings"]["parametric"]
@@ -47,7 +47,15 @@ def capture(source, destination):
         )
         (destination / (key + ".png")).write_bytes(png(rgb))
 
-    for i, row in enumerate(cfg.get("farmsteads", []), 1):
+    halls = cfg.get("farmsteads", [])
+    if scene.data["settings"]["generator"] == "Compose-1":
+        halls = [
+            dict(id=o["id"], use=o["geometry"]["envelope"]["recipe"]["use"])
+            for o in scene.data["objects"]
+            if o["geometry"].get("envelope", {}).get("recipe", {}).get("version")
+            == "Farmstead-1"
+        ]
+    for i, row in enumerate(halls, 1):
         key = row["id"]
         name = f"hall{i}"
         o, tri, colors = table[key]

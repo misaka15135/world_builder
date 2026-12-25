@@ -427,3 +427,7 @@ Stations-1 试排与调整现有工位。Workroom-1 按层组织工序和材料�
 ## C2.44 乡建地标、坡地宅基与两岸渡运
 
 Farmstead-1 分用途设计和调整开间，Ferry-1 分配并复核两岸静态渡运，Hillside-1 约束山乡宅基标高。FarmViews-1 从 WIR-C2 生成局部 PNG，右手 ENU，米、弧度，视场角用度。未模拟交通、装卸或船舶动力。见[设计与限制](design/46-farmsteads.md)。
+
+## C2.45 内河渡运、溪谷分区和林下步道
+
+Passage-1 核查静态渡运，BankWalk-1 记录岸路。Watershed-2、Reach-2 分配溪谷地格与步道。ValleyViews-1 输出 PNG 和相机清单。源 WIR-C2，右手 ENU，米、弧度，视场角用度。未验证全程通行和水流。见[工具参数](design/47-passage-and-watershed.md)。

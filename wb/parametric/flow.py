@@ -394,6 +394,24 @@ def compact_review(value, evidence, changes, target):
     if cfg.get("generator") == "Compose-1":
         source = cfg["parametric"]
         alignment = source.get("design", {})
+        for o in objs:
+            if (envelope := o["geometry"].get("envelope")) and envelope["recipe"].get(
+                "version"
+            ) == "Farmstead-1":
+                from wb.urban import farmstead
+
+                compact.setdefault("serviceBuildings", []).append(
+                    dict(
+                        id=o["id"],
+                        use=envelope["recipe"]["use"],
+                        parts=farmstead.tally(value.assets[o["assetRef"]].mesh),
+                    )
+                )
+        if source.get("passage"):
+            compact["passage"] = dict(
+                source["passage"],
+                limits="实测核对两侧栈台与船只水线，仅静态，不证明可登船或航行。",
+            )
         if alignment.get("version") == "StreetBlock-1":
             compact["streetLots"] = [
                 dict(

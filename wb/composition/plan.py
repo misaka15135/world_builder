@@ -7,7 +7,7 @@ from wb.architecture import EXAMPLE as FORTRESS
 from wb.architecture import capacity
 from wb.common import Invalid, fields, require, vector
 
-from . import landscape
+from . import landscape, passage
 from .geometry import PARTS, PRIMITIVES, TOOLS
 
 VERSION = "Compose-1"
@@ -43,6 +43,8 @@ def validate(plan):
             and (not plan["landscape"] or plan["environment"] == "outdoor"),
             "地形仅适用于室外",
         )
+    if "riverService" in plan:
+        expected += " riverService"
     fields(plan, expected)
     fixed = plan.get("fixedSite", False)
     require(type(fixed) is bool, "场地尺寸策略无效")
@@ -76,7 +78,11 @@ def validate(plan):
     )
     specs = {}
     for item in plan["items"]:
-        fields(item, "id name count size mount detail features region")
+        fields(
+            item,
+            "id name count size mount detail features region"
+            + (" use" if "use" in item else ""),
+        )
         require(
             item["region"]
             in ("north", "south", "east", "west", "center", "flanks", "free"),
@@ -133,6 +139,16 @@ def validate(plan):
                 ),
                 "原型尺寸超出固定场地 " + k,
             )
+        if "use" in item:
+            from wb.urban import farmstead
+
+            require(
+                passage.compatible(plan, item)
+                and isinstance(item["use"], str)
+                and item["use"] in farmstead.USES,
+                "use 仅用于内河聚落的传统旅舍、畜舍和粮草仓 building",
+            )
+            farmstead.constraints(item)
         if "building" in item["features"]:
             limits = capacity(item["size"])
             require(
@@ -145,6 +161,8 @@ def validate(plan):
             )
         specs[k] = item
     require(sum(i["count"] for i in specs.values()) <= 600, "独立实例上限 600")
+    if "riverService" in plan:
+        passage.validate(plan, specs)
     return specs
 
 
@@ -172,6 +190,10 @@ def summary(p):
         "场地尺寸": "固定" if p.get("fixedSite") else "起始尺寸，可按实际布局自动扩大",
         "通道 (m)": " × ".join(map(str, p["aisle"])),
     }
+    if service := p.get("riverService"):
+        labels["内河"] = (
+            "东西流" if service["axis"] == "x" else "南北流"
+        ) + f" · {service['ferries']} 条静态渡线，每线两岸栈台及一艘船"
     for j, o in enumerate(p["items"], 1):
         labels[f"{j} · {o['name']}"] = (
             str(o["count"])
@@ -190,6 +212,10 @@ def summary(p):
                 "flanks": "两侧",
             }[o["region"]]
         )
+        if "use" in o:
+            from wb.urban import farmstead
+
+            labels[f"{j} · {o['name']}"] += " · " + farmstead.USES[o["use"]]
     return dict(**p, description=labels)
 
 
@@ -324,7 +350,7 @@ def sites(p, specs, layout):
             if a * 2 > w or b * 2 > d:
                 raise InsufficientSpace(k + " 转向后超出地面", (2 * a, 2 * b))
 
-            def legal(cx, cy, a=a, b=b, boxes=boxes, region=region, i=i):
+            def legal(cx, cy, a=a, b=b, boxes=boxes, region=region, i=i, k=k):
                 if not {
                     "north": cy >= d * 0.6,
                     "south": cy <= d * 0.4,
@@ -336,7 +362,9 @@ def sites(p, specs, layout):
                     "free": True,
                 }[region]:
                     return False
-                return not any(
+                return passage.signed(
+                    p, k, (cx - a, cy - b), (cx + a, cy + b)
+                ) and not any(
                     cx + a > l + 1e-8
                     and cy + b > bottom + 1e-8
                     and cx - a < right - 1e-8

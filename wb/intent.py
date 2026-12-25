@@ -139,6 +139,26 @@ def decide(row, text, *, district_programs=False):
         and (not row["interior"] or mixed)
         and (network != "forbidden" or "floating" in traits)
         and not limits["blocked"]
+        and not (
+            limits.get("bridgeBan")
+            and "floating" not in traits
+            and (
+                "water" in modes
+                or any(
+                    k in text.lower()
+                    for k in (
+                        "河",
+                        "江",
+                        "溪",
+                        "水道",
+                        "岸",
+                        "river",
+                        "canal",
+                        "stream",
+                    )
+                )
+            )
+        )
         and "sealed" not in modes
     )
     require(not channels or urban, "架空引水渠需要传统城镇街区流程，无法在此方案中预留")

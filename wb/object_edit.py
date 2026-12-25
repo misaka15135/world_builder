@@ -14,7 +14,16 @@ GUIDE = """只改指定实例。返回 current 完整字段，保留 tool、para
 def edit(flow, text, data, o, a):
     run = flow.run
     target = o["id"]
-    movable = o["kind"] not in ("ceiling", "river", "hillside", "road", "bridge")
+    movable = o["kind"] not in (
+        "ceiling",
+        "river",
+        "hillside",
+        "road",
+        "bridge",
+        "landing",
+        "ferry",
+        "approach",
+    )
     from . import group_edit, static_building
 
     can_fit = not static_building.protects_interior(text) and static_building.building(
@@ -30,7 +39,7 @@ def edit(flow, text, data, o, a):
     source = data["settings"].get("parametric", {})
     form = (
         group_edit.source(source, o, a)
-        if o["kind"] in ("item_tower", "item_landmark")
+        if o["kind"] in ("item_tower", "item_landmark") or "envelope" in o["geometry"]
         else None
     )
     exterior_guide = (

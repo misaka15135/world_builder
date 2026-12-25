@@ -4,7 +4,7 @@ import math
 import random
 from collections import Counter
 
-from . import contour_farm, land_fittings, planting, shore_land
+from . import contour_farm, land_fittings, planting, shore_land, watershed
 from .common import canonical, digest, require, uid
 from .parametric.kit import COLORS, Mesh, World, rot
 from .review import review
@@ -672,10 +672,14 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
     swap = p["axis"] == "x"
     stream = p["water"] == "stream"
     pond = p["water"] == "pond"
+    varied = stream and shape.get("watershed") == watershed.VERSION
+    river = varied or stream and shape.get("watershed") == watershed.BASE
+    banks = shape.get("bankAreas", []) if river else []
+    reach = varied and shape.get("groundDetail") in ("Reach-1", "Reach-2")
     # Freeze allocations against the approved plan across local region edits.
     layout = p.get("areas", areas)
     crops = any(a["use"] in FARMS for a in layout)
-    n = 24 if not crops else 12
+    n = 24 if not crops else 14 if river else 12
     band = shape["width"]
 
     def point(i, j):
@@ -713,7 +717,11 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
             slope *= min(1, max(0, (abs(u) - band) * 6))
         if pond:
             slope *= min(1, max(0, (r - 0.31 - 1.75 / n) * 4))
-        z = 0.32 + h * shape["rise"] * slope
+        z = 0.32 + (
+            watershed.grade(p, shape, u, v, phase, noise, slope)
+            if river
+            else h * shape["rise"] * slope
+        )
         return x, y, z
 
     grid = [[point(i, j) for i in range(2 * n + 1)] for j in range(2 * n + 1)]
@@ -744,15 +752,22 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
     evidence = [dict(name=a["name"], use=a["use"], cells=0) for a in areas]
     remaining = sum(a["share"] for a in layout)
     allocator = rng
-    for idx in sorted(
+    order = sorted(
         range(len(layout)),
         key=lambda i: (
+            layout[i]["name"] not in banks,
+            reach and layout[i]["zone"] in ("free", "center"),
+            reach and layout[i]["use"] not in FARMS,
+            varied
+            and layout[i]["zone"]
+            not in (("north", "south") if swap else ("east", "west")),
             trails and layout[i]["use"] != "wetland",
             layout[i]["use"] not in FARMS,
             layout[i]["zone"] == "free",
             layout[i]["share"],
         ),
-    ):
+    )
+    for rank_index, idx in enumerate(order):
         if layers is not None:
             layers[f"land{idx + 1}"] = m = Mesh()
         rng = random.Random(f"{seed}:region:{idx}")
@@ -792,17 +807,55 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
                 + allocator.uniform(-0.7, 0.7)
             )
 
-        cells.sort(key=rank)
+        if river:
+
+            def river_rank(row, rank=rank, idx=idx):
+                return rank(row) + watershed.cost(
+                    row, n, layout[idx], swap, layout[idx]["name"] in banks, reach
+                )
+
+            cells.sort(key=river_rank)
+        else:
+            cells.sort(key=rank)
         take = max(1, round(len(cells) * a["share"] / remaining))
         remaining -= a["share"]
+        if reach and shape["groundDetail"] == "Reach-2" and rank_index + 1 < len(order):
+            watershed.preserve(
+                cells,
+                n,
+                swap,
+                take,
+                [layout[i] for i in order[rank_index + 1 :]],
+                remaining,
+            )
         evidence[idx]["cells"] = len(cells[:take])
         region_stats = Counter()
+        if river:
+            watershed.focus(evidence[idx], cells[:take], n, swap)
         arms = {}
         if trails and use not in FARMS and t["path"]:
-            arms, report = land_trails.route(
-                {key: pts for _, _, pts, key in cells[:take]}
-            )
+            route_pts = {
+                key: watershed.trail_points(pts, key, seed) if varied else pts
+                for _, _, pts, key in cells[:take]
+            }
+            arms, report = land_trails.route(route_pts)
+            if reach:
+                interior = {
+                    k: v for k, v in route_pts.items() if min(k) > 0 and max(k) < n - 1
+                }
+                if len(interior) >= 4:
+                    inner, stats = land_trails.route(interior)
+                    if stats.get("trailLengthM", 0) >= 0.43 * report.get(
+                        "trailLengthM", 0
+                    ) and stats.get("maxTrailGrade", 1) <= max(
+                        0.16, report.get("maxTrailGrade", 0)
+                    ):
+                        arms, report = inner, stats
             region_stats.update(report)
+            if river and arms:
+                key = max(arms, key=lambda k: len(arms[k]))
+                pts = route_pts[key]
+                evidence[idx].update(trailViewM=[pts[4], pts[min(arms[key])]])
         for x, y, pts, key in cells[:take]:
             x, y, z = pts[4]
             if use in FARMS:
@@ -822,12 +875,29 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
                 sand="sand",
             ).get(use, "grass")
             if key in arms:
+                pts = route_pts[key]
                 land_trails.walk(m, color, pts, arms[key])
+                if varied:
+                    region_stats.update(
+                        watershed.understory(m, pts, t, seed, key, plant)
+                    )
+                elif river:
+                    trees = watershed.verge(m, pts, t, seed, key, plant)
+                    region_stats.update(dict(trees=trees, trailTrees=trees))
                 continue
             if trails and use == "wetland" and rng.random() < 0.44:
                 region_stats.update(land_trails.marsh(m, pts, rng))
                 continue
             patch(m, color, pts)
+            if river:
+                region_stats.update(watershed.fringe(m, pts, key, n, seed, use, t))
+                if use == "rock":
+                    region_stats["rocks"] += (
+                        watershed.ledge(m, rng, pts)
+                        if reach
+                        else watershed.rock_face(m, rng, pts)
+                    )
+                    continue
             step = min(w, d) / n
             scale = min(step, 5, h * 0.06)
             if (
@@ -871,7 +941,19 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
                 for _ in range(
                     rng.randint(max(2, cluster // 2), cluster) if use == "forest" else 1
                 ):
-                    plant(m, rng, *sample(), rng.uniform(1, 2.1) * scale, t["trees"])
+                    if varied and use == "forest":
+                        watershed.grove(
+                            m,
+                            rng,
+                            *sample(),
+                            rng.uniform(1.3, 2.22) * scale,
+                            t["trees"],
+                            plant,
+                        )
+                    else:
+                        plant(
+                            m, rng, *sample(), rng.uniform(1, 2.1) * scale, t["trees"]
+                        )
                     region_stats["trees"] += 1
             elif rng.random() < t["rocks"] or use == "rock":
                 x, y, z = sample()
@@ -923,6 +1005,7 @@ def generate(flow, text):
         "A",
         "propose",
         PLAN
+        + watershed.GUIDE
         + " 主河与湖水只用 water 表达。areas 仅包含陆地区域，不重复列出河湖。步道是区内活动，不要专为一条小路再占一块独立分区。",
         dict(intent=text),
         check_plan,
@@ -952,13 +1035,14 @@ def generate(flow, text):
                 and all(x in names for x in row["trailAreas"]),
                 "步道只能经过已确认的非农用地，使用分区完整名称",
             )
-        return row
+        return watershed.bind(p, row)
 
     shape = propose(
         run,
         "B",
         "propose",
         SHAPE
+        + (watershed.SHAPE if p["water"] == "stream" else "")
         + " 另加 trailAreas 数组，按本次明确的散步、徒步或园路需求，只填经过的非农地表分区完整名称，严格遵守方位，未要求或禁路时填 []。农田、果园由分区 E 设计田间路，不列入。",
         dict(intent=text, plan=p),
         shape_check,
@@ -972,6 +1056,21 @@ def generate(flow, text):
 
     m, state = build(p, shape, areas, seed)
     measurements = state["measurements"]
+    if shape.get("watershed"):
+        for area, r in zip(areas, measurements["regions"], strict=True):
+            if (
+                area["zone"] in r["sideCells"]
+                and r["sideCells"][area["zone"]] < r["cells"]
+            ):
+                run.warnings.append(
+                    r["name"] + " · 部分地格越过主溪，未能全部落在指定一侧"
+                )
+            if r["name"] in shape.get("bankAreas", []) and not r.get("streamCells"):
+                run.warnings.append(r["name"] + " · 预留用地未接触主溪")
+            if r.get("maxTrailGrade", 0) > 0.22:
+                run.warnings.append(
+                    r["name"] + " · 步道中心线存在超过22%的坡段，未验证通行"
+                )
     w = World(p["name"], p["size"], "室外 · 非建筑景观")
     w.namespace = "openland"
     w.define("terrain", m)
