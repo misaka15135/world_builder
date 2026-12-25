@@ -730,7 +730,12 @@ def units(c):
         for room in rooms:
             groups = defaultdict(list)
             for i in c.room_parts.get(room["id"], ()):
-                key = c.index.paths[i][len(room["id"]) + 1 :].split("/")[0]
+                # Older recipes may index a furniture support under structural
+                # guards. It remains an obstacle but is not an addressable room group.
+                suffix = c.index.paths[i].removeprefix(room["id"] + "/")
+                if suffix == c.index.paths[i]:
+                    continue
+                key = suffix.split("/")[0]
                 groups[key].append(c.cells[i])
             a, b, d, e = room["boundsM"]
             for key, parts in groups.items():

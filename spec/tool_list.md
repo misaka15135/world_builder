@@ -479,3 +479,7 @@ AssemblyLayout-2 接收支承序号、相对靠位和米制三轴尺寸。返回
 ## C2.57 活动依据与入口视线复验
 
 Activity-1 输入原话、首层清单及局部实建网格，输出实物绑定、观察工具选择和缺证原因。Sight-1 对选定路径进行 420 像素宽的不透明深度采样。ActivitySpace-1 从重开的建筑测量门套与使用面，仅记录双排间的规划预留，不作全程通行判定。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/59-activity.md)。
+
+## C2.58 入口到使用面的通行复验
+
+Access-1 提供 approach 和 shared。输入为叶件路径、工具名、抽查宽度和理由，输出 status、pathM、standingM、crossingsM、bottleneck、neighbors 或未达原因。shared 另列邻组抽样站位。仅测单一南门和连续首层楼板上的平面通行。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/60-access.md)。

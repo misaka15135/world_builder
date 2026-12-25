@@ -8,7 +8,7 @@ from collections import Counter
 from copy import deepcopy
 from time import monotonic
 
-from . import architecture, interior_design, object_edit, static_building
+from . import access, architecture, interior_design, object_edit, static_building
 from .common import Invalid, canonical, digest, fields, number, require, uid, vector
 from .composition import flow as composition
 from .composition import passage, skywalk
@@ -287,14 +287,20 @@ class CreationFlow:
                         "repair",
                     ):
                         reason = (
-                            "试案未采纳，需复核入口视线"
+                            (
+                                "试案未采纳，需复核入口至使用面的通行与观察"
+                                if record.get("access")
+                                else "试案未采纳，需复核入口视线"
+                            )
                             if record.get("revision") == 0
                             else quality["reason"]
                         )
                         pending.append(
                             event["building"] + " · 首层抽查待复核 · " + reason[:320]
                         )
-                    observations.append(dict(record, building=event["building"]))
+                    observations.append(
+                        dict(access.decision_input(record), building=event["building"])
+                    )
                 if observations:
                     context["floorObservations"] = observations[:2]
             if run.warnings:

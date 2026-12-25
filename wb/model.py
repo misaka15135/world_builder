@@ -103,6 +103,7 @@ class ModelClient:
     arrival_design = True
     floor_review = True
     activity_review = True
+    access_review = True
     assembly_design = True
     studio_design = True
     habitat_design = True

@@ -4,7 +4,7 @@ from collections import Counter
 from copy import deepcopy
 from types import SimpleNamespace
 
-from . import activity, arrival_route, furniture_brief, sight
+from . import access, activity, arrival_route, furniture_brief, sight
 from .common import Invalid, canonical, fields, require, uid
 
 VERSION = "FloorReview-1"
@@ -395,6 +395,11 @@ def inspect(flow, task, owner, text, item, study, initial):
         )
         if focus:
             evidence["activityEvidence"] = focus
+    route = None
+    if focus and getattr(run.model, "access_review", False):
+        req = access.ask(run, task, initial, focus)
+        route = access.observe(run, task, initial, focus, req, 0)
+        evidence["access"] = route
     images = (
         [frames[k] for k in ROUTES[tool]]
         if frames and getattr(run.model, "vision", False)
@@ -402,6 +407,21 @@ def inspect(flow, task, owner, text, item, study, initial):
     )
     assessment = dict(ctx, query=request, **evidence)
     guide = ASSESS + (activity.SCOPE if focus else "")
+    if focus and focus.get("accessOnly"):
+        guide = (
+            "原话只要求到达。只交 decision 与 reason。按实测通行选择 keep（已到达）、repair（有据受阻）、uncertain（缺证），不评价入口可见性。"
+            + access.GUIDE
+        )
+        images = None
+        assessment.pop("views", None)
+    elif route:
+        guide = (
+            guide.replace(
+                "只核对所选目标的视线",
+                "同时核对通行工具与入口观察，受阻时交 E 改案，accessOnly 时仅按通行裁定，视线只作参考",
+            )
+            + access.GUIDE
+        )
     try:
         result = run.ask("Q", "assess", guide, assessment, images=images)
     except Invalid as exc:
@@ -422,7 +442,12 @@ def inspect(flow, task, owner, text, item, study, initial):
     report(run, task, "assessment", result=result, imageCount=len(images or []))
     summary = dict(query=request, **evidence)
     feedback = dict(summary, assessment=result)
-    if sufficient(views, tool) and result["decision"] != "repair":
+    sight_required = not (focus and focus.get("accessOnly"))
+    if (
+        (not sight_required or sufficient(views, tool))
+        and (not route or route["routeVerified"])
+        and result["decision"] != "repair"
+    ):
         return initial, dict(feedback, verification=views["verify"])
     if task.depth >= 6 or len(run.tasks) >= 96:
         report(
@@ -456,37 +481,83 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
     c = initial[0]
     query = summary["query"]
     tool, target = query["tool"], query["target"]
-    movable = row_for(c, room_id)
+    route = summary.get("access")
+    groups = (
+        access.movable(c, room_id, summary.get("activityEvidence")) if route else {}
+    )
+    continuation = None
+    try:
+        movable = row_for(c, room_id)
+    except Invalid:
+        if not route:
+            raise
+        movable = []
+    if route and c.overrides:
+        movable = []
     row = [r["id"] for r in movable]
-    moves = options(c, movable, room_id, target, tool)
+    moves = options(c, movable, room_id, target, tool) if movable else []
     report(run, task, "options", moves=moves)
     trials = []
     best = initial
     best_views = views
     focus = summary.get("activityEvidence")
     best_focus = focus
+    best_route = route
+    only_access = bool(focus and focus.get("accessOnly"))
+
+    def rank(views, route):
+        return (
+            not route or route["routeVerified"],
+            only_access or sufficient(views, tool),
+            score(views, tool),
+        )
+
     selected = 0
     for step in (1, 2):
         run.check()
         edit = run.ask(
             "E",
             "propose",
-            REVISE,
-            dict(ctx, review=summary, row=row, moves=moves, previous=trials),
+            REVISE + (access.REVISE + access.GUIDE if route else ""),
+            dict(
+                ctx,
+                review=summary,
+                row=row,
+                moves=moves,
+                previous=trials,
+                **(dict(movable=groups) if route else {}),
+            ),
             task,
         )
         report(run, task, "proposal", step=step, edit=edit)
         try:
-            fields(edit, "order arrangement reason")
-            if edit["order"] == [] and edit["arrangement"] == "keep":
-                break
-            floors, entry = layout(c, room_id, edit)
+            require(isinstance(edit, dict), "返工提案无效")
+            overrides = {}
+            if route and "group" in edit:
+                origin = c
+                allowed = groups
+                action = dict(edit)
+                if "baseStep" in action:
+                    require(
+                        continuation and action.pop("baseStep") == step - 1,
+                        "未绑定上一试案",
+                    )
+                    origin, allowed = continuation
+                overrides = access.shift(origin, room_id, action, allowed)
+                floors, entry = deepcopy(origin.subdivision), deepcopy(origin.arrival)
+            else:
+                fields(edit, "order arrangement reason")
+                if edit["order"] == [] and edit["arrangement"] == "keep":
+                    break
+                require(row, "该排受保护，不能重排")
+                floors, entry = layout(c, room_id, edit)
             require(
                 not any(
-                    t["edit"]["order"] == edit["order"]
-                    and t["edit"]["arrangement"] == edit["arrangement"]
+                    isinstance(t["edit"], dict)
+                    and all(
+                        t["edit"].get(k) == v for k, v in edit.items() if k != "reason"
+                    )
                     for t in trials
-                    if "order" in t["edit"] and "arrangement" in t["edit"]
                 ),
                 "重复试案",
             )
@@ -497,12 +568,25 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
                 c.fittings,
                 floors,
                 c.motif,
-                {},
+                overrides,
                 c.elevation,
                 dict(c.repeat_limits),
                 entry_design=entry,
                 street_front=c.frontage,
             ).make()
+            if overrides:
+                from . import components
+                from .component_edit import preflight
+
+                preflight(trial)
+                changed = components.difference(origin, trial)
+                require(
+                    changed
+                    and all(
+                        any(components.within(k, p) for p in overrides) for k in changed
+                    ),
+                    "平移越过实物组选区",
+                )
             built = (trial, *realize(trial, flow.builder, run.active))
             check_trial(initial, built, study)
             current = activity.refresh(built, focus) if focus else None
@@ -517,20 +601,43 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
                 )
             core = activity.masks(current)
             measured, _ = sight.observe(run, task, *built[:3], target, step, core=core)
-            trials.append(dict(edit=edit, views={k: measured[k] for k in ROUTES[tool]}))
-            if (sufficient(measured, tool), score(measured, tool)) > (
-                sufficient(best_views, tool),
-                score(best_views, tool),
-            ):
+            measured_route = None
+            row_result = dict(edit=edit, views={k: measured[k] for k in ROUTES[tool]})
+            if route:
+                measured_route = access.observe(
+                    run, task, built, current, route["request"], step
+                )
+                row_result["access"] = measured_route
+                if step == 1 and not overrides:
+                    allowed = access.movable(trial, room_id, current)
+                    continuation = trial, allowed
+                    row_result["continuation"] = dict(
+                        baseStep=step,
+                        movable=allowed,
+                        roomBoundsM=current["physical"]["roomBoundsM"],
+                    )
+                try:
+                    access.check_access(route, measured_route)
+                    require(
+                        only_access or sufficient(measured, tool),
+                        "未同时证明入口观察与使用面通行",
+                    )
+                except Invalid as exc:
+                    row_result["error"] = str(exc)
+                    trials.append(row_result)
+                    report(run, task, "rejected", step=step, reason=str(exc))
+                    continue
+            trials.append(row_result)
+            if rank(measured, measured_route) > rank(best_views, best_route):
                 best, best_views, selected = built, measured, step
-                best_focus = current
-            if sufficient(best_views, tool) and selected:
+                best_focus, best_route = current, measured_route
+            if (only_access or sufficient(best_views, tool)) and selected:
                 break
         except Invalid as exc:
             run.check()
             trials.append(dict(edit=edit, error=str(exc)[:200]))
             report(run, task, "rejected", step=step, reason=str(exc)[:200])
-    if selected and sufficient(best_views, tool):
+    if selected and (only_access or sufficient(best_views, tool)):
         compare = dict(
             intent=ctx["intent"],
             query=query,
@@ -543,9 +650,19 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
             compare.update(
                 activityEvidence=best_focus, beforePhysical=focus["physical"]
             )
-        verdict = run.ask(
-            "F", "check", VERIFY + (activity.SCOPE if best_focus else ""), compare
-        )
+        guide = VERIFY + (activity.SCOPE if best_focus else "")
+        if route:
+            compare.update(beforeAccess=route, access=best_route)
+            guide += (
+                access.GUIDE
+                + " 核对前后入口、所选使用面、邻区通行与全部用户硬要求。accessOnly 为 true 时视线仅供参考。"
+            )
+        if only_access:
+            guide = (
+                "独立复核局部调整。仅交 pass 布尔、issues 字符串数组。根据原话、前后通行测量、邻区、房间边界、已有设备与指定方位进行裁定。不要追加未要求的视线约束。"
+                + access.GUIDE
+            )
+        verdict = run.ask("F", "check", guide, access.decision_input(compare))
         report(run, task, "verification", step=selected, verdict=verdict)
         if verdict.get("pass") is True and verdict.get("issues") == []:
             report(
@@ -563,6 +680,7 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
                 revision=selected,
                 targetParts=target_parts(best[0], target),
                 **(dict(activityEvidence=best_focus) if best_focus else {}),
+                **(dict(access=best_route) if best_route else {}),
             )
     report(run, task, "rollback", trials=trials, retainedHash=initial[1].id)
     return initial, dict(summary, verification=views["verify"], revision=0)

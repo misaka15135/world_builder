@@ -70,17 +70,23 @@ def snapshot(c, asset, focus, *, slots=None):
         return np.round([*points.min(0), *points.max(0)], 5).tolist()
 
     frames = defaultdict(list)
+    fallback = defaultdict(list)
     for path, cell in zip(c.index.paths, c.cells):
-        if cell[1] != "doorcase":
+        if cell[1] not in ("doorcase", "jamb"):
             continue
         group = path.rpartition("/")[0]
         if group not in rooms and not group.startswith(
             "structure/facade/south/level1/"
         ):
             continue
+        if cell[1] == "jamb" and c.index.nodes[group].get("kind") != "door":
+            continue
         x, y, z, u, v, w = bounds(path)
         if w - z > max(u - x, v - y):
-            frames[group].append((x, u, y, v, path))
+            source = frames if cell[1] == "doorcase" else fallback
+            source[group].append((x, u, y, v, path))
+    for owner, legs in fallback.items():
+        frames.setdefault(owner, legs)
     portals = []
     for group, legs in sorted(frames.items()):
         if len(legs) != 2:
