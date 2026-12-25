@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import numpy as np
 
-from . import components, contour_farm, land_fittings, open_land, planting
+from . import components, contour_farm, land_fittings, open_land, planting, stand_design
 from .common import canonical, digest, fields, require, uid
 from .geometry import Asset
 from .parametric.kit import surface
@@ -112,7 +112,12 @@ def edit(flow, text, data, obj, path):
     def check(row):
         areas = deepcopy(old["areas"])
         water = old["waterColor"]
-        fields(row, "color problem" if index is None else "use detail problem")
+        extra = (
+            " growth"
+            if current.get("habitat") and isinstance(row, dict) and "growth" in row
+            else ""
+        )
+        fields(row, "color problem" if index is None else "use detail problem" + extra)
         require(
             isinstance(row["problem"], str) and len(row["problem"]) <= 180,
             "请简述未实现项",
@@ -130,6 +135,7 @@ def edit(flow, text, data, obj, path):
                 open_land.check_detail(row["detail"]), row["use"]
             )
             after = areas[index] = dict(current, use=row["use"], detail=detail)
+            stand_design.revise(current, after, row.get("growth"))
         require(after != current, "本区设计没有变化")
         model, state = build(
             source["plan"],
@@ -151,13 +157,21 @@ def edit(flow, text, data, obj, path):
         + open_land.DETAIL
         + land_fittings.COVER
         + planting.GUIDE
+        + (stand_design.EDIT if current.get("habitat") else "")
     )
     asset, slots, state, after, problem = propose(
         run,
         "E",
         "build",
         guide,
-        dict(intent=text, selected=nodes[path], current=current),
+        dict(
+            intent=text,
+            selected=nodes[path],
+            current=current,
+            measured=old["measurements"]["regions"][index]
+            if index is not None
+            else None,
+        ),
         check,
         task,
         recovery_title="E · 局部景观",
@@ -182,7 +196,11 @@ def edit(flow, text, data, obj, path):
     known = table(data["materials"])
     data["materials"].extend(surface(s) for s in slots if s not in known)
     flow.component_evidence = dict(
-        landRegion=path, original=current, actual=after, otherRegionsUnchanged=True
+        landRegion=path,
+        original=current,
+        actual=after,
+        measured=state["measurements"]["regions"][index] if index is not None else None,
+        otherRegionsUnchanged=True,
     )
     run.deliver(task, task.brief(), {target: asset.id}, uid())
     return Scene(data, flow.assets), True

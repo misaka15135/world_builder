@@ -4,7 +4,7 @@ import math
 import random
 from collections import Counter
 
-from . import contour_farm, land_fittings, planting, shore_land, watershed
+from . import contour_farm, land_fittings, planting, shore_land, stand_design, watershed
 from .common import canonical, digest, require, uid
 from .parametric.kit import COLORS, Mesh, World, rot
 from .review import review
@@ -255,7 +255,7 @@ def check_detail(r):
     return r
 
 
-def design(run, propose, root, text, areas, site):
+def design(run, propose, root, text, areas, site, *, surveyed=None):
     out = []
     for i, a in enumerate(areas):
         task = run.part(root, "world", f"land{i}", "非建筑区域 · " + a["name"])
@@ -289,13 +289,19 @@ def design(run, propose, root, text, areas, site):
         )
         if isinstance(site, dict) and "trailAreas" in site and a["use"] not in FARMS:
             detail = dict(detail, path=a["name"] in site["trailAreas"])
+        area = dict(a, detail=detail)
+        area.pop("habitat", None)
+        if surveyed:
+            plan = stand_design.design(run, propose, task, text, a, detail, surveyed[i])
+            if plan:
+                area["habitat"] = plan
         run.deliver(
             task,
             task.brief(),
-            {next(iter(task.scope)): digest(canonical(detail))},
+            {next(iter(task.scope)): digest(canonical(area if surveyed else detail))},
             uid(),
         )
-        out.append(dict(a, detail=detail))
+        out.append(area)
     return out
 
 
@@ -663,8 +669,8 @@ def patch(m, color, points):
     m.add(color, points + [(x, y, 0) for x, y, z in points], f)
 
 
-def landscape(p, shape, areas, seed, *, layers=None, trails=True):
-    from . import land_trails
+def landscape(p, shape, areas, seed, *, layers=None, trails=True, survey=None):
+    from . import land_trails, orchard_rows
 
     rng = random.Random(seed)
     phase = rng.uniform(0, 6.28)
@@ -728,6 +734,7 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
     m = Mesh()
     counts = Counter()
     path_cells = {}
+    merged_edges = set()
     bench_levels = []
     cells = []
     for j in range(n):
@@ -868,12 +875,46 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
                 key = max(arms, key=lambda k: len(arms[k]))
                 pts = route_pts[key]
                 evidence[idx].update(trailViewM=[pts[4], pts[min(arms[key])]])
+        if survey is not None:
+            survey[idx] = stand_design.survey(cells[:take], arms, n, stream)
+            cells = cells[take:]
+            continue
+        design_plan = (
+            a.get("habitat")
+            if shape.get("landDesign") in (stand_design.VERSION, "Habitat-1")
+            else None
+        )
+        if design_plan:
+            densities = [
+                stand_design.value(design_plan, *p0[4][:2])
+                for _, _, p0, _ in cells[:take]
+            ]
+            evidence[idx].update(
+                abundanceRange=[round(min(densities), 3), round(max(densities), 3)],
+                habitatFoci=len(design_plan["centers"]),
+            )
+        joined = (
+            orchard_rows.allocate(cells[:take], design_plan["run"])
+            if shape.get("fieldModel") == "OrchardRows-1"
+            and design_plan
+            and design_plan.get("run")
+            and stand_design.orchard(use, t)
+            else {}
+        )
         for x, y, pts, key in cells[:take]:
             x, y, z = pts[4]
+            abundance = stand_design.value(design_plan, x, y) if design_plan else 1
             if use in FARMS:
-                stats, levels = terrace(m, rng, pts, a, plant)
+                if joined:
+                    stats, levels = orchard_rows.build(
+                        m, rng, pts, a, plant, joined[key], abundance
+                    )
+                else:
+                    stats, levels = terrace(m, rng, pts, a, plant)
                 if t["path"]:
                     path_cells[key] = pts
+                    if joined and not joined[key][0]:
+                        merged_edges.add(pts[1])
                 counts["fields"] += 1
                 region_stats.update(stats)
                 bench_levels.extend(levels)
@@ -886,10 +927,24 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
                 wild="olive",
                 sand="sand",
             ).get(use, "grass")
+            if design_plan:
+                color = stand_design.ground(use, color, abundance)
             if key in arms:
                 pts = route_pts[key]
-                land_trails.walk(m, color, pts, arms[key])
-                if varied:
+                land_trails.walk(
+                    m,
+                    color,
+                    pts,
+                    arms[key],
+                    edged=(design_plan or {}).get("profile") in ("Stand-2", "Stand-3"),
+                )
+                if design_plan:
+                    region_stats.update(
+                        stand_design.verge(
+                            m, pts, t, seed, key, plant, design_plan, abundance
+                        )
+                    )
+                elif varied:
                     region_stats.update(
                         watershed.understory(m, pts, t, seed, key, plant)
                     )
@@ -897,13 +952,23 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
                     trees = watershed.verge(m, pts, t, seed, key, plant)
                     region_stats.update(dict(trees=trees, trailTrees=trees))
                 continue
-            if trails and use == "wetland" and rng.random() < 0.44:
+            if (
+                trails
+                and use == "wetland"
+                and rng.random() < (0.28 * abundance if design_plan else 0.44)
+            ):
                 region_stats.update(land_trails.marsh(m, pts, rng))
                 continue
             patch(m, color, pts)
+            if design_plan:
+                region_stats["understoryClumps"] += stand_design.understory(
+                    m, pts, design_plan, seed, key
+                )
             if river:
                 region_stats.update(watershed.fringe(m, pts, key, n, seed, use, t))
                 if use == "rock":
+                    if design_plan and abundance > 1.15:
+                        region_stats["rocks"] += watershed.ledge(m, rng, pts)
                     region_stats["rocks"] += (
                         watershed.ledge(m, rng, pts)
                         if reach
@@ -939,7 +1004,7 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
             if cover != "none":
                 # Separate seed keeps the overstory fixed when editing the ground layer.
                 low = random.Random(f"{seed}:cover:{idx}:{key}")
-                for _ in range(min(6, 1 + int(step / 3))):
+                for _ in range(round(abundance * min(6, 1 + int(step / 3)))):
                     anchor = sample(rng=low)
                     margin = min(anchor[0], w - anchor[0], anchor[1], d - anchor[1])
                     if margin < 0.4:
@@ -948,6 +1013,18 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
                         m, low, cover, anchor, min(1.4, margin, step * 0.22)
                     )
                     region_stats[cover + "Clumps"] += 1
+            if (
+                design_plan
+                and use != "rock"
+                and t["trees"] != "none"
+                and t["density"] > 0
+            ):
+                region_stats.update(
+                    stand_design.stand(
+                        m, pts, t, seed, key, plant, design_plan, abundance, use, n, h
+                    )
+                )
+                continue
             if t["trees"] != "none" and rng.random() < t["density"] and use != "rock":
                 cluster = min(18, max(3, round(w * d / n**2 / 50)))
                 for _ in range(
@@ -987,7 +1064,7 @@ def landscape(p, shape, areas, seed, *, layers=None, trails=True):
             counts.update(region_stats)
         cells = cells[take:]
     if bench_levels:
-        counts.update(trail_evidence(path_cells))
+        counts.update(trail_evidence(path_cells, merged_edges))
         counts["terraceReliefM"] = round(max(bench_levels) - min(bench_levels), 3)
     if counts["trailLengthM"]:
         counts["trailLengthM"] = round(counts["trailLengthM"], 3)
@@ -1047,7 +1124,12 @@ def generate(flow, text):
                 and all(x in names for x in row["trailAreas"]),
                 "步道只能经过已确认的非农用地，使用分区完整名称",
             )
-        return watershed.bind(p, row)
+        row = watershed.bind(p, row)
+        row.pop("landDesign", None)
+        if getattr(getattr(run, "model", None), "habitat_design", False):
+            row["landDesign"] = stand_design.VERSION
+            row["fieldModel"] = "OrchardRows-1"
+        return row
 
     shape = propose(
         run,
@@ -1063,7 +1145,15 @@ def generate(flow, text):
     seed = run.site_seed
     ref = digest(canonical([p, shape, seed]))
     root = run.delegate(None, "地表与生境分区", ["world"], ref)
-    areas = design(run, propose, root, text, p["areas"], shape)
+    surveyed = None
+    if getattr(getattr(run, "model", None), "habitat_design", False):
+        surveyed = {}
+        samples = [
+            dict(a, detail={"path": a["name"] in shape.get("trailAreas", [])})
+            for a in p["areas"]
+        ]
+        landscape(p, shape, samples, seed, survey=surveyed)
+    areas = design(run, propose, root, text, p["areas"], shape, surveyed=surveyed)
     from .land_regions import build
 
     m, state = build(p, shape, areas, seed)

@@ -72,7 +72,7 @@ def route(cells):
     )
 
 
-def walk(mesh, base, points, arms):
+def walk(mesh, base, points, arms, *, edged=False):
     """Cut the path into the surface instead of laying a beam over a hillside."""
     at = sampler(points)
     across = dist(points[3][:2], points[5][:2])
@@ -91,7 +91,22 @@ def walk(mesh, base, points, arms):
                 if arm == 4 or arm in arms
                 else base
             )
-            slab(mesh, color, at, us[i], vs[j], 0, None)
+            if edged and arm in arms and arm != 4:
+                a, mid, b = us[i] if i == 1 else vs[j]
+                knots = (a, a + (mid - a) * 0.24, mid, b - (b - mid) * 0.24, b)
+                for k in range(4):
+                    strip = knots[k : k + 2]
+                    slab(
+                        mesh,
+                        "trail_edge" if k in (0, 3) else color,
+                        at,
+                        strip if i == 1 else us[i],
+                        vs[j] if i == 1 else strip,
+                        0,
+                        None,
+                    )
+            else:
+                slab(mesh, color, at, us[i], vs[j], 0, None)
 
 
 def marsh(mesh, points, rng):

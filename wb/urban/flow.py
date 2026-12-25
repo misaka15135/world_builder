@@ -593,9 +593,12 @@ def build(
             else None
         )
         if detail:
-            key = (
-                "gallery_" + digest(canonical([gallery_plans[i], width, depth, h]))[:16]
-            )
+            _, arrival = gallery.preference(gallery_plans[i], x, y)
+            ident_parts = [gallery_plans[i], width, depth, h]
+            if arrival:
+                detail["arrival"] = arrival
+                ident_parts.append(arrival)
+            key = "gallery_" + digest(canonical(ident_parts))[:16]
             if key not in w.catalog:
                 w.define(key, gallery.mesh(gallery_plans[i], width, depth, h, detail))
             catalog[key] = [gallery.VERSION, i, detail["deckLevel"]]
@@ -1604,7 +1607,17 @@ def generate(flow, text):
         extra["districtProgram"] = active_program
         if active_program["gallery"]:
             extra["galleryPlans"] = gallery.design(
-                run, root, ds, lots, styles, active_program, text, propose
+                run,
+                root,
+                ds,
+                lots,
+                styles,
+                active_program,
+                text,
+                propose,
+                buildings=list(
+                    layout.buildings(p, ds, fixed, lots, dict(fill=1, front=1), seed)
+                ),
             )
         occupied = hubs.prepare(flow, root, text, active_program, p, book, propose)
         extra["occupiedAssets"] = {

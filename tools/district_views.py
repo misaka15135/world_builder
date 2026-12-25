@@ -153,6 +153,21 @@ def capture(source, destination):
         save(
             "gallery-deck", [table[item["instance"]]], eye, aim, target=item["instance"]
         )
+        selected = next((g for g in cfg["galleries"] if g.get("arrival")), None)
+        if selected:
+            ident = selected["instance"]
+            matrix = matrices[ident].copy()
+            matrix[:3, :3] /= np.linalg.norm(matrix[:3, :3], axis=0)
+            z = selected["deckM"] + 1.65
+            width = selected["sizeM"][0]
+            eye, aim = points(
+                matrix, np.array([[-0.3 * width, 0, z], [0, 0, z - 0.14]])
+            )
+            save("arrival-deck", [table[ident]], eye, aim, target=ident)
+            eye, aim = points(
+                matrix, np.array([[0.22 * width, -0.3, z], [0.48 * width, 0, z - 0.32]])
+            )
+            save("arrival-outlook", meshes, eye, aim, target=ident)
     elif arcades := [o for o, _, _ in meshes if o["kind"] == "item_focus_arcade"]:
         local("arcade", arcades[0]["id"], arcades[0]["transform"]["scale"], True)
     (destination / "views.json").write_bytes(canonical(record))

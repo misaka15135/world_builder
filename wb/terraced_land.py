@@ -215,11 +215,13 @@ def terrace(mesh, rng, points, area, plant):
     return stats, levels
 
 
-def trail_evidence(cells):
+def trail_evidence(cells, merged=()):
     """Count each shared path once. Point contacts are not walkable links."""
     edges = {}
     for points in cells.values():
         for i, j, k in ((0, 1, 2), (2, 5, 8), (6, 7, 8), (0, 3, 6)):
+            if points[j] in merged:
+                continue
             edges[points[j]] = dist(points[i], points[j]) + dist(points[j], points[k])
     groups = 0
     remaining = set(cells)

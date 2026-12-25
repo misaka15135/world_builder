@@ -272,7 +272,7 @@ def patch_point(at, u, v, pad_u, pad_v):
     )
 
 
-def understory(mesh, pts, t, seed, key, plant):
+def understory(mesh, pts, t, seed, key, plant, *, overstory=grove):
     from .land_fittings import tuft
     from .terraced_land import sampler
 
@@ -299,7 +299,7 @@ def understory(mesh, pts, t, seed, key, plant):
                     u = 0.5 + a * rng.uniform(0.202, 0.315)
                     v = 0.5 + b * (0.195 + 0.186 * j + rng.uniform(-0.02, 0.03))
                     h = min(span * 0.51, rng.uniform(5.5, 10))
-                    grove(mesh, rng, *site(u, v), h, t["trees"], plant)
+                    overstory(mesh, rng, *site(u, v), h, t["trees"], plant)
                     counts["trees"] += 1
                     counts["trailTrees"] += 1
             if t.get("cover", "none") != "none":

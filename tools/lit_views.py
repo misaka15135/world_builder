@@ -1,4 +1,4 @@
-"""LightViews-1. Re-light saved StreetViews-1 or LotViews-1 perspective cameras.
+"""LightViews-1. Re-light street, lot or valley perspective cameras.
 
 Diagnostic only. WIR-C2 world ENU metres, camera angles in degrees.
 """
@@ -22,7 +22,8 @@ from wb.scene import points, world
 def prepare(doc, scene, manifest, names):
     require(doc["contentHash"] == manifest["sourceHash"], "相机记录与源 WIR 版本不符")
     require(
-        manifest["tool"] in ("StreetViews-1", "LotViews-1"), "选择街道或逐户透视相机"
+        manifest["tool"] in ("StreetViews-1", "LotViews-1", "ValleyViews-1"),
+        "选择街道、逐户或山谷透视相机",
     )
     data = scene.data
     mats = data["materials"]
@@ -57,7 +58,7 @@ def prepare(doc, scene, manifest, names):
         units=doc["units"],
         axes=doc["axes"],
         views=views,
-        widthPx=840 if manifest["tool"] == "LotViews-1" else 720,
+        widthPx=720 if manifest["tool"] == "StreetViews-1" else 840,
         engine="Cycles CPU",
         samples=12,
         bounces=4,

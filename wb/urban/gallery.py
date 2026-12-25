@@ -29,7 +29,67 @@ def check(r):
     return r
 
 
-def design(run, root, ds, lots, styles, program, text, propose):
+SITES = """你负责本分区通廊落位与抵达体验。根据各楼实测位置、规模、重点楼与通勤方向选择适合的跨廊位置和采光面。每个样点是一宗地上可拆为双翼的建筑，自身两翼横向连通，不跨相邻街道。plots 为[编号,中心东米,中心北米,可建宽米,深米,高米]。anchors 是[重点建筑名称,东米,北米]。输出 {"priority":[[编号,"ribbon","teal",3]],"reason":"落位与采光理由"}。按优先级给出 quota 个不同的候选，最多6个。第二列为两翼外端候廊的采光方式，ribbon 连续横窗，bay 窄窗加宽窗间墙，slats 深色竖向遮阳。第三列为导引色 teal、ochre、ivory、copper 四选一，最后一列是分格数2至6整数。关注不同朝向视线、分区标识及重复度。reason 只写一个30至90字的中文字符串，总述选择依据，不要分地块列出。"""
+
+
+def check_sites(row, plots, quota):
+    fields(row, "priority reason")
+    reason = row["reason"]
+    if (
+        isinstance(reason, list)
+        and len(reason) == quota
+        and all(isinstance(t, str) and t.strip() for t in reason)
+    ):
+        reason = "。".join(reason)
+    require(
+        isinstance(reason, str) and 0 < len(reason.strip()) <= 600,
+        "reason 用一个简短字符串概括落位依据，禁止空字符串、对象或超过600字",
+    )
+    priority = row["priority"]
+    require(
+        isinstance(priority, list) and len(priority) == quota,
+        f"按优先级选择{quota}个不同地块",
+    )
+    result = []
+    used = set()
+    for v in priority:
+        require(
+            isinstance(v, list)
+            and len(v) == 4
+            and type(v[0]) is int
+            and 1 <= v[0] <= len(plots)
+            and v[0] not in used,
+            "用不同的 plots 编号，每行四项",
+        )
+        no, window, accent, bays = v
+        require(
+            window in ("ribbon", "bay", "slats")
+            and accent in ("teal", "ochre", "ivory", "copper")
+            and type(bays) is int
+            and 2 <= bays <= 6,
+            "选择合法采光、导引色及2至6整数分格数",
+        )
+        used.add(no)
+        result.append(
+            dict(centerM=plots[no - 1][1:3], window=window, accent=accent, bays=bays)
+        )
+    return dict(version="GallerySites-1", reason=reason, choices=result)
+
+
+def preference(r, x, y):
+    for j, item in enumerate(r.get("siting", {}).get("choices", [])):
+        if item["centerM"] == [x, y]:
+            return j, item
+    return 100, None
+
+
+def eligible(w, d, h):
+    return w >= 13 and d >= 9 and h >= 10
+
+
+def design(run, root, ds, lots, styles, program, text, propose, *, buildings=()):
+    anchors = [[a["name"], x, y] for _, x, y, _, _, _, a, _ in buildings if a]
+
     def decide(i):
         task = run.part(
             root, "world", "gallery" + str(i), ds[i]["name"] + " · 分区楼间联系"
@@ -58,6 +118,58 @@ def design(run, root, ds, lots, styles, program, text, propose):
             task,
             alternative=defer,
         )
+        if (
+            r
+            and r["share"]
+            and getattr(getattr(run, "model", None), "gallery_design", False)
+        ):
+            rows = [
+                [x, y, w, d, h]
+                for k, x, y, w, d, h, a, _ in buildings
+                if k == i and not a and eligible(w, d, h)
+            ]
+            if rows:
+                t = run.part(
+                    task,
+                    next(iter(task.scope)),
+                    "siting",
+                    ds[i]["name"] + " · 连廊地块与抵达面",
+                )
+                quota = min(len(rows), 6, max(1, round(r["share"] * len(rows) / 100)))
+                rows.sort(key=lambda row: -row[2] * row[3])
+                plots = [[j + 1, *row] for j, row in enumerate(rows[:30])]
+                result = propose(
+                    run,
+                    "E",
+                    "delegate",
+                    SITES,
+                    dict(
+                        intent=text,
+                        assigned=ds[i],
+                        scheme=r,
+                        plots=plots,
+                        anchors=anchors,
+                        quota=quota,
+                    ),
+                    lambda v: check_sites(v, plots, quota),
+                    t,
+                    alternative=defer,
+                )
+                run.log(
+                    "gallery_sites",
+                    task=t.id,
+                    district=i,
+                    plots=plots,
+                    quota=quota,
+                    result=result,
+                )
+                run.deliver(t, t.brief(), {next(iter(t.scope)): result}, uid())
+                if result:
+                    r = dict(r, siting=result)
+                else:
+                    run.warnings.append(
+                        ds[i]["name"] + " · 连廊落位未通过，按适配面积分配"
+                    )
         run.deliver(task, task.brief(), {next(iter(task.scope)): r}, uid())
         return r
 
@@ -65,12 +177,12 @@ def design(run, root, ds, lots, styles, program, text, propose):
 
 
 def select(buildings, plans, count):
-    """Reserve large plots first, then distribute through the active districts."""
+    """Reserve E priorities, then large plots, then distribute through the active districts."""
     choices = {}
     for j, (i, x, y, w, d, h, a, _) in enumerate(buildings):
         r = plans[i]
-        if not a and r and r["share"] and w >= 13 and d >= 9 and h >= 10:
-            choices.setdefault(i, []).append((w * d, j))
+        if not a and r and r["share"] and eligible(w, d, h):
+            choices.setdefault(i, []).append((-preference(r, x, y)[0], w * d, j))
     quotas = {
         i: min(6, max(1, round(plans[i]["share"] * len(rows) / 100)))
         for i, rows in choices.items()
@@ -78,7 +190,7 @@ def select(buildings, plans, count):
     pool = sorted(
         (rank if count or rank < quotas[i] else 1000, -plans[i]["share"], -area, j)
         for i, rows in choices.items()
-        for rank, (area, j) in enumerate(sorted(rows, reverse=True))
+        for rank, (_, area, j) in enumerate(sorted(rows, reverse=True))
     )
     return {j for rank, _, _, j in pool[: count or 18] if rank < 1000}
 
@@ -133,7 +245,50 @@ def mesh(r, w, d, h, dim):
             depth,
             height - landing - clearance,
         )
-        box("wall", side * (half + width - 0.09), 0, landing, 0.18, depth, clearance)
+        sun = dim.get("arrival")
+        outside = side * (half + width - 0.09)
+        if sun:
+            accent = sun["accent"]
+            box("wall", outside, 0, landing, 0.18, depth, 1.05)
+            box(accent, outside, 0, landing + 1.05, 0.18, depth, 0.075)
+            box("wall", outside, 0, landing + 2.32, 0.18, depth, clearance - 2.32)
+            for j in range(sun["bays"] + 1):
+                gap = (depth - 0.36) / sun["bays"]
+                u = (j - sun["bays"] / 2) * gap
+                thickness = 0.3 * gap if sun["window"] == "bay" else 0.115
+                thickness = min(thickness, depth - 2 * abs(u))
+                box("steel", outside, u, landing + 1.125, 0.18, thickness, 1.195)
+                if sun["window"] == "slats":
+                    box(
+                        accent,
+                        outside + side * 0.18,
+                        u,
+                        landing + 1.06,
+                        0.18,
+                        0.09,
+                        1.32,
+                    )
+            for dy in (-1, 1):
+                box(
+                    "work_light",
+                    x,
+                    dy * depth * 0.21,
+                    landing + 2.49,
+                    width * 0.62,
+                    0.15,
+                    0.07,
+                )
+                box(
+                    accent,
+                    side * (half + 0.195),
+                    dy * (door + 0.18) / 2,
+                    landing,
+                    0.03,
+                    0.18,
+                    head,
+                )
+        else:
+            box("wall", outside, 0, landing, 0.18, depth, clearance)
         for dy in (-1, 1):
             box(
                 "wall",
@@ -296,7 +451,15 @@ def mesh(r, w, d, h, dim):
                 0.12,
                 2.14,
             )
-        box("shop", side * (half - 0.07), 0, landing + 2.14, 0.14, door + 0.24, 0.16)
+        box(
+            sun["accent"] if sun else "shop",
+            side * (half - 0.07),
+            0,
+            landing + 2.14,
+            0.14,
+            door + 0.24,
+            0.16,
+        )
         for j in range(1, floors):
             for dy in (-1, 1):
                 box(
@@ -308,6 +471,8 @@ def mesh(r, w, d, h, dim):
                     depth * 0.20,
                     pitch * 0.48,
                 )
+            if sun and j + 1 == dim["deckLevel"]:
+                continue
             box(
                 "pane",
                 side * (half + width + 0.035),
@@ -369,4 +534,15 @@ def mesh(r, w, d, h, dim):
                 )
     if r["deck"] != "open":
         box("steel", 0, 0, z + 2.57, 2 * half, walk, 0.19)
+        if dim.get("arrival"):
+            for dy in (-1, 1):
+                box(
+                    "work_light",
+                    0,
+                    dy * walk * 0.32,
+                    z + 2.51,
+                    half * 1.78,
+                    0.075,
+                    0.06,
+                )
     return m

@@ -101,6 +101,8 @@ class ModelClient:
     skywalks = True
     station_design = True
     studio_design = True
+    habitat_design = True
+    gallery_design = True
 
     def __init__(self, model=DEFAULT_MODEL, ref=SERVICE, *, vision=False):
         self.vision = vision
