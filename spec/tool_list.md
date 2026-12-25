@@ -387,3 +387,7 @@ Planting-1 基于平地或梯田表面布置作物与支撑。Placement-1 可一
 ## C2.34 建筑外露机构、室内工位和露天作业场
 
 Apparatus-1 支持风力帆架、水轮和提升架。Interior-2 新增可逐台分配的齿轮表盘与卷扬设备，Components-1 按构件恢复。OpenLand-1 的 yard 可选 heap 散料堆。WIR-C2 为源数据，右手局部 ENU，米、平方米和弧度。仅静态外形，不模拟传动和水力。详见[专题 36](design/36-functional-assemblies.md)。
+
+## C2.35 围合聚落、生产设施与多房间修改
+
+Common-1 接受单组 3–18 户的共享中心，输出朝内的住宅地块、支路及公共地面。Millrace-1 输出水轮槽到实际水域的退水路径与连通状态，未模拟水动力。Section-1 增加 furnace 和 kiln。GroupEdit-1 可为水轮叶斗或风帆分离 blade 材质槽。室内新增 nightstand 及同层逐室追加。版本与范围见[详细说明](design/37-process-sites.md)。

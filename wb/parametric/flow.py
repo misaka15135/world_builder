@@ -323,6 +323,8 @@ def compact_review(value, evidence, changes, target):
                 materials=sorted({key for o in objs for key in o["materialSlots"]}),
                 landmarkForms=src["envelopes"][len(src["districts"]) :],
             )
+            if town.get("millRaces"):
+                compact["settlement"]["millRaces"] = town["millRaces"]
             if town.get("rural"):
                 compact["settlement"]["rural"] = {
                     k: v for k, v in town["rural"].items() if k != "lotsM"

@@ -205,8 +205,16 @@ class CreationFlow:
                 run.edit_target = target
                 try:
                     value, hard = self.edit(text, target)
-                except composition.KeepExisting as exc:
+                except (composition.KeepExisting, Invalid) as exc:
                     run.check()
+                    if isinstance(exc, Invalid):
+                        if not (run.choose and str(exc).startswith("责任 E 未通过")):
+                            raise
+                        run.alternative(
+                            "责任审核未通过，未写入修改",
+                            str(exc)[:240],
+                            dict(keep="保留原场景与输入，返回调整要求"),
+                        )
                     run.log("unchanged", target=target, reason=str(exc))
                     run.conclusion = dict(state="unchanged", changes=0, stage=run.stage)
                     return None

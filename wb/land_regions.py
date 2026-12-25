@@ -235,6 +235,7 @@ def edit_district(flow, text, data, selected, obj, i, block, current, report):
         + land_fittings.COVER
         + " 也可选 yard 表示空场、围合场地或露天生产用地，带围栏时必须使用 yard。"
         + land_fittings.YARD
+        + " 以上是 detail 的字段规则，最终只返回 use、detail、problem 三项。use 使用用途英文代码，不能是子类型或植物名称，果园写 orchard。未要求改名，无需另写 name。"
     )
 
     def check(row):
@@ -246,7 +247,9 @@ def edit_district(flow, text, data, selected, obj, i, block, current, report):
             use in open_land.USES
             and isinstance(row["problem"], str)
             and len(row["problem"]) <= 220,
-            "请核对场地用途和未完成项",
+            "use 只写英文代码 "
+            + ", ".join(open_land.USES)
+            + "，problem 写不超过220字的字符串，已满足填空字符串",
         )
         detail = (open_land.check_yard if use == "yard" else open_land.check_detail)(
             row["detail"]

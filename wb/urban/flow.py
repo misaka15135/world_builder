@@ -143,8 +143,22 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             "pontoons", [0, 0, 0], site, name="海面、浮台与栈桥", kind="floor"
         )
     elif settlement:
-        if source.get("waterDesign"):
+        from . import millrace
+
+        facing = {
+            r["b"]
+            for r in settlement.get("sitePairs", {}).get("placed", [])
+            if r["relation"] == "facing"
+        }
+        races = millrace.design(
+            settlement, p["size"], source.get("envelopes", [])[len(ds) :], fixed, facing
+        )
+        if source.get("omitDischarge"):
+            races = [dict(name=r["name"], connected=False) for r in races]
+        if source.get("waterDesign") or races:
             settlement = dict(settlement)
+            if races:
+                settlement["millRaces"] = races
             source = dict(source, settlement=settlement)
             cache.pop("settlement", None)
         w.description = "室外 · 步行街巷与跨区设施"
@@ -256,11 +270,8 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
     templates = {}
     bearings = iter((net or settlement or {}).get("bearingRad", []))
     turns = []
-    facing = {
-        r["b"]
-        for r in (settlement or {}).get("sitePairs", {}).get("placed", [])
-        if r["relation"] == "facing"
-    }
+    if not settlement:
+        facing = set()
     mix = adjust["mix"]
     per_lot = max(1, 2200000 // max(1, len(lots)))
     if settlement:
@@ -302,6 +313,10 @@ def build(run, source, fixed, lots, blocks, styles, street, adjust, seed, cache,
             scale = 1 - (1 - adjust.get("bankScale", 1)) * max(0, 1 - distance / 45)
             width *= scale
             depth *= scale
+        if not a and settlement and settlement.get("rural", {}).get("common"):
+            # Small inward-facing lots cannot carry the same cluster of tall
+            # outbuildings as broad district plots.
+            h = min(h, max(4.2, 1.05 * min(width, depth)))
         yaw = next(bearings) if (net or settlement) and not a else 0
         if a and a["name"] in facing:
             yaw = math.pi
@@ -629,12 +644,17 @@ def generate(flow, text):
                 "propose",
                 vernacular.PATTERN,
                 dict(intent=text, areas=areas),
-                lambda row: vernacular.settlement(row, text),
+                lambda row: vernacular.settlement(row, text, areas),
                 alternative=no_scale,
             )
         run.log("street_mobility", **era)
         traits = vernacular.resolve_mobility(traits, era)
         rural = era.get("rural")
+    if rural and (common_area := rural.pop("commonArea", "")):
+        areas = [a for a in areas if a["name"] != common_area]
+        if rural.get("nearLand") == common_area:
+            rural["nearLand"] = ""
+        run.log("land_ownership", common=common_area)
     moved = []
     yards = [a for a in areas if a["use"] == "yard"]
     if (
@@ -700,6 +720,8 @@ def generate(flow, text):
             + canonical(rural).decode()
         )
 
+        if rural.get("common"):
+            channel_guide += " 住宅围合中心已归组团建造，树、井或公共空地已随住宅一并交付，禁止再把该中心或其替代模型列为任何地标、建筑、广场或独立用地。"
     channel_guide += " 外露转动机构所需的净空计入地标外廓，给靠风力工作的高置转子预留接近总高的宽度，横向叶斗轴和提升架也要有足够的作业面。"
 
     def check_plan(row, water=waterfront_plan, open_areas=areas):
@@ -744,6 +766,14 @@ def generate(flow, text):
                 basis=traits.get("historic") or rural["quote"],
                 route="settlement",
             )
+        if (
+            rural
+            and rural.get("watercourse")
+            and isinstance(row.get("civic"), dict)
+            and row["civic"].get("river") is False
+        ):
+            row["civic"]["river"] = True
+            run.log("watercourse", basis=rural["watercourse"])
         check_plan(row)
         open_land.verify_transfers(moved, row["landmarks"])
         if procedural:
@@ -858,6 +888,10 @@ def generate(flow, text):
                 f"乡野聚落 · {hamlet['clusters']} 个组团，背景住宅最多 {hamlet['homes']} 栋，{pattern}布置"
                 + (" · 靠近" + hamlet["nearLand"] if hamlet.get("nearLand") else "")
             )
+            if common := hamlet.get("common"):
+                labels["住宅围合中心"] = dict(
+                    tree="大树", well="水井", court="公共空地"
+                )[common]
             labels["目标覆盖"] = "按聚居组团与可用地块控制，保留空地"
             labels["时代与围合"] = labels["时代与围合"].replace(
                 "传统步行街巷", "乡野步行小径"
@@ -1464,9 +1498,23 @@ def generate(flow, text):
                     SceneCheck().run(value)
                     break
                 except Conflict as exc:
-                    receipt = value.data["settings"]["parametric"].get(
-                        "waterEvidence", {}
-                    )
+                    built = value.data["settings"]["parametric"]
+                    if (
+                        trial < 4
+                        and "floor_0001" in exc.detail["objects"]
+                        and any(
+                            r["connected"]
+                            for r in built.get("settlement", {}).get("millRaces", [])
+                        )
+                    ):
+                        run.log(
+                            "discharge_repair", conflict=exc.detail, attempt=trial + 1
+                        )
+                        candidate = dict(candidate, omitDischarge=True)
+                        cache.clear()
+                        render_cache.clear()
+                        continue
+                    receipt = built.get("waterEvidence", {})
                     bad = [
                         v["originM"]
                         for v in receipt.get("instances", [])
@@ -1726,6 +1774,16 @@ def generate(flow, text):
                 render_cache.clear()
     _, index, value = best
     cfg = value.data["settings"]["parametric"]
+    if p.get("rural", {}).get("common") and not cfg.get("settlement", {}).get(
+        "rural", {}
+    ).get("common"):
+        run.warnings.append("未能在既有道路与地块间容纳完整住宅围合，保留普通组团")
+    for race in cfg.get("settlement", {}).get("millRaces", []):
+        run.log("mill_race", **race)
+        if not race["connected"]:
+            run.warnings.append(
+                race["name"] + " · 未找到避开其他用地的安全退水路径，暂保留本地水槽"
+            )
     if cfg.get("waterEvidence"):
         run.warnings.extend(waterfront.shortages(cfg["waterEvidence"]))
     cfg.update(

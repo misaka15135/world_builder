@@ -36,6 +36,7 @@ NAMES = dict(
     kitchen="备餐台",
     locker="储物柜",
     cabinet="双门储物柜",
+    nightstand="床头柜",
     sideboard="餐具柜",
     single="单人床",
     stage="演讲台",

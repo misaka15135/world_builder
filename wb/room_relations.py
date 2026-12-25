@@ -85,7 +85,7 @@ def design(run, propose, task, text, batch, study):
         "delegate",
         GUIDE
         + " 原话必须点名两件实物并明确给出两者间的方向或距离关系，才可填证据。并列列举、同房安放、房间内设置一个柜台、活动容量都不表示相邻，推断的联系证据务必留空。"
-        + " 只处理 assigned 所列层号。只依据本层 requirements 选择点名工具。同一层以外的要求、任何靠墙要求和数量要求既不列入 links，也不要写入 unsupported。",
+        + " 只处理 assigned 所列层号。只依据本层 requirements 选择点名工具。同一层以外的要求、任何靠墙要求和数量要求既不列入 links，也不要写入 unsupported。同行布置同类物品由 singleRow 核验，独立分室由 spaces 核验，这两种要求不得列为缺失。若同句另含不支持的关系，只摘录那段原话。",
         dict(intent=text, assigned=list(batch), requirements=requirements, rooms=rooms),
         check,
         task,

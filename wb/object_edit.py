@@ -35,7 +35,7 @@ def edit(flow, text, data, o, a):
     )
     exterior_guide = (
         """
-选中了一栋具有翼楼配方的建筑。当修改建筑外观时仅返回 {"exterior":["shape"]}，只列用户要求改变的属性。shape 仅屋顶造型，roof 仅屋顶材质，main 墙色，trim 饰线颜色，window 窗色，detail 立面构造，bays 开间数，heightFactor 普通楼房高度倍数。未要求的字段严禁加入。若只要求整体变换则沿用 current 格式。
+选中了一栋具有翼楼配方的建筑。当修改建筑外观时仅返回 {"exterior":["shape"]}，只列用户要求改变的属性。shape 仅屋顶造型，roof 仅屋顶材质，main 墙色，trim 饰线颜色，window 窗色，detail 立面构造，bays 开间数，heightFactor 普通楼房高度倍数，blade 只改水轮所有叶斗或风车帆布材质，保留轮辐、主轴和外墙。未要求的字段严禁加入。若只要求整体变换则沿用 current 格式。
 """
         if form
         else ""
@@ -129,6 +129,7 @@ def edit(flow, text, data, o, a):
             sizeM=data["settings"]["sizeM"],
         ),
         check,
+        recovery_title="A · 修改所选对象",
     )
     if "fitInterior" in plan:
         return upgrade(flow, text, data, o, a)

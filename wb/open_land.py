@@ -6,7 +6,7 @@ from collections import Counter
 
 from . import land_fittings, planting
 from .common import canonical, digest, require, uid
-from .parametric.kit import Mesh, World, rot
+from .parametric.kit import COLORS, Mesh, World, rot
 from .review import review
 from .terraced_land import FARMS, slab, terrace, trail_evidence
 
@@ -408,6 +408,14 @@ def check_yard(r):
     return r
 
 
+def stock_bed(stock, paving):
+    """Separate low-contrast supplies from the yard without recolouring either."""
+    a, b = (bytes.fromhex(COLORS[v]) for v in (stock, paving))
+    if math.dist(a, b) >= 62:
+        return None
+    return "slate" if sum(a) > 390 else "sand"
+
+
 def yard(m, t, w, d, rng=None):
     m.box(t["paving"], (0, 0, 0.08), (w, d, 0.16))
     boundary = land_fittings.enclosure(m, t, w, d)
@@ -452,6 +460,17 @@ def yard(m, t, w, d, rng=None):
                         (0.9, 0.04, 1.54),
                     )
             elif kind == "heap":
+                if bed := stock_bed(t["stock"], t["paving"]):
+                    land_fittings.outline(
+                        m,
+                        bed,
+                        min(4.42, w / nx * 0.93),
+                        min(2.08, d / ny * 0.89),
+                        rng,
+                        0.16,
+                        0.188,
+                        center=(x, y),
+                    )
                 land_fittings.heap(m, rng, x, y, t["stock"])
             elif kind == "table":
                 m.box("oak", (x, y, 1.02), (3.3, 1.14, 0.12))
@@ -466,6 +485,8 @@ def yard(m, t, w, d, rng=None):
                     )
     if kind == "heap":
         boundary["stock"] = t["stock"]
+        if bed := stock_bed(t["stock"], t["paving"]):
+            boundary["stockBed"] = bed
     return dict(equipment=kind, units=count, **boundary)
 
 

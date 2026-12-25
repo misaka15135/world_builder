@@ -41,14 +41,26 @@ def transform(parts, dest, scale, shift):
             dest.blocks[color].append((np.round(v * scale + shift, 6), f, normals))
 
 
+def frontage(kind, w, d, h):
+    return min(
+        d * {"sails": 0.14, "paddles": 0.24, "hoist": 0.29}[kind], min(w, h) * 0.32
+    )
+
+
+def rotor(recipe, w, h, mirror, water):
+    a, b, _, _, height, *_ = max(recipe["wings"], key=lambda v: v[2] * v[3] * v[4])
+    x = (a / 100 - 0.5) * w * (-1 if mirror else 1)
+    h *= height / 100
+    r = min((w * 0.5 - abs(x)) * 0.94, h * (0.41 if water else 0.44))
+    return x, b, r, h
+
+
 def mount(m, recipe, mirror):
     drive = recipe["apparatus"]
     size = np.asarray(drive["sizeM"], dtype=float)
     w, d, h = size
     kind = drive["kind"]
-    width = min(
-        d * {"sails": 0.14, "paddles": 0.24, "hoist": 0.29}[kind], min(w, h) * 0.32
-    )
+    width = frontage(kind, w, d, h)
     depth = width / d
     # Preserve the confirmed plot boundary and reserve a clear strip for machinery.
     shell = Shapes()
@@ -60,13 +72,11 @@ def mount(m, recipe, mirror):
         hoist(extra, material, count, front, width, w, h)
     else:
         # Prefer the main span, avoiding narrow rear turrets and short canopies.
-        a, b, _, _, height, *_ = max(recipe["wings"], key=lambda v: v[2] * v[3] * v[4])
-        x = (a / 100 - 0.5) * w * (-1 if mirror else 1)
+        water = kind == "paddles"
+        x, b, r, span_height = rotor(recipe, w, h, mirror, water)
         y = front + width * 0.5
         shaft_end = front + width + (d - width) * b / 100
-        h *= height / 100
-        water = kind == "paddles"
-        r = min((w * 0.5 - abs(x)) * 0.94, h * (0.41 if water else 0.44))
+        h = span_height
         z = r * 1.06 if water else min(0.68 * h, h - r * 1.04)
         if water:
             # The race is local to the lot, with no claim of river connectivity.
@@ -108,11 +118,25 @@ def mount(m, recipe, mirror):
                         (0.06 * r, 0.09 * width, 1.86 * r * sin(pi / count)),
                         rot,
                     )
-                bar(material, 0.94, 0, 0.115, 0.88, 0.034)
+                bar(
+                    "blade" if drive.get("separateBlade") else material,
+                    0.94,
+                    0,
+                    0.115,
+                    0.88,
+                    0.034,
+                )
             else:
                 chord = min(0.194, 1.24 / count)
                 bar(material, 0.5, 0, 0.98, 0.24, 0.05)
-                bar("linen", 0.655, chord / 2, 0.63, 0.055, chord)
+                bar(
+                    "blade" if drive.get("separateBlade") else "linen",
+                    0.655,
+                    chord / 2,
+                    0.63,
+                    0.055,
+                    chord,
+                )
                 bar(material, 0.655, chord, 0.66, 0.105, 0.018)
                 for step in range(7):
                     bar(

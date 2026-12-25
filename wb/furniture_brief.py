@@ -462,8 +462,23 @@ def report(c, recipe, run):
             note in study.get("relationUnsupported", [])
             and note not in study.get("unsupported", [])
             and len(matched) == 1
-            and matched[0]["anchor"] in ("east", "west", "north", "south")
+            and (
+                matched[0]["anchor"] in ("east", "west", "north", "south")
+                or (
+                    matched[0].get("rowAligned")
+                    and not re.search(
+                        r"邻|隔|对面|面对|旁|距离|米|靠近|adjacent|opposite|apart|near|beside",
+                        note,
+                        re.I,
+                    )
+                )
+            )
             and matched[0]["passed"]
+            and all(
+                v["passed"]
+                for v in recipe["evidence"].get("spaceChecks", [])
+                if v["quote"] == note
+            )
         )
         if wall_only or any(r["quote"] == note and r["passed"] for r in relations):
             continue

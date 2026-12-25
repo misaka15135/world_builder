@@ -716,8 +716,17 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
                 lots.append([x, y, dx, dy, layout.nearest(ds, x, y, p)])
                 bearings.append(angle)
                 break
-    require(lots, "没有可建住宅的地块")
-    if rural:
+    shared = None
+    if rural and rural.get("common"):
+        from . import commons
+
+        shared = commons.reserve(p, ds, free, ways, rng)
+    require(lots or shared, "没有可建住宅的地块")
+    if shared:
+        lots, bearings, path, common = shared
+        roads.append(path)
+        centers = [common["centerM"]]
+    elif rural:
         lots, bearings, centers = cluster(
             lots, bearings, ds, ways, water.union(coast), p, rng, reserves
         )
@@ -785,6 +794,8 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
             homes=len(lots),
             lotsM=[[*lot[:4], a] for lot, a in zip(lots, bearings)],
         )
+        if shared:
+            net["rural"]["common"] = common
     if pairs:
         net["sitePairs"] = dict(
             version="SitePair-1", requested=pairs, placed=pair_receipt
@@ -930,6 +941,19 @@ def terrain(net, size, street, seed):
         )
     shore = water.buffer(1.5).intersection(land)
     dry = land.difference(shore)
+    cuts = sh.Polygon()
+    if net.get("millRaces"):
+        from . import millrace
+
+        channels = []
+        for row in net["millRaces"]:
+            if row["connected"]:
+                channels.append(millrace.channel(row))
+                millrace.pour(m, row)
+        if channels:
+            cuts = sh.union_all(channels, grid_size=0.002)
+            water = water.union(cuts)
+            dry = dry.difference(cuts)
     m.block("stone", w / 2, d / 2, -2.25, w, d, 0.5)
     civil.extrude(m, "water", water, -2, -0.85)
     civil.extrude(m, "sand", shore.difference(water), -2, -0.45)
@@ -943,6 +967,11 @@ def terrain(net, size, street, seed):
             for x, y, dx, dy, a in rural["lotsM"]
         ]
         occupied += [sh.box(*q) for q in [*net["plazas"], *net.get("openBlocksM", [])]]
+        if common := rural.get("common"):
+            from . import commons
+
+            occupied.append(commons.footprint(common))
+            commons.build(m, common, h, street["pavement"])
         lifted = bool(t["hills"] and not rad)
     peak = 0.0
     if lifted:
@@ -1015,7 +1044,12 @@ def terrain(net, size, street, seed):
         # Only open squares can rise above the grass. Foundations start at z=0.
         z = -0.025 if index in net.get("squares", ()) else -0.05
         finish = base if rural and index not in net.get("squares", ()) else "paving"
-        m.block(finish, (x + u) / 2, (y + v) / 2, z, u - x, v - y, 0.1)
+        if not cuts.is_empty and cuts.intersects(sh.box(x, y, u, v)):
+            civil.extrude(
+                m, finish, sh.box(x, y, u, v).difference(cuts), z - 0.05, z + 0.05
+            )
+        else:
+            m.block(finish, (x + u) / 2, (y + v) / 2, z, u - x, v - y, 0.1)
     for bridge in net["bridges"]:
         (x, y), (u, v) = bridge["ends"]
         a = math.atan2(v - y, u - x)

@@ -4,7 +4,7 @@ import http.client
 import re
 from copy import deepcopy
 
-from wb.common import canonical, digest, fields, require, uid
+from wb.common import Invalid, canonical, digest, fields, require, uid
 from wb.composition.flow import propose
 from wb.library import ARCHITECTURE, now
 from wb.model import safe_text
@@ -336,9 +336,33 @@ class Handbook:
             name = target["name"]
             child = run.part(root, "world", "section" + str(i), name + " · 空间剖面")
 
+            drive = None
+
+            def validate_section(reply):
+                nonlocal drive
+                # Preserve an independently valid mechanism if retries only
+                # fail on the hall or roof. An explicit null withdraws it.
+                if "apparatus" in reply:
+                    drive = None
+                    if reply["apparatus"] is not None:
+                        from .apparatus import check
+
+                        try:
+                            drive = check(reply["apparatus"])
+                        except Invalid:
+                            pass
+                return (
+                    section.local_section(reply, self.text)
+                    if period
+                    else section.check(reply)
+                )
+
             def skip(exc):
                 run.log("section_unavailable", subject=name, reason=str(exc)[:120])
                 fallback = dict(body="auto", cap="auto", reason="由翼楼设计师决定")
+                if drive:
+                    fallback["apparatus"] = drive
+                    run.log("section_retained", subject=name, apparatus=drive["kind"])
                 if period:
                     fallback["industrialBasis"] = ""
                 return fallback
@@ -354,9 +378,7 @@ class Handbook:
                     building=self.types[name],
                     neighbors=[a["name"] for a in focus if a["name"] != name],
                 ),
-                (lambda r: section.local_section(r, self.text))
-                if period
-                else section.check,
+                validate_section,
                 child,
                 alternative=skip,
             )
@@ -374,7 +396,7 @@ class Handbook:
                         '每翼为对象 {"box":[中心x,中心y,宽,深,总高],"cap":"屋面形状","body":"主体类型"}。box 内五项',
                     )
                     + (section.LOCAL_OPTIONS if local else section.OPTIONS)
-                    + " cap 只写形状代码，外层 roof 才是材质。主跨必须同时符合 section 的 body 和 cap，auto 表示自由决定。主跨应占据最大面积，竖向构筑物则应最高。flue、bell 已自带基座与顶部，独立竖井和塔优先单翼，禁止套住宅楼。切勿用附楼或前墙遮住作业和观看面。若有 apparatus 将独立装在主跨正面，主跨居中并保留足够宽高，无需用附楼模拟装置，不得为无燃烧排烟需求的设施附加烟囱或将其作为高度占位。"
+                    + " cap 只写形状代码，外层 roof 才是材质。主跨必须同时符合 section 的 body 和 cap，auto 表示自由决定。主跨应占据最大面积，竖向构筑物则应最高。furnace、kiln、flue、bell 已自带基座与顶部，独立竖井和塔优先单翼，禁止套住宅楼。切勿用附楼或前墙遮住作业和观看面。若有 apparatus 将独立装在主跨正面，主跨居中并保留足够宽高，无需用附楼模拟装置，不得为无燃烧排烟需求的设施附加烟囱或将其作为高度占位。"
                 )
             return (
                 (wing_guide if landmark else envelope.GUIDE)
@@ -384,6 +406,11 @@ class Handbook:
                     "每栋根据自己的功能决定是否需要塔、门廊、尖顶，禁止把完整主楼、低门廊和后部尖塔拼成通用模板。"
                     if landmark
                     else " 分区只设计该区配套常规单栋建筑，勿重复建造跨区设施。成片普通建筑宜给出两种以上变体，保持当地材料和屋面习惯，变化前后进退、侧翼和高低差。"
+                )
+                + (
+                    " 每个住宅地块只有一户。为小地块设计一个横跨至少七成宽深的主体，附楼与之相接，勿拼数栋分离的塔楼。"
+                    if not landmark and self.p.get("rural", {}).get("common")
+                    else ""
                 )
                 + (envelope.PERIOD if period else "")
                 + (

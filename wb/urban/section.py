@@ -6,7 +6,7 @@ import numpy as np
 
 from wb.common import fields, require
 
-from . import apparatus
+from . import apparatus, hearth
 
 BODIES = (
     "works",
@@ -15,6 +15,8 @@ BODIES = (
     "stage",
     "rake",
     "flue",
+    "furnace",
+    "kiln",
     "bell",
     "lancet",
     "tower",
@@ -22,8 +24,9 @@ BODIES = (
     "stilt",
 )
 CAPS = ("saw", "monitor", "swept", "tiered", "rim")
-LOCAL_OPTIONS = """可增加以下承重方式和屋面。body 选 frame 仅通透柱架与斜撑、stalls 通透柱架与两侧服务柜台和陈列货品、stage 架高台基和三面开放的表演台、rake 逐排升高的看席、flue 收分无窗空口筒体、bell 悬钟与开敞钟架、lancet 尖拱采光高厅。cap 选 swept 四角起翘曲檐、tiered 重檐、rim 开口压顶。flue 与 rim 必须成对，勿给排烟筒加住宅窗。新主体可配常规屋顶，曲檐也可搭配 rect 或 portico。"""
+LOCAL_OPTIONS = """可增加以下承重方式和屋面。body 选 frame 仅通透柱架与斜撑、stalls 通透柱架与两侧服务柜台和陈列货品、stage 架高台基和三面开放的表演台、rake 逐排升高的看席、flue 收分无窗空口筒体、bell 悬钟与开敞钟架、lancet 尖拱采光高厅。cap 选 swept 四角起翘曲檐、tiered 重檐、rim 开口压顶。flue 只能配 rim，勿给排烟筒加住宅窗。新主体可配常规屋顶，曲檐也可搭配 rect 或 portico。"""
 LOCAL_OPTIONS += " stilt 为底层架空、上层围护的柱上建筑。taper 为下宽上窄、带检修门窗和封闭顶盖的圆锥台塔身，适合收分的高置动力塔、灯标或储藏筒仓，单翼即可，不套 flue。taper 可配 hip、dome、spire 或 flat。tower 为有外挑环廊和上层小室的竖向塔身，可选 flat、dome、spire 或 hip。确保结构清单 features 得到落实。court 代表用数翼围出露天内院，绝不能盖住院心。highPoint 代表本栋的主厅另有突出窄塔翼，高于主跨至少四分之一，不可用尖屋顶代替，也不得借用独立地标。"
+LOCAL_OPTIONS += hearth.GUIDE
 OPTIONS = (
     LOCAL_OPTIONS
     + " 工业构造还可选 body 为 works 大跨度高窗厂厅及装卸门，cap 为 saw 连续锯齿采光跨、monitor 通长双侧高窗。"
@@ -68,7 +71,12 @@ def compatible(body, cap):
         "taper 和 tower 的屋面应为 flat、dome、spire 或 hip",
     )
     require(
-        (body == "flue") == (cap == "rim"), "无窗筒体 flue 仅配开口 rim，二者一起使用"
+        body not in ("flue", "furnace") or cap == "rim", "flue 和 furnace 仅配开口 rim"
+    )
+    require(body != "kiln" or cap in ("rim", "dome"), "kiln 仅配 dome 或 rim")
+    require(
+        cap != "rim" or body in ("flue", "furnace", "kiln"),
+        "rim 仅适用于 flue、furnace 或 kiln",
     )
     require(cap != "windcatcher" or body in ("rect", "auto"), "通风塔仅用直墙")
     require(
@@ -120,7 +128,7 @@ def check(r):
     )
     compatible(r["body"], r["cap"])
     require(
-        not features or r["body"] not in ("flue", "bell", "tower"),
+        not features or r["body"] not in ("flue", "bell", "tower", "furnace", "kiln"),
         "院落或带塔建筑请指定主厅剖面，附属高塔另用 highPoint",
     )
     return r
@@ -194,7 +202,7 @@ def enforce(rows, brief, others=()):
         ),
         f"主跨要落实 body={brief['body']}、cap={brief['cap']}（auto 可自由选），占地至少是最大翼的六成。flue、bell 可按竖向构筑物设计，高度须达97%，底面至少为最大翼的9%",
     )
-    if brief["body"] in ("stage", "rake", "frame", "stalls"):
+    if brief["body"] in ("stage", "rake", "frame", "stalls", "kiln", "furnace"):
         front = max(
             (w for w in wings if len(w) == 7 and w[6] == brief["body"]),
             key=lambda w: w[2] * w[3],

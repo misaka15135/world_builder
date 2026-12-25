@@ -20,6 +20,9 @@ PATTERN = """ 仅判断聚落规模和分布。只返回 {"rural":null} 或 {"ru
 PATTERN += """ rural 非空时请增加 pattern 空间格局和 nearLand 邻接用地。pattern 取 grouped 成簇、scattered 分散留空、linear 沿街成带。根据原文和住宅间隔需要决定，明确要求零散分布时不要选成簇。nearLand 仅在原话要求住宅邻近某片用地时从 areas 中抄写其 name，其余为空字符串。若只点名少量住宅，以这些民居作为住宅总量，不能另加背景住宅。小聚落的住宅数量按户数线索、生产规模与空间需求估算，不要以统一户数套用。"""
 
 
+PATTERN += """ 另在 rural 内加两个可选字段。watercourse 为要求实际河道、溪流或河岸作业的逐字原文（包括依水动力生产的场地），仅有地名、干河床、池塘或海岸则留空。common 标明一组住宅围合的公共中心，tree 为一棵树、well 为水井、court 为公共空地。没有明确围合要求填空字符串。存在围合时 pattern=grouped、clusters=1，quote 必须包含围合依据。若围合的公共空地已被列为 areas 中的一块露天用地，另给 commonArea 指明同一用地的完整 name，改交住宅组团建造。独立作业地、树林或其他邻近地块不填。"""
+
+
 def rural(row, text):
     if row is None:
         return None
@@ -28,7 +31,10 @@ def rural(row, text):
         row,
         "quote homes clusters"
         + (" pattern" if "pattern" in row else "")
-        + (" nearLand" if "nearLand" in row else ""),
+        + (" nearLand" if "nearLand" in row else "")
+        + (" common" if "common" in row else "")
+        + (" commonArea" if "commonArea" in row else "")
+        + (" watercourse" if "watercourse" in row else ""),
     )
     require(
         row.get("pattern", "grouped") in ("grouped", "scattered", "linear")
@@ -46,12 +52,42 @@ def rural(row, text):
         and 1 <= row["clusters"] <= 6,
         "核对聚落规模、组团数及原文",
     )
+    area = row.get("commonArea", "")
+    require(
+        isinstance(area, str)
+        and len(area) <= 40
+        and (not area or row.get("common") == "court"),
+        "只有围合公共空地可指定同一露天用地",
+    )
+    river = row.get("watercourse", "")
+    common = row.get("common", "")
+    require(
+        isinstance(river, str)
+        and len(river) <= 96
+        and river in text
+        and (not river or river.strip()),
+        "水系依据须逐字引用原话或留空",
+    )
+    require(
+        common in ("", "tree", "well", "court")
+        and (
+            not common
+            or (row.get("pattern", "grouped") == "grouped" and row["clusters"] == 1)
+        ),
+        "核对住宅共享中心与组团数",
+    )
     return row
 
 
-def settlement(row, text):
+def settlement(row, text, areas=()):
     fields(row, "rural")
-    return rural(row["rural"], text)
+    value = rural(row["rural"], text)
+    if value and value.get("commonArea"):
+        require(
+            any(a["name"] == value["commonArea"] and a["use"] == "yard" for a in areas),
+            "公共空地须抄写同一露天场地名，无则留空",
+        )
+    return value
 
 
 def mobility(row, text):
@@ -211,6 +247,8 @@ def inspect(scene, above):
         functions=dict(counts),
         landmarks=locations,
         openCourtCenters=opened,
+        sharedOutdoorCenter=town.get("rural", {}).get("common"),
+        tailraces=town.get("millRaces", []),
         windingRoutes=curved,
         streetFinish=src["street"]["pavement"],
         maxStreetWidthM=max(a["widthM"] for a in town["roads"]),

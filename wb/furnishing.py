@@ -12,6 +12,7 @@ SIZES = {
     "desk": (1.48, 0.8),
     "chair": (0.56, 0.56),
     "rack": (1.6, 0.48),
+    "nightstand": (0.54, 0.48),
     "cabinet": (1.30, 0.54),
     "sideboard": (1.65, 0.58),
     "bed": (1.6, 2.1),
@@ -33,6 +34,7 @@ LABELS = {
     "desk": "书桌",
     "chair": "椅子",
     "rack": "书架",
+    "nightstand": "床头柜",
     "cabinet": "储物柜",
     "sideboard": "餐具柜",
     "bed": "床",
@@ -191,11 +193,14 @@ def place(c, r, z, start):
     occupied = [(mid - 0.7, landing, mid + 0.7, landing + 1.5)]
     boxes = {}
     base_z = {}
+    pillows = []
     for path, v in zip(c.index.paths[start:], c.cells[start:]):
         k = path[len(r["id"]) + 1 :].split("/")[0]
         if k == "fittings":
             continue
         x, y = v[3:5]
+        if v[1] == "pillow":
+            pillows.append((x, y))
         w, h = v[6:8]
         base_z[k] = min(base_z.get(k, float("inf")), v[5] - v[8] / 2 - z)
         l, t, u, s = boxes.get(k, (x, y, x, y))
@@ -248,6 +253,17 @@ def place(c, r, z, start):
             )
         else:
             coords.sort(key=lambda p: (p[0] - tx) ** 2 + (p[1] - ty) ** 2)
+        if (
+            kind == "nightstand"
+            and pillows
+            and (
+                not near
+                or (near.rpartition("/")[2].startswith("bed") and len(pillows) <= 2)
+            )
+        ):
+            coords.sort(
+                key=lambda p: min((p[0] - u) ** 2 + (p[1] - v) ** 2 for u, v in pillows)
+            )
         if row.get("seatRows"):
             # Keep a free approach in front of each seat and any existing counter.
             coords = []
@@ -315,7 +331,13 @@ def place(c, r, z, start):
                 dx, dy = -dx, -dy
             c.box(tool, mat, x + dx, y + dy, z + z0 + height / 2, width, depth, height)
 
-        if kind == "lamp":
+        if kind == "nightstand":
+            box("case", col, 0, 0.035, 0, 0.5, 0.41, 0.51)
+            box("top", col, 0, 0, 0.51, 0.54, 0.48, 0.04)
+            for bottom in (0.045, 0.28):
+                box("panel", col, 0, -0.19, bottom, 0.44, 0.04, 0.19)
+                box("handle", "brass", 0, -0.225, bottom + 0.075, 0.13, 0.03, 0.04)
+        elif kind == "lamp":
             box("base", col, 0, 0, 0, 0.40, 0.40, 0.08)
             box("stem", "brass", 0, 0, 0.08, 0.046, 0.046, 1.35)
             box("shade", "opal", 0, 0, 1.43, 0.50, 0.50, 0.33)

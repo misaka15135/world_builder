@@ -21,7 +21,7 @@ def profile(recipe):
     for cx, cy, w, d, h, roof, *body in recipe["wings"]:
         u, v = (x - cx) / (w / 2), (y - cy) / (d / 2)
         inside = (np.abs(u) <= 1) & (np.abs(v) <= 1)
-        if body and body[0] in ("round", "octagon", "flue", "taper"):
+        if body and body[0] in ("round", "octagon", "flue", "taper", "kiln"):
             inside &= u * u + v * v <= 1
         if not body and roof in ("flat", "hip", "gable"):
             plain[inside] = np.maximum(plain[inside], h)
@@ -215,7 +215,14 @@ def wing(model, origin, extent, kind, body, roof, detail, levels, bays):
     }[kind]
     sides = 8 if body == "octagon" else 4 * bays
     scale = 1
-    if body == "taper":
+    if body in ("furnace", "kiln"):
+        from . import hearth
+
+        if body == "kiln":
+            hearth.kiln(m, roof, kind == "rim", bays)
+        else:
+            hearth.furnace(m, roof)
+    elif body == "taper":
         scale = 0.67
         section.taper(m, top)
     elif body == "tower":
@@ -247,7 +254,7 @@ def wing(model, origin, extent, kind, body, roof, detail, levels, bays):
                 )
     rise = 1 - top
     radius = 0.5 * scale
-    if kind == "rim":
+    if kind == "rim" or body == "kiln":
         pass  # The open annulus is part of the shaft.
     elif kind in ("saw", "monitor"):
         section.daylight(m, roof, top, bays, kind == "monitor")

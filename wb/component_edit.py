@@ -15,12 +15,12 @@ from .scene import Scene, candidate_pairs, table
 GUIDE = """根据用户意图修改选中构件，应用已绑定实际路径，不要返回任何目标编号。只返回 {"change":{"layout":"rows","detail":true},"related":[],"problem":""}。示例只用于房间要求整齐排布和丰富细节时。
 change 只写需改字段。任何层级可用 color(材质)、moveM(相对建筑坐标三维米数)、scale(三轴倍数，底面中心枢轴)、bevelM(倒角0.002至0.06米)。父级覆盖后代。不得移出外廓、悬空或穿插。若明确只改选中节点下某一项，可填 child，从 children 的 id 原样复制。
 若统一修改一类直接子件，优先用 change.childKind 填 children 中该类的 kind。禁止将底座、包边、框架、面板等不同种类混为一类。明确指定多个不同子件时，change.child 可以是完整 id 数组，最多12个，不得使用通配符或只改一部分。核对每件 materials，避免提交与原来相同的颜色。
-选中楼层给其中一间房增设物品时，必须给 change.child 填对应房间 id，同级填 add，不能重划楼层。roomContents 列出已有家具，若需靠近某家具，可在 add 中相应物品上增加 near 字段，值为本房间家具完整 id，不要捏造路径。
+选中楼层给其中一间房增设物品时，必须给 change.child 填对应房间 id，同级填 add，不能重划楼层。若明确要求在多间房各增设相同物品，child 用全部目标房间 id 数组，add 只写每间的数量，省略 near，不能遗漏同名房间。roomContents 列出已有家具，若需靠近某家具，可在 add 中相应物品上增加 near 字段，值为本房间家具完整 id，不要捏造路径。
 已分室房间还可用 name、fixture(archive书架、desk桌椅、bed床、fireplace壁炉、altar展台、empty空房)、layout(rows整齐等距、paired双列、default原布局)、detail(true精细书脊包边或桌灯，false简洁)。只改布局与细节时不能改用途和名称。楼层可用 rooms 数组重新分室，1–4项，每项含 name fixture color weight(1至10)。不要混用楼层和房间字段。
-分室房间追加独立陈设（不替换其他物品）时用 change.add 数组，每种 {"kind":"lamp","color":"brass","side":"west","count":1}，同种同位置要求合成一项，count 是新增件数整数，默认1，color 只从 furnishingColors 选择，kind 选 bench 长凳、lamp 落地灯、desk 书桌、chair 椅子、rack 带书的书架、cabinet 有门的储物柜或器材柜、sideboard 带餐具的矮柜、single 单人床、bed 双人床、fireplace 壁炉。side 选 north/south/east/west/center/free，程序自动找空位，每间累计最多32件。按原话提交完整数量，放不下时系统另给可行方案，不要自行替换种类或删减。空间是否够用由程序实测，不得猜测空间不足而填 problem。
+分室房间追加独立陈设（不替换其他物品）时用 change.add 数组，每种 {"kind":"lamp","color":"brass","side":"west","count":1}，同种同位置要求合成一项，count 是新增件数整数，默认1，color 只从 furnishingColors 选择，kind 选 bench 长凳、lamp 落地灯、desk 书桌、chair 椅子、rack 带书的书架、nightstand 床边小柜（优先靠近床头）、cabinet 有门的储物柜或器材柜、sideboard 带餐具的矮柜、single 单人床、bed 双人床、fireplace 壁炉。side 选 north/south/east/west/center/free，程序自动找空位，每间累计最多32件。按原话提交完整数量，放不下时系统另给可行方案，不要自行替换种类或删减。空间是否够用由程序实测，不得猜测空间不足而填 problem。
 书桌等有独立桌面的家具组追加物品用 change.surface 数组，每件 {"kind":"book","color":"wine"}，kind 可选 book 书、lamp 台灯、tray 托盘。几本书给3件不同颜色的书。可同时给 change.color 更改家具主体，褐色可用 walnut。直接针对家具组，不要选桌面子件。不能省略用户要求的新增物品。
 related 默认为空。只有用户要求联动或解决必要接口冲突时，才在 related 添加 {"path":"邻接节点id","change":{"color":"oak"}}，必须来自 neighbors，交所属 E 单独审核。不要把内部路由或授权问题交给用户。仅不可能满足的物理条件写入 problem。"""
-REVIEW = """你是此次修改的责任 E。jointPlan 是完整联动方案，每个节点会分别审核一次。本次仅裁决 scope 内的 change，其他节点由各自的责任 E 处理。依据用户要求、实际作用域和构件变化审核方案，判断是否必要、是否误改其他范围。仅返回 {"approved":true,"reason":"简短理由"}。审核相关外部节点时须确认用户要求的联动或连接需要，否则拒绝。几何穿插由本地独立复测。"""
+REVIEW = """你是此次修改的责任 E。jointPlan 是完整联动方案，每个节点会分别审核一次。change 是 jointPlan 中本节点的同一条记录，不要重复计入。addedHere 是本节点实建新增物品计数，changedCells 是变化的组成零件数量，不代表家具件数。本次仅裁决 scope 内的 change，其他节点由各自的责任 E 处理。依据用户要求、实际作用域和构件变化审核方案，判断是否必要、是否误改其他范围。仅返回 {"approved":true,"reason":"简短理由"}。审核相关外部节点时须确认用户要求的联动或连接需要，否则拒绝。几何穿插由本地独立复测。"""
 
 
 def selected_path(recipe, text, explicit=None):
@@ -287,10 +287,53 @@ def selected_children(path, children, text, patch):
         "只可选择 children 中的完整 id，可用数组选择多项，不能用名称或通配符",
     )
     require(
-        len(keys) == 1 or set(patch) <= {"color", "bevelM", "scale", "moveM"},
-        "多选只允许统一材质、倒角、缩放或移动",
+        len(keys) == 1
+        or set(patch) <= {"color", "bevelM", "scale", "moveM"}
+        or (set(patch) == {"add"} and all(index[k]["kind"] == "room" for k in keys)),
+        "多选可统一材质、倒角、缩放和移动，只有多间房可逐间增设相同陈设",
     )
     return keys
+
+
+def localize_additions(changes, targets, nodes):
+    # Copy a shared anchor only to its verified counterpart in each selected room.
+    if len(targets) < 2:
+        return
+    anchors = {
+        item["near"].rpartition("/")[0]
+        for item in changes[targets[0]].get("add", [])
+        if isinstance(item.get("near"), str)
+    }
+    if len(anchors) > 1:
+        require(anchors == set(targets), "多间房请逐间给出参照物，或省略 near 统一布置")
+        for rid in targets:
+            # Some planners list one explicit attachment per room. Do not
+            # multiply these room-scoped items again by the room count.
+            changes[rid]["add"] = [
+                row
+                for row in changes[rid]["add"]
+                if not isinstance(row.get("near"), str)
+                or row["near"].rpartition("/")[0] == rid
+            ]
+    for rid in targets:
+        for row in changes[rid].get("add", []):
+            ref = row.get("near")
+            if not ref:
+                continue
+            require(
+                isinstance(ref, str)
+                and ref in nodes
+                and nodes[ref]["parentId"] in targets,
+                "多间房的参照物必须是所选房间内的家具，自动靠近床头可省略 near",
+            )
+            local = rid + "/" + ref.rpartition("/")[2]
+            require(
+                local in nodes
+                and nodes[local]["kind"] == nodes[ref]["kind"]
+                and nodes[local]["parentId"] == rid,
+                "多间房缺少同类对应家具，请分别指定或省略 near",
+            )
+            row["near"] = local
 
 
 def edit(flow, text, data, obj, path):
@@ -401,7 +444,9 @@ def edit(flow, text, data, obj, path):
                 for s in ("丰富细节", "各自的细节", "增加细节", "更多细节", "加些细节")
             ):
                 change.setdefault("detail", True)
-        changes = {key: change for key in targets}
+        changes = {
+            key: change if key == selected else deepcopy(change) for key in targets
+        }
         for other in r["related"]:
             fields(other, "path change")
             k = other["path"]
@@ -417,11 +462,10 @@ def edit(flow, text, data, obj, path):
                 and room_at(prior, target_path)
             ):
                 patch["add"] = expand(patch["add"])
+        localize_additions(changes, targets, nodes)
         recipe = deepcopy(prior)
         for k, patch in changes.items():
-            apply(
-                recipe, k, patch, wall=wall if k == selected and not relaxed else None
-            )
+            apply(recipe, k, patch, wall=wall if k in targets and not relaxed else None)
             if "add" in patch and room_at(recipe, k):
                 from .interiors import contrast
 
@@ -583,6 +627,13 @@ def edit(flow, text, data, obj, path):
             task, target, "owner" + str(i), "责任审核 · " + nodes[k]["name"]
         )
         subset = sorted(p for p in changed if parts.within(p, k))
+        if len(changes) > 1 and patch.get("add"):
+            run.log(
+                "room_additions",
+                room=k,
+                requested=[a["kind"] for a in patch["add"]],
+                cells=len(subset),
+            )
         require(subset, "关联节点没有变化")
         review = run.ask(
             "E",
@@ -596,12 +647,31 @@ def edit(flow, text, data, obj, path):
             dict(
                 intent=text,
                 selected=path,
-                jointPlan=changes,
+                jointPlan={
+                    key: (
+                        dict(checkedSeparately=True)
+                        if key != k
+                        and len(changes) > 1
+                        and patch.get("add")
+                        and parts.within(key, path)
+                        and parts.within(k, path)
+                        else v
+                    )
+                    for key, v in changes.items()
+                },
                 scope=k,
                 scopeName=nodes[k]["name"],
                 related=not parts.within(k, path),
                 change=patch,
-                count=len(subset),
+                changedCells=len(subset),
+                addedHere=dict(
+                    Counter(
+                        v["kind"]
+                        for v in (room_at(recipe, k) or {}).get("extras", [])[
+                            len((room_at(prior, k) or {}).get("extras", [])) :
+                        ]
+                    )
+                ),
                 sample=subset[:5],
                 collision="pass",
                 **({"partial": concession} if concession else {}),
