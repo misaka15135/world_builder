@@ -399,7 +399,10 @@ def measure(built, focus, request):
         return dict(base, status="unverified", reason="无可复核的组朝向")
     space = activity_space.snapshot(c, asset, focus)
     boxes = geometry(c, asset)
-    return trace(c, physical, request, side, frames, space, boxes, base)
+    from . import journey
+
+    result = trace(c, physical, request, side, frames, space, boxes, base)
+    return journey.attach(c, focus, result)
 
 
 def trace(c, physical, request, side, frames, space, boxes, base):
@@ -613,6 +616,8 @@ def check_access(before, after):
     ]
     require(not lost, "损失原有通行 " + ",".join(lost[:4]))
     require(after["routeVerified"], "试建未能到达指定使用面")
+    if before.get("journey"):
+        require(after.get("journey", {}).get("passed"), "指定区域顺序或方位未证实")
 
 
 def decision_input(record):

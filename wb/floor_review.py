@@ -317,6 +317,8 @@ def inspect(flow, task, owner, text, item, study, initial):
     spec = activity.plan(run, task, text) if enabled else None
     focus = None
     if spec:
+        if study.get("journey"):
+            spec = dict(spec, journey=study["journey"])
         request, focus = activity.choose(run, task, initial, ctx, spec)
         if not request:
             reason = "未找到足以证明活动的核心实物或使用面 · " + focus["reason"]
@@ -445,7 +447,10 @@ def inspect(flow, task, owner, text, item, study, initial):
     sight_required = not (focus and focus.get("accessOnly"))
     if (
         (not sight_required or sufficient(views, tool))
-        and (not route or route["routeVerified"])
+        and (
+            not route
+            or (route["routeVerified"] and route.get("journey", {}).get("passed", True))
+        )
         and result["decision"] != "repair"
     ):
         return initial, dict(feedback, verification=views["verify"])

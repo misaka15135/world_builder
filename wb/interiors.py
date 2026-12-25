@@ -828,6 +828,7 @@ def layout(run, propose, task, owner, text, item, p, program):
             "若 study.streetFront.mode=retail，首层临街对客空间优先放在 south。开放展示区优先用 open，使临入口一侧为低墙。外侧橱窗与篷由立面负责。要求室内展示时必须为展品保留 altar 陈列柜，goods 非 none 会随柜台建出对应展品，接待与展示分别使用 reception 和 altar，先保障两者再放可选陈设。"
             "以本栋主入口为南，south 是前区（band=front），north 是后区（band=rear）。有明确前后分区且 doubleRow=true 时必须分两排。把入口附近的陈设组合成同一前室，前区不要求封闭时可用 open。实际最低进深见 minDepthM，优先给后区大跨度，勿因楼层用途摘要而忽略原话。"
             "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空。doubleRow=false 时只能使用北排。双排中间留1.8米走廊，可加 northShare 指北排占可用进深比例0.2到0.8，每排至少 minDepthM 米。首层南排受入口影响最多 entranceRooms 间。每排最多 maxPerRow 间，每层合计不超过5间。走廊、楼梯和入口通道已经预留，不要再为它们分室。收纳柜优先与实际使用空间合设，不得仅为一个柜子新增超过20平方米的独立房间。按实际进深选择单双排，避免长条小隔间。"
+            "若有 study.journey，遵守 zones 逐室名称和方位，roomLabels 给出了引用别名时保留其对应的 spaces 房名，否则与 zones.name 一致。shared 仅为共享通道，不得另建同名房间。via 的 cross 要在双排间保留真实通行空间。遇到不相容要求保留硬约束并记录缺口。"
             "服从用户及 study 的空间决策。每间前七项：房间名、面积权重1至10、材质、排列(perimeter沿墙向内/axial中央聚焦/paired中部通道/offset错列)、1至4种工具组成的数组、对应数量数组（正整数，合计至多16组）、面向通道的开口（开放公共空间选open、较宽门洞选wide、寝居和私密房间选door，盥洗与卫生用途用washroom，不以柜子替代）。按服务人数、实用面积与家具尺寸合理选择数量，保留活动余地。小办公室或私用空间不应复制大量工位。工具按重要程度排序。主空间权重要大于后勤小室，单间最小宽度以 minRoomWidthM 为准。优先把各独立空间排在同一排。若一大一小只有两间，优先放同排，主厅和小室按实际面积需求分配宽度。长桌选reading。工具和材质只能使用清单英文键。历史空间禁用现代器件。",
             dict(
                 intent=text,
@@ -892,6 +893,18 @@ def layout(run, propose, task, owner, text, item, p, program):
             t,
             alternative=fallback,
         )
+        if off == 0 and study.get("journey"):
+            from . import journey
+
+            try:
+                batch = journey.recheck_layout(run, t, study["journey"], batch, check)
+            except (Invalid, KeyError, TypeError, IndexError) as exc:
+                run.check()
+                if str(exc).startswith(("拒绝", "动作未获授权", "鉴权", "访问被拒")):
+                    raise
+                journey.log(
+                    run, t, "resolution", decision="decline", reason=str(exc)[:200]
+                )
         if study and getattr(run.model, "room_relations", False):
             sparse = sparse_storage(
                 [r for group in batch.values() for r in group if "entrySlots" not in r],

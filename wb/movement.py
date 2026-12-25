@@ -100,7 +100,9 @@ def forecast(built, focus, route, boxes, overrides):
     base = dict(
         target=target, request=route["request"], routeVerified=False, neighbors={}
     )
-    return access.trace(
+    from . import journey
+
+    result = access.trace(
         c,
         focus["physical"],
         route["request"],
@@ -110,6 +112,7 @@ def forecast(built, focus, route, boxes, overrides):
         shifted,
         base,
     )
+    return journey.attach(c, focus, result)
 
 
 def predict_sight(built, focus, overrides, views):
@@ -145,6 +148,7 @@ def brief(route):
             "neighbors",
             "bottleneck",
             "bottleneckStage",
+            "journey",
         )
     }
 

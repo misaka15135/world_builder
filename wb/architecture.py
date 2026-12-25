@@ -1287,6 +1287,33 @@ def design(
                     require("banners" not in group or "beams" in group, "挂旗需要梁柱")
         else:
             fittings = [[] for _ in p["rooms"]]
+        journey_enabled = (
+            not prior
+            and program
+            and "study" in program
+            and p["door"]
+            and item["count"] == 1
+            and not (
+                ports
+                or (street and street.get("fitout"))
+                or sheltered
+                or item.get("retainedExterior")
+            )
+            and not getattr(run, "edit_target", None)
+            and getattr(run.model, "journey_review", False)
+        )
+        if journey_enabled:
+            from . import journey
+
+            try:
+                journey.reserve(run, task, text, program["study"], program["regionM"])
+            except Invalid as exc:
+                run.check()
+                if str(exc).startswith(("拒绝", "动作未获授权", "鉴权", "访问被拒")):
+                    raise
+                run.warnings.append(
+                    item["name"] + " · 首层空间关系提取未完成 · " + str(exc)[:150]
+                )
         floors = (
             interiors.layout(
                 run, propose, task, owner or item["id"], text, item, p, program
@@ -1576,6 +1603,8 @@ def design(
                 run.warnings.append(
                     item["name"] + " · 首层抽查未完成 · " + str(exc)[:180]
                 )
+        if journey_enabled:
+            review = journey.finish(run, task, program["study"], c, asset, review)
         require(
             evidence["triangles"] * item["count"] <= 2400000, "建筑原型超出实例预算"
         )

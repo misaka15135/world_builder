@@ -271,6 +271,7 @@ class CreationFlow:
             if self.component_evidence:
                 context["componentEdit"] = self.component_evidence
             pending = []
+            required_journey = []
             if not target:
                 live = {o["assetRef"] for o in value.data["objects"]}
                 observations = []
@@ -302,12 +303,19 @@ class CreationFlow:
                         dict(access.decision_input(record), building=event["building"])
                     )
                 if observations:
+                    from . import journey
+
+                    required_journey = journey.failure(observations)
                     context["floorObservations"] = observations[:2]
             if run.warnings:
                 context["confirmedAlternatives"] = list(run.warnings)
             while True:
                 try:
                     assessment = review(run, context)
+                    require(
+                        not required_journey,
+                        "空间复核未通过 " + "、".join(required_journey),
+                    )
                     if assessment.get("suggestions"):
                         run.log("review_suggestions", items=assessment["suggestions"])
                     break
@@ -331,6 +339,7 @@ class CreationFlow:
                         break
             with run.lock:
                 run.check()
+                run.warnings.extend(required_journey)
                 run.warnings.extend(pending)
                 candidate = pr.offer(run.base, value, target, run.id, source)
                 if run.checkpoint:

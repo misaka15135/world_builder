@@ -487,3 +487,7 @@ Access-1 提供 approach 和 shared。输入为叶件路径、工具名、抽查
 ## C2.59 局部位移查询与试建预检
 
 Movement-1 仅面向首层 E。movement_bases 记录网格、组件和通行依据，movement_request 与 movement_result 按任务、稿号和请求序号配对。range 与 preview 只读。build、layout 经原有几何试建与复核后才能写入新建成果。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/61-movement.md)。
+
+## C2.60 首层分区协商与指定路线复核
+
+Journey-1 使用首层 WIR 分室边界与 Access-1 的同一条实测路径。journey_proposal、journey_reservation、journey_bindings、journey_layout、journey_revision、journey_resolution 与 journey_final 分别记录提议、预留、绑定、边界测量、改案、处置和最终复核。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/62-journey.md)。

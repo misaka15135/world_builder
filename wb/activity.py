@@ -31,6 +31,8 @@ def plan(run, task, text):
     if enabled:
         guide = """仅根据原话及用户确认条件提取最重要的一项从入口或共享通道看见、走到或两者都要求的目标。没有明确到达或可见要求时只交 {"quote":""}。
 否则必须交 {"quote":"原文中从起点至目标的完整连续片段","accessOnly":true,"activity":"目标处谁做什么","observer":"起点、路线或视点","alternatives":["可替换的直接实物与使用面"],"auxiliary":["辅助物"],"assumptions":["自行推断的安排"]}。accessOnly 是必填布尔值。原话要求走到、接近或沿途通行而未明确要求看见，填 true。原话明确要求入口可见，填 false。若两者都要求，引用同时覆盖二者。不要把到达推断为入口可见。只有引文是硬要求。区分使用者、服务者与辅助物，不用外壳证明内容。"""
+    if getattr(run.model, "journey_review", False):
+        guide += ' 只有明确要求行走或观察时才提取活动。仅指定分区方位、入口左右、靠门设置某物时只交 {"quote":""}。'
     reply = run.ask("A", "propose", guide, dict(intent=text))
     if reply == {"quote": ""}:
         log(run, task, "scope", hard=None)
