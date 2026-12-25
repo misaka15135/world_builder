@@ -67,6 +67,79 @@ def check_mounts(value, kits, counts):
     )
 
 
+def reconcile_mounts(run, task, text, spec, answers):
+    """Ask the floor author for an indexed replacement of a mismatched list only."""
+    if not isinstance(spec, dict) or getattr(run, "approved_changes", None):
+        return spec
+    revised = dict(spec)
+    for side in ("north", "south"):
+        if not isinstance(spec.get(side), list) or len(spec[side]) > 5:
+            continue
+        revised[side] = spec[side].copy()
+        for index, row in enumerate(spec[side]):
+            if not (
+                isinstance(row, list) and len(row) == 8 and isinstance(row[7], list)
+            ):
+                continue
+            kits, counts = row[4:6]
+            if not (
+                isinstance(kits, list)
+                and isinstance(counts, list)
+                and 1 <= len(kits) == len(counts) <= 4
+                and all(type(q) is int and 1 <= q <= 16 for q in counts)
+                and sum(counts) <= 16
+            ):
+                continue
+            count = sum(q for k, q in zip(kits, counts) if k == "workbench")
+            if not count or len(row[7]) == count:
+                continue
+            slots = [str(i + 1) for i in range(count)]
+            context = dict(
+                intent=text,
+                level=spec.get("level"),
+                side=side,
+                room=index + 1,
+                proposal=row,
+                stationIds=slots,
+                received=len(row[7]),
+                allowed=list(MOUNTS),
+                processes=work_surfaces.PROCESSES,
+            )
+            key = digest(canonical(context))
+            if key not in answers:
+                reply = run.ask(
+                    "E",
+                    "propose",
+                    '你负责本层。工作台数量和附具清单长度不符，保持房间、数量、其他陈设和尺寸不变。依据原话为每个 stationIds 编号分派且只分派一个 allowed 中的附具或工序。仅交 {"byStation":{"1":"工序代号"},"reason":"逐台分工依据"}。不可用标签替代工序。若必须重新规划，请交 {"replan":"原因"}。',
+                    context,
+                    task,
+                )
+                run.log(
+                    "mount_conflict",
+                    task=task.id,
+                    version="MountConflict-1",
+                    context=context,
+                    choice=reply,
+                )
+                answers[key] = reply
+            reply = answers[key]
+            if isinstance(reply, dict) and set(reply) == {"replan"}:
+                raise Invalid("工作台分工需要重新规划 · " + str(reply["replan"])[:130])
+            fields(reply, "byStation reason")
+            values = reply["byStation"]
+            require(
+                isinstance(values, dict)
+                and set(values) == set(slots)
+                and isinstance(reply["reason"], str)
+                and 0 < len(reply["reason"].strip()) <= 400,
+                "必须逐一指定实有工作台的台面分工并给出依据",
+            )
+            mounts = [values[i] for i in slots]
+            check_mounts(mounts, kits, counts)
+            revised[side][index] = [*row[:7], mounts]
+    return revised
+
+
 def available(study):
     if study and study["technology"] == "traditional":
         return {k: v for k, v in KITS.items() if k not in ("screen", "fitness")}
@@ -607,6 +680,7 @@ def layout(run, propose, task, owner, text, item, p, program):
         )
 
         feasible = []
+        mount_answers = {}
 
         def check(
             data,
@@ -615,6 +689,8 @@ def layout(run, propose, task, owner, text, item, p, program):
             bounds=bounds,
             entry=entry,
             study=study,
+            floor_task=t,
+            mount_answers=mount_answers,
         ):
             fields(data, "floors")
             batch = data["floors"]
@@ -627,6 +703,8 @@ def layout(run, propose, task, owner, text, item, p, program):
             for (level, name), spec in zip(assigned.items(), batch):
                 if level == "1":
                     spec = furniture_brief.omit_reserved_rooms(spec, entry, study, text)
+                if getattr(run.model, "draft_conflicts", False):
+                    spec = reconcile_mounts(run, floor_task, text, spec, mount_answers)
                 rooms = divide(int(level), name, spec, bounds, program.get("study"))
                 if len(rows) == 1 and item.get("districtRooms"):
                     distinct_rooms(rooms, item["districtRooms"])

@@ -507,3 +507,7 @@ AssemblyDraft-1 在任务内接受 inspect、edit、attach、resize、append、a
 ## C2.64 装配预览与同机位返工
 
 DraftObservation-1 提供设计者选镜头、匿名单图代察、构件定位和同机位差异。图像通道仍仅授权 Q.assess。AssemblyDraft-1 加入 slide 单支定位，按本稿 freeUV 的实测区间执行，不能代选区间或搜索布局。仅有效试件可进入正式实建审核。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/66-observation.md)。
+
+## C2.65 装配冲突与局部决策
+
+DraftConflict-1 以装配局部米制返回改量和相对间距。动作由 E 选择。MountConflict-1 以工作台编号逐一绑定已有附具代号，保持数量、其他家具和房间边界不变。两项均不修改存档格式和图像权限。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/67-conflict.md)。

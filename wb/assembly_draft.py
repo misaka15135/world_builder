@@ -1,6 +1,6 @@
 """AssemblyDraft-1. Local X right, Y toward wall and Z up, metres. No WIR writes."""
 
-from . import assembly_layout
+from . import assembly_layout, draft_conflict
 from .common import Invalid, canonical, digest, fields, number, require
 
 VERSION = "AssemblyDraft-1"
@@ -19,7 +19,7 @@ ACTIONS = {
     "resize": '单件改尺寸 {"tool":"resize","draft":草稿编号,"part":"件名","axis":"h","valueM":新尺寸米,"reason":"依据"}。axis 只填 w、d 或 h。',
     "append": '新增1至4件 {"tool":"append","draft":草稿编号,"mounts":[["名称",父件编号,"front",u,v,w,d,h,"材料"]],"reason":"补足何种特征"}。',
     "array": '同面重复构件 {"tool":"array","draft":草稿编号,"row":["名称",父件编号,"front",u,v,w,d,h,"材料"],"axis":"u","count":数量,"start":首靠位,"end":尾靠位,"reason":"形态依据"}。沿指定 u 或 v 轴等距追加2至12件，覆盖原行该轴靠位。自行选择轴和两端，不能穿插。',
-    "edit": '局改 {"tool":"edit","draft":草稿编号,"change":[{"id":编号,"on":新父件编号,"face":"front"}],"remove":[],"reason":"实际修订"}。change 每项只交变化的 on、face、u、v、w、d、h 字段及 id。撤销自拟件用 remove 编号数组，子件须一起移除或重新挂接。',
+    "edit": '局改 {"tool":"edit","draft":草稿编号,"change":[{"id":编号,"on":新父件编号,"face":"front"}],"remove":[],"reason":"实际修订"}。change 每项只交变化的 on、face、u、v、w、d、h、material 字段及 id。material 必须取自 materials，颜色不能代替所缺结构。撤销自拟件用 remove 编号数组，子件须一起移除或重新挂接。',
     "build": '送审已满足原话的有效稿 {"tool":"build","draft":可送审编号,"reason":"为何可辨且能使用"}。',
     "stop": '无法满足时 {"tool":"stop","reason":"仍缺什么"}。',
 }
@@ -282,7 +282,7 @@ def revise(rows, order):
     fields(order, "tool draft change remove reason")
     require(tool == "edit", "未授权的草稿操作")
     return assembly_layout.amend(
-        rows, {k: order[k] for k in ("change", "remove", "reason")}
+        rows, {k: order[k] for k in ("change", "remove", "reason")}, allow_material=True
     )
 
 
@@ -295,11 +295,12 @@ class Drafts:
         self.states = {}
         self.identities = {}
         self.tried = set()
+        self.deltas = {}
         self.latest_valid = None
         self.last_trial = None
         self.preview = None
 
-    def record(self, rows, parent=0, removed=()):
+    def record(self, rows, parent=0, removed=(), *, commit=True):
         before = self.states[parent]["mounts"] if parent else []
         require(
             parent or isinstance(rows, list) and 3 <= len(rows) <= 5, "首稿只提交3至5件"
@@ -327,14 +328,24 @@ class Drafts:
         if parent and not removed and len(rows) == len(before):
             changes = {k for d in delta["modified"] for k in d["fields"]}
             locked = self.states[parent]["lockedPairs"]
-            if locked and changes <= {"u", "v"}:
+            if (
+                locked
+                and changes <= {"u", "v"}
+                and not (
+                    draft_conflict.conflicts(state)
+                    < draft_conflict.conflicts(self.states[parent])
+                )
+            ):
                 return dict(
                     valid=False,
                     diff=delta,
                     lockedPairs=locked,
                     error="同面冲突无法仅靠偏移解除，未建立新稿。请实改父件、贴面、尺寸或移除自拟件。",
                 )
+        if not commit:
+            return dict(diff=delta, geometry=identity, **state)
         ref = len(self.states) + 1
+        self.deltas[ref] = delta
         self.identities[identity] = ref
         self.states[ref] = dict(
             parentDraft=parent, mounts=rows, parts=parts, geometry=identity, **state
@@ -496,6 +507,20 @@ def draft(run, task, step, brief, proposal, site, book, *, preview=None):
     for turn in range(1, budget + 1):
         run.check()
         allowed = book.tools(turn == budget, recent)
+        same = feedback.get("duplicateOf") == recent
+        compact = (
+            same
+            and book.states[recent]["valid"]
+            and turn < budget
+            and getattr(run.model, "draft_conflicts", False)
+        )
+        if compact:
+            allowed = {
+                k: [recent]
+                for k, v in allowed.items()
+                if k in ("build", "append", "array", "resize", "attach") and recent in v
+            }
+            allowed["stop"] = True
         if "slide" in allowed and feedback.get("duplicateOf") == recent:
             # Avoid another full-row copy on this draft immediately after a no-op.
             allowed["edit"].remove(recent)
@@ -527,14 +552,54 @@ def draft(run, task, step, brief, proposal, site, book, *, preview=None):
             **book.context(recent),
         )
         guide = STEP + "\n" + "\n".join(ACTIONS[k] for k in allowed)
+        if compact:
+            state = book.states[recent]
+            context = {
+                k: context[k]
+                for k in (
+                    "intent",
+                    "criteria",
+                    "materials",
+                    "site",
+                    "nextTools",
+                    "attemptsLeft",
+                    "recent",
+                    "rejectedTrial",
+                )
+            }
+            context["current"] = {
+                str(i): row for i, row in enumerate(state["mounts"], 1)
+            }
+            context["alreadyApplied"] = book.deltas[recent]
+            context["remainingM"] = [x["remainingM"] for x in state["bodies"]]
+            context["names"] = names(state["mounts"])
+            guide += "\n本稿几何有效，上一次重复了已生效的参数。current 是按真实件号列出的当前状态。alreadyApplied 是相对来源稿的实际变化。对照原话决定还缺哪些独立构件，选择一次新的操作。"
         if observation and observation.get("views"):
             context["observation"] = observation
             guide += "\nobservation 是源稿同机位实测与间接观察，件号仅适用于源稿。根据可见差距沿用有效主体，选择能实改轮廓、结构或使用面的操作，改完按当前稿编号和实测差异核查。不要把描述和改名当作形态改变。"
         if book.states[recent]["tangentLimits"]:
             guide += "\ntangentLimits 给出碰撞对在当前中心不动时，单独改变一件面内尺寸至刚接触的上限 maxAtCenterM。仅对这一对和所列轴有效，改尺寸可能带动中心或子件，必须复测。多件局改可一次交多个 id，只列实改字段。"
-        reply = run.ask("E", "propose", guide, context, task)
+        menu = None
+        if (
+            1 < turn < budget
+            and not book.states[recent]["valid"]
+            and getattr(run.model, "draft_conflicts", False)
+        ):
+            menu, reply = draft_conflict.ask(run, task, step, turn, context, book)
+            allowed = dict(
+                pick=[o["ref"] for o in menu["options"]], edit=[recent], stop=True
+            )
+            if menu["back"] is not None:
+                allowed["inspect"] = [menu["back"]]
+        else:
+            reply = run.ask("E", "propose", guide, context, task)
         key = (
-            canonical({k: v for k, v in reply.items() if k != "reason"})
+            canonical(
+                [
+                    recent if menu else None,
+                    {k: v for k, v in reply.items() if k != "reason"},
+                ]
+            )
             if isinstance(reply, dict)
             else b""
         )
@@ -542,6 +607,16 @@ def draft(run, task, step, brief, proposal, site, book, *, preview=None):
             log("stalled", turn=turn, order=reply, reason="无效请求重复，保留原稿")
             return None
         try:
+            if menu:
+                reply = draft_conflict.resolve(menu, reply)
+            if compact:
+                require(
+                    isinstance(reply, dict)
+                    and isinstance(reply.get("tool"), str)
+                    and reply["tool"] in allowed
+                    and (reply["tool"] == "stop" or reply.get("draft") == recent),
+                    "请选择当前有效稿开放的操作",
+                )
             if isinstance(reply, dict) and reply.get("tool") in (
                 "inspect",
                 "slide",

@@ -110,7 +110,7 @@ outside 中为编号和XYZ越界量，overlapsM 是冲突双方和穿入量。�
 同一父面多件若需等距靠位，可另交 "spread":[{"ids":[按顺序列出所有编号],"axis":"v","start":-1,"end":1}]。你自行选择编号顺序、u或v轴、首尾靠位。沿该轴只使用 spread，不重复 change。中间各件的靠位线性等分，尺寸不同实际间距可能不同，须复测。"""
 
 
-def amend(rows, edits):
+def amend(rows, edits, *, allow_material=False):
     """Apply only agent-authored field changes, referencing original one-based IDs."""
     has_spread = isinstance(edits, dict) and "spread" in edits
     fields(
@@ -130,6 +130,8 @@ def amend(rows, edits):
     )
     ids = set(removed)
     keys = ("on", "face", "u", "v", "w", "d", "h")
+    if allow_material:
+        keys += ("material",)
     result = [r.copy() if len(r) == 9 else [*r[:2], "top", *r[2:]] for r in rows]
     for edit in changes:
         require(
