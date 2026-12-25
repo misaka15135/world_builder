@@ -5,6 +5,7 @@ from math import dist
 
 from wb.common import fields, require
 
+from . import farmstead
 from .forms import Shapes
 
 MOBILITY = """单独核对原话所处时代的日常街道交通条件，不设计建筑。返回 {"mobility":"unknown","quote":""}。
@@ -205,11 +206,12 @@ USES = dict(
 )
 # These are optional assemblies. The planner may specify any other building
 # by name and let the envelope designer choose its massing and materials.
+LANDMARKS = {**farmstead.USES, **USES}
 NEARBY = ("court", "shop", "stable", "vineyard")
 GUIDE = (
     " 按用户描述选择代表性建筑，未要求的配套设施从简。不要为套用现有结构改变建筑用途或时代。"
     "默认按名称和功能自由设计，省略 use。仅传统聚落的独立 building 与以下结构相符时可填 use："
-    + "、".join(k + " " + v for k, v in USES.items())
+    + "、".join(k + " " + v for k, v in LANDMARKS.items())
     + "。选用含特定动物的结构须有用户明示。可选 nearby 表示该地标附近少量普通地块的用途，"
     "仅在明确需要成片配套时填写，选 "
     + "、".join(NEARBY)

@@ -423,3 +423,7 @@ Skywalk-1 生成平地分栋侧墙端口和楼间架空步廊。Forecourt-1 按�
 ## C2.43 工位试排、台面工序与分室修改
 
 Stations-1 试排与调整现有工位。Workroom-1 按层组织工序和材料，BenchProcess-2 增加刨削与制图，UseFace-1 检查柜凳前方净空。StationViews-1 从 WIR-C2 生成门内和台前 PNG。右手 ENU，米、弧度，水平视场角用度。未模拟实际操作、灯光或人员疏散。见[设计与限制](design/45-stations.md)。
+
+## C2.44 乡建地标、坡地宅基与两岸渡运
+
+Farmstead-1 分用途设计和调整开间，Ferry-1 分配并复核两岸静态渡运，Hillside-1 约束山乡宅基标高。FarmViews-1 从 WIR-C2 生成局部 PNG，右手 ENU，米、弧度，视场角用度。未模拟交通、装卸或船舶动力。见[设计与限制](design/46-farmsteads.md)。

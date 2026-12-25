@@ -8,7 +8,7 @@ from .common import canonical, digest, fields, number, require, uid
 from .composition.flow import KeepExisting, propose
 from .parametric.kit import EDIT_COLORS, surface
 from .scene import Scene, table
-from .urban import envelope
+from .urban import envelope, farmstead
 
 ROOFS = ("gable", "hip", "flat", "spire", "dome", "windcatcher", "vault", "shell")
 SCOPE = """你负责选中组的修改范围。仅在用户要求平移或旋转整个组时返回 {"moveM":[东移米数,北移米数],"turnDeg":逆时针相对角度,"problem":""}。
@@ -100,7 +100,7 @@ def material_slot(names, form, key):
     if key == "main":
         return names.get("wall", 0)
     if key == "roof":
-        return names[form["recipe"]["roof"]]
+        return names["cover" if "cover" in names else form["recipe"]["roof"]]
     if key == "window":
         return names.get("window", names.get("pane"))
     return names[key]
@@ -138,6 +138,15 @@ def modify(obj, assets, form, patch, cache):
         require(not geo.get("partColors"), "实例含独立饰面，不能自动重排其几何分区")
         form = deepcopy(form)
         r = form["recipe"]
+        if r.get("version") == farmstead.VERSION and "bays" in patch:
+            require(
+                patch["bays"]
+                <= farmstead.constraints(dict(size=r["sizeM"], use=r["use"]))[
+                    "maxBays"
+                ],
+                "本栋有效宽深不能容纳该开间数",
+            )
+            r["reason"] = "按局部修改调整开间，其余用途与朝向不变"
         if "blade" in patch:
             require(
                 r.get("apparatus", {}).get("kind") in ("paddles", "sails"),
@@ -221,10 +230,17 @@ def edit(flow, text, data, obj, groups, kinds):
         if kind == "item_tower" and (target.startswith("group_district") or single):
             allowed.add("heightFactor")
         if all(forms):
-            if all(f["recipe"]["roof"] in n for f, n in zip(forms, names)):
+            if all(
+                "cover" in n or f["recipe"]["roof"] in n for f, n in zip(forms, names)
+            ):
                 allowed.add("roof")
             if not any(c["geometry"].get("partColors") for c in rows):
-                allowed.update(("shape", "detail", "bays"))
+                if all("wings" in f["recipe"] for f in forms):
+                    allowed.update(("shape", "detail", "bays"))
+                elif all(
+                    f["recipe"].get("version") == farmstead.VERSION for f in forms
+                ):
+                    allowed.add("bays")
                 if all(
                     f["recipe"].get("apparatus", {}).get("kind") in ("paddles", "sails")
                     for f in forms
@@ -252,8 +268,40 @@ def edit(flow, text, data, obj, groups, kinds):
             ],
         )
 
-        def checked(reply, allowed=requested):
+        units = []
+        if "bays" in requested:
+            for form in forms:
+                r = form["recipe"]
+                if r.get("version") == farmstead.VERSION:
+                    units.append(
+                        dict(
+                            use=r["use"],
+                            activeSides=r["side"],
+                            currentBays=r["bays"],
+                            maxBays=min(
+                                5,
+                                farmstead.constraints(
+                                    dict(size=r["sizeM"], use=r["use"])
+                                )["maxBays"],
+                            ),
+                        )
+                    )
+        if units:
+            ctx["bayUnits"] = units
+
+        def checked(reply, allowed=requested, forms=forms):
             patch = check(reply, allowed)
+            if "bays" in patch:
+                for form in forms:
+                    r = form["recipe"]
+                    if r.get("version") == farmstead.VERSION:
+                        limit = farmstead.constraints(
+                            dict(size=r["sizeM"], use=r["use"])
+                        )["maxBays"]
+                        require(
+                            patch["bays"] <= limit,
+                            f"该栋每侧最多 {limit} 间，不可擅自减少申请量",
+                        )
             finish_brief.check(
                 text,
                 [
@@ -268,7 +316,13 @@ def edit(flow, text, data, obj, groups, kinds):
             run,
             "E",
             "propose",
-            DESIGN + finish_brief.GUIDE,
+            DESIGN
+            + finish_brief.GUIDE
+            + (
+                " 以 bayUnits 为准，byre、granary、hayloft 的 bays 总是单侧数量。左右各 N 个开间提交 bays=N，不可将两边相加。旅店按一排房间的总数。原开间数 currentBays 只供比较，不得把申请量改成 maxBays。无法放下时填 problem。"
+                if units
+                else ""
+            ),
             ctx,
             checked,
             child,
@@ -281,6 +335,13 @@ def edit(flow, text, data, obj, groups, kinds):
             before = canonical(c)
             ref = c["assetRef"]
             modify(c, flow.assets, form, patch, cache)
+            if (
+                form
+                and form["recipe"].get("version") == farmstead.VERSION
+                and ref != c["assetRef"]
+            ):
+                proof = farmstead.tally(flow.assets[c["assetRef"]].mesh)
+                c["geometry"]["envelope"]["measuredParts"] = proof
             for color in c["materialSlots"]:
                 if color not in known:
                     data["materials"].append(surface(color))
@@ -298,6 +359,19 @@ def edit(flow, text, data, obj, groups, kinds):
                 changed=changed,
                 rebuilt=rebuilt,
                 patch=patch,
+                **(
+                    {
+                        "measuredParts": [
+                            c["geometry"]["envelope"]["measuredParts"] for c in rows
+                        ]
+                    }
+                    if units
+                    and all(
+                        "measuredParts" in c["geometry"].get("envelope", {})
+                        for c in rows
+                    )
+                    else {}
+                ),
                 **finish_result(rows, forms, flow.assets, patch, changed),
             )
         )

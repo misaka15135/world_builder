@@ -323,7 +323,7 @@ class Handbook:
         return result
 
     def envelopes(self, root, ds, focus, terrain, styles):
-        from . import envelope, section
+        from . import envelope, farmstead, section
 
         run = self.flow.run
 
@@ -468,10 +468,16 @@ class Handbook:
             if use:
                 guide = '按 target.use 的专用结构仅返回 {"roof":"slate","bays":4}。按用途选压顶或屋顶色 clay、tile、slate、patina、ivory、stone、oak、walnut、copper、bronze、sand、cream、teal、ochre 或 gold，开间数 bays 为 2 至 5 整数。'
 
+            if use in farmstead.USES:
+                guide = farmstead.BRIEF
+                target = dict(target, **farmstead.constraints(target))
+
             revision = 0
 
             def validate_forms(r, *, candidate=False):
                 nonlocal revision
+                if use in farmstead.USES:
+                    return [farmstead.design(r, target)]
                 if use:
                     fields(r, "roof bays")
                     require(

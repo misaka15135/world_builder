@@ -28,7 +28,7 @@ def eligible(text):
     )
 
 
-BRIEF = """作为城市总规划师，为可填充背景的平地大型城镇设计室外场景。输出 {"name":"场景名","style":"设计意图","size":[宽,深,最高点],"night":true,"coverage":0.46,"lotM":24,"landmarks":[{"name":"指定名称","type":"building","size":[宽,深,高],"count":1,"zone":"north","finish":"blue"}]}。内容由用户需求决定，禁止复用固定城市。size 采用米，若未指定给合理规模，宽深 100–1200，高 10–400。lotM 是常规地块目标面宽 14–65 米，全场约 40–160 栋。coverage 是全场建筑投影覆盖目标 0.18–0.62，大城市中心宜0.42以上，保留街巷与公共空间。night 依据题材选择日景或夜景。landmarks 最多12行，每行 count 为1至32的整数，总数不超过64。仅给题材时精选1至4种有代表性的独立建筑，其余作为分区背景。landmarks 专门列用户明确要求的建筑、廊架、独立招牌和灯，未指定可空。分别用 building/arcade/sign/lamp，不得遗漏数量及尺寸。同款建筑同一行用 count 表示，明确要求造型不同请拆成不同名称的行。明确要求数量的各组建筑均须列出，未给宽深则自行补全。仅在原话要求两侧时按两侧数量总和列出，zone 为 flanks。普通背景楼和街灯不列入，由分区派生。zone 取 north,south,east,west,center,flanks,free。finish 为主体色，选 blue,navy,steel,stone,ivory,slate,glass,bronze,iron,brass,copper,brick,cream,teal,white,clay。静态建筑宽深各至少6米，高度至少2米，招牌的厚度至少0.2米。"""
+BRIEF = """作为城市总规划师，为可填充背景的平地大型城镇设计室外场景。输出 {"name":"场景名","style":"设计意图","size":[宽,深,最高点],"night":true,"coverage":0.46,"lotM":24,"landmarks":[{"name":"指定名称","type":"building","size":[宽,深,高],"count":1,"zone":"north","finish":"blue"}]}。内容由用户需求决定，禁止复用固定城市。size 采用米，若未指定给合理规模，宽深 100–1200，高 10–400。lotM 是常规地块目标面宽 14–65 米，全场约 40–160 栋。coverage 是全场建筑投影覆盖目标 0.18–0.62，大城市中心宜0.42以上，保留街巷与公共空间。night 依据题材选择日景或夜景。landmarks 最多12行，每行 count 为1至32的整数，总数不超过64。仅给题材时精选1至4种有代表性的独立建筑，其余作为分区背景。landmarks 专门列用户明确要求的建筑、廊架、独立招牌和灯，未指定可空。分别用 building/arcade/sign/lamp，不得遗漏数量及尺寸。同款建筑同一行用 count 表示，明确要求造型不同请拆成不同名称的行。明确要求数量的各组建筑均须列出，未给宽深则自行补全。仅在原话要求两侧时按两侧数量总和列出，zone 为 flanks。普通背景楼和街灯不列入，由分区派生。zone 取 north,south,east,west,center,flanks,free。finish 为主体色，选 blue,navy,steel,stone,ivory,slate,glass,bronze,iron,brass,copper,brick,cream,teal,white,clay,oak,walnut,maple。木结构外墙选木材，勿用近色金属。静态建筑宽深各至少6米，高度至少2米，招牌的厚度至少0.2米。"""
 LAND = """B 根据规模、题材和指定地标设计差异化片区。返回 {"districts":[{"name":"用途和意象","center":[中心x百分数,中心y百分数],"heightM":[下限,上限],"plot":1.0}]}。自主选择 2–5 个分区，中心分散且有主次，西南为0,0，东北为100,100。片区是背景建筑的功能分区，不要将某处路面、街灯或廊架作为建筑分区。按题材设计渐变高度，除非明确要求低层，高密市中心须有中层街墙，高层次中心及主峰。高度米，4米以上，不超过全场高度，普通天际线须低于指定的最高建筑并衬托地标，避免前排遮挡。plot 是片区面宽相对 lotM 的系数0.65至1.6。"""
 ROADS = """D 自主设计路网骨架，贯通干道与不同宽度的支路在全部交点形成路口，考虑地块尺度和地标占地。返回 {"x":[[位置百分数,车道总宽米]],"y":[[位置百分数,车道总宽米]]}。x 为各南北路沿 X 轴的位置，y 为各东西路沿 Y 轴的位置。每轴严格递增，按规模选择 1–10 条，宽 5–20 米，街坊净宽深至少 24 米，典型街坊 50–95 米，街心主路宽于次路。地标所在街坊宽深要超过地标至少9米。百分数从西南角0到东北角100。"""
 FACADE = """你是本区建筑外观 E。依据建筑尺度和具体风格决定窗户、屋顶、体量。传统小镇宜采用 gable 坡屋顶与 shutters 百叶窗。用可组合工具设计与街区用途相符的立面语言，轮廓、分段、冠部、窗格、招牌、屋顶都要有变化，不要复制其他区。给出 {"masses":["step","split"],"skins":["ribbon","fins"],"crowns":["mast","lantern"],"walls":["navy","steel"],"glow":["neon_cyan","neon_rose"],"pitchM":3.6,"signRate":0.5}。各表选2到4种不同元素，masses 选 slab,step,split,terrace,shaft,offset，skins 选 ribbon,fins,grid,braces,balconies,shutters，crowns 选 mast,lantern,gable,plant,spire,parapet，walls 选 stone,ivory,clay,white,navy,steel,blue,ink,glass,slate,teal,bronze,cream,brick,patina,indigo,black。glow 选 neon_cyan,neon_rose,neon_violet,neon_gold,neon_mint,neon_red,neon_white,warm_window。pitchM 每层2.7到5.5米。signRate 大广告占比0到1。"""
@@ -126,7 +126,7 @@ def brief(p):
                 "nearby 仅用于传统聚落的单体地标，请核对可选配套类型",
             )
         if "use" in a:
-            from .vernacular import USES
+            from .vernacular import LANDMARKS
 
             c = p.get("civic", {})
             require(
@@ -134,7 +134,7 @@ def brief(p):
                 and (c.get("roundWall") or c.get("preindustrial"))
                 and a["type"] == "building"
                 and isinstance(a["use"], str)
-                and a["use"] in USES,
+                and a["use"] in LANDMARKS,
                 "仅传统聚落的独立建筑使用 use，请按字典选择，其他地标省略",
             )
         title(a["name"])
@@ -170,6 +170,11 @@ def brief(p):
             ),
             f"{a['name']} 尺寸或类型不适用。静态建筑宽深至少6米，高至少2米。露天广场仅限传统街区，宽深至少6米，高0.1米，饰面 paving。所有指定物不得超出场地。",
         )
+        if a.get("use"):
+            from . import farmstead
+
+            if a["use"] in farmstead.USES:
+                farmstead.constraints(a)
         require(
             type(a["count"]) is int and 1 <= a["count"] <= 32,
             f"{a['name']} 的 count 为 {str(a['count'])[:40]}，每行须为1到32的整数。"

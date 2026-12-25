@@ -209,6 +209,10 @@ def arena(recipe):
 
 
 def build(recipe, levels, mirror, compact=False):
+    if recipe.get("version") == "Farmstead-1":
+        from . import farmstead
+
+        return farmstead.build(recipe)
     if "use" in recipe:
         from .vernacular import build as assembly
 

@@ -40,6 +40,10 @@ def edit(flow, text, data, o, a):
         if form
         else ""
     )
+    if form and form["recipe"].get("version") == "Farmstead-1":
+        can_fit = False
+        interior_guide = ""
+        exterior_guide += ' 这是有专用内部的建筑，禁止替换内部。改变每侧畜栏、料斗或旅店客房开间数时返回 {"exterior":["bays"]}，与该房间配套的隔栏、床或饲槽同步调整。保留门口、主体大小和侧向。只支持 bays、main、trim、roof 及已有窗玻璃的 window。'
     key = o["kind"].removeprefix("item_")
     ops = o["geometry"].get("program", source.get("programs", {}).get(key))
     tr = o["transform"]

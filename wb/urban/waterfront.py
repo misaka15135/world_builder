@@ -10,11 +10,11 @@ from wb.common import fields, number, require, uid
 from wb.occupancy import count
 from wb.parametric.kit import Mesh
 
-from . import civil, site
+from . import civil, ferry, site
 
 BRIEF = """根据 intent 独立提取水陆交界设施和真正位于水面的船舶。只返回 {"water":"any","zone":"free","items":[{"name":"原文名词","quote":"连续原文","kind":"pier","count":1}]}。
-只收用户点名的设施。若无独立设施 items 为空。kind 选 pier（码头、渡口、靠泊栈台）、boat（船只）。每类同名合并一行，name 逐字摘录，quote 要含名称及其明确的数量，count 为正整数，未指定时按语境合理估计。不能把船屋、造船厂、港区名称、桥梁、浮台、泛称交通或否定要求当设施。不要用岸上船台代替水里的船。water 按原文实际水体选 river 内陆流动水道（含窄溪、人工水道）、shore 开阔岸线、any 未指定。即使 items 为空，adjacent 临水选址也要判断水体类型。zone 仅当明确要求设施方位时选 east west north south center，其余 free。"""
-DESIGN = """你是滨水设施建造 E。根据原话、岸线、时代和用途独立设计当前 item。只返回 {"form":"pier","lengthM":12,"beamM":2.6,"body":"walnut","accent":"linen"}。pier 为桩基栈台，船型选 sail 带三角帆、open 敞篷划艇、cabin 舱船。明确要求帆船选 sail。长度 5–24 米，船宽或栈台宽 1.5–4 米，长宽比至少 2.5。内河较窄时可缩小，按小型近岸设施设计。材质限 oak walnut stone iron navy teal brick ivory linen white，传统船应选木船身，accent 为帆、舱顶或饰边。"""
+只收用户点名的设施。若无独立设施 items 为空。kind 选 pier（仅单岸码头、靠泊栈台）、ferry（明确渡运往来的内河渡口或过河渡点，每处含两岸登陆和一艘渡船，water 必须为 river，不重复报船和岸台）、boat（船只）。每类同名合并一行，name 逐字摘录，quote 要含名称及其明确的数量，count 为正整数，未指定时按语境合理估计。不能把船屋、造船厂、港区名称、桥梁、浮台、泛称交通或否定要求当设施。不要用岸上船台代替水里的船。water 按原文实际水体选 river 内陆流动水道（含窄溪、人工水道）、shore 开阔岸线、any 未指定。即使 items 为空，adjacent 临水选址也要判断水体类型。zone 仅当明确要求设施方位时选 east west north south center，其余 free。"""
+DESIGN = """你是滨水设施建造 E。根据原话、岸线、时代和用途独立设计当前 item。只返回 {"form":"pier","lengthM":12,"beamM":2.6,"body":"walnut","accent":"linen"}。pier 为桩基栈台，ferry 的 form 填 ferry，尺寸按单艘木渡船，船型选 sail 带三角帆、open 敞篷划艇、cabin 舱船。明确要求帆船选 sail。长度 5–24 米，船宽或栈台宽 1.5–4 米，长宽比至少 2.5。内河较窄时可缩小，按小型近岸设施设计。材质限 oak walnut stone iron navy teal brick ivory linen white，传统船应选木船身，accent 为帆、舱顶或饰边。"""
 MATERIALS = {
     "oak",
     "walnut",
@@ -87,7 +87,8 @@ def check(r, text):
             and name in quote
             and quote in text
             and len(quote) <= 160
-            and item["kind"] in ("pier", "boat")
+            and item["kind"] in ("pier", "boat", "ferry")
+            and (item["kind"] != "ferry" or r["water"] == "river")
             and type(item["count"]) is int
             and 1 <= item["count"] <= 200
             and name not in seen,
@@ -104,6 +105,7 @@ def check(r, text):
                 item["count"] == count(literal[1]) and literal[0] in quote,
                 "保留原文数量并将数量一起摘录",
             )
+    require(ferry.count(r) <= 5, "独立内河渡运最多5处")
     return r if items or names or r.get("crossing") else None
 
 
@@ -151,7 +153,11 @@ def detail(r, item):
     fields(r, "form lengthM beamM body accent")
     require(
         r["form"]
-        in (("pier",) if item["kind"] == "pier" else ("sail", "open", "cabin"))
+        in (
+            (item["kind"],)
+            if item["kind"] in ("pier", "ferry")
+            else ("sail", "open", "cabin")
+        )
         and number(r["lengthM"], 5, 24)
         and number(r["beamM"], 1.5, 4)
         and r["lengthM"] >= r["beamM"] * 2.5
@@ -432,6 +438,12 @@ def layout(w, source):
         if r["kind"] == "boat"
         for _ in range(r["count"])
     ]
+    ferries = [
+        r
+        for r in source["waterDesign"]
+        if r["kind"] == "ferry"
+        for _ in range(r["count"])
+    ]
     datum = -0.85 if traditional else -1.21
     evidence = dict(
         version="Waterfront-1",
@@ -439,8 +451,14 @@ def layout(w, source):
         requested=dict(pier=len(quay_rows), boat=len(boats)),
         instances=[],
     )
+    if ferries:
+        evidence.update(ferries=len(ferries), service="Ferry-1")
     if water.is_empty or source.get("omitBerths"):
         return evidence
+    if ferries and traditional:
+        ferry.place(w, ferries, net, water, evidence, source)
+        if not boats and not quay_rows:
+            return evidence
     reach = 2.55 if traditional else 4.1
     roads = []
     obstacles = []
@@ -453,7 +471,7 @@ def layout(w, source):
             roads.append(shape.difference(water.buffer(1.5)))
         else:
             obstacles.append(shape.buffer(2.5))
-    for bridge in net.get("bridges", []):
+    for bridge in net.get("bridges", []) + net.get("ferryRoutes", []):
         if "ends" in bridge:
             obstacles.append(
                 sh.LineString(bridge["ends"]).buffer(bridge["widthM"] / 2 + 1.6)
@@ -581,6 +599,8 @@ def verify(cfg, objects, vertices):
             raise Conflict("PIER_DISCONNECTED", [key])
     for key, row in expected.items():
         pier_id = row.get("pierId")
+        if row.get("form") == "paired":
+            ferry.verify(row, net, water, vertices[key], expected, footprints)
         if pier_id and (
             pier_id not in footprints
             or footprints[key].distance(footprints[pier_id]) > 1
@@ -595,7 +615,15 @@ def shortages(receipt):
     notes = []
     for key, (kind, label) in labels.items():
         need = receipt["requested"][key]
-        actual = sum(r["kind"] == kind for r in receipt["instances"])
+        actual = sum(
+            r["kind"] == kind and "route" not in r for r in receipt["instances"]
+        )
         if actual < need:
             notes.append(f"{label}仅完成 {actual}/{need}，岸线或净空不足")
+    if receipt.get("ferries"):
+        actual = sum(r["form"] == "scow" for r in receipt["instances"])
+        if actual < receipt["ferries"]:
+            notes.append(
+                f"渡运仅完成 {actual}/{receipt['ferries']}，需非环墙步行聚落、可用的两岸和足够宽的水道"
+            )
     return notes

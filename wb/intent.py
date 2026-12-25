@@ -40,6 +40,7 @@ SCOPES = dict(
 )
 TRAITS = dict(
     historic="历史街区",
+    farmInterior="传统乡建作业内部",
     moat="护城河",
     court="内院住宅",
     bends="曲巷",
@@ -130,7 +131,8 @@ def decide(row, text, *, district_programs=False):
     mixed = (
         district_programs
         and special == "none"
-        and not {"historic", "floating", "moat"}.intersection(traits)
+        and not {"floating", "moat"}.intersection(traits)
+        and ("historic" not in traits or "farmInterior" in traits)
     )
     urban = (
         scope == "district"
@@ -236,7 +238,7 @@ def classify(run, text, propose):
         "propose",
         GUIDE
         + (
-            " 成片街区中还要求个别建筑能进入、分室时，保持 scope=district，interior=true，partition 留空，后续独立核对楼内功能。不得因一栋的室内需求舍弃整个街区。"
+            " 成片街区中还要求个别建筑能进入、分室时，保持 scope=district，interior=true，partition 留空，后续独立核对楼内功能。不得因一栋的室内需求舍弃整个街区。若传统聚落内所需内部仅为带廊旅店、马牛分栏饲喂、装卸草料或谷物存放，必须在 traits 中加 farmInterior，逐字摘录实际室内要求。没有这些室内要求不要加此键。"
             if mixed
             else ""
         )

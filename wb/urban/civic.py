@@ -821,6 +821,10 @@ def prepare(p, ds, t, r, channel=None, *, traits=None, bend=1, pairs=()):
     if channel:
         net["aqueduct"] = route
         graph["aqueductCrossings"] = route["crossings"]
+    if rural and (traits or {}).get("upland"):
+        from . import hillside
+
+        hillside.grade(net, p["size"], water)
     return r, (net, graph, fixed, lots)
 
 
@@ -994,6 +998,11 @@ def terrain(net, size, street, seed):
                 dry = dry.difference(strip)
                 occupied.append(strip)
         lifted = bool(t["hills"] and not rad)
+    grade = None
+    if lifted and rural.get("grade"):
+        from . import hillside
+
+        grade = hillside.Field(net)
     peak = 0.0
     if lifted:
         # Keep the actual reservations at datum. Preserve the authored landform
@@ -1014,6 +1023,8 @@ def terrain(net, size, street, seed):
             height = np.minimum(
                 np.minimum(h * 0.44, natural(x, y)), run * 0.52
             ) * highland.smooth(run / 7)
+            if grade is not None:
+                height = np.maximum(height, grade(x, y))
             peak = max(peak, float(np.max(height, initial=0)))
             return height
         dist = (
@@ -1043,7 +1054,10 @@ def terrain(net, size, street, seed):
     # every courtyard, especially visible when approaching from above.
     pads = sh.union_all([sh.box(*b) for b in net["plazas"]])
     flat = dry.intersection(plateau)
-    civil.extrude(m, base, flat, -2, -0.08 if rad or not pads.is_empty else 0)
+    if grade is not None:
+        grade.ground(m, base, flat, pads, ways, tiles)
+    else:
+        civil.extrude(m, base, flat, -2, -0.08 if rad or not pads.is_empty else 0)
     terraces.terrain_patch(m, base, dry.difference(plateau), tiles, surface, -2, 0)
     if rad:
         # A packed earth core and riverside greens inside the patrol walk.
@@ -1056,11 +1070,13 @@ def terrain(net, size, street, seed):
             -0.08,
             0,
         )
-    elif not pads.is_empty:
+    elif grade is None and not pads.is_empty:
         civil.extrude(m, base, flat.difference(pads), -0.08, 0)
 
     paved = ways.difference(shore)
-    terraces.terrain_patch(m, street["pavement"], paved, tiles, surface, -0.14, 0.045)
+    terraces.terrain_patch(
+        m, street["pavement"], paved, tiles, surface, -2 if grade else -0.14, 0.045
+    )
     for index, (x, y, u, v) in enumerate(net["plazas"]):
         # Only open squares can rise above the grass. Foundations start at z=0.
         z = -0.025 if index in net.get("squares", ()) else -0.05

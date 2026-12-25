@@ -262,6 +262,23 @@ def compact_review(value, evidence, changes, target):
             compact["openAreas"] = [
                 updated.get(r.get("objectId"), r) for r in src["openEvidence"]
             ]
+        if src.get("farmsteads"):
+            from wb.urban import farmstead
+
+            by_id = {o["id"]: o for o in objs}
+            built = [
+                dict(
+                    r,
+                    parts=farmstead.tally(
+                        value.assets[by_id[r["id"]]["assetRef"]].mesh
+                    ),
+                )
+                for r in src["farmsteads"]
+            ]
+            compact["farmsteads"] = dict(
+                built=built,
+                legend="实建实体计数。manger 每个畜栏的槽底，gate 入口门扇，hatch 高处装料门扇，bunk 旅店床垫，binWall 谷仓料斗的左右侧板，bale 浅色草捆。仅静态，未验证通行和活动。",
+            )
         if src.get("waterEvidence"):
             compact["waterfront"] = src["waterEvidence"]
         cfg = {

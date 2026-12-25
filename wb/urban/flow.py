@@ -19,6 +19,8 @@ from . import (
     density,
     envelope,
     evidence,
+    farmstead,
+    ferry,
     forms,
     gallery,
     highland,
@@ -361,6 +363,9 @@ def build(
         if region is not None and not surface and not (net or settlement):
             width, depth = [v - 1.1 for v in lots[index - len(landmark)][2:4]]
         z = 0
+        if not a and settlement and (rise := settlement.get("rural", {}).get("grade")):
+            z = rise["padM"][index - len(landmark)]
+            h = min(h, p["size"][2] - z)
         if surface:
             if not a:
                 factor, shrink = highland.cluster((x, y), adjust, p)
@@ -514,7 +519,7 @@ def build(
                 h = min(h, 2.35)
             elif not use and "court" in traits and rank < 6:
                 use = "court"
-        if use:
+        if use and not (recipe or {}).get("version") == farmstead.VERSION:
             recipe = dict(
                 use=use,
                 roof=(recipe or {}).get("roof", "clay"),
@@ -574,6 +579,8 @@ def build(
                 iron=style["timber"],
                 window="warm_window" if p["night"] else "glass",
             )
+            if recipe and recipe.get("version") == farmstead.VERSION:
+                colors.update(farmstead.palette(recipe))
         elif recipe and p["night"]:
             # Cornices, steps and structural ribs share trim. Glow belongs on
             # lighting and signage, never on entire structural members.
@@ -642,6 +649,23 @@ def build(
     if gallery_plans:
         source = dict(source, galleries=bridges)
     scene = w.scene()
+    service = []
+    for o in scene.data["objects"]:
+        if o["kind"] != "item_landmark":
+            continue
+        asset = scene.assets[o["assetRef"]]
+        code = catalog.get(asset.tool.removeprefix("compose."), [])
+        if len(code) == 6 and code[-1] in farmstead.USES:
+            service.append(
+                dict(
+                    id=o["id"],
+                    name=o["name"],
+                    use=code[-1],
+                    parts=farmstead.tally(asset.mesh),
+                )
+            )
+    if service:
+        source = dict(source, farmsteads=service)
     if areas:
         source = dict(source, openEvidence=open_evidence)
     evidence.verify(p, scene.data["objects"], settlement)
@@ -656,6 +680,8 @@ def build(
         layoutRef=digest(canonical([source, adjust])),
         limits="重点建筑按实例记录内部，背景楼和楼间连廊仅外观，无通行模拟"
         if native
+        else "乡建地标有静态内部，背景楼仅外观。未模拟交通、载客及照明"
+        if service
         else "城市外观与静态设施，发光材质，无交通模拟",
         parametric=dict(
             source,
@@ -785,6 +811,8 @@ def generate(flow, text):
         else ""
     )
     channel_guide += " plaza 仅交付露天空地和铺装。依赖棚架、摊位或其他活动设施的场所应保留名称并用 building 交给建筑代理。"
+    if rural or "historic" in traits:
+        channel_guide += farmstead.GUIDE
     if moved:
         channel_guide += (
             " 这些场所必须按原名和原方位列为 building，已从露天用地移除："
@@ -831,6 +859,8 @@ def generate(flow, text):
                 "滨水设施要求河道，请开启 civic.river",
             )
         vernacular.check(row, traits)
+        if "farmInterior" in traits:
+            farmstead.check_interiors(row["landmarks"])
         if offshore:
             require(
                 not any(row.get("civic", {}).values())
@@ -967,7 +997,7 @@ def generate(flow, text):
                     free="自由",
                     flanks="两侧",
                 )[a["zone"]]
-                + (" · " + vernacular.USES[a["use"]] if a.get("use") else "")
+                + (" · " + vernacular.LANDMARKS[a["use"]] if a.get("use") else "")
                 + (
                     " · 周边配套 " + vernacular.USES[a["nearby"]]
                     if a.get("nearby")
@@ -1283,6 +1313,15 @@ def generate(flow, text):
 
         def adapt(r):
             if period:
+                if (count := ferry.count(waterfront_plan)) and not p["civic"].get(
+                    "roundWall"
+                ):
+                    r = dict(
+                        r,
+                        bridges=min(
+                            5, count + int(bool(waterfront_plan.get("crossing")))
+                        ),
+                    )
                 for scale in (1, 0.68, 0.42):
                     try:
                         return civic.prepare(
@@ -1352,6 +1391,9 @@ def generate(flow, text):
         )
         if period:
             blocks = []
+            if ferry.count(waterfront_plan):
+                network = dict(network)
+                ferry.allocate(p, network, net, graph)
             extra["settlement"] = net
             paired = net.get("sitePairs", {}).get("placed", [])
             for row in pairs:
@@ -1642,6 +1684,28 @@ def generate(flow, text):
                         cache.clear()
                         render_cache.clear()
                         continue
+                    town = candidate.get("settlement", {})
+                    rural_info = town.get("rural", {})
+                    if (
+                        trial < 4
+                        and rural_info.get("grade")
+                        and "floor_0001" in exc.detail["objects"]
+                        and not any(
+                            k.startswith(("item_pier", "item_vessel"))
+                            for k in exc.detail["objects"]
+                        )
+                    ):
+                        run.log("grade_repair", conflict=exc.detail, attempt=trial + 1)
+                        base_rural = {
+                            k: v for k, v in rural_info.items() if k != "grade"
+                        }
+                        candidate = dict(
+                            candidate,
+                            settlement=dict(town, rural=base_rural, gradeDeferred=True),
+                        )
+                        cache.clear()
+                        render_cache.clear()
+                        continue
                     receipt = built.get("waterEvidence", {})
                     bad = [
                         v["originM"]
@@ -1925,6 +1989,10 @@ def generate(flow, text):
             run.warnings.append(
                 race["name"] + " · 未找到避开其他用地的安全退水路径，暂保留本地水槽"
             )
+    if cfg.get("settlement", {}).get("gradeDeferred"):
+        run.warnings.append(
+            "坡地宅基与场地冲突，已退回同标高宅基，保留地块间的自然起伏"
+        )
     if cfg.get("waterEvidence"):
         run.warnings.extend(waterfront.shortages(cfg["waterEvidence"]))
     cfg.update(
