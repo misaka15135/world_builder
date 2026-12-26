@@ -216,3 +216,95 @@
 | [地质](.lab/mas_design/r003/verification/new/retained.png) | 24×16×6 | 10/10 | 2221022 | 38.5 | 高窗和独立整理室可见，侧室有工作台和层架，室内偏暗。大厅空旷，复查两面板和柜台均无标本。核心陈列缺失，硬失败。 |
 
 **测试与交接**　首版[专项 37 项](.lab/mas_design/r003/special.log)，对照补正后[专项 41 项](.lab/mas_design/r003/verification/special.log)，十一模块 183 项，最终补正后[六模块 84 项](.lab/mas_design/r003/verification/observer-followup.log)均通过，末组 178.38 秒。有重叠，未跑全仓。双阻挡夹具覆盖二次采纳、拒绝、否决、正式失败及交还，成功路径以 Blender 实测。实际生成中仅地质馆完成一次局部改案保留，未出现第二次局部修通。四题各一次均不通过。下一缺口是将选中的实物与原话活动对应，尽早识别空载体和缺失的核心物件。所有本轮运行、编辑、取证和测试进程均已退出。
+
+## 004　C2.73　使用实物与承载面试建
+
+2026-12-26，UTC+8。从 `bab8326` 开始，首版 `b344480`。[设计 75](spec/design/75-content-trials.md)，[证据目录](.lab/mas_design/r004/)。WIR-C2 与内容寻址资产为源。建筑局部右手 ENU，米、弧度，HFOV 度。沿用本机 Workbench、CreationFlow、deepseek-flash 和既有图像权限，只有 Q 收图。先冻实跑版本，再从[留存原话池](.lab/mas_design/r004/pool.txt)随机抽取未见题。驱动只提交原话、确认、记录与保存，无题目到方案或实物的配置。
+
+- [W4](.lab/mas_design/r004/w4.txt)　做一座单层建筑模型教室，入口面朝南，室内有宽敞的模型制作区和独立材料库。每组都有工作台，台上能看见裁切和装配的过程。
+- [未见题](.lab/mas_design/r004/new.txt)　做一个单层的复古通信体验馆，参观者进主厅能在几张桌子边体验旧式电话，桌上能看到带听筒的电话机，旁边要有独立讲解室。
+
+### 14:56 中间记录
+
+[上轮寄售店清单](.lab/mas_design/r004/inventory-new.json)显示六个层板各接触六个书状物，另两处台面接触带盖器物。[地质馆](.lab/mas_design/r004/inventory-verification-new.json)的展示柜顶没有接触物，可用空区一处。[旧阅览室](.lab/mas_design/r004/inventory-a3.json)用于检查密集清单。均仅离线测量。[首版专项五项](.lab/mas_design/r004/special.log)通过，14.65 秒，含 Blender 实建两稿、单件修订和再编译。夹具不计新建样本。
+
+[W4 应用日志](.lab/mas_design/r004/w4.log) 14:51:17 启动，PID 37408，前两次连接检测分别为 31.392 和 36.001 秒。已保存重开一份 Compose-1 警告稿。[事件](.lab/mas_design/r004/w4/events.json)可核对两次观察、选 B、网格实测与 realized true。两次独立材料库交接试改均遭拒绝。14:56:38 串行进入[未见题](.lab/mas_design/r004/new.log)，PID 13780，执行会话 85438 还负责两个副本的局改。
+
+### 15:04 复验在途
+
+两道首跑和各自的局改副本已保存重开。通信馆的 D 指到空桌，整组前缘可达，但叶件前是座椅。旧版未继续内容试建。布局改案把座椅连桌一起平移两次，仍然受阻。后续独立样件被 Q 辨成展示牌，未保留。W4 原桌有五个接触件，Q 看不清用途，E 却根据名称认可。布局 D 本次读对南移，误报间隙变宽，实际相邻两排的最近净距从 1.60 降到 0.40 米。
+
+`b87f04b` 在原前缘受阻时另测同一承载面的三侧，D 只有明确合适才可选侧面检查内容，原前缘状态单列并保留警告。增加对既有接触物的双机位可见性、F 复查和布局相邻边净距量测，限制修订为一个参数。[专项十项](.lab/mas_design/r004/special2.log) 19.45 秒，包含先前五项，静态检查后删除重复的同名用例。未重抽原题。补正后另取一对，每题一次计入总分母。
+
+- [第二道未见题](.lab/mas_design/r004/verification/new.txt)　建一间单层的下午茶小铺。几组小桌上能看见带把手的茶壶，客人能走到桌边坐下，后面有一间单独的备餐室。
+- [A3](.lab/mas_design/r004/verification/a3.txt)　建一座当代公共图书馆的单层服务楼，长24米，宽16米，高6米，正门朝南。左前方设独立的还书室，后排是分开的阅览室和馆藏室，入口右手边是开敞的休息等候区。
+
+15:03:02 串行启动[复验日志](.lab/mas_design/r004/verification/new.log)，执行会话 62728，父进程 16948，下午茶 PID 34824。D 选侧边检查，理由漏读坐下要求，本次仅核查内容。E 发现展示台有器物而小桌空，提出直接承托与另加底座。A、B 各两次均把多个附件挤在顶面，预检穿插，未取得可观察实稿。随后按原顺序 A3 与两次隔离局改。候选对照、回归及评分未完。
+
+15:07:40 四份候选及四份隔离局改副本均已保存重开，62728 正常退出。A3 由 D 将位置要求误交桌面检查，Q 仅见台灯和薄板，F 明确拒绝。15:07:43 起会话 34811 串行离线复测、复拍，父进程 39712。可先核对 [W4 净距、接触像素和通信馆三侧测量](.lab/mas_design/r004/postcheck.json)、[下午茶四次预检拒绝](.lab/mas_design/r004/verification/new/events.json)和 [A3 误选](.lab/mas_design/r004/verification/a3/events.json)。另在补正装配预检，把冲突子件换面后的实际位置交 E 自选，未改动此次生成结果。继续本轮。
+
+### 应用实跑与留存证据
+
+同一题未重开生成。两版共四道题，每题首跑一次，全部保留。每份候选对应独立的本地 `project/scene.wir.json` 和 `project/assets/`，原话与控制台在外层同名 txt、log。角色输入输出、图像散列与用时在各题 `requests/`、`roles.json`，工具结果、选择、退回见 `events.json`。按动作 ID 前缀定位。取证另存底稿、全部有几何的分支配方与能实建的网格，原料见 `layout-geometry-*`、`realized-*` 和 `mesh-*`。所有图像仅作观察，失败预检无实建图。
+
+| 题及事件 | A/B/C/D/E/Q/F | 次数 | Q 收图次数 | 角色累计秒 | 含检测总秒 | 警告 | 局改累计秒 / 总秒 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| [W4](.lab/mas_design/r004/w4/events.json) | 6/1/6/6/23/18/3 | 63 | 12 | 201.921 | 320.60 | 1 | 2.818 / 31.11 |
+| [通信馆](.lab/mas_design/r004/new/events.json) | 7/1/6/4/19/8/1 | 46 | 3 | 93.233 | 118.72 | 5 | 2.851 / 20.61 |
+| [下午茶](.lab/mas_design/r004/verification/new/events.json) | 5/1/6/5/21/9/1 | 48 | 4 | 66.476 | 85.41 | 5 | 2.708 / 27.69 |
+| [A3](.lab/mas_design/r004/verification/a3/events.json) | 5/1/6/5/28/12/3 | 60 | 7 | 77.834 | 117.93 | 5 | 2.692 / 32.95 |
+
+**W4**　D `430fb0a7` 选 `level1/room1/workbench1/top1`。台面直接接触 stockSheet1、workpiece1、toolGrip1、knifeBlade1、piecePart1。E 选 existing，Q `50a95a` 选高位，[双图与保留稿](.lab/mas_design/r004/w4/content.png)可见刻线尺、深色手柄、刀片和竖板。Q `4d31a2` 未确认用途。E `fa6263` 仍认可，首版没有单独的既有物 F 检查。补测同一底稿的站位五件像素为 351、7014、1732、343、21158，近景为 111、663、427、37、13533。可见性不能证明每组都有完整工序。
+
+[布局实物对照](.lab/mas_design/r004/w4/witness.png)按原稿、B、A、保留稿排列。首对因 5、6 与 7、8 冲突和第 10 桌挡柜拒绝。第二对 A 使用不可用序号，B 将 3、4、7、8 南移 1.20 米。第三次 A 将 1、2、5、6、9 北移 0.70 米。两次 Q 后 D `54a9b29f` 选 B。原、A、B 对应目标路线 9.14、9.84、9.14 米，投影使用面同为 18472 像素。局部近景的后方台面和叠材更近，入口看不到 D 所声称的普遍拓宽。D 正确点名移动组和方向，却把间距说成约 1.0 增至 2.2 米。对 1–3、2–4、5–7、6–8，实测原 1.60、A 0.90、B 0.40 米。对 3–9、4–9、7–10，B 才从 2.40 增至 3.60 米。补正后会给出 `edgeGapsM` 的对象、轴向和两端数值，本轮后两题没有再进入整室双稿决定，仍未实证 D 能准确引用。原 `af22d3b7` 到 B `4b7e2d99`，正式绑定前网格 `f94821bf`。10 个桌面前均可达。另两次交接的层架薄板难辨用途，F `1a647df5`、`0b451cf4` 均拒绝，最终 F `fc90cce7` 的通过没有消除首层抽查警告。
+
+**通信馆**　D `1ecc1f8c` 核查 `level1/room1/pair1/top1`，没有直接接触物。组前可达，桌面前被自带座椅挡住。D `89e422` 后选第三桌，E 连桌带椅北移 0.70、1.20 米，[两次试案和回退](.lab/mas_design/r004/new/witness.png)仍有三处桌面前受阻。后续另一次交接样件的[正面](.lab/mas_design/r004/new/sample-t5-draft4-view1-front.png)近似展示牌，Q `25e7aa` 也没有认出电话。E `871cffa` 改圆柱轮廓因第五件不同轴失败，`f5f3e58` 停止。F `3e96576f` 拒绝。离线补测第一桌南北两侧路径分别 5.04、9.54 米，第二桌东西两侧 12.64、14.54 米，第三桌西侧 10.44 米，均未用于该次生成。
+
+**下午茶**　D `01a54571` 选 `level1/room2/pair1/top1`，正面被同组椅背等遮挡。西侧站位 [-1.00, -1.72] 路径 5.34 米。`3a9173` 误说未要求坐下，原正面没有被改判。[内容近检](.lab/mas_design/r004/verification/new/content.png)可见空桌，Q `45350d` 不能确认下部支撑。E `0c76a1` 指出三件器物在展示台。A 为四件直接承托，B 为五件另加底座。两者均把嘴、把与盖叠到同一顶面。A 的 2–3、2–4、3–4，B 的 3–4、3–5、4–5 各三处穿插。二次回执 `c90b1b`、`08b51e` 与初稿 `58d8cf`、`a59bd2` 逐项相同。没有可供 Q 看图比较的内容新稿。布局没有独立可调重复组，后续交接也未保留。F `2758e494` 拒绝，四张小桌仍空，备餐室在西侧。
+
+**A3**　D `09279a42` 把方位核查错交到 `level1/room3/reception1/top1`。Q `d00429` 双图只见台灯和薄板，E `6f1635` 认为现有物足够，F `adf0dc95` 拒绝，未增加桌面物件。布局选休息区两组，三轮六个提交中三个未实际改变至少两件、三个引用无效序号，保留原稿。两处座面前受阻。另一次层架交接只见八个彩色盒子，F `3d55ae0c` 拒绝，最终 F `ee9f587a` 未通过。
+
+**上轮传递复核**　W4 的 D `80ebca` 提交复核，Q `2e18baad` 和 `7e724e0d` 收到 `layoutQuestion`，含相同资产散列、工作台 1、站位 [-5.20, -3.12] 和活动未验收。另三题的非匿名 Q 分别为 `790f5be5/5e58c7bb`、`74ed08d6/5587f5f6`、`0ad7c7fe/cd09944f`，传递的是内容建议。匿名图未收该问题。四题走首层复核，未覆盖独立的 activity 和 fixture 绑定通路。
+
+### 复拍、局改与七维评估
+
+[核验索引](.lab/mas_design/r004/index.json)已核对请求散列、相机、几何、素材及源文档关联。[像素差分](.lab/mas_design/r004/view-delta.json)只比较原分辨率 RGB，不据差值加分。W4 对 C2.51 与 C2.69 使用原 entry、cross 眼点、目标、HFOV 和图宽，另按 base64 原 11 机位重拍。A3 对 C2.53 的 [10 个原机位](.lab/mas_design/r004/verification/a3/fixed53/views.json)还保留原隔离条件。`station/`、`arrival/`、`use/`、`contact/` 为跟随本稿的观察图。所有保留稿查看全景、入口、室内、剖切、照明和实际使用位置。W4 的 B 与重开稿绑定后资源同为 `c9d03a82d1`，入口、俯视与两个使用机位均零像素差，原稿到保留稿分别改变 9551、5073、12894、26633 像素。通信馆两次试排的整组站位均由 9/11 增至 10/11，关键三处桌面前仍为 0/3，回退后与原稿入口、俯视一致，未用总数替代使用结果。
+
+四份 Compose-1 新建累计 217 次角色调用，26 次 Q 收图，累计 439.464 秒，含检测总时长 642.66 秒。四份副本均用“只把选中的这个部件改成酒红色，位置、尺寸和其他构件保持不变。”每份 A、E、F 各一次，累计 12 次、11.069 秒，总时长 112.36 秒。新建与局改共另有 16 次连接检测。八份均保存重开。局改仅改变所选叶件材料，源档、包围盒、其他实例不变。按原站位从副本重新取景，变色像素数与目标可见像素数逐例相等。
+
+| 原案与局改 | 选区 | 改变像素 |
+|---|---|---:|
+| [W4 原稿](.lab/mas_design/r004/edits/w4/before-leaf.png) / [副本](.lab/mas_design/r004/edits/w4/after-leaf.png) | level1/room1/workbench1/top1 | 19368 |
+| [通信馆原稿](.lab/mas_design/r004/edits/new/before-leaf.png) / [副本](.lab/mas_design/r004/edits/new/after-leaf.png) | level1/room1/pair1/top1 | 9342 |
+| [下午茶原稿](.lab/mas_design/r004/verification/edits/new/before-leaf.png) / [副本](.lab/mas_design/r004/verification/edits/new/after-leaf.png) | level1/room1/kitchen1/case1 | 532 |
+| [A3 原稿](.lab/mas_design/r004/verification/edits/a3/before-leaf.png) / [副本](.lab/mas_design/r004/verification/edits/a3/after-leaf.png) | level1/room1/reading1/top1 | 14021 |
+
+按 [1.15](MAS_GAME_BENCHMARK.md) 的 P F I L D V T 顺序，权重 16、18、18、14、16、10、8。尺寸单位米。站位含房门内和家具组前，包络宽 0.60 米。开发端看图诊断，未独立盲评。四份均为警告草稿，均未通过。
+
+| 候选 | 尺寸 | 站位 | 七维 | 分数 | 依据与未达项 |
+|---|---|---|---|---:|---|
+| [W4](.lab/mas_design/r004/w4/retained.png) | 18×14×5.2 | 16/16 | 3222322 | 58.0 | [原机位](.lab/mas_design/r004/w4/compare.png)可见南门、高窗、吊灯、四类工序和独立库房。与 C2.51 比，近处白模内部细节减少。对 base64 入口前景更挤。相邻排净距收窄，层架仍像书架，未证实每组都有裁切和装配过程。 |
+| [通信馆](.lab/mas_design/r004/new/retained.png) | 18×14×5.2 | 9/11 | 2221012 | 36.0 | 讲解室独立，入口和大窗可辨。主厅过空，座椅和隔断重复，内景偏暗。无电话和听筒，核心对象缺失，硬失败。 |
+| [下午茶](.lab/mas_design/r004/verification/new/retained.png) | 14×12×4.2 | 10/10 | 2211122 | 38.0 | 橱窗与柜台有色罐，备餐区有灶具和清洗台。室内偏暗。小桌无带把手茶壶，坐下未验，备餐室未后置，硬失败。 |
+| [A3](.lab/mas_design/r004/verification/a3/retained.png) | 24×16×6 | 20/20 | 3221222 | 50.5 | [原机位](.lab/mas_design/r004/verification/a3/compare.png)门内通道新增吊灯和壁面装饰，后排视角被门框部分遮挡。四区位置成立，阅览、藏书和等候可辨，但两处座面受阻，灯下偏暗，左前室仍只有普通桌面，未证实还书交接。 |
+
+### 隔离装配诊断
+
+在四题全部结束后补正 `content_mounts`。工具对冲突子件逐个换面测量，不替代理选择或组合。首次[诊断启动](.lab/mas_design/r004/verification/diagnostic.log)因父目录不存在，模型未调用。补建目录后 15:15:37 至 15:15:59 在本机以原配置单次核验，见[日志](.lab/mas_design/r004/verification/diagnostic2.log)、[原稿、复交、选择、实测和复建](.lab/mas_design/r004/verification/diagnostic/new/summary.json)。只取已有两份无效稿，未重新生成场景。新调用 E 两次、Q 两次共 6.040 秒，另两次检测 1.141 秒，含复建总时长 22.58 秒。仅核查 E 选择、网格与 Q 独立辨认，不调用 D/F 选稿，不计正式采纳或分数。
+
+[原站位](.lab/mas_design/r004/verification/diagnostic/new/base-station.png)和 [Q 原选近景](.lab/mas_design/r004/verification/diagnostic/new/base-high.png)固定，沿用原空桌 `level1/room2/pair1/top1` 和原基底 `bc93d239`。两稿各有 12 个实测单件动作，E 每稿只选一次。每项单独执行还剩 1 对穿插，组合后整套重检。实际新增路径前缀 `level1/room2/pair1/portable1/module`，只追加 A 的 1 至 4 或 B 的 1 至 5，底件均实接触，侧位和邻组未失，原正面仍受阻。按配方各自独立编译后均与试建网格签名一致。
+
+| 实稿 | 旧回执与新选择 | 实际装配与穿插 | 观察与边界 |
+|---|---|---|---|
+| [A 站位](.lab/mas_design/r004/verification/diagnostic/new/content-t2-A-station.png) / [近景](.lab/mas_design/r004/verification/diagnostic/new/content-t2-A-high.png) | [旧](.lab/mas_design/r004/verification/new/requests/c90b1b88b3484ae28466558ed3f1b1bf.json) / [E 新](.lab/mas_design/r004/verification/diagnostic/new/requests/f933dff3cc254337a4c4be99cb870d34.json) | 盖 2 由顶到前，嘴 3 到右，把 4 到左。3 对降至 0 对。网格 `3955ebfdae` | 站位像素 1286、294、0、290，近景 3132、635、0、609。Q `917374f2` 仅见酒红体和黄铜块。盖已侧置，嘴完全遮挡。 |
+| [B 站位](.lab/mas_design/r004/verification/diagnostic/new/content-t2-B-station.png) / [近景](.lab/mas_design/r004/verification/diagnostic/new/content-t2-B-high.png) | [旧](.lab/mas_design/r004/verification/new/requests/08b51e94455e4c67ace395fa0bff075a.json) / [E 新](.lab/mas_design/r004/verification/diagnostic/new/requests/11901e39b7f14cb9b23ac6229ce1fe97.json) | 盖 3 到左，嘴 4 到右，把 5 留顶。3 对降至 0 对。网格 `f0dea101ef` | 站位像素 140、768、341、0、148，近景 342、1698、867、0、317。E 把 3、4 误称为嘴、把。Q `4a3d1a74` 可认底座、方体与竖条，嘴仍完全不可见。 |
+
+两稿达到结构差异条件，均无法辨认为带把手茶壶。正式题中没有一次从双稿盲辨、单参数返工到 D/F 保留与重开的内容闭环。旧案诊断只证明可从冲突稿得到真实结构，未改变此结论。
+
+### 回归与交接
+
+材料和灯具差分另查 [W4 逐稿清单](.lab/mas_design/r004/w4/witness/audit.json)。B 的 178 个变化只涉及工作台 3、4、7、8 的 162 个叶件和对应任务灯的 16 个叶件。A 的 217 项均在其五张工作台及对应任务灯内。通信馆两次均只动第三组九个叶件，回退后零差分。下午茶和 A3 核查前后的承载面图、入口和近景均为零差分。
+
+装配补正提交 `5709972`。该补正只做了上述两份旧稿真实选择和回归，没有再开一批新建。[最终十模块 137 项](.lab/mas_design/r004/regression.log)全部通过，耗时 185.20 秒。覆盖内容试建、实测换面、重复选件和组合碰撞拒绝、两稿与修订实建、可移植样件、布局与续试、使用面、活动、构件复核、首层及跨室复核、建筑。夹具覆盖保留路径，不能充当自然生成成功例。前两次专项与本次有重叠，未跑全仓。8 个改动 Python 文件通过 Ruff 检查及格式核对。四份诊断分与本节证据链接复核通过。
+
+15:19，UTC+8。生成、局改、取证、诊断和回归进程均已退出。下一缺口是把 E 说的部件、实际挂面和 Q 双图中缺失的形态对应起来，并验证真实 D/F 的保留或否决。布局 D 的净距引用仍待实证。仅本地提交，未打包、推送或调整调度。等待审阅。

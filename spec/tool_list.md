@@ -539,3 +539,7 @@ LayoutTrials-2 更新混合房间的试排与实测位移回执。UseRoutes-1 �
 ## C2.72 试排观察与保留稿复核
 
 LayoutTrials-3 记录实建对照、独立意见、实测位移、逐件站位变化、正式网格检查点和后续处理。复用 UseRoutes-1、Stations-1 和 Access-1。有限采样不保证有解。工具只试建和测量，取舍由代理负责。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/74-layout-followup.md)。
+
+## C2.73 使用实物与承载面试建
+
+ContentTrial-1 在单层布局前检查一处水平承载面。复用 Portable-1、Assembly-2 和 UseRoutes-1，提供空区、相机、逐件接触与像素测量。不能从站位推断实际操作或整室通过。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/75-content-trials.md)。
