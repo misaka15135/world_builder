@@ -152,3 +152,67 @@
 | [乐器](.lab/mas_design/r002/verification/new/retained.png) | 18×14×4.2 | 11/13 | 2211122 | 38.0 | 从门外可见侧边柜台，厅中空柜、桌椅，调音室近似普通工位。乐器缺失，四柜中两处正面受阻，按核心对象和必经路径硬失败。 |
 
 **交接结论**　四题各一次均不通过。二题进入实物对照，均中止于第一份 Q 回执，正式采纳零次。乐器题首次证明 MAS 选择、试建的一处改动能修通一个真实使用面。未证明其他使用面都可达、物品用途正确或主动返工已完成。下一步应核实第二份观察与 D 的真实决策能否进入保留稿，并检验剩余阻挡能否被继续处理。应用、取景、离线复建和测试进程均已退出。
+
+## 003　C2.72　试排观察与保留稿复核
+
+2026-12-26，UTC+8。从 `4dc43a5` 开始。[设计 74](spec/design/74-layout-followup.md)。证据根 [r003](.lab/mas_design/r003/)，沿用 WIR-C2 与内容寻址资源、局部右手 ENU、米、弧度、水平视角度。通过 Workbench / CreationFlow 和本机 deepseek-flash 真生成，图像只交 Q。输入、确认和取证脚本不指定设计题眼、房间、家具、胜案或动作。原话分开留存，未见题从[预存池](.lab/mas_design/r003/pool.txt)选取后首次运行，四道题各一次。没有重新生成 r002 乐器稿。
+
+### 14:30 核验记录
+
+- `8d64a05` 隔离主观意见和实测得失，增加正式网格检查点与一次后续请求。[A3](.lab/mas_design/r003/a3.log) 14:15:09 至 14:17:02，进程 55900。[寄售店](.lab/mas_design/r003/new.log) 14:17:03 至 14:18:43，进程 2676。两次均在试排 Q 前停止，保存重开与局改成功。
+- `c5b756b` 过滤无实体变化的半转，补测平移范围，并允许 D 从已经实建、合格且与原稿存在至少两处结构差异的稿件中选择对照，差异门槛不变。[A1](.lab/mas_design/r003/verification/a1.log) 14:22:54 至 14:25:57，进程 57056，四次实建仍未修通座位。[地质馆](.lab/mas_design/r003/verification/new.log) 14:25:58 至 14:28:07，进程 45256。两题均保存重开。
+- 地质馆[原始事件](.lab/mas_design/r003/verification/new/events.json)出现两次 observed、decision B、mesh、checkpoint、followup review 和 realized true。实测第一组隔板向南移动 1.2 米，第二组 panel1 从不可达变为 11.84 米可达，正式网格两个面板站位连通，整楼抽查从 9/10 到 10/10。[保留稿核验](.lab/mas_design/r003/verification/new/witness/audit.json)。实际没有证实任何岩石标本。F 拒绝通过，只留草稿。D 口述成北移，Q 曾认可原稿受阻位置，复核建议进入首层流程后未出现在活动绑定调用中，三项均按实跑缺陷记录。
+- [十一模块回归](.lab/mas_design/r003/regression.log) 183 项通过，410.07 秒。14:30 时复验副本编辑、相机取证与补正回归仍在进行，分别为本机执行会话 95803、97428、17234。下面分列实跑、试稿、补正与夹具。
+
+### 实跑原话与试建
+
+1. [A3 原题](.lab/mas_design/r003/a3.txt)　建一座当代公共图书馆的单层服务楼，长24米，宽16米，高6米，正门朝南。左前方设独立的还书室，后排是分开的阅览室和馆藏室，入口右手边是开敞的休息等候区。
+2. [未见题一](.lab/mas_design/r003/new.txt)　建一座单层陶艺合作社的寄售店，有多组独立的陶器货架，来店的人能走到每组前挑选器皿，入口附近能结账，后面另有一间包装室。
+3. [A1 原题](.lab/mas_design/r003/verification/a1.txt)　建一栋现代社区服务中心，单层，长22米、宽16米、高7米，南边主入口。独立的前台接待室、档案室和会议室，门内留出等候和办事的地方。
+4. [未见题二](.lab/mas_design/r003/verification/new.txt)　建一座单层地质科普馆，主厅里分散陈列多组岩石标本，参观者可以走到每组跟前仔细看，侧面有一间独立的标本整理室。
+
+以下均为一次应用生成内部的试稿。目录下 events.json 记录全部动作与失败，requests 按 action_id 存上下文、通过适配层的返回、耗时和图像哈希。layout-geometry-*.json 含逐稿构件、路径、摆放和可复建参数。trials.png 为包络投影，witness.png 为取证用[网格复建](.lab/mas_design/r003/witness.py)与重开资产。每个试稿实际产生过的入口、去顶和站位镜头在各版固定复拍。站位受阻时旧稿对应眼点仅供对照。不同稿共用相同构件签名只复建一次。局部复建不算新候选。
+
+| 题 | MAS 立题、动作和拒收原因 | 保留结果 |
+|---|---|---|
+| [A3](.lab/mas_design/r003/a3/events.json) | D 选 room1/reading1/seat1 旁坐读。E 将第一桌从朝南转到朝北，26 个叶件改位，按编号测得 21.64 米可达。无序实体等价，[同机位](.lab/mas_design/r003/a3/witness.png)入口、顶视与近景逐像素相同。工具拒收，E 申请上级处理。 | 保留原稿。第一、三组座位仍未达。[补正后离线预检](.lab/mas_design/r003/a3/action-recheck.json)排除三组无效半转，发现一处可试平移，东 2.60444、北 1.18 米。未提交 MAS，未证实修通。 |
+| [寄售](.lab/mas_design/r003/new/events.json) | D 选 room1/archive1/shelf1。A 两组相向各移 1.2 米，B 首次与台面冲突，第二次多交一稿，第三次相向各移 0.7 米。两稿各变 66 件，相互只差 0.5 米，未达 0.6 米门槛。原、A、B 路径 18.44、17.24、17.74 米，入口叶件 38、30、35 像素，跟随位均 2462 像素。 | 三架原本已连通，未因路径变短采纳。[近景对照](.lab/mas_design/r003/new/witness.png)仍为书状物。后加原稿对照通路，本题没有复跑。 |
+| [A1](.lab/mas_design/r003/verification/a1/events.json) | D 选 room4/lounge1/seat1。E 首次 A 第一组南移 1.2 米、第二组西移 1.2 米，B 第一组转东、第二组西移 1.2 米。第二次 A 转东加西移 0.7 米，B 序号错误。第三次 A 越出可用动作，B 重复首次 B。四次建成三份不同改稿，每次涉及 24 件，均未到达样本座位。 | [顶视](.lab/mas_design/r003/verification/a1/witness.png)能看到改位，入口几乎无变化。A 第一稿实测首撞同组 top1。两组正面可达，两组 seat1 均未证实，保留原稿。 |
+
+### 地质馆的真实采纳及其边界
+
+[D 立题](.lab/mas_design/r003/verification/new/requests/46291896dced456d87cf23a525df6222.json)把第二组隔板当成展台，关注正面近看。原案入口至 `level1/room1/divider2/panel1` 受阻，首次撞到 divider1/frame3。[E 选择](.lab/mas_design/r003/verification/new/requests/ef1dd3d6877c4afeac5a34dc816eeec8.json)只将第一组南移 1.2 米，保留朝南。原点为房间西南角，中心从 (14.47615, 6.505) 到 (14.47615, 5.305)。[原稿 Q](.lab/mas_design/r003/verification/new/requests/cc0f60bbed704731825c351f69b596ae.json)只收到入口和俯视，[B 稿 Q](.lab/mas_design/r003/verification/new/requests/d8e5c291edc04e9288ebc25b4d5b6d6b.json)另收使用位，两者均只能辨认栏杆、窗和柜状物。Q 两次都答 safe=true，原稿判断与工具矛盾。[D 决定](.lab/mas_design/r003/verification/new/requests/1e62fbda6be24b8eb5c197334e4f484a.json)依据第二面恢复通行、同室连通、未丢失站位选择 B，说明需确认入口集散和核心物件，但把实际南移口述为北移。程序按 B 签名建造，未按文字重新移动。
+
+| 同一局部相机，420 像素宽 | 原稿 | B 试稿 | 重开保留稿 | 原稿至保留稿差异 |
+|---|---|---|---|---|
+| 入口 | [原](.lab/mas_design/r003/verification/new/witness/0base-entry.png) | [B](.lab/mas_design/r003/verification/new/witness/1B-entry.png) | [重开](.lab/mas_design/r003/verification/new/witness/saved-entry.png) | 右侧两组隔板从重叠变成前后分开，2.744% 像素改变 |
+| 第二面板站位 | [原](.lab/mas_design/r003/verification/new/witness/0base-use.png) | [B](.lab/mas_design/r003/verification/new/witness/1B-use.png) | [重开](.lab/mas_design/r003/verification/new/witness/saved-use.png) | 右边多出空地，仍只见隔板，5.731% 改变。原稿无法从门口走到此处 |
+| 去顶 | [原](.lab/mas_design/r003/verification/new/witness/0base-plan.png) | [B](.lab/mas_design/r003/verification/new/witness/1B-plan.png) | [重开](.lab/mas_design/r003/verification/new/witness/saved-plan.png) | 0.115% 改变，位置差异仅在一组 |
+
+检查点和保存稿构件签名均以 `0472c058b0` 开头，绑定前网格 `56475d8ffe19`，WIR 资源 `164b922313ef`。17 件差分均属于 divider1，含两底座、十个连接件、四根框和一块面板。原有站位无丢失。两面板前实测站位分别为 (2.7, −0.92)、(2.7, 1.08)，入口路径 9.84、11.84 米。第二处入口叶件投影由 89 增到 450 像素。没有从这些证据推出已能观看标本。
+
+[D 追加复核](.lab/mas_design/r003/verification/new/requests/9942439b468b4e0ca565d449a3b5b085.json)选择 review，要求确认第二组的实物和用途。两面板已连通，没有触发第二次移动。D 所称未记录观看位置也不准确，工具已给出站位。实跑中 floor_review 收到建议，后续活动绑定重建上下文时丢失。Q 另选 [altar1 柜体](.lab/mas_design/r003/verification/new/fixture-t6-1-face.png)，起初判断可用，复看近景认出空柜。E 另做[单展位预览](.lab/mas_design/r003/verification/new/inspect-t6-preview-front.png)，尝试增加第二处但发生基座冲突，未交付。此次后续实物检查不能归功于建议传递成功。F 拒收，保留已有站位和警告，未重试生成。
+
+**实跑后补正**　`ab138e1` 将实际组名、位移方向和绝对量直接附在 D 输入和决定事件。Q 原意见留在记录，受阻时肯定意见被标为冲突。复核建议携网格签名、使用面与站位进入非匿名绑定和同室处置。[原始回答离线回放](.lab/mas_design/r003/verification/new/decision-recheck.json)复测出南移 1.2 米，原稿 stationConfirmed 为假，B 为真。七个上下文中选物、近检选点、近检核对与 E 处置收到建议，盲辨及独立资格核查均未收到。[回放脚本](.lab/mas_design/r003/recheck.py)在 E 再决策前停止，没有重新推理、修改存档或补造成功次数。不能证明下一次 D 会读对方向或 Q 会识别正确实物。
+
+### 调用、重开与 1.15 评分
+
+[逐次索引](.lab/mas_design/r003/index.json)与[核验脚本](.lab/mas_design/r003/index.py)检查全部角色上下文和图像哈希、原话、逐稿构件复编、源档、去除附加构件绑定的网格、使用面测量和相机。四份均为 Compose-1 警告草稿，重开时网格与最终测量一致。角色按 A/B/C/D/E/Q/F 排列。秒数为角色累计 / 应用起止。新建合计 195 次角色调用，21 次带图，261.313 / 525.46 秒。每个副本各调用 A、E、F 一次，合计 12 次，9.870 / 238.75 秒。另计 16 次连接检测。编辑原话均为“只把选中的这个部件改成酒红色，位置、尺寸和其他构件保持不变。”四份副本均保存重开，仅选中叶件颜色改变，尺寸、位置、其他实例、其他构件和原档未变。
+
+| 题 | 角色 | 次数 / 带图 | 新建秒 | 警告 | 副本秒与实际改色叶件 |
+|---|---|---|---|---:|---|
+| A3 | 5/1/6/4/17/10/2 | 45 / 5 | 63.661 / 113.86 | 3 | [2.267 / 64.18，reading1/top1](.lab/mas_design/r003/edits/a3/audit.json) |
+| 寄售 | 5/1/6/3/21/8/2 | 46 / 2 | 54.267 / 100.23 | 5 | [2.681 / 54.67，archive1/case1](.lab/mas_design/r003/edits/new/audit.json) |
+| A1 | 5/1/6/3/21/13/3 | 52 / 8 | 78.299 / 182.76 | 3 | [2.607 / 64.35，archive1/case1](.lab/mas_design/r003/verification/edits/a1/audit.json) |
+| 地质 | 5/1/6/4/24/11/1 | 52 / 6 | 65.086 / 128.61 | 2 | [2.315 / 55.55，altar1/plinth1](.lab/mas_design/r003/verification/edits/new/audit.json) |
+
+[A3 repair53](.lab/game8/repair53/a3/arrival/views.json)、[A1 release53](.lab/game8/release53/a1/arrival/views.json)各复拍 10 张，世界眼点、目标、水平视角、840 像素宽及隔离方式一致。对照页左旧右新。[逐镜差异](.lab/mas_design/r003/view-delta.json)是 RGB 变化比例，不能代替质量判断。保留稿图表另含全景、入口、室内、顶视、侧剖、跟随使用点与光照。站位统计包括组正面和门内，不代表每个叶件。七维按 P F I L D V T，权重 16、18、18、14、16、10、8，满分 100。仅评最终重开稿。
+
+| 题 | 米 | 站位 | 七维 | 诊断分 | 依据与扣分 |
+|---|---|---|---|---:|---|
+| [A3](.lab/mas_design/r003/a3/retained.png) | 24×16×6 | 20/23 | 3221222 | 50.5 | [同机位](.lab/mas_design/r003/a3/compare.png)大窗改窄窗和门边装饰，原有空走廊仍在。四区方位和开敞关系成立，后排阅读、藏书可辨。两组座位受阻，左前室只见高柜，未证实还书交接。室内曝光不足。 |
+| [寄售](.lab/mas_design/r003/new/retained.png) | 18×14×4.2 | 11/11 | 2211122 | 38.0 | 门边接待桌、橱窗与台上带盖器物可见，货架上仍是书状块。包装室有门但与主厅东西并排而非后置，方位要求落空。柜台用途和器皿挑选均缺证，按硬约束失败。 |
+| [A1](.lab/mas_design/r003/verification/a1/retained.png) | 22×16×7 | 15/15 | 3221222 | 50.5 | [同机位](.lab/mas_design/r003/verification/a1/compare.png)档案室和等候区与旧图逐像素相同，会议室多一组桌椅。三个独立房间和开敞等候区齐全。接待处仍像普通书桌，两座位前无法站立。暗部与重复陈设未改善。 |
+| [地质](.lab/mas_design/r003/verification/new/retained.png) | 24×16×6 | 10/10 | 2221022 | 38.5 | 高窗和独立整理室可见，侧室有工作台和层架，室内偏暗。大厅空旷，复查两面板和柜台均无标本。核心陈列缺失，硬失败。 |
+
+**测试与交接**　首版[专项 37 项](.lab/mas_design/r003/special.log)，对照补正后[专项 41 项](.lab/mas_design/r003/verification/special.log)，十一模块 183 项，最终补正后[六模块 84 项](.lab/mas_design/r003/verification/observer-followup.log)均通过，末组 178.38 秒。有重叠，未跑全仓。双阻挡夹具覆盖二次采纳、拒绝、否决、正式失败及交还，成功路径以 Blender 实测。实际生成中仅地质馆完成一次局部改案保留，未出现第二次局部修通。四题各一次均不通过。下一缺口是将选中的实物与原话活动对应，尽早识别空载体和缺失的核心物件。所有本轮运行、编辑、取证和测试进程均已退出。
