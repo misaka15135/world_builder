@@ -337,6 +337,9 @@ def inspect(flow, task, owner, text, item, study, initial):
     c, asset, slots, _ = initial
     rooms = sight.inventory(c)
     ctx = dict(intent=text, building=item["name"], sizeM=c.size, rooms=rooms)
+    if study.get("layoutQuestion"):
+        ctx["layoutQuestion"] = study["layoutQuestion"]
+        report(run, task, "layout_question", question=study["layoutQuestion"])
     enabled = getattr(run.model, "activity_review", False)
     if len(canonical(ctx)) > 20000:
         require(not enabled, "首层实物清单超出抽查预算，活动未经核验")

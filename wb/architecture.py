@@ -1497,7 +1497,7 @@ def design(
             and not getattr(run, "approved_changes", None)
             and getattr(run.model, "layout_trials", False)
         ):
-            from . import layout_trials
+            from . import layout_followup, layout_trials
 
             layout_audit = {}
             selected = layout_trials.rehearse(
@@ -1598,7 +1598,9 @@ def design(
                 )
                 asset, slots, evidence = realize(c, flow.builder, run.active)
                 if selected:
-                    layout_trials.verify(run, task, selection, c, asset)
+                    measured_layout = layout_trials.verify(
+                        run, task, selection, c, asset
+                    )
                 if program:
                     measurements = evidence.get("interiorLevels", {})
                     require(
@@ -1630,6 +1632,25 @@ def design(
                     diagnostic=str(exc)[:300],
                     change="梯井、书柜向内退 0.30 m，重新生成并复测",
                 )
+        if selected:
+            checked = (c, asset, slots, evidence)
+            checkpoint = layout_followup.checkpoint(
+                run, task, checked, selection, measured_layout
+            )
+            checked, selection, checkpoint = layout_followup.follow(
+                run,
+                task,
+                text,
+                item.get("detail", ""),
+                checked,
+                selection,
+                checkpoint,
+                layout_audit,
+                lambda branch: compile_floor(branch, gap, limits),
+                lambda draft: realize(draft, flow.builder, run.active),
+            )
+            c, asset, slots, evidence = checked
+            floors, entry_design = c.subdivision, c.arrival
         review = None
         if (
             not prior
@@ -1650,15 +1671,24 @@ def design(
             from . import floor_review
 
             try:
-                (c, asset, slots, evidence), review = floor_review.inspect(
+                proposed, review = floor_review.inspect(
                     flow,
                     task,
                     owner or item["id"],
                     text,
                     item,
-                    program.get("study", {}),
+                    dict(
+                        program.get("study", {}), layoutQuestion=layout_audit["handoff"]
+                    )
+                    if selected and "handoff" in layout_audit
+                    else program.get("study", {}),
                     (c, asset, slots, evidence),
                 )
+                if selected:
+                    proposed, review = layout_followup.retain_review(
+                        run, task, checkpoint, checked, proposed, review
+                    )
+                c, asset, slots, evidence = proposed
                 floors, entry_design = c.subdivision, c.arrival
             except Invalid as exc:
                 run.check()
