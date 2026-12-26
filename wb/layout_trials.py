@@ -1,4 +1,4 @@
-"""LayoutTrials-3. Rehearse one room on independent first-floor cell models, ENU m."""
+"""LayoutTrials-4. Rehearse one room on independent first-floor cell models, ENU m."""
 
 from collections import Counter
 from copy import deepcopy
@@ -11,6 +11,7 @@ from . import (
     activity_space,
     components,
     interior_design,
+    layout_metrics,
     projection,
     sight,
     stations,
@@ -24,10 +25,10 @@ from .room_relations import clear, footprint
 from .scene import candidate_pairs
 from .urban.observer import png
 
-VERSION = "LayoutTrials-3"
+VERSION = "LayoutTrials-4"
 WIDTH = 420
 FACES = ("south", "east", "north", "west")
-FOCUS = """你是空间设计负责人。正式建模前，从用户原话与场地找出最影响全室体验、尚不确定的一处活动组织问题。只交 {"mode":"repair或layout或refer","surface":"使用面叶件名","room":"房间id","kit":"可调整的一种家具键","index":1,"quote":"连续用户原文","activity":"使用者的动作","question":"需要实物对照的空间问题或拒绝理由"}。index 为这种家具从1起的观察对象序号，两稿查同一件。仅从 movable 选择。硬约束、已确认细节、显式方位和通行不可牺牲。没有合适试验时 room、kit、quote、activity 为空，index 为0。"""
+FOCUS = """你是空间设计负责人。正式建模前，从用户原话与场地找出最影响全室体验、尚不确定的一处活动组织问题。各模式共同字段为 {"mode":"repair或layout或refer","surface":"使用面叶件名","room":"房间id","kit":"可调整的一种家具键","index":1,"quote":"连续用户原文","activity":"使用者的动作","question":"需要实物对照的空间问题或拒绝理由"}。index 为这种家具从1起的观察对象序号，两稿查同一件。仅从 movable 选择。硬约束、已确认细节、显式方位和通行不可牺牲。没有合适试验时 room、kit、quote、activity 为空，index 为0。"""
 DRAFT = """你是全室布置设计师。针对负责人问题，自行设计两种能回答问题的结构方案并调用试建工具。返回 {"trials":[{"idea":"空间组织假设与预计观察差异","moves":[[[1,2],"shift",0,0,"north"]]}]}。trials 按 requested 顺序各一项。两稿都独立从同一 originalM 出发，不能在另一稿上叠加。允许一稿用空 moves 明确保留原组织作对照。不得仅互换序号、改名或微移。两稿间至少两组的朝向或位置明显不同，移动至少0.6米，注意对称实物转半圈可能完全相同。
 每条 moves 是 [序号数组,操作,x,y,操作面]，未列序号不变，一件仅一次。shift 在原位加位移，place 为单件绝对中心，mirrorX 或 mirrorY 按房间中心左右或前后翻转中心和操作面再加位移。操作面 keep 随操作，或指定 south/north/east/west（人所在一侧，覆盖操作）。房间西南角为零，单位米，x东y北。originalM 每项为 [序号,x,y,操作面]。sizeM 是房间宽深，unitM 是向南时家具宽深，朝东西时对调。fixedM 是不可动外框。外缘离墙0.20米，距家具和门内禁区0.17米，正面另留0.86米操作空间。遵守中央净带、原话和确认的要求。尽量利用可行的轴向，狭窄时可在原位转向。不要移动其他家具、增减或更换工序。"""
 OBSERVE = """独立观察一稿建筑构件包络投影。按图序分别写入口第一眼、去顶全室的活动组织、指定实物前方可达位置所见与局限。缺使用位图或未供图时仅据匿名测量，不能猜用途或声称看见。只交 {"entry":"", "room":"", "use":"", "risk":""}，每项限100字。简化投影不表示真实光照、细节或动态操作。"""
@@ -35,6 +36,7 @@ DECIDE = """你是设计负责人。结合原话、确认要求、两稿的实�
 
 
 FOCUS += """ quote 只能逐字摘录 intent，不能摘录 confirmedDetail 或自行转述。先找人与之直接接触的使用面，挡路物只列作可能原因，不能代替活动目标。screen 是按实物朝向与入口步行网格抽查整组正面，false 表示需调查，不代表使用面已验证。先逐组核对原话所需的活动，尤其检查有未达正面的真实瓶颈。mode 选 repair 时，index 为受阻对象，从 surfaces[room][kit] 逐字选一个同类共有的实际使用面叶件名写入 surface。将实测所有同类叶件及室内连通，比较原位与一处动作对其他使用者的影响。勿选装饰、内容物或把组名当叶件。mode 选 layout 时也要选定同类使用面，比较整室至少两组的协作、朝向或通行。若受保护、需上级改变隔墙或无法保证硬约束，mode 选 refer，room 为空并在 question 说明。位置为建筑局部 ENU 米。"""
+FOCUS += layout_metrics.BRIEF
 DECIDE += " 仅决定是否保留本次局部改变。通行端点、核心物件、完整活动须分别判断。局部站位有净改善且无损时可以保留有待办的稿，列明尚缺实物和未达使用面，不能宣称整室通过。若其他代价更大或本处有疑点可拒绝。每稿的 actualChange 是实测变更，eastM 正东负西、northM 正北负南。只按真实位移说明，不猜列名和预期。空表表示原位。"
 DRAFT += """ focus.index 仅是复查视点对应的物件，设计对象是整组。每个非空方案都要实际改变至少两件，单件动作不能代表全室方案。尽量让两个不同组织都有实测依据。freedom 列出每种单步 shift 在其余物件固定时逐件测得的自由度。每行是 [可用序号集合,"shift",dx,dy,操作面]。按设计意图自行选择序号子集与动作，可混合多行，组合后仍需复测。优先从可用自由度中组织整排或多组方案，不能把同一序号写入两行。如前次发生冲突，需改换动作或范围，已通过的稿在 accepted 中。"""
 
@@ -422,13 +424,19 @@ def measure(c, room, focus):
     route = walk.trace(access.standing(groups[target], faces[target], walk.r))
     extra = {}
     if focus.get("surface"):
-        check = use_routes.examine(c, boxes, room, paths, focus["surface"])
+        goal = focus.get("goal")
+        check = use_routes.examine(
+            c, boxes, room, paths, focus["surface"], origin=target if goal else None
+        )
         route = check["routes"][target]
         extra = dict(
             useRoutes=check,
             neighborBoxesM=groups,
             symmetricHalfTurns=symmetric_turns(c, room),
         )
+        if goal:
+            pair = [target, paths[goal["peer"] - 1]]
+            extra["pair"] = layout_metrics.measure(boxes, groups, check, pair)
     conflicts = []
     for i, j in candidate_pairs(extents):
         a, b = extents[i], extents[j]
@@ -478,7 +486,8 @@ def check_focus(reply, offers, text):
     fields(
         reply,
         "room kit index quote activity question"
-        + (" mode surface" if "mode" in reply else ""),
+        + (" mode surface" if "mode" in reply else "")
+        + (" goal" if reply.get("mode") == "layout" and "goal" in reply else ""),
     )
     require(
         reply.get("mode", "layout") in ("layout", "repair", "refer"), "试排类型无效"
@@ -495,6 +504,8 @@ def check_focus(reply, offers, text):
         and 1 <= reply["index"] <= offers.get(reply["room"], {}).get(reply["kit"], 0),
         "逐字引用原话，并从 movable 选房间、家具和实有序号",
     )
+    if "goal" in reply:
+        layout_metrics.validate(reply, offers[reply["room"]][reply["kit"]])
     return reply
 
 
@@ -970,6 +981,8 @@ def control_pair(run, log, alternatives, design, initial, original, floors):
             effect=net_change(initial, r),
             evidence=evidence(r),
         )
+        if "comparison" in r:
+            candidates[name]["comparison"] = r["comparison"]
     require(candidates, "没有一稿与原布置有足够的结构差异")
     choice = run.ask(
         "D",
@@ -1055,6 +1068,12 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
         log("focus", choice=choice, offers=offers, attempt=attempt)
         try:
             focus = check_focus(choice, offers, text)
+            # Older standalone callers used a model with no layout protocol.
+            # A live model cannot omit mode to bypass the measured decision.
+            if focus and getattr(getattr(run, "model", None), "layout_trials", False):
+                require("mode" in focus, "请指定 mode 和同类公共使用面")
+            if focus and focus.get("mode") == "layout":
+                require("goal" in focus, layout_metrics.BRIEF)
             if focus and focus.get("surface"):
                 require(
                     focus["surface"] in surfaces[focus["room"]][focus["kit"]],
@@ -1110,6 +1129,9 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
             design,
             log,
         )
+    goal = focus.get("goal")
+    if goal:
+        design["basePair"] = initial["pair"]
     measured = freedom(rows[index], kind)
     log("freedom", baseHash=base_hash, actions=measured)
     trials = {}
@@ -1123,7 +1145,8 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
             {f"m{i}": step for i, step in enumerate(measured, 1)} if attempt > 1 else {}
         )
         groups = {k: v for k, v in tools.items() if len(v[0]) >= 2}
-        if groups:
+        single = bool(groups) and not goal
+        if single:
             tools = groups
         req = dict(
             **design,
@@ -1131,14 +1154,19 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
             requested=requested,
             corrections={key: err["reason"] for key, err in corrections.items()},
             accepted={
-                k: dict(idea=v[1]["idea"], poses=v[2]["poses"])
+                k: dict(
+                    idea=v[1]["idea"],
+                    poses=v[2]["poses"],
+                    **(dict(comparison=v[2]["comparison"]) if goal else {}),
+                )
                 for k, v in trials.items()
             },
         )
         count = len(requested)
-        guide = (
-            GROUP if groups else RECOMPOSE if tools else DRAFT
-        ) + f" 本次仅交 {count} 项，按 {requested} 顺序。不要重交已通过的稿。"
+        guide = GROUP if single else RECOMPOSE if tools else DRAFT
+        if goal:
+            guide += layout_metrics.DESIGN
+        guide += f" 本次仅交 {count} 项，按 {requested} 顺序。不要重交已通过的稿。"
         reply = run.ask("E", "delegate", guide, req, task)
         log(
             "request",
@@ -1162,7 +1190,7 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
         for key, proposal in zip(requested, proposals):
             run.check()
             try:
-                if groups:
+                if single:
                     moves = group_action(proposal, tools)
                 else:
                     fields(proposal, "idea moves")
@@ -1186,6 +1214,13 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
                     require(changed >= 2, "只能提交整组方案，非空方案至少实际改变两件")
                 c = compile_rooms(branch)
                 report, frames = measure(c, room, focus)
+                if goal:
+                    report["comparison"] = layout_metrics.compare(
+                        initial["pair"],
+                        report["pair"],
+                        goal["metric"],
+                        spacing(initial, report),
+                    )
                 log(
                     "built", baseHash=base_hash, key=key, attempt=attempt, report=report
                 )
@@ -1205,9 +1240,21 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
                 require(report["route"]["status"] == "reached", "未到达选定的正面站位")
                 if "useRoutes" in report:
                     use_routes.preserve(initial["useRoutes"], report["useRoutes"])
+                if goal and moves:
+                    difference(initial, report)
                 alternatives[f"{key}{attempt}"] = (branch, proposal, report, frames)
                 if trials:
-                    difference(next(iter(trials.values()))[2], report)
+                    prior = next(iter(trials.values()))[2]
+                    difference(prior, report)
+                    if goal and base_hash not in (
+                        prior["cellsHash"],
+                        report["cellsHash"],
+                    ):
+                        require(
+                            layout_metrics.organization(prior)
+                            != layout_metrics.organization(report),
+                            "两案朝向与组间相对位置关系相同，改换组织或与原稿对照",
+                        )
                 trials[key] = (branch, proposal, report, frames)
                 corrections.pop(key, None)
             except Invalid as exc:
@@ -1225,7 +1272,13 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
     else:
         changes = difference(trials["A"][2], trials["B"][2])
     reviews = {}
-    for key, (_, proposal, report, frames) in trials.items():
+    observed = trials
+    if goal:
+        observed = {"base": (floors, {}, initial, original)}
+        observed.update(
+            {k: v for k, v in trials.items() if v[2]["cellsHash"] != base_hash}
+        )
+    for key, (_, proposal, report, frames) in observed.items():
         q = view_report(run, report, frames)
         changes_m = [
             dict(group=report["paths"][row["index"] - 1], **row)
@@ -1234,16 +1287,37 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
         reviews[key] = reviewed(log, key, report, q, changes_m)
         reviews[key]["measuredChange"] = net_change(initial, report)
         reviews[key]["edgeGapsM"] = spacing(initial, report)
+        if goal:
+            reviews[key]["pair"] = report["pair"]
+            reviews[key]["comparison"] = report.get(
+                "comparison"
+            ) or layout_metrics.compare(initial["pair"], report["pair"], goal["metric"])
     options = list(dict.fromkeys([*reviews, "base"]))
-    decision = run.ask(
-        "D",
-        "propose",
-        DECIDE.replace("A或B或base", "或".join(options))
-        + " edgeGapsM 逐行是近邻两件序号、轴向、原外框净距米、新净距米。空值表示近邻关系不再对应。外框间距不能代替步行路径。",
-        dict(**design, changedPositions=changes, trials=reviews),
-    )
-    fields(decision, "choice advantage cost")
-    words(decision, "advantage cost")
+    if goal:
+        comparisons = {
+            k: dict(
+                cellsHash=observed[k][2]["cellsHash"],
+                pair=r["pair"],
+                comparison=r["comparison"],
+            )
+            for k, r in reviews.items()
+        }
+        log("comparison", baseHash=base_hash, goal=goal, trials=comparisons)
+        decision = layout_metrics.decide(
+            run,
+            log,
+            dict(intent=text, confirmedDetail=detail, focus=focus, trials=reviews),
+        )
+    else:
+        decision = run.ask(
+            "D",
+            "propose",
+            DECIDE.replace("A或B或base", "或".join(options))
+            + " edgeGapsM 逐行是近邻两件序号、轴向、原外框净距米、新净距米。空值表示近邻关系不再对应。外框间距不能代替步行路径。",
+            dict(**design, changedPositions=changes, trials=reviews),
+        )
+        fields(decision, "choice advantage cost")
+        words(decision, "advantage cost")
     key = decision["choice"]
     require(isinstance(key, str) and key in options, "没有明确选择")
     report = initial if key == "base" else trials[key][2]
@@ -1257,6 +1331,8 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
     )
     if key != "base":
         require(reviews[key]["stationConfirmed"], "Q 未确认改案使用站位")
+        if goal:
+            report = dict(report, basePair=initial["pair"])
         return trials[key][0], report
 
 
@@ -1266,14 +1342,18 @@ def verify(run, task, report, c, asset):
     if "useRoutes" in report:
         room_id = report["target"].rpartition("/")[0]
         room = next(r for r in c.subdivision["level1"] if r["id"] == room_id)
+        boxes = access.geometry(c, asset)
         check = use_routes.examine(
             c,
-            access.geometry(c, asset),
+            boxes,
             room,
             report["paths"],
             report["useRoutes"]["surface"],
+            origin=report["target"] if "basePair" in report else None,
         )
         measured["useRoutes"] = check
+        if "basePair" in report:
+            measured.update(layout_metrics.recheck(c, boxes, check, report))
     lost = [
         p
         for p, reached in report["neighbors"].items()
