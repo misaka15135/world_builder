@@ -4,6 +4,8 @@
 
 ## 当前交付与暂停
 
+- 2026-12-27 本机 C2.107，代码 96f529c，规约及实测 8b496e5。多层建筑分室查库、观察、试建和返工已接入。[启动](.lab/mas_design/e-library-priority/Start.cmd) · [原题与新题](.lab/mas_design/e-library-priority/MAS_STOREY_STUDIO.md)。八室均查库，十七次有效试摆中八次来自返工，两室采纳，保留两个库件。W1 46.5 分，咨询中心 51.0 分，整场均未通过。课程分支只更新入口和记录。
+
 - 2026-12-27 本机 C2.101 已更新整室观察、试建、主动返工和重新绑定使用面。[启动](.lab/mas_design/e-library-priority/Start.cmd) · [实测与限制](.lab/mas_design/e-library-priority/MAS_ROOM_STUDIO.md)。以集成工作树为准。旧课程入口保留，未恢复调度。
 
 
