@@ -60,7 +60,7 @@ def simulate(winner, vision=True):
                 activity="整理",
                 question="两人如何共用？",
             )
-        if guide.startswith((trials.DRAFT, trials.RECOMPOSE)):
+        if guide.startswith((trials.DRAFT, trials.GROUP)):
             assert task.id == "t1"
             if ctx["requested"] == ["A", "B"]:
                 return dict(
@@ -76,7 +76,7 @@ def simulate(winner, vision=True):
                     ]
                 )
             assert ctx["requested"] == ["B"] and "B" in ctx["corrections"]
-            assert guide.startswith(trials.RECOMPOSE)
+            assert guide.startswith(trials.GROUP)
             face = next(
                 key
                 for key, step in ctx["tools"].items()
@@ -86,7 +86,8 @@ def simulate(winner, vision=True):
                 trials=[
                     dict(
                         idea="后排",
-                        moves=[[face, [1, 2]]],
+                        action=face,
+                        ids=[1, 2],
                     )
                 ]
             )

@@ -107,6 +107,7 @@ def arrange(room, kind, moves):
     a, b, d, e = room["boundsM"]
     w, h = d - a, e - b
     poses = [list(s) for s in interior_design.placements(room, 16)]
+    before = deepcopy(poses)
     ids = [i for i, s in enumerate(poses) if s[0] == kind]
     used = set()
     for row in moves:
@@ -145,17 +146,20 @@ def arrange(room, kind, moves):
             poses[i] = [kind, x + dx, y + dy, t]
     local = [stations.local(room, s) for s in [*poses, *supply(room)]]
     blocks = [footprint(s) for s in local]
+    # Do not impose a new desk clearance on an unrelated, already placed seat.
+    # Keep its original envelope and check both directions against every move.
+    changed = {i for i in ids if poses[i] != before[i]}
     conflicts = []
     for n, i in enumerate(ids, 1):
         l, f, r, t = rect = blocks[i][0]
         pad = studio.envelope(local[i])
         msg = f"第{n}件 "
-        if (
+        if i in changed and (
             min(l, f, w - r, h - t) < 0.19999
             or min(pad[0], pad[1], w - pad[2], h - pad[3]) < 0.13999
         ):
             conflicts.append(msg + "靠墙过近或操作面出界")
-        if not clear(rect, [(w / 2 - 0.78, 0, w / 2 + 0.78, 1.55)]):
+        if i in changed and not clear(rect, [(w / 2 - 0.78, 0, w / 2 + 0.78, 1.55)]):
             conflicts.append(msg + "侵入门口")
         require(
             not room.get("workroom", {}).get("passage")
@@ -164,7 +168,7 @@ def arrange(room, kind, moves):
             msg + "侵入中央净带",
         )
         for j, (other, k, _) in enumerate(blocks):
-            if i != j:
+            if i != j and (i in changed or j in changed):
                 label = str(ids.index(j) + 1) if j in ids else k
                 if not clear(pad, [other]):
                     conflicts.append(msg + "实体或正面操作空间与 " + label + " 冲突")
@@ -204,6 +208,17 @@ def freedom(room, kind):
 
 
 RECOMPOSE = """你是房间设计师。原自由布置发生冲突，改用测量过的动作重组整室。只提交 {"trials":[{"idea":"空间组织与预计观察差异","moves":[["动作键",[所选序号]]]}]}。tools 每项为 [可用家具序号,"shift",向东米,向北米,操作面]，keep保留朝向，其他为操作者所在侧。自行决定改变哪些组的朝向或位置，可选同一动作的多个序号或组合不同动作，每件仅一次。每个动作仅逐件预检，组合仍需试建。两案间至少两处结构差异。若想与原组织比较，可主动提交一稿 moves 为空并说明保留依据，另一稿必须明显不同。非空方案至少改变两件。只补 requested，保留 accepted。原点为本室西南角，单位米。不得牺牲用户原话及确认要求。"""
+
+
+GROUP = """你负责空间设计。先前动作相互冲突，现仅做单方向的整组试排。只交 {"trials":[{"idea":"分组与动线理由及预期可见变化","action":"动作键","ids":[所选家具序号]}]}。tools 每行 [可用序号集合,"shift",东移米,北移米,操作面]。keep 表示朝向不变。每稿自行选一个动作和至少两个适用序号，同一动作可覆盖整行或任意子集。也可选择 action 为 base，ids 为空，主张保留原组织作一稿对照。两稿从同一基底出发，至少两件存在明显不同的位置或朝向，不要选同方向的近似平移。只提交 requested 中的稿。accepted 是已通过的另一稿，不能照抄。尊重原话与确认内容。"""
+
+
+def group_action(proposal, tools):
+    fields(proposal, "idea action ids")
+    if proposal["action"] == "base":
+        require(proposal["ids"] == [], "沿用整室基底不需要序号")
+        return []
+    return commands([[proposal["action"], proposal["ids"]]], tools)
 
 
 def commands(moves, tools):
@@ -480,6 +495,9 @@ def compare(run, task, text, detail, floors, compile_rooms):
         tools = (
             {f"m{i}": step for i, step in enumerate(measured, 1)} if attempt > 1 else {}
         )
+        groups = {k: v for k, v in tools.items() if len(v[0]) >= 2}
+        if groups:
+            tools = groups
         req = dict(
             **design,
             **(dict(tools=tools) if tools else dict(freedom=measured)),
@@ -492,7 +510,7 @@ def compare(run, task, text, detail, floors, compile_rooms):
         )
         count = len(requested)
         guide = (
-            RECOMPOSE if tools else DRAFT
+            GROUP if groups else RECOMPOSE if tools else DRAFT
         ) + f" 本次仅交 {count} 项，按 {requested} 顺序。不要重交已通过的稿。"
         reply = run.ask("E", "delegate", guide, req, task)
         log(
@@ -517,13 +535,18 @@ def compare(run, task, text, detail, floors, compile_rooms):
         for key, proposal in zip(requested, proposals):
             run.check()
             try:
-                fields(proposal, "idea moves")
+                if groups:
+                    moves = group_action(proposal, tools)
+                else:
+                    fields(proposal, "idea moves")
+                    moves = (
+                        commands(proposal["moves"], tools)
+                        if tools
+                        else proposal["moves"]
+                    )
                 words(proposal, "idea")
                 branch = deepcopy(floors)
                 room = branch["level1"][index]
-                moves = (
-                    commands(proposal["moves"], tools) if tools else proposal["moves"]
-                )
                 log("apply", key=key, attempt=attempt, moves=moves)
                 arrange(room, kind, moves)
                 if moves:
