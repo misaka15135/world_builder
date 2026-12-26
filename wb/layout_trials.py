@@ -34,7 +34,7 @@ OBSERVE = """独立观察一稿建筑构件包络投影。按图序分别写入�
 DECIDE = """你是设计负责人。结合原话、确认要求、两稿的实际位置、可见像素、通行和独立观察作选择。只交 {"choice":"A或B或base","advantage":"依据本稿观察和数据，说明胜处","cost":"另一稿的优势、代价或未解决问题"}。不得以试案数量、面积利用或可见像素单项替代判断。不能牺牲原要求和通行，证据不足可选base拒绝两案。入口与顶视固定，use从同件正面站位跟随。禁止将包络投影视作最终实景验收。"""
 
 
-FOCUS += """ screen 是按实物朝向与入口步行网格抽查整组正面，false 表示需调查，不代表使用面已验证。先逐组核对原话所需的活动，尤其检查有未达正面的真实瓶颈。mode 选 repair 时，index 为受阻对象，从 surfaces[room][kit] 逐字选一个同类共有的实际使用面叶件名写入 surface。将实测所有同类叶件及室内连通，比较原位与一处动作对其他使用者的影响。勿选装饰、内容物或把组名当叶件。mode 选 layout 时也要选定同类使用面，比较整室至少两组的协作、朝向或通行。若受保护、需上级改变隔墙或无法保证硬约束，mode 选 refer，room 为空并在 question 说明。位置为建筑局部 ENU 米。"""
+FOCUS += """ quote 只能逐字摘录 intent，不能摘录 confirmedDetail 或自行转述。先找人与之直接接触的使用面，挡路物只列作可能原因，不能代替活动目标。screen 是按实物朝向与入口步行网格抽查整组正面，false 表示需调查，不代表使用面已验证。先逐组核对原话所需的活动，尤其检查有未达正面的真实瓶颈。mode 选 repair 时，index 为受阻对象，从 surfaces[room][kit] 逐字选一个同类共有的实际使用面叶件名写入 surface。将实测所有同类叶件及室内连通，比较原位与一处动作对其他使用者的影响。勿选装饰、内容物或把组名当叶件。mode 选 layout 时也要选定同类使用面，比较整室至少两组的协作、朝向或通行。若受保护、需上级改变隔墙或无法保证硬约束，mode 选 refer，room 为空并在 question 说明。位置为建筑局部 ENU 米。"""
 DECIDE += " 每稿的 actualChange 是实测变更，eastM 正东负西、northM 正北负南。只按真实位移说明，不猜列名和预期。空表表示原位。"
 DRAFT += """ focus.index 仅是复查视点对应的物件，设计对象是整组。每个非空方案都要实际改变至少两件，单件动作不能代表全室方案。尽量让两个不同组织都有实测依据。freedom 列出每种单步 shift 在其余物件固定时逐件测得的自由度。每行是 [可用序号集合,"shift",dx,dy,操作面]。按设计意图自行选择序号子集与动作，可混合多行，组合后仍需复测。优先从可用自由度中组织整排或多组方案，不能把同一序号写入两行。如前次发生冲突，需改换动作或范围，已通过的稿在 accepted 中。"""
 
@@ -541,7 +541,27 @@ def anonymous(report):
     )
 
 
-REPAIR = """你是房间设计师。负责人已选实物和活动，原案已实建。阅读 checks 中每一个使用面、室内连通关系和 obstruction 的实测阻挡。只交 {"action":"动作键或refer","idea":"因果假设、原话约束与邻组代价"}。从 tools 自主选择唯一一个动作，与原案对照。每行指明移动对象、向东米 eastM、向北米 northM、实际新操作面。动作只经初步空间预检，不能认为已修通。可试改堵点本身或实际挡住它的实物，不得移动无关对象。若无合适动作或必须重分房间，交 refer 并写上级需处理的事项。"""
+REPAIR = """你是房间设计师。负责人已选实物和活动，原案已实建。阅读 checks 中每一个使用面、室内连通关系和 obstruction 的实测阻挡。只交 {"pick":"tools 中的键或 refer","idea":"因果假设、原话约束与邻组代价"}。tools 为空时只可填 pick 为 refer，说明需上级处理的限制。否则从 tools 自主选择唯一一个动作，与原案对照。每行指明移动对象、向东米 eastM、向北米 northM、实际新操作面。动作只经初步空间预检，不能认为已修通。可试改堵点本身或实际挡住它的实物，不得移动无关对象。若无合适动作或必须重分房间，交 refer 并写上级需处理的事项。"""
+
+
+def remote_positions(room, kind, pose):
+    """Sparse translation probes when rotation and short axial steps all fail."""
+    n, x, y, _ = pose
+    a, b, d, e = room["boundsM"]
+    actions = []
+    for col in range(1, 6):
+        for row in range(1, 6):
+            dx = round((d - a) * col / 6 - x, 5)
+            dy = round((e - b) * row / 6 - y, 5)
+            if hypot(dx, dy) < 0.6:
+                continue
+            move = [[n], "shift", dx, dy, "keep"]
+            try:
+                arrange(deepcopy(room), kind, [move])
+            except Invalid:
+                continue
+            actions.append(move)
+    return actions
 
 
 def local_tools(room, initial):
@@ -557,7 +577,10 @@ def local_tools(room, initial):
             p = f"{room['id']}/{kind}{i}"
             if p not in candidates:
                 continue
-            for ids, _, x, y, face in freedom(room, kind):
+            actions = [row for row in freedom(room, kind) if i in row[0]]
+            if not actions:
+                actions = remote_positions(room, kind, before[i - 1])
+            for ids, _, x, y, face in actions:
                 if i in ids:
                     tools[f"m{len(tools) + 1}"] = dict(
                         group=p,
@@ -638,9 +661,9 @@ def repair(
             "request", baseHash=base_hash, attempt=attempt, requested=["B"], reply=reply
         )
         try:
-            fields(reply, "action idea")
-            words(reply, "action idea")
-            action = reply["action"]
+            fields(reply, "pick idea")
+            words(reply, "pick idea")
+            action = reply["pick"]
             if action == "refer":
                 log("refer", reason=reply["idea"])
                 run.warnings.append("需上级复核使用面 · " + reply["idea"])
@@ -769,9 +792,28 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
             for r in rows
         ],
     )
-    choice = run.ask("D", "propose", FOCUS, context)
-    log("focus", choice=choice, offers=offers)
-    focus = check_focus(choice, offers, text)
+    request = context
+    for attempt in (1, 2):
+        choice = run.ask("D", "propose", FOCUS, request)
+        log("focus", choice=choice, offers=offers, attempt=attempt)
+        try:
+            focus = check_focus(choice, offers, text)
+            if focus and focus.get("surface"):
+                require(
+                    focus["surface"] in surfaces[focus["room"]][focus["kit"]],
+                    "需指定同类公共使用面",
+                )
+            break
+        except Invalid as exc:
+            if attempt == 2:
+                raise
+            log("invalid_focus", reason=str(exc)[:180])
+            request = dict(
+                **context,
+                invalid=choice,
+                error=str(exc)[:180],
+                instruction="重新立题，只逐字引用 intent。选择人需要到达的使用对象，不能以障碍物替代。",
+            )
     if not focus:
         if choice.get("mode") == "refer":
             log("refer", reason=choice["question"])
@@ -780,9 +822,6 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
     index = next(i for i, r in enumerate(rows) if r["id"] == focus["room"])
     kind = focus["kit"]
     if focus.get("surface"):
-        require(
-            focus["surface"] in surfaces[focus["room"]][kind], "需指定同类公共使用面"
-        )
         if audit is not None:
             audit.update(
                 room=focus["room"],

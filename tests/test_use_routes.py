@@ -78,7 +78,7 @@ def test_repair_needs_both_measured_gain_and_agent_approval(obj, choice, safe):
                 for k, v in ctx["tools"].items()
                 if v["kit"] == obj and abs(v["northM"]) == 1.2
             )
-            return dict(action=key, idea="虚构说明，不应转交负责人")
+            return dict(pick=key, idea="虚构说明，不应转交负责人")
         if role == "Q":
             assert "idea" not in ctx and "intent" not in ctx
             assert sum(a["examined"] for a in ctx["neighbors"]) == 1
@@ -170,6 +170,45 @@ def test_leaf_cannot_be_substituted_and_connected_stands_cannot_be_lost():
         use_routes.preserve(a, dict(a, components=[["a"], ["b"]]))
     with pytest.raises(Invalid, match="站位"):
         use_routes.preserve(a, dict(a, routes={"a": dict(status="reached")}))
+
+
+def test_no_nearby_step_can_use_other_room_positions_without_reassigning_lights():
+    floors, build = mixed()
+    room = floors["level1"][0]
+    original = deepcopy(room)
+    moves = t.remote_positions(room, "desk", t.brief(room, "desk")["originalM"][0])
+    assert moves and room == original
+    for move in moves:
+        copy = deepcopy(room)
+        t.arrange(copy, "desk", [move])
+        assert copy["workroom"] == room["workroom"]
+        assert copy["stations"]["kit"] == "workbench"
+        assert copy["stations"]["poses"][1:] == room["stations"]["poses"][1:]
+
+
+def test_user_quote_retry_and_escalation_without_authorized_move(monkeypatch):
+    floors, build = mixed()
+    events = []
+    monkeypatch.setattr(t, "local_tools", lambda *args: {})
+
+    def ask(role, action, guide, ctx, task=None, **kw):
+        if role == "D":
+            return focus() if "invalid" in ctx else dict(focus(), quote="扩写")
+        assert role == "E" and not ctx["tools"] and "pick" in guide
+        return dict(pick="refer", idea="需要更改相邻关系")
+
+    run = SimpleNamespace(
+        ask=ask,
+        log=lambda event, **kw: events.append(kw),
+        check=lambda: None,
+        warnings=[],
+    )
+    assert (
+        t.rehearse(run, SimpleNamespace(id="t"), "使用桌面", "扩写", floors, build)
+        is None
+    )
+    assert [e["stage"] for e in events].count("invalid_focus") == 1
+    assert events[-1]["stage"] == "refer" and run.warnings
 
 
 def test_displacement_does_not_repeat_intent():
