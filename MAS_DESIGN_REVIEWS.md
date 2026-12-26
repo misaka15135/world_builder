@@ -180,3 +180,31 @@
 | 自然环境 | 8d48181 | [水岸人视](C:/Users/misak/.codex/worktrees/f114/world_builder/.lab/mas_design/r006/nature/shore-after-person.png)右上冠层遮挡。请求自选沿途站点复核净空与岸线，保留俯视。 |
 | 场景美术 | 95fd7b3 | [改案](C:/Users/misak/.codex/worktrees/ca2c/world_builder/.lab/mas_design/r006/art/art-t1-after-v1.png)桌组偏左，补看仅局部。要求绑定 D 已选稿、保护原站位和活动证明。 |
 | 集成 | 31defa9 试合 | 先核对接线、权限、同稿引用和失效保护。独占串行实跑 W4 与异用途新题，另排自然 P1 与未见自然题。未触发、否决、最终采纳分列。 |
+
+## 16:39 复核 · C2.75 首批真实试建
+
+2026-12-26 北京时间。核对十个聊天、各树 HEAD 和专属记录。集成从 5637f13 起，在 31defa9 后接入共享调用，冻结为 [c548a7d](.lab/mas_design/r006/release-input.json)。[合并专项](.lab/mas_design/r006/combined.log) 205 项和[接线专项](.lab/mas_design/r006/links-final.log) 8 项通过。非全量。真机由集成独占，四题各一次，保留全部试案。既有单件研究工作树独立，不在本批合并范围。
+
+**两项建筑均为告警稿，整题通过 0/2。** [教室](.lab/mas_design/r006/w4/view.png)和[借用站](.lab/mas_design/r006/new/view.png)各有 59、88 次模型调用，9、18 次带图，均为 Q。其余角色使用测量和回执。重开后原稿资产分别为 366d77b3 和 aad2a479。另两次自然语言局改各 3 次调用，[柜架](.lab/mas_design/r006/edits/w4/audit.json)与[柜台](.lab/mas_design/r006/edits/new/audit.json)各改一个叶件为 wine，边界和其余叶件不变，源稿保留。局改不计自主返工。
+
+- [教室事件](.lab/mas_design/r006/w4/events.json) 28–39 将注意力放在材料库的工作台。制作间另有四组，不能由库房另有工作台推断用户禁止在那里备料。独立材料库的内容仍缺证。[入口](.lab/mas_design/r006/w4/art-t2-before-v1.png)主要见隔墙，[补看](.lab/mas_design/r006/w4/art-t2-supplement-v1.png)才见刀尺和模型。跨室主责 t7 从[色块](.lab/mas_design/r006/w4/sample-t7-draft3-view1-front.png)改成[带凸条的盒体](.lab/mas_design/r006/w4/sample-t7-draft4-view2-front.png)，Q 两次分别辨为样块与收纳盒，E 停止送审，未落入辅室。
+- [借用站事件](.lab/mas_design/r006/new/events.json) 13、29 保留了 room1/altar1/displayCounter1。21–28 的 A、B 与各自修订共四次仅一套几何，两根件均挂在 0 号面，桥接工具要求显式共同父件，台面实建 0 稿。56 转到 room2/altar1，首层按房号清除原支承保护，同一句要求又触发落地新增。[实物](.lab/mas_design/r006/new/sight-t5-1-after-doorway.png)位于边柜前地面，Q 见成对金属块，二改重复冲突，104 回滚。跨室另交六件，超出初稿三至五件上限。未借此放宽标准。
+- 借用站 131–140 的[原稿](.lab/mas_design/r006/new/lighting-t2-item_borrow_station_0001-base.png)、[浅色案](.lab/mas_design/r006/new/lighting-t2-item_borrow_station_0001-trial1.png)、[深色案](.lab/mas_design/r006/new/lighting-t2-item_borrow_station_0001-trial2.png)同为 Cycles 12 样本、AgX、曝光 1.5 EV、水平视角 70°。同一桌面 7589 像素中，暗像素为 5750、0、6111，中位亮度 20.18、38.33、17.06。E 选第一案，资产 46571da7。首层证据仍绑定原资产，执行端撤回。核对最终 WIR 仍为 aad2a479。局部变亮未交付，柜台上的目标也未造出。
+- [P1 全景](.lab/mas_design/r006/p1/view.png)可见溪谷、果园和坡林。E 选站 11 看 17，移动树木，三稿俯视有变化，[原人视](.lab/mas_design/r006/p1/nature-t1-draft-person.png)与 [A](.lab/mas_design/r006/p1/nature-t1-A-person.png)、[B](.lab/mas_design/r006/p1/nature-t1-B-person.png) 文件哈希均以 67280747f2 开头。E 留原稿合理，画面右下仅见少量浅色边缘，land2 像素多不能证明步道清楚。[观鸟湿地](.lab/mas_design/r006/wild/nature-t1-draft-person.png)站 31 看 0，两案移动不同树，三稿人视均为 32fa76cf5b，水面 1741 像素不变。两题 E 均选原稿，四个自然候选采纳 0/4。
+
+**新派工和下一批接收点**　以下为各线已交的独立增量，已核对变更范围和差异检查，暂不混入冻结批。每线已按真实断点派发后续工作。已看各线隔离证据，模拟通过单列。
+
+| 板块 | 待集成提交 | 后续核验 |
+|---|---|---|
+| 布局 | d2efce1 | D 对照主区实物和其他房间同类组，区分额外设备、缺设备和代理自拟限制。 |
+| 物件 | bd91f81 | 检查 A/B 实参同构及无效重交，让 E 针对失败约束自行换结构或停止。 |
+| 几何 | 9b59aa1 | 复核外部 0 号支承下的桥接语义、孔隙、双端接触与重开，禁止自动补底座。 |
+| 观察 | a094c37 | 旧稿逐室盲辨可恢复 4+2 条。新题空面排除八点，核查缺件与遮挡的证据差别。 |
+| 跨室 | 24fedf8 | 按同一任务守住跨房的叶级约束，核对 delivery 与既有 after_targeted，防止重复派工。 |
+| 灯光材质 | e2d024b | 支持改材后重新取证或前移至首层核验前，禁止旧图替新材质通过。 |
+| 建筑外观 | 1ca36df | 两题均选 teal、无陈列，均未请求窗翼。核查 E 是否有取证、明确保留和反馈入口错位的机会。 |
+| 自然环境 | 1cd6a16 | 原视点不变，核对 E 能否补看路径和实际目标，不能靠选区总像素判断具体步道。 |
+| 场景美术 | ba20122 | 两题主动补看后仍无两处有效观察，均未试移。分开遮挡、出画和缺件，保留失败机位。 |
+| 集成 | c548a7d | 继续串行取证。要求记录异室保护绕过与光材复验断点，保留冻结代码，不重新生成。 |
+
+**16:45 取证边界**　P1 和[湿地全景](.lab/mas_design/r006/wild/view.png)各 16、18 次调用，均无图片输入，E 读取投影统计和哈希。两题 OpenLand-1 均重开成功，F 均通过。湿地水面和岸线呈明显的直角阶梯，防风林与浅水滩的实际方位、林下通行与观鸟视线仍需独立复查。已对照[历史教室](.lab/game8/final51/w4/stations/entry.png)和[历史步道](.lab/game8/verify52/p1/valley/land1-trail.png)，当前图含代理自选镜头，正式原机位复拍、分室剖视、自然局改与扩大回归仍待集成取证。暂不填 1.15 得分与增减，不把自然题 F 自报计作整题通过。
