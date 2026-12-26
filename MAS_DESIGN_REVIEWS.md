@@ -84,3 +84,20 @@
 **A3 图书馆**　3221222，50.5 分，原 C2.53 为 55。十个镜头的眼点、目标、水平视角、图宽与隔离设置一致。[旧过道](.lab/game8/repair53/a3/arrival/passage.png)变为[有挂图与引导线的走道](.lab/mas_design/r004/verification/a3/fixed53/passage.png)。[还书室](.lab/mas_design/r004/verification/a3/fixed53/room3.png)仍只有普通办公桌的特征，[等候区](.lab/mas_design/r004/verification/a3/fixed53/room4.png)可辨沙发与茶几。[顶视](.lab/mas_design/r004/verification/a3/rooms/level1-top.png)与 WIR 支持四区方位。D 却用台面查房间位置，F 拒绝据此确认。布局检查中 16 组正面可达，两处座面前的站位都被同组桌几阻挡，未修通。[还书架试案](.lab/mas_design/r004/verification/a3/exchange-t8-after-face.png)只见彩色方块，已回退。
 
 **接续指导**　已让开发端继续 004，按两份已存冲突稿实测 E 是否会自选不同挂接面，核对冲突和实际轮廓。旧稿诊断单列。优先让 D 在选择时核对同一对构件的净距变化。[专项十项](.lab/mas_design/r004/special2.log)含首批五项，不能相加。[设计](spec/design/75-content-trials.md)及相关规约正在更新。新补正、扩大回归与诊断结果留待本轮结束复核，未并发另派。
+
+**004 收尾复查**　aa5b5bc 记录了 5709972 的[固定失败稿续测](.lab/mas_design/r004/verification/diagnostic/new/summary.json)。实看 [A 近景](.lab/mas_design/r004/verification/diagnostic/new/content-t2-A-high.png)和 [B 近景](.lab/mas_design/r004/verification/diagnostic/new/content-t2-B-high.png)，换面后穿插已清零，仍是红色或青色方块附几段短条。两稿均不能辨认为带把手的茶壶，不改四题分母。[137 项回归](.lab/mas_design/r004/regression.log)通过，未跑全仓。
+
+## 005 · 15:27 并行派工
+
+用户要求各板块分聊天、独立记录，每 25 分钟由本聊天检查、协调和派工。已更新原唯一调度。五个开发工作树和集成候选均从 9ca7ec1 切出。[责任边界、日志和聊天登记](MAS_PARALLEL.md)为当前执行依据。
+
+| 板块 | 本轮观察与验收重点 |
+|---|---|
+| layout | D 对同一对实物核实排距变化，保留基底，比较确有组织差异的方案和代价。 |
+| content | E 自主选择可见特征，核对挂面与部件实参，根据匿名观察单因素修改，保住有效稿。 |
+| geometry | 为 E 提供可组合且有间隙或轮廓差异的通用几何能力，实测接触、转向、编辑、复用和旧 WIR。 |
+| vision | Q 将遮挡、缺件与不确定区分到同一实例，主动选补充镜头，保留原机位与匿名性。 |
+| handoff | 核对取用至主区的连续实测是否被 F 正确使用，区分自拟交接方案与用户硬要求。 |
+| 集成 | 原开发聊天负责候选接线、范围检查、回归、C2.74 规约和应用实跑。固定题选 W4，另封存一题未调试的不同用途新题。 |
+
+已派各线开始，集成先准备候选和覆盖清单，下一次审阅按就绪提交确定首批实跑范围。此处记录派工，未宣称新代码通过。
