@@ -116,3 +116,39 @@
 | art | [通信馆主厅](.lab/mas_design/r004/new/arrival/room1.png)与[使用面](.lab/mas_design/r004/new/use/level1-room1-pair2.png) | 从真实画面判断视觉主次与用户活动落差，向执行者提出可拒绝的改案，同镜头复验。 |
 
 以上图片是旧稿诊断。新四线尚无集成实跑结果。逐线审查代理如何确定问题、提出区别明显的方案、调用工具、观察、返工或保留，禁止题词脚本和程序代选。
+
+## 15:49 复核 · r005 实跑与 r006 分支
+
+[冻结候选](.lab/mas_design/r005/release-input.json)为 C2.74 / 1f11118，合入 layout、content、geometry 和 vision 四线，[合并专项](.lab/mas_design/r005/combined.log) 95 项通过。两题经应用配置的 DeepSeek 各生成一次，工作台题 50 次角色调用、6 次带图，改衣店 76 次、17 次带图，收图者均为 Q。两份 Compose-1 告警稿均重开，副本局改各命中一个叶件，[模型教室审计](.lab/mas_design/r005/edits/w4/audit.json)与[改衣店审计](.lab/mas_design/r005/edits/new/audit.json)起始哈希分别匹配保留稿。正式布局采纳 1/2，内容双稿进入试建 0/2，整题通过 0/2。
+
+**模型教室的选择**　[事件](.lab/mas_design/r005/w4/events.json)和[复建审计](.lab/mas_design/r005/w4/witness/audit.json)可核对 D 自选工作台 1、2 之间的步行距离。Q 观察原稿、A、B。A 平移一排，B 转向布置。D 收到三稿对照，选 A 并准确填了步行距离及可见率代价的字段。可见率为两台之间的使用面包络投影，镜头朝向跟随对象，不能当作同机位工序盲辨。
+
+| 实物 | 站位间步行，米 | 外框净距，米 | 对方使用面包络可见率 |
+|---|---:|---:|---:|
+| [原稿](.lab/mas_design/r005/w4/witness/0base-plan.png) | 5.20 | 1.40 | 60.31% |
+| [A](.lab/mas_design/r005/w4/witness/1A-plan.png) | 4.50 | 0.70 | 57.05% |
+| [B](.lab/mas_design/r005/w4/witness/2B-plan.png) | 2.40 | 0.30 | 33.82% |
+| [重开稿](.lab/mas_design/r005/w4/witness/saved-plan.png) | 4.50 | 0.70 | 57.05% |
+
+三稿组级与门口抽查均 10/10。A 改变 95 个叶件，重开与 A 零差异。对比[原角度](.lab/mas_design/r005/w4/witness/0base-use2.png)与[保存实景](.lab/mas_design/r005/w4/witness/saved-use2.png)，前台工序几乎未变。D 没有说明为什么“相邻工位间少走 0.70 米”值得牺牲间距和部分视野，用户要的是每组台上的裁切装配过程可见。数值引用已有改善，净视觉收益未证实。
+
+**内容试建的共同断点**　[E 的教室回执](.lab/mas_design/r005/w4/requests/a1854890e89e4b3aaef268c5cfb040b3.json)将两个原文片段和两个自拟特征混在一起。[改衣店回执](.lab/mas_design/r005/new/requests/c74e70d0a40444e4a24b2f1a16707fdd.json)四项全为改述。两次已有不同构思，均被原文校验退回。正式场景没有验证自主使用桥接或观察后对桌面样件改稿。改衣店工作桌叶件转交后只剩组名，落地工具仅提供沿墙位置。[第一次](.lab/mas_design/r005/new/sight-t5-1-after-doorway.png)和[第二次](.lab/mas_design/r005/new/sight-t5-2-after-doorway.png)均把小件摆到后窗地面。两次都被拒收。保存资产 7fac99d563 与回退目标 35f39329c4 的位置、法线、索引和分件逐项相等，保存资产另含 components。
+
+**同机位与回执**　W4 五个原机位的眼点、目标、水平视角和宽度均与 C2.51 相符，复拍源哈希对应重开 WIR。[原入口](.lab/game8/final51/w4/stations/entry.png)和[本次入口](.lab/mas_design/r005/w4/fixed51/entry.png)对照，四台退至两侧，原来八台。新楼由 16 × 14 缩至 12 × 10 米，[原斜向机位](.lab/game8/final51/w4/stations/cross.png)在[本次复拍](.lab/mas_design/r005/w4/fixed51/cross.png)中已在窗外，不能据此断言少建了室内。另查[切割台](.lab/mas_design/r005/w4/use/level1-room1-workbench1.png)、[装配台](.lab/mas_design/r005/w4/use/level1-room1-workbench2.png)、[侧剖](.lab/mas_design/r005/w4/rooms/level1-side.png)与[材料库](.lab/mas_design/r005/w4/arrival/room2.png)。主区尺、刀状件、木框可辨，库房仍像书架加衣柜。[Q](.lab/mas_design/r005/w4/requests/f754c0d217554edc86cc1ca75f709856.json)将两个房间拆成 4+2 条同编号观察，逐室检查中止。[F](.lab/mas_design/r005/w4/requests/a8a8cb77f1b34b9db2fa6203cc2d1828.json)上下文已有告警，却判通过。应用保留告警，不能认定整题合格。
+
+**各线跟进**　已逐一核对聊天、工作树和板块日志。r006 四个新方向的图像来自隔离试建或模拟回执，不计入上述自然生成分母。
+
+| 板块 | 证据与派工 |
+|---|---|
+| layout | 已核实同一对构件的前后值和自主选择。要求区分用户指标和自拟指标，保留为什么值得改的依据。 |
+| content | 已派分离原文引用与设计假设，保留 E 的双稿，只纠正失效的引用。补交仍失败时保留承载位置并上交。 |
+| geometry | 两题都没有触发桥接。已派隔离复核父件修订后双端接触与孔隙，区分悬挑和双端结构。 |
+| vision | W4 第五件在站位与高处近景分别为 541 和 0 像素，隔板另属未编号件。已派允许 Q 按疑义补看，不丢原始证据。 |
+| handoff | 3c1fac5 在冻结后就绪。已查明单室提早返回使同款材料失去独立负责人，原文仍送到 F。本支未实跑，纳入后续接线。 |
+| lighting | [隔离测量](C:/Users/misak/.codex/worktrees/4c5e/world_builder/.lab/mas_design/r006/lighting/comparison/surface.json)显示灯罩变亮后，桌面 1371 个内部像素无一变化超过 5/255。已派复核桌沿背景与重开差异。 |
+| facade | [街面](C:/Users/misak/.codex/worktrees/39b5/world_builder/.lab/mas_design/r006/facade/facade-t2-B-street.png)可见分格差异。已派在完整网格检查壳体预览省略的地面、门洞和屋顶。 |
+| nature | [同点人视](C:/Users/misak/.codex/worktrees/f114/world_builder/.lab/mas_design/r006/nature/C-person.png)前景树变化明显。已派核对原位、落点、未选区和步道水岸，禁止把减少植株直接判优。 |
+| art | [墙面机位](C:/Users/misak/.codex/worktrees/ca2c/world_builder/.lab/mas_design/r006/art/probe-after-2.png)看不见移动的桌组。已派保留反例并让角色决定补看或停止，分列站位损失。 |
+| 集成 | 已派核对原承载面传递、同机位、回滚和局改，不重抽两题，不改冻结稿。后续须核对逐室回执完整性与 F 告警。 |
+
+**评分待验**　截至 15:59，原 W4 为 62.5 分。本批 W4 照明、[改衣店](.lab/mas_design/r005/new/view.png)全套重开镜头及扩大回归尚在取证，不提前填入 1.15 分数。下一次审阅补齐评分和冻结候选是否可合回的结论。
