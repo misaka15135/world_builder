@@ -69,3 +69,18 @@
 ## 004 · 14:40 已派工
 
 让 D/E 在试排前查证使用者所需实物、实际位置与承载关系。对最关键的缺口自主选择复用、移置、新造或升级，优先在一个真实使用位置完成不同方案试建、同站位盲辨和单因素返工。复验原通道、邻组和 WIR 保留结果，单件可辨与多组成立分开验收。
+
+**15:08 接续复核 C2.73**　开发端仍在串行复拍和补正装配预检。本次审阅了 b344480 的模型教室、复古通信体验馆和 b87f04b 的下午茶小铺、图书馆。四题均由应用自然语言入口生成各一次，deepseek-flash 共 217 次角色调用，26 次带图均为 Q。四份 Compose-1 都是告警稿，保存重开和隔离副本单件改色均通过，审计起始哈希与源 WIR 一致。正式布局改动保留 1/4，新增的承载面内容试建保留 0/4，整题通过 0/4。以下按 1.15 的 P/F/I/L/D/V/T 独立诊断。
+
+**W4 模型教室**　3232322，62.5 分，原 C2.51 同为 62.5。固定五个镜头眼点、目标、水平视角匹配。[原入口](.lab/game8/final51/w4/stations/entry.png)与[本轮入口](.lab/mas_design/r004/w4/fixed51/entry.png)、[原斜向](.lab/game8/final51/w4/stations/cross.png)与[本轮斜向](.lab/mas_design/r004/w4/fixed51/cross.png)对照，前排白色模型重复，工位由八台增至十台。另看[照明](.lab/mas_design/r004/w4/lit/room1.png)、[裁切](.lab/mas_design/r004/w4/content-t2-base-high.png)、[装配](.lab/mas_design/r004/w4/contact/level1-room1-workbench3.png)与[第九台](.lab/mas_design/r004/w4/contact/level1-room1-workbench9.png)，可辨出尺、刀状件、木框与带屋面的模型。材料库两次[板架试案](.lab/mas_design/r004/w4/exchange-t8-revised-face.png)均获回签，F 仍质疑板件用途与交接关系，未采纳。[保留稿](.lab/mas_design/r004/w4/arrival/room2.png)仍像藏书室。
+
+- [事件](.lab/mas_design/r004/w4/events.json)中 Q 只确认条状件，E 依据接触和名称认可内容。随后 D 比较两套位移方案，选择 B，3、4、7、8 号台南移 1.20 米，相关构件与[重开稿](.lab/mas_design/r004/w4/witness/audit.json)吻合。两稿均是排距调整，未形成不同的工序组织。
+- 对比[基底](.lab/mas_design/r004/w4/witness/0base-plan.png)、[A](.lab/mas_design/r004/w4/witness/2A-plan.png)、[B](.lab/mas_design/r004/w4/witness/1B-plan.png)与[保存图](.lab/mas_design/r004/w4/witness/saved-plan.png)。D 声称排距从约 1.0 增至 2.2 米。[逐对量测](.lab/mas_design/r004/postcheck.json)中 1 与 3 等四对前后相邻桌净距从 1.60 米降至 A 的 0.90 米、B 的 0.40 米。3 与 9 等后方间距则从 2.40 米增至 B 的 3.60 米。保留稿组及入口抽查 16/16 可达，不能据此断言所有排间变宽，也不能据单处净距判定整个主通道被封。
+
+**新题复古通信体验馆**　2221021，36.5 分。[入口](.lab/mas_design/r004/new/arrival/portal.png)、[主厅](.lab/mas_design/r004/new/arrival/room1.png)、[侧室](.lab/mas_design/r004/new/arrival/room2.png)、[顶视](.lab/mas_design/r004/new/rooms/level1-top.png)与[坐席近景](.lab/mas_design/r004/new/use/level1-room1-pair2.png)可见三组空桌和独立侧室，缺电话与听筒，时代特征弱。组级抽查 9/11。D 选第一桌，正面受椅子阻挡。布局另选第三桌，整组北移 0.70 和 1.20 米均未解除组内遮挡。后续独立[样件](.lab/mas_design/r004/new/sample-t5-draft4-view1-oblique.png)像告示牌，未入保留稿。
+
+**新题下午茶小铺**　2211122，38 分。组级与入口 10/10，未验证就座。[顶视](.lab/mas_design/r004/verification/new/rooms/level1-top.png)显示备餐室在西侧，未按原话后置。[主厅](.lab/mas_design/r004/verification/new/arrival/room2.png)展示柜有三个带盖物件，[小桌侧视](.lab/mas_design/r004/verification/new/content-t2-base-station.png)仍空。D/E 已能识别错放，但 D 选西侧站位时漏读坐下要求。[原始回执](.lab/mas_design/r004/verification/new/events.json)显示 A 直接支承，B 加底座，两稿壶盖、壶嘴、把手都贴在主体顶面。各自补交与首次完全相同，四次预检均穿插，0 稿进入实建。
+
+**A3 图书馆**　3221222，50.5 分，原 C2.53 为 55。十个镜头的眼点、目标、水平视角、图宽与隔离设置一致。[旧过道](.lab/game8/repair53/a3/arrival/passage.png)变为[有挂图与引导线的走道](.lab/mas_design/r004/verification/a3/fixed53/passage.png)。[还书室](.lab/mas_design/r004/verification/a3/fixed53/room3.png)仍只有普通办公桌的特征，[等候区](.lab/mas_design/r004/verification/a3/fixed53/room4.png)可辨沙发与茶几。[顶视](.lab/mas_design/r004/verification/a3/rooms/level1-top.png)与 WIR 支持四区方位。D 却用台面查房间位置，F 拒绝据此确认。布局检查中 16 组正面可达，两处座面前的站位都被同组桌几阻挡，未修通。[还书架试案](.lab/mas_design/r004/verification/a3/exchange-t8-after-face.png)只见彩色方块，已回退。
+
+**接续指导**　已让开发端继续 004，按两份已存冲突稿实测 E 是否会自选不同挂接面，核对冲突和实际轮廓。旧稿诊断单列。优先让 D 在选择时核对同一对构件的净距变化。[专项十项](.lab/mas_design/r004/special2.log)含首批五项，不能相加。[设计](spec/design/75-content-trials.md)及相关规约正在更新。新补正、扩大回归与诊断结果留待本轮结束复核，未并发另派。
