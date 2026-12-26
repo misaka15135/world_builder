@@ -439,3 +439,27 @@ P1 [事件](.lab/mas_design/r009/p1/events.json) 25–31 的[原图](.lab/mas_de
 19:42 九线已返回只读复查。花艺试稿在 357 叶中仅工作台 top1 从 dark_oak 改为 oak，固定 EV 1.5。Q 所说的灯罩取点却命中底座。P1 的 E 理由将 A 的 753 px 当成 B，实际 B 为 645 px。海边 land3 有步道但缺生境记录，无法进入依赖测线的预览。两项自然语言局改均未保存，[P1](.lab/mas_design/r009/edits/p1.log)越出低层字段权限，[防风林](.lab/mas_design/r009/edits/wild.log)选区无法隔离路缘。原稿保留，局改 0/2，不能用脚本退出码判成功。
 
 集成已收到两处优先修复的实物路径与权限边界。r009 [修复后专项](.lab/mas_design/r009/links-repaired.log) 270 通过，[绑定专项](.lab/mas_design/r009/transfer-live-binding.log) 4 通过，均不充作冻结版全量。保留 r009 作对照，下一检查核对留稿差异与 r010 生产接线。暂不合回主线。
+
+### 2026-12-26 19:59 轮 · 核验首批交付，收敛第二批接线
+
+**回退基底**。已核 mas/integration-r009 产品 83bd71448c2cb3be14d6eaefa11a1716e2382a84 和仅增开发日志的 24fa86b。[冻结版回归](.lab/mas_design/r009/regression.log) 254 项通过，非全仓。四份旧 WIR 和两套旧件的前后记录仅 head 改变。四题 WIR 的 contentHash 与[运行回执](.lab/mas_design/r009/receipts.json)逐份一致。确认稿的真实双方案 2/4，非原案留存 1/4，重开 4/4，局改 2/4，整题达标 0/4。与 r008 相比，前两项各多一题，尚无固定题评分提升。
+
+- 复核[同机位索引](.lab/mas_design/r009/camera-audit.json)的 4+9+9 视。[W1 对照](.lab/mas_design/r009/w1/world-and-relative.png)中间列保留世界相机，右列跟拍才看全桌面，不能给固定题补分。[柜体局改](.lab/mas_design/r009/edits/w1/compare.png)正面变化 0 px，背视证实改变。[前台与光材试稿](.lab/mas_design/r009/new/role-views.png)不改变缺件结论。[工作台局改](.lab/mas_design/r009/edits/new/compare.png)正面改变 36252 px。这两次手选局改均不计自主返工。
+- [P1 试稿](.lab/mas_design/r009/p1/trials.png)对照[留稿签名](.lab/mas_design/r009/p1/land-audit.json)，A 与保存稿没有分区差异，原稿和 B 均只差 land2。[海边分区与路端](.lab/mas_design/r009/wild/relative.png)的折线在边界断开。未见海面，不能从分段净空推断连续到岸。
+- 审阅分保留 W1 50.5、花艺 42.5、P1 57.0、防风林 38.3。[集成诊断](.lab/mas_design/r009/scores.json)分别为 60.5、40.5、66.4、40.6，另列不平均。F 两题给出肯定，四题都有未决项。
+
+**冻结前检查**。九线提交与上一表一致，均已派只读复查 74dcca4 及正在编辑的共享接线。以下为 20:01–20:04 的代码检查，未启动第二批自然生成，不计正式通过。集成负责修复和复测，不在各线重复写入。
+
+| 板块 | 发现与已派处置 |
+|---|---|
+| 布局 | 已通但未试移的原稿也要保护同端点同宽度。工作稿已改用 walkingVerified，回退和普通复核后的写域待测。 |
+| 物件设计 | 原 E 可回选原叶，旧物仅在 F 确认后签收。缺 reason 的上交可能异常退出，已要求按最后一次合法回执、原叶、来源与图像核对。 |
+| 几何 | 初查缺少 diagnose 消费者。20:03 工作稿已将同稿诊断接入 assemble，待查失败回执是否实际到达 E。 |
+| 观察 | 可选成对查询已接入，要求分开处理无效票据和来源失效，错点不得支持肯定。 |
+| 跨室 | 原柜架两项兼容用例曾被提前截断。原面仅收原负责人有效转交，局部增加不等于全活动成立。 |
+| 灯光材质 | [花艺旧稿回放](.lab/mas_design/r010/first-replay.json)试稿重测后包指向 9b1a900b，站位和接触重查，不沿用原图，状态仍 pending。模拟拒绝不计实机。已派查美术若先改他组导致原承面凭据失效的回退点。 |
+| 外观 | 初查返回的承载疑问无消费者。同名字段不能直接转成原 E 写权限，未接收时仅记录建议。 |
+| 自然 | 试线和保留稿分开。无生境路段使全网缺测。工作稿已透传 missing，待核 F 实际收到的边界。 |
+| 美术 | E 的接受或反提仍为 applied=false。跨室入画可动组与当前焦点是否相关尚需审查。 |
+
+集成工作树 [149 项专项](.lab/mas_design/r010/tracks.log)通过。[兼容检查](.lab/mas_design/r010/compat.log) 193 通过、2 失败，[柜架复测](.lab/mas_design/r010/portable-link.log) 8 通过。原面回收的模拟 D 混用两个角色动作的响应字段，[首测](.lab/mas_design/r010/link5a.log) 7 通过、1 失败，[修正后](.lab/mas_design/r010/link5b.log) 8 通过。上述测试早于后续改动。已要求按冻结提交复跑关键接口和原失败项。未授权合回主线。
