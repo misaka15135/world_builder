@@ -4,6 +4,9 @@
 
 ## 当前交付与暂停
 
+- 2026-12-27 本机 C2.101 已更新整室观察、试建、主动返工和重新绑定使用面。[启动](.lab/mas_design/e-library-priority/Start.cmd) · [实测与限制](.lab/mas_design/e-library-priority/MAS_ROOM_STUDIO.md)。以集成工作树为准。旧课程入口保留，未恢复调度。
+
+
 2026-12-27 北京时间。本机独立候选 [C2.96](.lab/mas_design/e-library-priority/MAS_ROOM_ASSETS.md)，代码 eedb6e3，交付 2975b9e。增至 540 件可选资产，112 件补充结构或使用侧标注。C2.95 的 W1 保存真实换桌及 27 条附件地址。书房双件转向只在固定稿试摆中改善，完整生成未正式采纳。DeepSeek 在新题后段报 HTTP 402，C2.96 只有离线复核与 606 项回归。未重开定时任务。
 
 2026-12-26。独立候选 [C2.91](.lab/mas_design/e-library-priority/MAS_PRIMARY_ASSETS.md)，代码 0990f4b，交付 5e0bd9e。E 可试换主体、独立验收并按所选 WIR 实物核对局改。集成范围与失败分母见报告。未恢复定时派工，未推送。

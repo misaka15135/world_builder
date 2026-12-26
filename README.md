@@ -1,6 +1,6 @@
 # World Builder
 
-**本机 C2.96 家具、附件与布局候选**　[启动 C2.96](.lab/mas_design/e-library-priority/Start.cmd) · [整场实测和使用说明](.lab/mas_design/e-library-priority/MAS_ROOM_ASSETS.md) · [原桌](.lab/assetlib/e-priority-95/preview/w1/w1_before/cross.png) / [保存后](.lab/assetlib/e-priority-95/preview/w1/w1/cross.png) / [单件改色复核](.lab/assetlib/e-priority-96/preview/w1/prior_e-priority-95_exact-replay/cross.png) · [上版结果](.lab/mas_design/e-library-priority/MAS_PRIMARY_ASSETS.md)。候选与 540 件库保存在本机，根目录仍启动下述课程版。最近一次在线建场为 C2.95，C2.96 修复经过本地复核。
+**本机 C2.101 整室布局与朝向**　[启动更新版](.lab/mas_design/e-library-priority/Start.cmd) · [实测和验收记录](.lab/mas_design/e-library-priority/MAS_ROOM_STUDIO.md) · [选书室](.lab/assetlib/e-priority-99/preview/unseen/unseen/room.png) · [书房](.lab/assetlib/e-priority-100/preview/office-actual/office/side.png) · [观影室保存稿复验](.lab/assetlib/e-priority-100/preview/retained/prior_room-97_retained101/room.png) · [前次版本](.lab/mas_design/e-library-priority/MAS_ROOM_ASSETS.md)。本机集成候选使用 540 件共享库，根目录的 Start.cmd 保留课程版。
 
 World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.74**。
 

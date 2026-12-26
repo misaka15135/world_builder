@@ -548,3 +548,11 @@ Set-Location .lab/mas_design/integration-r011
 - E 可按结构、使用侧和宽深比较同类。库 500→540 件。[新增组合件检查图](.lab/assetlib/collection-v4/studio.jpg)。12 次生成中 7 场保存了 13 件主体，另增 2 组附件。统计含四版重测和一次模型终审中断。
 - [W1 原机位](.lab/assetlib/e-priority-95/w1/fixed.png)实评 50.5 分，与 C2.91 持平。[保存的带纹理工作台](.lab/assetlib/e-priority-95/preview/w1/w1/cross.png)保留 27 件，5 件位置改变。单箱改色的首轮操作因索引问题未成功，修复后用[相同 A、E 操作离线重放](.lab/assetlib/e-priority-95/exact-replay/result.json)验证。
 - C2.95 书房与新理发室均为 36.6 分。书房[试摆](.lab/assetlib/e-priority-96/preview/study/pose-replay/entry.png)是固定稿 E 的真实动作重放，转椅旋转 180°，轴向净距 0.45 米。整场尚无联合重排正式采纳。理发室终审遇到 DeepSeek 余额不足 HTTP 402，未换外部服务。C2.96 通过本地 606 项测试，缺新的在线验证。
+
+## 2026-12-27 · C2.101 整室设计交付
+
+[启动本机候选](.lab/mas_design/e-library-priority/Start.cmd) · [实测汇总和逐稿证据](.lab/mas_design/e-library-priority/MAS_ROOM_STUDIO.md) · [原基准 W1](.lab/assetlib/e-priority-100/w1/fixed.png)
+
+- 集成工作树 mas/e-library-priority，代码 9862ab9，记录 5079c1e。WIR-C2 右手 ENU 米与弧度，试摆角与水平视场用度，GLB 为派生物。E 选关系、提两案、对照 Q 观察和实测主动返工，几何检查和 F 有独立否决权。
+- C2.97 至 C2.100 共 14 次应用自然生成，其中 10 次单室，4 稿被系统采纳，人工复核确认其中 3 次朝向改善。选书室 R1 净距 1.20 米，书房 B 净距 0.75 米。末轮 W1 斜视被墙挡住，工作台附件不足，42.0 分。
+- C2.101 修正逐物核向、来源绑定和重开后的朝向差。观影室已用固定存稿复验，未计新生成。末版 95 项专项通过。独立单室与建筑内嵌布局仍有能力差异。未推送或恢复调度。
