@@ -1491,6 +1491,8 @@ def design(
 
         selected = None
         layout_audit = None
+        content = None
+        content_audit = {}
         if (
             first_floor
             and p["levels"] == 1
@@ -1500,6 +1502,24 @@ def design(
             from . import layout_followup, layout_trials
 
             layout_audit = {}
+            if getattr(run.model, "content_trials", False) and getattr(
+                run.model, "vision", False
+            ):
+                from . import content_trials
+
+                content = content_trials.rehearse(
+                    flow,
+                    task,
+                    text,
+                    item.get("detail", ""),
+                    floors,
+                    compile_floor,
+                    content_audit,
+                )
+                if content:
+                    floors = content["built"][0].subdivision
+                if "handoff" in content_audit:
+                    layout_audit["content"] = content_audit["handoff"]
             selected = layout_trials.rehearse(
                 run,
                 task,
@@ -1596,7 +1616,15 @@ def design(
                 run.stage = (
                     f"E · {item['name']} · Blender 建模与校验（{len(c.cells)} 个实体）"
                 )
-                asset, slots, evidence = realize(c, flow.builder, run.active)
+                if content and not selected:
+                    require(c.cells == content["built"][0].cells, "保留稿构件发生改变")
+                    asset, slots, evidence = content["built"][1:]
+                else:
+                    asset, slots, evidence = realize(c, flow.builder, run.active)
+                if content and selected:
+                    content_trials.protect(
+                        run, task, content, (c, asset, slots, evidence)
+                    )
                 if selected:
                     measured_layout = layout_trials.verify(
                         run, task, selection, c, asset
@@ -1634,6 +1662,13 @@ def design(
                 )
         if selected:
             checked = (c, asset, slots, evidence)
+
+            def realize_followup(draft):
+                result = realize(draft, flow.builder, run.active)
+                if content:
+                    content_trials.protect(run, task, content, (draft, *result))
+                return result
+
             checkpoint = layout_followup.checkpoint(
                 run, task, checked, selection, measured_layout
             )
@@ -1647,7 +1682,7 @@ def design(
                 checkpoint,
                 layout_audit,
                 lambda branch: compile_floor(branch, gap, limits),
-                lambda draft: realize(draft, flow.builder, run.active),
+                realize_followup,
             )
             c, asset, slots, evidence = checked
             floors, entry_design = c.subdivision, c.arrival
@@ -1671,16 +1706,17 @@ def design(
             from . import floor_review
 
             try:
+                question = content_audit.get("handoff")
+                if selected and "handoff" in layout_audit:
+                    question = layout_audit["handoff"]
                 proposed, review = floor_review.inspect(
                     flow,
                     task,
                     owner or item["id"],
                     text,
                     item,
-                    dict(
-                        program.get("study", {}), layoutQuestion=layout_audit["handoff"]
-                    )
-                    if selected and "handoff" in layout_audit
+                    dict(program.get("study", {}), layoutQuestion=question)
+                    if question
                     else program.get("study", {}),
                     (c, asset, slots, evidence),
                 )
@@ -1688,6 +1724,8 @@ def design(
                     proposed, review = layout_followup.retain_review(
                         run, task, checkpoint, checked, proposed, review
                     )
+                if content and proposed[1].id != asset.id:
+                    content_trials.protect(run, task, content, proposed)
                 c, asset, slots, evidence = proposed
                 floors, entry_design = c.subdivision, c.arrival
             except Invalid as exc:
@@ -1695,9 +1733,20 @@ def design(
                 if str(exc).startswith(("拒绝", "动作未获授权", "鉴权", "访问被拒")):
                     raise
                 floor_review.report(run, task, "incomplete", reason=str(exc)[:200])
+                review = None
                 run.warnings.append(
                     item["name"] + " · 首层抽查未完成 · " + str(exc)[:180]
                 )
+        if content:
+            content_trials.log(
+                run,
+                task,
+                "final",
+                assetHash=asset.id,
+                cellsHash=digest(canonical(c.cells)),
+                support=content["proof"]["support"],
+                paths=content["kit"]["sourcePaths"],
+            )
         if journey_enabled:
             review = journey.finish(run, task, program["study"], c, asset, review)
         if layout_audit is not None:

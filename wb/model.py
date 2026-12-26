@@ -120,6 +120,7 @@ class ModelClient:
     responsibility_review = True
     cross_review = True
     layout_trials = True
+    content_trials = True
     studio_design = True
     habitat_design = True
     gallery_design = True

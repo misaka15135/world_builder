@@ -73,6 +73,13 @@ def supply(room):
     ]
 
 
+def fixed_content(room):
+    return {
+        p["support"].rpartition("/")[0]
+        for p in room.get("portableKit", {}).get("placements", [])
+    }
+
+
 def brief(room, kind):
     a, b, d, e = room["boundsM"]
     w, h = d - a, e - b
@@ -88,6 +95,9 @@ def brief(room, kind):
         sizeM=[w, h],
         unitM=interior_design.SIZES[kind],
         originalM=units,
+        protectedIndices=[
+            n for n, *_ in units if f"{room['id']}/{kind}{n}" in fixed_content(room)
+        ],
         fixedM=fixed,
         deniedM=[
             w / 2 - 0.78,
@@ -129,6 +139,10 @@ def arrange(room, kind, moves):
             require(
                 type(n) is int and 1 <= n <= len(ids) and n not in used,
                 "序号越界或重复",
+            )
+            require(
+                f"{room['id']}/{kind}{n}" not in fixed_content(room),
+                "不得移动已核验内容的承载组",
             )
             used.add(n)
             i = ids[n - 1]
@@ -1001,6 +1015,8 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
             for r in rows
         ],
     )
+    if audit and audit.get("content"):
+        context["contentReview"] = audit["content"]
     request = context
     for attempt in (1, 2):
         choice = run.ask("D", "propose", FOCUS, request)
@@ -1251,7 +1267,7 @@ def final_check(run, task, c, asset, audit):
         screen = use_routes.survey(c, boxes)
         missing = [p for p, v in screen["neighbors"].items() if not v]
         data = dict(screen=screen, assetHash=asset.id)
-        if audit:
+        if audit and "room" in audit:
             room = next(
                 (r for r in c.subdivision["level1"] if r["id"] == audit["room"]), None
             )
