@@ -240,3 +240,35 @@
 | 自然环境 | f53c23c | 同目标补看和可见性反馈待验。先拆开低矮植被与乔木编辑，后续接入岸线和路径关系检查。 |
 | 场景美术 | 392e31d | 区分遮挡、出画和缺件。检验活动重点能否落到正确房间与使用面。 |
 | 集成 | c548a7d 在验 | 继续串行取证和回归，暂不单独合回。完成后由干净交付点另建 r007，优先接通物件、几何、支承保护、观察和布局，再核验四个独立入口。新一轮更换建筑固定题和未见题，另排 P1 与新自然题。 |
+
+## 17:29 复核 · 补拍结论与 r007 试合
+
+2026-12-26 北京时间。r006 在 ee95bf0 交付，冻结后仅补开发记录。[扩大回归](.lab/mas_design/r006/regression.log) 371 项通过，另有 205 项组合测试与 8 项接线专项，不计全仓。旧版四份 WIR、两份样件对比基线仅运行目录、版本和提交字段变化。八份项目重开，四题仍为 0/4 达标。尚未合回主线。
+
+**修订 W4 的证据缺口。** 上次灯下实拍只有材料库。本次核对[制作间照明](.lab/mas_design/r006/w4/lit-room2/room2.png)、[室内横看](.lab/mas_design/r006/w4/station-level1-room2/cross.png)和[第四组台面](.lab/mas_design/r006/w4/station-level1-room2/workbench4.png)。制作区窗前的半成品、工具和台面在固定曝光下可以区分，桌下偏暗。两建筑的补拍均匹配各自保存稿哈希、原 ArrivalViews 眼点、目标和视角，AgX +1.5 EV。W4 的 L 从 1 调至 2，诊断从 50.5 修订为 54.0，仍低于原 62.5。补拍沿用同一份 WIR，未产生新方案。[固定入口](.lab/mas_design/r006/w4/fixed51/entry.png)仍被墙与近桌主导，工作台布置集中，局部有变化但立面和主要桌组重复，V 保留 2。
+
+| 同一批保留稿 | 审阅端向量与分数 | 集成端分数 | 分歧依据 |
+|---|---|---:|---|
+| W4 | 2 2 2 2 3 2 2，54.0 | 56.5 | 区域变化的证据强度 |
+| 借用站 | 2 2 2 1 0 1 2，36.0 | 32.0 | 两室与通路成立，进门看不见目标，[器材库](.lab/mas_design/r006/new/lit-room2/room2.png)仍暗。规划给 2，核心实物缺失仍否决。 |
+| P1 | 3 — — 1 3 2 2，57.0 | 66.4 | [原位九图](.lab/mas_design/r006/p1/fixed-verify52.png)中能看出木本层次，但近树压住步道纵深，地块色阶突变，果园重复显著。沿用 verify52 的光材及变化标尺。 |
+| 湿地 | 2 — — 1 2 2 2，44.5 | 40.6 | 按实际东西分区和林地、草甸区分给基础分，路径末端与水体未接，地块和池岸转折生硬。[局改图](.lab/mas_design/r006/edits/wild/compare.png)不易察觉多出 8 棵乔木，仍以 WIR 实测判局改失败。 |
+
+两方分数独立保留，不平均、不择高。自然两题的 A/B 仅改原选区，四案在人视都没有改变像素，保留原稿。建筑的灯光试案与样件均未带来留存收益。仍需用实际生成验证从观察到修改和再次验收的全过程。
+
+**下一批进度。** 查过十个聊天、工作树和专属记录。r007 从 ee95bf0 试合至 3bf679e，已核对[四题封存](.lab/mas_design/r007/sealed.json)全部哈希。W5、P1 和两道未见题尚未正式生成。首批[17 模块 248 项](.lab/mas_design/r007/tracks.log)通过，属于追加几何修复之前。跟踪到 Portable-2 在主件被删除、引用悬空或副本来源错误时可能被接受，已派集成补入 8eb3bbb，实际试合点 8ce1f41。追加后须复验来源。其余后续提交尚未纳入本轮。单件线已释放应用窗口。
+
+| 线 | 最新检查点 | 已核实的边界与派工 |
+|---|---|---|
+| 布局 | 5e28447 | [空地](C:/Users/misak/.codex/worktrees/933b/world_builder/.lab/mas_design/r009/layout/classroom.png)与商店保护通道可区别。派核 D 收到美术与外观的同稿提问后，有哪些可执行动作。 |
+| 物件 | 42df1e3 | [原轴](C:/Users/misak/.codex/worktrees/f2be/world_builder/.lab/mas_design/r009/content/recorded-content-t2-A-front.png)和[换轴](C:/Users/misak/.codex/worktrees/f2be/world_builder/.lab/mas_design/r009/content/change-content-t2-B-front.png)第二件像素 5868→570。仅离线，派查 Q 的遮挡依据能否回到 E 同稿修订。 |
+| 几何 | 8eb3bbb | 已补试合。[重开网格](C:/Users/misak/.codex/worktrees/c2d3/world_builder/.lab/mas_design/r008/geometry/copies/mesh-summary.txt)仅指定副本梁端面积改变。派核旧版和副本合法局改的来源兼容。 |
+| 观察 | b341a8c | 逐室作用域能排除同名错室实物。派核改色后哪些匿名结论必须重拍。 |
+| 跨室 | d08ec08 | 初稿输入校正为模拟，派核双根样件主责和有效否决能否保留。 |
+| 灯光材质 | 45633e7 | 模拟纠正调查可落到制作间，尚未实机。派核回滚和改材后的逐室证据失效。 |
+| 外观 | dd276ea | [对齐副本](C:/Users/misak/.codex/worktrees/39b5/world_builder/.lab/mas_design/r009/facade/aligned-entrance.png)可见服务台，[硬篷副本](C:/Users/misak/.codex/worktrees/39b5/world_builder/.lab/mas_design/r009/facade/hood-entrance.png)仍偏左。仅对照，派核门柱、错位和出画归因。 |
+| 自然 | c2b0d0e | [湿地离线复建](C:/Users/misak/.codex/worktrees/f114/world_builder/.lab/mas_design/r007/nature/low/cross-check.json)增密后 294 株乔木未改，已恢复原稿。当前拒绝河流场地，派修可编辑的非步道选区，暂不接收。 |
+| 美术 | dcf1caf | 主活动与叶面绑定已隔离试验，派核同稿入口冲突能否共享观察与回签。 |
+| 集成 | 8ce1f41 在接线 | 按原封存题对继续专项和实跑，防止提前认定通过。其他线聚焦已有接口，不叠加未验证流程。 |
+
+17:35 更新。[接线首轮](.lab/mas_design/r007/links-first.log)已出现夹具错误和断言失败。该次针对接线中的工作树，不能作为冻结版回归。集成负责诊断与复测，几何线并行只读检查副本用例。前一轮 248 项通过不涵盖本次新增检查，暂不进入通过统计。
