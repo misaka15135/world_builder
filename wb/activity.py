@@ -309,6 +309,8 @@ def choose(run, task, initial, ctx, spec):
     data = dict(
         intent=ctx["intent"], activity=spec, inventory=inventory(catalog, rooms)
     )
+    if ctx.get("layoutQuestion"):
+        data["layoutQuestion"] = ctx["layoutQuestion"]
     require(len(canonical(data)) < 25000, "活动实物清单超出预算")
     images = None
     recognized = {}

@@ -122,6 +122,22 @@ def request(run, task, text, audit, c, state):
     return answer
 
 
+def review_question(state, path, question):
+    route = state["measurement"]["useRoutes"]["routes"][path]
+    return dict(
+        group=path,
+        question=question,
+        scope="设计复核建议，不是用户新增要求。站位不能证明核心实物或用途。",
+        measured=dict(
+            assetHash=state["assetHash"],
+            surface=route["surface"],
+            status=route["status"],
+            standM=route.get("standingM"),
+            coreAndActivity="未验收",
+        ),
+    )
+
+
 def follow(
     run, task, text, detail, built, report, state, audit, compile_rooms, realize
 ):
@@ -137,11 +153,7 @@ def follow(
     try:
         choice = request(run, task, text, audit, c, state)
         path = choice["group"]
-        audit["handoff"] = dict(
-            group=path,
-            question=choice["question"],
-            scope="设计复核建议，不是用户新增要求",
-        )
+        audit["handoff"] = review_question(state, path, choice["question"])
         if choice["next"] == "review":
             return retained
         require(
@@ -203,10 +215,8 @@ def follow(
         measured = trials.verify(run, task, chosen, candidate, actual[1])
         protect(state, built, actual)
         updated = checkpoint(run, task, actual, chosen, measured, state["groups"])
-        audit["handoff"] = dict(
-            group=path,
-            question="已复测站位。仍需核查核心实物和活动。",
-            scope="设计复核建议",
+        audit["handoff"] = review_question(
+            updated, path, "已复测站位。仍需核查核心实物和活动。"
         )
         return actual, chosen, updated
     except Invalid as exc:

@@ -146,11 +146,16 @@ def test_supplement_reselects_with_private_blind_input(built):
         dict(eligible=True, reason="确有桌面"),
     )
     spec = activity.plan(run, TASK, PLAN["quote"])
+    question = dict(group=PATH, question="仍需核实用途")
     query, focus = activity.choose(
         run,
         TASK,
         built,
-        dict(intent=PLAN["quote"], rooms=sight.inventory(built[0])),
+        dict(
+            intent=PLAN["quote"],
+            rooms=sight.inventory(built[0]),
+            layoutQuestion=question,
+        ),
         spec,
     )
     assert (
@@ -158,6 +163,12 @@ def test_supplement_reselects_with_private_blind_input(built):
         and focus["physical"]["primaryPaths"] == focus["physical"]["surfacePaths"]
     )
     assert "visiblePx" in run.calls[2][1]["observation"]
+    assert (
+        run.calls[1][1]["layoutQuestion"]
+        == run.calls[2][1]["layoutQuestion"]
+        == question
+    )
+    assert "layoutQuestion" not in run.calls[4][1]
     assert set(run.calls[3][1]) == {"components"}
     assert "observer" not in str(run.calls[4][1]) and "intent" not in run.calls[4][1]
 

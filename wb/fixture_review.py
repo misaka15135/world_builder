@@ -335,6 +335,9 @@ def review(
     catalog = assembly.reusable(value, sites)
     prior = next(r for r in summary["assessment"]["checks"] if r["id"] == key)
     goal = dict(quote=summary["query"]["quote"], activity=prior["activity"])
+    question = ctx.get("layoutQuestion")
+    if question and question["group"].rpartition("/")[0] == key:
+        goal["layoutQuestion"] = question
     rooms = [room] if spec else ctx["rooms"]
 
     def pending(why):

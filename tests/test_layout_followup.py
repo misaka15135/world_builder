@@ -115,6 +115,24 @@ def reply(safe):
     )
 
 
+def test_blocked_observation_is_preserved_but_cannot_confirm(monkeypatch):
+    log = []
+    monkeypatch.setattr(t, "evidence", lambda r: {})
+    data = t.reviewed(
+        lambda stage, **row: log.append(row),
+        "base",
+        dict(cellsHash="h", route=dict(status="blocked")),
+        reply(True),
+        [dict(group="g", eastM=-2, northM=-1.2, oldFace="east", newFace="south")],
+    )
+    assert log[0]["opinion"]["safe"] is True
+    assert data["observationConflict"] and not data["stationConfirmed"]
+    assert "safe" not in data["independent"]
+    assert data["displacement"] == [
+        dict(group="g", measured="向西移动2米，向南移动1.2米，操作面由east转为south")
+    ]
+
+
 def session(mode):
     events = []
 
@@ -153,6 +171,8 @@ def session(mode):
         assert role == "D"
         assert len(ctx["trials"]) == 2 and len(ctx["measuredChange"]["gained"]) == 1
         assert ctx["measuredChange"]["coreAndActivity"] == "未验收"
+        assert ctx["trials"]["B"]["displacement"][0]["measured"] == "向北移动1.2米"
+        assert not ctx["trials"]["base"]["stationConfirmed"]
         key = "base" if mode == "decline" and ctx["focus"]["index"] == 2 else "B"
         return dict(choice=key, advantage="可达", cost="待验核心物品")
 
@@ -223,6 +243,8 @@ def test_two_decisions_preserve_first_success(mode, monkeypatch):
         2 if mode == "handoff" else 4
     )
     if mode == "success":
+        assert audit["handoff"]["measured"]["status"] == "reached"
+        assert audit["handoff"]["measured"]["assetHash"] == final[1].id
         assert report["cellsHash"] != summary["cellsHash"]
         assert retained["groups"] == ["level1/room1/desk1", "level1/room1/desk2"]
         assert len(retained["measurement"]["useRoutes"]["links"]) == 1
@@ -234,6 +256,7 @@ def test_two_decisions_preserve_first_success(mode, monkeypatch):
         assert final is built and report is summary and retained is state
         if mode == "handoff":
             assert audit["handoff"]["group"] == "level1/room1/desk2"
+            assert audit["handoff"]["measured"]["status"] == "blocked"
         else:
             assert events[-1]["stage"] == "kept"
     # A later first-floor revision must not silently discard the adopted station.

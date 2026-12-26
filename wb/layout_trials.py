@@ -589,6 +589,47 @@ def delta(before, after):
     ]
 
 
+def motion(changes):
+    """Name the actual displaced groups and signed ENU axes without model inference."""
+    rows = []
+    for change in changes:
+        east = change["eastM"]
+        north = change["northM"]
+        parts = []
+        if east:
+            parts.append(f"向{'东' if east > 0 else '西'}移动{abs(east)}米")
+        if north:
+            parts.append(f"向{'北' if north > 0 else '南'}移动{abs(north)}米")
+        if change["oldFace"] != change["newFace"]:
+            parts.append(f"操作面由{change['oldFace']}转为{change['newFace']}")
+        rows.append(dict(group=change["group"], measured="，".join(parts)))
+    return rows
+
+
+def reviewed(log, key, report, opinion, changes):
+    """Keep Q's words in the trace. A blocked station cannot be confirmed by sight."""
+    verified = report["route"]["status"] == "reached" and opinion.get("safe", True)
+    conflict = opinion.get("safe") is True and not verified
+    measured = motion(changes)
+    log(
+        "observed",
+        key=key,
+        cellsHash=report["cellsHash"],
+        opinion=opinion,
+        stationConfirmed=verified,
+        observationConflict=conflict,
+        displacement=measured,
+    )
+    return dict(
+        **evidence(report),
+        independent={k: v for k, v in opinion.items() if k != "safe"},
+        actualChange=changes,
+        displacement=measured,
+        stationConfirmed=verified,
+        observationConflict=conflict,
+    )
+
+
 def anonymous(report):
     check = report["useRoutes"]
     paths = report["paths"]
@@ -803,11 +844,8 @@ def repair(
     reviews = {}
     for key, r, images in (("base", initial, original), ("B", report, frames)):
         q = view_report(run, r, images, p)
-        log("observed", key=key, cellsHash=r["cellsHash"], opinion=q)
-        reviews[key] = dict(
-            **evidence(r),
-            independent=q,
-            actualChange=[] if key == "base" else [dict(group=p, **actual[0])],
+        reviews[key] = reviewed(
+            log, key, r, q, [] if key == "base" else [dict(group=p, **actual[0])]
         )
     gain = net_change(initial, report)
     log(
@@ -832,11 +870,12 @@ def repair(
         baseHash=base_hash,
         mode="repair",
         decision=decision,
+        displacement=reviews[decision["choice"]]["displacement"],
         changedPositions=1,
         cellsHash=report["cellsHash"] if adopt else base_hash,
     )
     if adopt:
-        require(reviews["B"]["independent"]["safe"], "Q 未确认改案使用站位")
+        require(reviews["B"]["stationConfirmed"], "Q 未确认改案使用站位")
         return branch, report
 
 
@@ -1140,13 +1179,12 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
     reviews = {}
     for key, (_, proposal, report, frames) in trials.items():
         q = view_report(run, report, frames)
-        log("observed", key=key, cellsHash=report["cellsHash"], opinion=q)
-        reviews[key] = dict(
-            **evidence(report),
-            actualChange=delta(initial["poses"], report["poses"]),
-            measuredChange=net_change(initial, report),
-            independent=q,
-        )
+        changes_m = [
+            dict(group=report["paths"][row["index"] - 1], **row)
+            for row in delta(initial["poses"], report["poses"])
+        ]
+        reviews[key] = reviewed(log, key, report, q, changes_m)
+        reviews[key]["measuredChange"] = net_change(initial, report)
     options = list(dict.fromkeys([*reviews, "base"]))
     decision = run.ask(
         "D",
@@ -1163,11 +1201,12 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
         "decision",
         baseHash=base_hash,
         decision=decision,
+        displacement=reviews[key]["displacement"] if key != "base" else [],
         changedPositions=changes,
         cellsHash=report["cellsHash"],
     )
     if key != "base":
-        require(reviews[key]["independent"].get("safe", True), "Q 未确认改案使用站位")
+        require(reviews[key]["stationConfirmed"], "Q 未确认改案使用站位")
         return trials[key][0], report
 
 
