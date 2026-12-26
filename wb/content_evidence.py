@@ -67,6 +67,30 @@ def route(c, boxes, point):
     return use_routes.examine(c, boxes, room, [group], leaf)["routes"][group]
 
 
+def edge_routes(c, boxes, point):
+    """Supplement the physical front with separately measured sides of the SAME leaf."""
+    group = point.rpartition("/")[0]
+    face = access.fronts(c)[group]
+    room = group.rpartition("/")[0]
+    space = use_routes.space_for(c, boxes)
+    walk = use_routes.room_walk(c, space, boxes, room)
+    result = {}
+    for side in portable.WALL:
+        if side == face:
+            continue
+        band = access.standing(access.rect(boxes[point]), side, walk.r)
+        trace = walk.trace(band)
+        trace.update(surface=point, boxM=boxes[point], front=face, observedFrom=side)
+        if trace["status"] == "reached":
+            crossing = access.crossings(trace["pathM"], space["plannedFronts"], None)
+            if room in crossing:
+                trace["crossingM"] = crossing[room]
+            else:
+                trace.update(status="unverified", reason="未经过目标室前缘")
+        result[side] = trace
+    return result
+
+
 def cameras(boxes, face, site, trace):
     x, y, z = site["centerM"]
     w, d, h = site["limitM"]
@@ -113,7 +137,7 @@ def frames(built, point, shots, paths):
     return views, images
 
 
-def measure(built, point, kit=None):
+def measure(built, point, kit=None, *, edge=None):
     c, asset = built[:2]
     boxes = access.geometry(c, asset)
     checked = dict(
@@ -125,7 +149,10 @@ def measure(built, point, kit=None):
         route=route(c, boxes, point),
         neighbors=access.shared_state(built[:2], 0.6)["neighbors"],
     )
-    require(checked["route"]["status"] == "reached", "未证实承载面正面可达")
+    if edge:
+        checked["frontRoute"] = checked["route"]
+        checked["route"] = edge_routes(c, boxes, point)[edge]
+    require(checked["route"]["status"] == "reached", "未证实该承载面观察站位可达")
     if kit:
         place = kit["placements"][0]
         paths = kit["sourcePaths"]
@@ -183,7 +210,9 @@ def guard(state, built):
         ),
         "后续改动覆盖已保留内容或承载组",
     )
-    fresh = measure(built, support, kit)
+    fresh = measure(
+        built, support, kit, edge=state["proof"]["route"].get("observedFrom")
+    )
     preserve(state["proof"], fresh)
     views, _ = frames(built, support, state["shots"], kit["sourcePaths"])
     for name, view in views.items():

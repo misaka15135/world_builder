@@ -620,6 +620,38 @@ def motion(changes):
     return rows
 
 
+def spacing(before, after):
+    """Compare adjacent projected edges, never infer a walkable path from a gap."""
+
+    def edges(report):
+        boxes = report["boxesM"]
+        pairs = {}
+        for axis in (0, 1):
+            t = 1 - axis
+            for i, a in enumerate(boxes):
+                spans = []
+                for j, b in enumerate(boxes):
+                    if (
+                        i == j
+                        or b[axis] < a[axis + 2]
+                        or min(a[t + 2], b[t + 2]) <= max(a[t], b[t])
+                    ):
+                        continue
+                    spans.append((b[axis] - a[axis + 2], j))
+                if spans:
+                    gap, j = min(spans)
+                    pairs[axis, i, j] = round(gap, 5)
+        return pairs
+
+    x, y = edges(before), edges(after)
+    return [
+        [i + 1, j + 1, ("东西", "南北")[axis], x.get(k), y.get(k)]
+        for k in sorted(x.keys() | y.keys())
+        for axis, i, j in [k]
+        if x.get(k) != y.get(k)
+    ]
+
+
 def reviewed(log, key, report, opinion, changes):
     """Keep Q's words in the trace. A blocked station cannot be confirmed by sight."""
     verified = report["route"]["status"] == "reached" and opinion.get("safe", True)
@@ -1201,11 +1233,13 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
         ]
         reviews[key] = reviewed(log, key, report, q, changes_m)
         reviews[key]["measuredChange"] = net_change(initial, report)
+        reviews[key]["edgeGapsM"] = spacing(initial, report)
     options = list(dict.fromkeys([*reviews, "base"]))
     decision = run.ask(
         "D",
         "propose",
-        DECIDE.replace("A或B或base", "或".join(options)),
+        DECIDE.replace("A或B或base", "或".join(options))
+        + " edgeGapsM 逐行是近邻两件序号、轴向、原外框净距米、新净距米。空值表示近邻关系不再对应。外框间距不能代替步行路径。",
         dict(**design, changedPositions=changes, trials=reviews),
     )
     fields(decision, "choice advantage cost")

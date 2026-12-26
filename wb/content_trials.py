@@ -45,9 +45,14 @@ def safe_error(run, exc):
     return str(exc)[:240]
 
 
+EDGE = """承载物正面实测受阻。其余三侧只测同一水平面旁的站立位置。根据原话决定是否可以在一处实测可达的侧边独立核查内容。原话或确认要求正面、必须坐下、该侧不符合实际活动或证据不足时选 refer。仅交 {"side":"available 的一个键或 refer","reason":"引用活动解释观察位置与局限"}。侧边观察不修复正面，不代表使用已完成。"""
+
+
 def describe(proof):
     return dict(
         route=proof["route"]["status"],
+        observedFrom=proof["route"].get("observedFrom", proof["route"].get("front")),
+        frontStatus=proof.get("frontRoute", proof["route"])["status"],
         standM=proof["route"]["standingM"],
         lengthM=proof["route"]["lengthM"],
         neighbors=proof["neighbors"],
@@ -60,7 +65,14 @@ def describe(proof):
 
 
 def record_geometry(run, task, key, built, proof, shots, paths):
-    views, images = evidence.frames(built, proof["support"], shots, paths)
+    existing = [
+        p
+        for p in proof["touch"]
+        if p.rpartition("/")[0] == proof["support"].rpartition("/")[0]
+    ]
+    if not paths:
+        proof["contactPaths"] = existing
+    views, images = evidence.frames(built, proof["support"], shots, paths or existing)
     proof["views"] = views
     if hasattr(run, "capture"):
         run.capture(f"content-{task.id}-{key}", images)
@@ -169,10 +181,15 @@ def single(previous, edit):
     require(type(n) is int and 1 <= n <= len(rows), "单件修改引用越界")
     old = rows[n - 1]
     rows[n - 1] = edit["row"]
-    sample_tools.expand(rows)
+    expanded, radial = sample_tools.expand(rows)
+    original, old_radial = sample_tools.expand(previous["mounts"])
     require(
         old[0] == edit["row"][0] and old[-1] == edit["row"][-1],
         "单件试改须保留名称和材质",
+    )
+    count = sum(a != b for a, b in zip(expanded[n - 1], original[n - 1]))
+    require(
+        count + int(radial != old_radial) == 1, "只可改变一个尺寸、贴装参数或等外框轮廓"
     )
     return dict(mounts=rows, reason=edit["reason"])
 
@@ -212,8 +229,29 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
     log(run, task, "diagnosis", reply=judgment)
     if judgment["mode"] == "existing":
         require(
-            proof["touch"] and proof["views"]["station"]["supportPx"],
+            proof["contactPaths"]
+            and all(
+                v["supportPx"] and sum(v["partPx"]) for v in proof["views"].values()
+            ),
             "现有实物未证实接触或被挡",
+        )
+        actual = describe(proof)
+        actual["touch"] = len(proof["contactPaths"])
+        verdict = run.ask(
+            "F",
+            "check",
+            CHECK,
+            dict(
+                intent=scope["intent"],
+                quote=scope["focus"]["quote"],
+                actual=actual,
+                scope="只评价既有物件，touch 为接触数，使用位置和近景的像素按接触物顺序排列。",
+            ),
+        )
+        log(run, task, "checked", key="base", verdict=verdict)
+        require(
+            verdict.get("pass") is True and verdict.get("issues") == [],
+            "旧物用途缺证 · " + str(verdict.get("issues"))[:160],
         )
         return
     require(
@@ -246,7 +284,9 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
         )
         built = (trial, *realize(trial, flow.builder, run.active))
         require(built[3]["triangles"] <= 2400000, "内容试建超出实例预算")
-        result = evidence.measure(built, point, kit)
+        result = evidence.measure(
+            built, point, kit, edge=proof["route"].get("observedFrom")
+        )
         evidence.preserve(proof, result)
         record_geometry(run, task, key, built, result, shots, kit["sourcePaths"])
         trials[key] = dict(built=built, proof=result, kit=kit, reply=reply, shots=shots)
@@ -280,7 +320,7 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
                 "propose",
                 REFINE
                 + "\n"
-                + "长方体每行"
+                + "只改一个尺寸、一个靠位或贴面参数，或在保持包围尺寸时切换轮廓。长方体每行"
                 + sample_tools.DESIGN.partition("长方体每行")[2],
                 dict(
                     **scope,
@@ -357,8 +397,32 @@ def rehearse(flow, task, text, detail, floors, compile_rooms, audit):
         boxes = access.geometry(*base[:2])
         trace = evidence.route(c, boxes, point)
         log(run, task, "route", support=point, route=trace, assetHash=base[1].id)
-        require(trace["status"] == "reached", "所选实物前站位受阻，交布局复核")
-        proof = evidence.measure(base, point)
+        edge = None
+        if trace["status"] != "reached":
+            sides = evidence.edge_routes(c, boxes, point)
+            options = {k: v for k, v in sides.items() if v["status"] == "reached"}
+            log(run, task, "edges", support=point, measurements=sides)
+            require(options, "所选实物无可达观察站位，交布局复核")
+            answer = run.ask(
+                "D",
+                "propose",
+                EDGE,
+                dict(
+                    intent=text,
+                    confirmedDetail=detail,
+                    focus=focus,
+                    front=trace,
+                    available=options,
+                ),
+            )
+            log(run, task, "edge_choice", choice=answer)
+            fields(answer, "side reason")
+            words(answer, "side reason")
+            edge = answer["side"]
+            require(edge in options, "原正面受阻，未选择侧面观察 · " + answer["reason"])
+            trace = options[edge]
+            run.warnings.append("仅从其他侧边复核内容，正面仍待核实 · " + point)
+        proof = evidence.measure(base, point, edge=edge)
         front = points[point]["front"]
         sites = portable.rects(boxes, point, front)
         scope = dict(intent=text, confirmedDetail=detail, focus=focus)
@@ -382,7 +446,7 @@ def rehearse(flow, task, text, detail, floors, compile_rooms, audit):
         else:
             require(pick["site"] in sites, "选择的承载空区不存在")
             site = sites[pick["site"]]
-        shots = evidence.cameras(boxes, front, site, trace)
+        shots = evidence.cameras(boxes, edge or front, site, trace)
         frames, images = evidence.frames(
             base, point, dict(station=shots["station"]), []
         )

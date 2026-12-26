@@ -160,3 +160,82 @@ def test_one_position_real_mesh_two_drafts_and_single_revision():
         )
         == 1
     )
+
+
+def test_measure_edges_along_the_correct_axis():
+    before = dict(boxesM=[[0, 0, 2, 1], [0, 3, 2, 4], [3, 3, 4, 4]])
+    after = dict(boxesM=[[0, 0, 2, 1], [0, 1.5, 2, 2.5], [3, 3, 4, 4]])
+    gap = layout_trials.spacing(before, after)
+    assert [1, 2, "南北", 2, 0.5] in gap
+    assert [2, 3, "东西", 1, None] in gap
+
+
+def test_single_factor_rejects_multiple_parameters():
+    row = deepcopy(ROWS[1])
+    row[5] = 0.12
+    row[6] = 0.14
+    with pytest.raises(Invalid, match="一个尺寸"):
+        t.single(dict(mounts=ROWS), dict(key="A", part=2, row=row, reason="变宽"))
+
+
+@pytest.mark.parametrize("approved", [True, False])
+def test_existing_object_requires_visible_contact_and_review(monkeypatch, approved):
+    log = []
+
+    def ask(role, action, guide, data, task=None):
+        if role == "E":
+            return dict(mode="existing", reason="可辨")
+        assert role == "F"
+        assert data["actual"]["touch"] == 1
+        return {"pass": approved, "issues": [] if approved else ["用途不清"]}
+
+    run = SimpleNamespace(log=lambda event, **kw: log.append(kw), ask=ask)
+    monkeypatch.setattr(t.access, "geometry", lambda *args: {})
+    monkeypatch.setattr(t, "source_kits", lambda *args: {})
+    proof = dict(
+        route=dict(status="reached", standingM=[0, 0], lengthM=1),
+        neighbors={},
+        support=POINT,
+        touch=["thing"],
+        contactPaths=["thing"],
+        views=dict(station=dict(supportPx=3, partPx=[2])),
+        blind=dict(observed="矩形", unknown="用途"),
+    )
+
+    def check():
+        return t.attempt(
+            SimpleNamespace(run=run),
+            SimpleNamespace(id="t"),
+            (None, None),
+            POINT,
+            SITE,
+            {},
+            proof,
+            dict(intent="测试", focus=dict(quote="测试")),
+            {POINT: dict(front="south")},
+        )
+
+    if approved:
+        assert check() is None
+    else:
+        with pytest.raises(Invalid, match="旧物用途缺证"):
+            check()
+    assert log[-1]["stage"] == "checked"
+    proof["views"]["station"]["partPx"] = [0]
+    with pytest.raises(Invalid, match="未证实接触"):
+        check()
+
+
+def test_article_sides_use_same_leaf_and_do_not_replace_front():
+    f, build = fixture()
+    c = build(f)
+    boxes = ev.use_routes.construction(c)
+    front = ev.route(c, boxes, POINT)
+    sides = ev.edge_routes(c, boxes, POINT)
+    assert front["front"] not in sides and len(sides) == 3
+    for side, trace in sides.items():
+        assert trace["front"] == front["front"]
+        assert trace["observedFrom"] == side and trace["surface"] == POINT
+        if trace["status"] == "reached":
+            assert trace["crossingM"] and trace["standingM"] != front["standingM"]
+    assert front == ev.route(c, boxes, POINT)
