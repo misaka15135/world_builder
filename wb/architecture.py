@@ -1490,6 +1490,7 @@ def design(
             ).make()
 
         selected = None
+        layout_audit = None
         if (
             first_floor
             and p["levels"] == 1
@@ -1498,8 +1499,15 @@ def design(
         ):
             from . import layout_trials
 
+            layout_audit = {}
             selected = layout_trials.rehearse(
-                run, task, text, item.get("detail", ""), floors, compile_floor
+                run,
+                task,
+                text,
+                item.get("detail", ""),
+                floors,
+                compile_floor,
+                layout_audit,
             )
 
         def construct(gap):
@@ -1662,6 +1670,8 @@ def design(
                 )
         if journey_enabled:
             review = journey.finish(run, task, program["study"], c, asset, review)
+        if layout_audit is not None:
+            layout_trials.final_check(run, task, c, asset, layout_audit)
         if selected:
             paths = selection["paths"]
             actual = layout_trials.geometry(c, paths)
@@ -1672,7 +1682,16 @@ def design(
                 stage="realized",
                 cellsHash=selection["cellsHash"],
                 retained=digest(canonical(sorted(actual.values())))
-                == selection["solidHash"],
+                == selection["solidHash"]
+                and (
+                    "changedGroup" not in selection
+                    or digest(
+                        canonical(
+                            layout_trials.geometry(c, [selection["changedGroup"]])
+                        )
+                    )
+                    == selection["changedSolidHash"]
+                ),
                 assetHash=asset.id,
             )
         require(

@@ -1,4 +1,4 @@
-"""LayoutTrials-1. Rehearse one room on independent first-floor cell models, ENU m."""
+"""LayoutTrials-2. Rehearse one room on independent first-floor cell models, ENU m."""
 
 from collections import Counter
 from copy import deepcopy
@@ -9,11 +9,13 @@ import numpy as np
 from . import (
     access,
     activity_space,
+    components,
     interior_design,
     projection,
     sight,
     stations,
     studio,
+    use_routes,
     workroom,
 )
 from .common import Invalid, canonical, digest, fields, number, require
@@ -22,21 +24,22 @@ from .room_relations import clear, footprint
 from .scene import candidate_pairs
 from .urban.observer import png
 
-VERSION = "LayoutTrials-1"
+VERSION = "LayoutTrials-2"
 WIDTH = 420
 FACES = ("south", "east", "north", "west")
-FOCUS = """你是空间设计负责人。正式建模前，从用户原话与场地找出最影响全室体验、尚不确定的一处活动组织问题。只交 {"room":"房间id","kit":"可调整的一种家具键","index":1,"quote":"连续用户原文","activity":"使用者的动作","question":"需要实物对照的空间问题或拒绝理由"}。index 为这种家具从1起的观察对象序号，两稿查同一件。仅从 movable 选择。硬约束、已确认细节、显式方位和通行不可牺牲。没有合适试验时 room、kit、quote、activity 为空，index 为0。"""
+FOCUS = """你是空间设计负责人。正式建模前，从用户原话与场地找出最影响全室体验、尚不确定的一处活动组织问题。只交 {"mode":"repair或layout或refer","surface":"使用面叶件名","room":"房间id","kit":"可调整的一种家具键","index":1,"quote":"连续用户原文","activity":"使用者的动作","question":"需要实物对照的空间问题或拒绝理由"}。index 为这种家具从1起的观察对象序号，两稿查同一件。仅从 movable 选择。硬约束、已确认细节、显式方位和通行不可牺牲。没有合适试验时 room、kit、quote、activity 为空，index 为0。"""
 DRAFT = """你是全室布置设计师。针对负责人问题，自行设计两种能回答问题的结构方案并调用试建工具。返回 {"trials":[{"idea":"空间组织假设与预计观察差异","moves":[[[1,2],"shift",0,0,"north"]]}]}。trials 按 requested 顺序各一项。两稿都独立从同一 originalM 出发，不能在另一稿上叠加。允许一稿用空 moves 明确保留原组织作对照。不得仅互换序号、改名或微移。两稿间至少两组的朝向或位置明显不同，移动至少0.6米，注意对称实物转半圈可能完全相同。
 每条 moves 是 [序号数组,操作,x,y,操作面]，未列序号不变，一件仅一次。shift 在原位加位移，place 为单件绝对中心，mirrorX 或 mirrorY 按房间中心左右或前后翻转中心和操作面再加位移。操作面 keep 随操作，或指定 south/north/east/west（人所在一侧，覆盖操作）。房间西南角为零，单位米，x东y北。originalM 每项为 [序号,x,y,操作面]。sizeM 是房间宽深，unitM 是向南时家具宽深，朝东西时对调。fixedM 是不可动外框。外缘离墙0.20米，距家具和门内禁区0.17米，正面另留0.86米操作空间。遵守中央净带、原话和确认的要求。尽量利用可行的轴向，狭窄时可在原位转向。不要移动其他家具、增减或更换工序。"""
 OBSERVE = """独立观察一稿建筑构件包络投影。按图序分别写入口第一眼、去顶全室的活动组织、指定实物前方可达位置所见与局限。缺使用位图或未供图时仅据匿名测量，不能猜用途或声称看见。只交 {"entry":"", "room":"", "use":"", "risk":""}，每项限100字。简化投影不表示真实光照、细节或动态操作。"""
 DECIDE = """你是设计负责人。结合原话、确认要求、两稿的实际位置、可见像素、通行和独立观察作选择。只交 {"choice":"A或B或base","advantage":"依据本稿观察和数据，说明胜处","cost":"另一稿的优势、代价或未解决问题"}。不得以试案数量、面积利用或可见像素单项替代判断。不能牺牲原要求和通行，证据不足可选base拒绝两案。入口与顶视固定，use从同件正面站位跟随。禁止将包络投影视作最终实景验收。"""
 
 
-FOCUS += " index 只是两稿共用的取证点。question 必须比较多组之间的主次、协作、朝向或通行关系，禁止仅问单件。"
+FOCUS += """ screen 是按实物朝向与入口步行网格抽查整组正面，false 表示需调查，不代表使用面已验证。先逐组核对原话所需的活动，尤其检查有未达正面的真实瓶颈。mode 选 repair 时，index 为受阻对象，从 surfaces[room][kit] 逐字选一个同类共有的实际使用面叶件名写入 surface。将实测所有同类叶件及室内连通，比较原位与一处动作对其他使用者的影响。勿选装饰、内容物或把组名当叶件。mode 选 layout 时也要选定同类使用面，比较整室至少两组的协作、朝向或通行。若受保护、需上级改变隔墙或无法保证硬约束，mode 选 refer，room 为空并在 question 说明。位置为建筑局部 ENU 米。"""
+DECIDE += " 每稿的 actualChange 是实测变更，eastM 正东负西、northM 正北负南。只按真实位移说明，不猜列名和预期。空表表示原位。"
 DRAFT += """ focus.index 仅是复查视点对应的物件，设计对象是整组。每个非空方案都要实际改变至少两件，单件动作不能代表全室方案。尽量让两个不同组织都有实测依据。freedom 列出每种单步 shift 在其余物件固定时逐件测得的自由度。每行是 [可用序号集合,"shift",dx,dy,操作面]。按设计意图自行选择序号子集与动作，可混合多行，组合后仍需复测。优先从可用自由度中组织整排或多组方案，不能把同一序号写入两行。如前次发生冲突，需改换动作或范围，已通过的稿在 accepted 中。"""
 
 
-def choices(room):
+def choices(room, *, minimum=2):
     if "suite" not in room or room.get("extras"):
         return {}
     # Capacity limits counts. They can only be rehearsed if they impose no line or wall.
@@ -49,14 +52,13 @@ def choices(room):
     for a, _, b, quote in room.get("relations", []):
         if quote:
             locked.update((a, b))
+    if room.get("workroom") and not room.get("stations"):
+        return {}
     counts = Counter(s[0] for s in interior_design.placements(room, 16))
     return {
         k: n
         for k, n in counts.items()
-        if n >= 2
-        and k not in locked
-        and k in interior_design.SIZES
-        and (not room.get("workroom") or room["stations"]["kit"] == k)
+        if n >= minimum and k not in locked and k in interior_design.SIZES
     }
 
 
@@ -162,7 +164,8 @@ def arrange(room, kind, moves):
         if i in changed and not clear(rect, [(w / 2 - 0.78, 0, w / 2 + 0.78, 1.55)]):
             conflicts.append(msg + "侵入门口")
         require(
-            not room.get("workroom", {}).get("passage")
+            i not in changed
+            or not room.get("workroom", {}).get("passage")
             or r <= w / 2 - 0.6
             or l >= w / 2 + 0.6,
             msg + "侵入中央净带",
@@ -172,8 +175,23 @@ def arrange(room, kind, moves):
                 label = str(ids.index(j) + 1) if j in ids else k
                 if not clear(pad, [other]):
                     conflicts.append(msg + "实体或正面操作空间与 " + label + " 冲突")
+                if (
+                    i in changed
+                    and j not in ids
+                    and not clear(studio.envelope(local[j]), [rect])
+                ):
+                    conflicts.append(msg + "挡住邻组操作面 " + label)
     require(not conflicts, "，".join(conflicts[:8]))
     require(interior_design.accessible(w, h, blocks), "房间内部存在不可达家具")
+    if "stations" in room and room["stations"]["kit"] != kind:
+        # The bound kit owns the pattern, task sequence and lights. Only splice
+        # the requested secondary poses, including when the ledger has a tail.
+        ledger = room["stations"]["poses"]
+        room["stations"] = dict(
+            room["stations"],
+            poses=[poses[i] if i in changed else p for i, p in enumerate(ledger)],
+        )
+        return
     room["stations"] = dict(
         version=stations.VERSION, kit=kind, pattern="custom", poses=poses
     )
@@ -294,6 +312,9 @@ def project(c, paths, target, route, groups):
     )
     ids = {p: i for i, p in enumerate(paths, 1)}
     labels = np.array([ids.get(p.rpartition("/")[0], 0) for p in c.index.paths])
+    leaf_id = len(paths) + 1
+    if "surface" in route:
+        labels[c.index.paths.index(route["surface"])] = leaf_id
     poses = {
         "entry": sight.entry_cameras(c.size[1])["passage"],
         "plan": ([0, 0, c.size[2] + 1], [0, 0, 0], None),
@@ -301,13 +322,18 @@ def project(c, paths, target, route, groups):
     span = max(c.size[0], c.size[1] / 0.6) * 1.04
     if route["status"] == "reached":
         l, b, r, t = groups[target]
+        z = 1.02
+        if "boxM" in route:
+            l, b, low, r, t, high = route["boxM"]
+            z = (low + high) / 2
         poses["use"] = (
             [*route["standingM"], 1.76],
-            [(l + r) / 2, (b + t) / 2, 1.02],
+            [(l + r) / 2, (b + t) / 2, z],
             90,
         )
     frames = {}
     pixels = {}
+    leaf_pixels = {}
     for key, (eye, aim, fov) in poses.items():
         keep = (
             xyz[:, 2] - dims[:, 2] / 2 < 2.1
@@ -315,7 +341,7 @@ def project(c, paths, target, route, groups):
             else np.ones(len(xyz), bool)
         )
         pieces = []
-        for index in range(len(paths) + 1):
+        for index in range(leaf_id + 1):
             mask = keep & (labels == index)
             if np.any(mask):
                 pieces.append(
@@ -329,9 +355,16 @@ def project(c, paths, target, route, groups):
             pieces, eye, aim, WIDTH, fov, span if key == "plan" else None
         )
         frames[key] = png(rgb)
+        if "surface" in route:
+            leaf_pixels[key] = hits.get(leaf_id, 0)
+            hits[ids[target]] = hits.get(ids[target], 0) + leaf_pixels[key]
         pixels[key] = [hits.get(i, 0) for i in range(1, len(paths) + 1)]
     return frames, dict(
-        camerasMdeg=poses, planSpanM=span, widthPx=WIDTH, groupPx=pixels
+        camerasMdeg=poses,
+        planSpanM=span,
+        widthPx=WIDTH,
+        groupPx=pixels,
+        leafPx=leaf_pixels,
     )
 
 
@@ -355,6 +388,11 @@ def measure(c, room, focus):
     require(all(p in groups for p in paths), "试建未保留全部实物组")
     neighbors, stands = access.neighbors(walk, space, faces, groups, None)
     route = walk.trace(access.standing(groups[target], faces[target], walk.r))
+    extra = {}
+    if focus.get("surface"):
+        check = use_routes.examine(c, boxes, room, paths, focus["surface"])
+        route = check["routes"][target]
+        extra = dict(useRoutes=check, neighborBoxesM=groups)
     conflicts = []
     for i, j in candidate_pairs(extents):
         a, b = extents[i], extents[j]
@@ -383,6 +421,7 @@ def measure(c, room, focus):
         route=route,
         widthM=0.6,
         conflicts=conflicts,
+        **extra,
         views=views,
         frames={k: digest(data) for k, data in frames.items()},
     ), frames
@@ -399,10 +438,20 @@ def words(row, keys):
 
 
 def check_focus(reply, offers, text):
-    fields(reply, "room kit index quote activity question")
+    require(isinstance(reply, dict), "立题格式无效")
+    fields(
+        reply,
+        "room kit index quote activity question"
+        + (" mode surface" if "mode" in reply else ""),
+    )
+    require(
+        reply.get("mode", "layout") in ("layout", "repair", "refer"), "试排类型无效"
+    )
     words(reply, "question")
-    if reply["room"] == "":
+    if reply["room"] == "" or reply.get("mode") == "refer":
         return None
+    if "mode" in reply:
+        words(reply, "surface")
     words(reply, "room kit quote activity")
     require(
         reply["quote"] in text
@@ -413,10 +462,10 @@ def check_focus(reply, offers, text):
     return reply
 
 
-def view_report(run, report, frames):
+def view_report(run, report, frames, subject=None):
     images = list(frames.values()) if getattr(run.model, "vision", False) else None
     blind = dict(
-        projection="LayoutTrials-1, m, ENU",
+        projection=VERSION + ", m, ENU",
         imageOrder=list(frames) if images else [],
         boxesM=report["boxesM"],
         visiblePx=report["views"]["groupPx"],
@@ -425,14 +474,36 @@ def view_report(run, report, frames):
         lengthM=report["route"].get("lengthM"),
         widthM=report["widthM"],
     )
-    reply = run.ask("Q", "assess", OBSERVE, blind, images=images)
-    fields(reply, "entry room use risk")
+    guide = OBSERVE
+    if "useRoutes" in report:
+        blind.update(
+            checks=anonymous(report),
+            leafPx=report["views"]["leafPx"],
+            neighbors=[
+                dict(
+                    boxM=report["neighborBoxesM"].get(k),
+                    reached=v,
+                    standM=report["stationsM"].get(k),
+                    examined=k == subject,
+                )
+                for k, v in sorted(report["neighbors"].items())
+            ],
+        )
+        guide += " checks 按图内组序列出同一接触面的入口路径与室内连通分量。neighbors 按固定序列列出各组和门内的站位复测。请核对 sample 对应叶件与 leafPx，以及 examined 标出的对象、其他同类与邻组。另交 peer 字符串说明受阻或未证实的关系。safe 布尔值说明本站位可否用于本次静态动作，不得仅凭包络宣称完整用途达标。"
+    reply = run.ask("Q", "assess", guide, blind, images=images)
+    fields(
+        reply, "entry room use risk" + (" peer safe" if "useRoutes" in report else "")
+    )
+    if "useRoutes" in report:
+        words(reply, "peer")
+        require(type(reply["safe"]) is bool, "需要独立站位判断")
     words(reply, "entry room use risk")
     return reply
 
 
 def evidence(report):
     return dict(
+        **(dict(checks=anonymous(report)) if "useRoutes" in report else {}),
         poses=report["poses"],
         groupPx=report["views"]["groupPx"],
         widthM=report["widthM"],
@@ -443,7 +514,215 @@ def evidence(report):
     )
 
 
-def compare(run, task, text, detail, floors, compile_rooms):
+def delta(before, after):
+    return [
+        dict(
+            index=i, eastM=round(a - x, 5), northM=round(b - y, 5), oldFace=f, newFace=g
+        )
+        for (i, x, y, f), (_, a, b, g) in zip(before, after)
+        if (x, y, f) != (a, b, g)
+    ]
+
+
+def anonymous(report):
+    check = report["useRoutes"]
+    paths = report["paths"]
+    return dict(
+        fronts=[
+            dict(
+                status=check["routes"][p]["status"],
+                side=check["routes"][p]["front"],
+                standM=check["routes"][p].get("standingM"),
+                boxM=check["routes"][p]["boxM"],
+            )
+            for p in paths
+        ],
+        connected=[[paths.index(p) + 1 for p in comp] for comp in check["components"]],
+    )
+
+
+REPAIR = """你是房间设计师。负责人已选实物和活动，原案已实建。阅读 checks 中每一个使用面、室内连通关系和 obstruction 的实测阻挡。只交 {"action":"动作键或refer","idea":"因果假设、原话约束与邻组代价"}。从 tools 自主选择唯一一个动作，与原案对照。每行指明移动对象、向东米 eastM、向北米 northM、实际新操作面。动作只经初步空间预检，不能认为已修通。可试改堵点本身或实际挡住它的实物，不得移动无关对象。若无合适动作或必须重分房间，交 refer 并写上级需处理的事项。"""
+
+
+def local_tools(room, initial):
+    """Enumerate independent transforms of the target or measured obstructions."""
+    neighbors = {v.rpartition("/")[0] for v in initial["route"].get("blockers", [])}
+    candidates = neighbors | {initial["target"]}
+    tools = {}
+    for kind, n in choices(room, minimum=1).items():
+        if room.get("workroom") and room["stations"]["kit"] == kind:
+            continue
+        before = brief(room, kind)["originalM"]
+        for i in range(1, n + 1):
+            p = f"{room['id']}/{kind}{i}"
+            if p not in candidates:
+                continue
+            for ids, _, x, y, face in freedom(room, kind):
+                if i in ids:
+                    tools[f"m{len(tools) + 1}"] = dict(
+                        group=p,
+                        kit=kind,
+                        index=i,
+                        eastM=x,
+                        northM=y,
+                        face=before[i - 1][3] if face == "keep" else face,
+                    )
+    return tools
+
+
+def local_change(base, c, initial, report, tool):
+    """A single changed solid group is only a trial when a measured restriction changes."""
+    p = tool["group"]
+    changes = components.difference(base, c)
+    require(
+        changes and all(k.rpartition("/")[0] == p for k in changes),
+        "单因素改案越过所选实物",
+    )
+    before = geometry(base, [p])[p]
+    after = geometry(c, [p])[p]
+    require(before and after and before != after, "实体没有变化")
+    require(not report["conflicts"], "改案发生穿插")
+    lost = [
+        k
+        for k, v in initial["neighbors"].items()
+        if v and not report["neighbors"].get(k)
+    ]
+    require(not lost, "原可达邻组受损 " + str(lost[:4]))
+    use_routes.preserve(initial["useRoutes"], report["useRoutes"])
+    require(
+        initial["route"]["status"] == "blocked"
+        and report["route"]["status"] == "reached",
+        "没有修通受阻使用面，保留原案",
+    )
+    require(report["neighbors"].get(report["target"]), "目标组正面仍不可达")
+    require(
+        any(report["target"] in g for g in report["useRoutes"]["components"]),
+        "站位未落在目标室内",
+    )
+    if use_routes.reached(initial["useRoutes"]):
+        require(
+            any(
+                report["target"] in g and len(g) > 1
+                for g in report["useRoutes"]["components"]
+            ),
+            "受阻站位未与其他组连通",
+        )
+    require(
+        report["views"]["leafPx"]["use"] > 0,
+        "站位看不见指定使用面",
+    )
+
+
+def repair(
+    run, task, floors, index, base, compile_rooms, initial, original, design, log
+):
+    room = floors["level1"][index]
+    require(
+        initial["route"]["status"] == "blocked",
+        "指定叶件没有已证实阻挡，不能作为单因素试排依据",
+    )
+    tools = local_tools(room, initial)
+    base_hash = initial["cellsHash"]
+    log("freedom", baseHash=base_hash, actions=tools)
+    prior = []
+    for attempt in range(1, 4):
+        req = dict(
+            **design,
+            checks=anonymous(initial),
+            obstruction=initial["route"],
+            tools=tools,
+            previous=prior,
+        )
+        reply = run.ask("E", "delegate", REPAIR, req, task)
+        log(
+            "request", baseHash=base_hash, attempt=attempt, requested=["B"], reply=reply
+        )
+        try:
+            fields(reply, "action idea")
+            words(reply, "action idea")
+            action = reply["action"]
+            if action == "refer":
+                log("refer", reason=reply["idea"])
+                run.warnings.append("需上级复核使用面 · " + reply["idea"])
+                return
+            require(action in tools, "选择尚未尝试的动作，或申请上级处理")
+            tool = tools.pop(action)
+            kind = tool["kit"]
+            moves = [
+                [[tool["index"]], "shift", tool["eastM"], tool["northM"], tool["face"]]
+            ]
+            branch = deepcopy(floors)
+            changed = branch["level1"][index]
+            log("apply", key="B", attempt=attempt, group=tool["group"], moves=moves)
+            arrange(changed, kind, moves)
+            actual = delta(
+                brief(room, kind)["originalM"], brief(changed, kind)["originalM"]
+            )
+            require(
+                len(actual) == 1
+                and (
+                    hypot(actual[0]["eastM"], actual[0]["northM"]) >= 0.6
+                    or actual[0]["oldFace"] != actual[0]["newFace"]
+                ),
+                "微移不能算单因素改案",
+            )
+            c = compile_rooms(branch)
+            report, frames = measure(c, changed, design["focus"])
+            p = tool["group"]
+            report["changedGroup"] = p
+            report["changedSolidHash"] = digest(canonical(geometry(c, [p])))
+            log(
+                "built",
+                baseHash=base_hash,
+                key="B",
+                attempt=attempt,
+                report=report,
+                actualChange=actual,
+            )
+            if hasattr(run, "capture"):
+                run.capture(f"layout-{task.id}-{base_hash[:8]}-{attempt}-B", frames)
+            local_change(base, c, initial, report, tool)
+            break
+        except Invalid as exc:
+            run.check()
+            prior.append(dict(reply=reply, reason=str(exc)[:180]))
+            log("invalid", key="B", attempt=attempt, reason=str(exc)[:180])
+    else:
+        raise Invalid("单因素补交未获净改善，需复核原阻挡")
+    reviews = {}
+    for key, r, images in (("base", initial, original), ("B", report, frames)):
+        q = view_report(run, r, images, p)
+        log("observed", key=key, cellsHash=r["cellsHash"], opinion=q)
+        reviews[key] = dict(
+            **evidence(r),
+            independent=q,
+            actualChange=[] if key == "base" else [dict(group=p, **actual[0])],
+        )
+    decision = run.ask(
+        "D",
+        "propose",
+        DECIDE
+        + " 本次为单因素实测，只能选 base 或 B。逐一核对同类使用面、邻组和室内连通，不能凭单点可达声称可绕行。",
+        dict(**design, trials=reviews),
+    )
+    fields(decision, "choice advantage cost")
+    words(decision, "advantage cost")
+    require(decision["choice"] in ("base", "B"), "未选择实测稿")
+    adopt = decision["choice"] == "B"
+    log(
+        "decision",
+        baseHash=base_hash,
+        mode="repair",
+        decision=decision,
+        changedPositions=1,
+        cellsHash=report["cellsHash"] if adopt else base_hash,
+    )
+    if adopt:
+        require(reviews["B"]["independent"]["safe"], "Q 未确认改案使用站位")
+        return branch, report
+
+
+def compare(run, task, text, detail, floors, compile_rooms, audit=None):
     """Return a selected branch only after independent observation and D's decision."""
 
     def log(stage, **data):
@@ -454,9 +733,31 @@ def compare(run, task, text, detail, floors, compile_rooms):
     if not any(offers.values()):
         log("skip", reason="无可独立重排的重复组")
         return
+    base = compile_rooms(deepcopy(floors))
+    boxes = use_routes.construction(base)
+    screen = use_routes.survey(base, boxes)
+    surfaces = {}
+    for r in rows:
+        rid = r["id"]
+        surfaces[rid] = {}
+        for k, n in offers[rid].items():
+            sets = [
+                {
+                    path.rpartition("/")[2]
+                    for path, b in boxes.items()
+                    if path.rpartition("/")[0] == f"{rid}/{k}{i}"
+                    and b[2] < 2
+                    and b[5] > 0.2
+                }
+                for i in range(1, n + 1)
+            ]
+            surfaces[rid][k] = sorted(set.intersection(*sets))
+    log("survey", screen=screen, surfaces=surfaces)
     context = dict(
         intent=text,
         confirmedDetail=detail,
+        screen=screen["groups"],
+        surfaces=surfaces,
         site=[
             dict(
                 room=r["id"],
@@ -472,10 +773,25 @@ def compare(run, task, text, detail, floors, compile_rooms):
     log("focus", choice=choice, offers=offers)
     focus = check_focus(choice, offers, text)
     if not focus:
+        if choice.get("mode") == "refer":
+            log("refer", reason=choice["question"])
+            run.warnings.append("需上级复核房间布置 · " + choice["question"])
         return
     index = next(i for i, r in enumerate(rows) if r["id"] == focus["room"])
     kind = focus["kit"]
-    base = compile_rooms(deepcopy(floors))
+    if focus.get("surface"):
+        require(
+            focus["surface"] in surfaces[focus["room"]][kind], "需指定同类公共使用面"
+        )
+        if audit is not None:
+            audit.update(
+                room=focus["room"],
+                surface=focus["surface"],
+                paths=[
+                    f"{focus['room']}/{kind}{i + 1}"
+                    for i in range(offers[focus["room"]][kind])
+                ],
+            )
     initial, original = measure(base, rows[index], focus)
     base_hash = initial["cellsHash"]
     log("base", baseHash=base_hash, report=initial)
@@ -484,6 +800,19 @@ def compare(run, task, text, detail, floors, compile_rooms):
     design = dict(
         **context, focus=focus, **brief(rows[index], kind), baseline=evidence(initial)
     )
+    if focus.get("mode") == "repair":
+        return repair(
+            run,
+            task,
+            floors,
+            index,
+            base,
+            compile_rooms,
+            initial,
+            original,
+            design,
+            log,
+        )
     measured = freedom(rows[index], kind)
     log("freedom", baseHash=base_hash, actions=measured)
     trials = {}
@@ -576,6 +905,8 @@ def compare(run, task, text, detail, floors, compile_rooms):
                 ]
                 require(not missing, "丢失原有可达站位 " + str(missing[:4]))
                 require(report["route"]["status"] == "reached", "未到达选定的正面站位")
+                if "useRoutes" in report:
+                    use_routes.preserve(initial["useRoutes"], report["useRoutes"])
                 if trials:
                     difference(next(iter(trials.values()))[2], report)
                 trials[key] = (branch, proposal, report, frames)
@@ -593,7 +924,11 @@ def compare(run, task, text, detail, floors, compile_rooms):
     for key, (_, proposal, report, frames) in trials.items():
         q = view_report(run, report, frames)
         log("observed", key=key, cellsHash=report["cellsHash"], opinion=q)
-        reviews[key] = dict(**evidence(report), idea=proposal["idea"], independent=q)
+        reviews[key] = dict(
+            **evidence(report),
+            actualChange=delta(initial["poses"], report["poses"]),
+            independent=q,
+        )
     decision = run.ask(
         "D", "propose", DECIDE, dict(**design, changedPositions=changes, trials=reviews)
     )
@@ -610,12 +945,24 @@ def compare(run, task, text, detail, floors, compile_rooms):
         cellsHash=report["cellsHash"],
     )
     if key != "base":
+        require(reviews[key]["independent"].get("safe", True), "Q 未确认改案使用站位")
         return trials[key][0], report
 
 
 def verify(run, task, report, c, asset):
     """Require the real Blender mesh to preserve the preview's reachable stations."""
     measured = access.shared_state((c, asset), report["widthM"])
+    if "useRoutes" in report:
+        room_id = report["target"].rpartition("/")[0]
+        room = next(r for r in c.subdivision["level1"] if r["id"] == room_id)
+        check = use_routes.examine(
+            c,
+            access.geometry(c, asset),
+            room,
+            report["paths"],
+            report["useRoutes"]["surface"],
+        )
+        measured["useRoutes"] = check
     lost = [
         p
         for p, reached in report["neighbors"].items()
@@ -631,11 +978,57 @@ def verify(run, task, report, c, asset):
         lost=lost,
     )
     require(not lost, "正式网格丢失试建可达站位 " + str(lost[:4]))
+    if "useRoutes" in report:
+        use_routes.preserve(report["useRoutes"], check)
 
 
-def rehearse(run, task, text, detail, floors, compile_rooms):
+def final_check(run, task, c, asset, audit):
+    """Include unselected and rejected cases after downstream review."""
     try:
-        return compare(run, task, text, detail, floors, compile_rooms)
+        boxes = access.geometry(c, asset)
+        screen = use_routes.survey(c, boxes)
+        missing = [p for p, v in screen["neighbors"].items() if not v]
+        data = dict(screen=screen, assetHash=asset.id)
+        if audit:
+            room = next(
+                (r for r in c.subdivision["level1"] if r["id"] == audit["room"]), None
+            )
+            require(room, "使用面所属房间已改变")
+            check = use_routes.examine(c, boxes, room, audit["paths"], audit["surface"])
+            data["useRoutes"] = check
+            missing.extend(
+                p + "/" + audit["surface"]
+                for p in audit["paths"]
+                if p not in use_routes.reached(check)
+            )
+            if len(check["components"]) != 1 or len(check["components"][0]) != len(
+                audit["paths"]
+            ):
+                missing.append("同类站位室内穿行")
+        run.log(
+            "layout_trial",
+            version=VERSION,
+            task=task.id,
+            stage="final",
+            unverified=missing,
+            **data,
+        )
+        if missing:
+            run.warnings.append("首层静态站位或连通待核实 · " + str(missing[:8]))
+    except Invalid as exc:
+        run.log(
+            "layout_trial",
+            version=VERSION,
+            task=task.id,
+            stage="unverified",
+            reason=str(exc)[:180],
+        )
+        run.warnings.append("首层站位复核未完成 · " + str(exc)[:180])
+
+
+def rehearse(run, task, text, detail, floors, compile_rooms, audit=None):
+    try:
+        return compare(run, task, text, detail, floors, compile_rooms, audit)
     except Invalid as exc:
         run.check()
         if str(exc).startswith(("拒绝", "动作未获授权", "鉴权", "访问被拒")):

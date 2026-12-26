@@ -678,7 +678,7 @@ def shared_state(built, width):
     return dict(assetHash=asset.id, widthM=width, neighbors=result, stationsM=stations)
 
 
-def entrance_walk(c, space, boxes, width):
+def entrance_walk(c, space, boxes, width, *, excluded=None):
     portals = [
         p for p in space["measuredPortals"] if p["owner"].startswith("structure/")
     ]
@@ -694,4 +694,4 @@ def entrance_walk(c, space, boxes, width):
         for k, b in boxes.items()
         if b[5] > slab[5] + 0.025 and b[2] < slab[5] + HEIGHT
     }
-    return Walk(rect(slab), portals[0], obstacles, width)
+    return Walk(rect(slab), portals[0], {**obstacles, **(excluded or {})}, width)
