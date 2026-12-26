@@ -543,3 +543,7 @@ LayoutTrials-3 记录实建对照、独立意见、实测位移、逐件站位�
 ## C2.73 使用实物与承载面试建
 
 ContentTrial-1 在单层布局前检查一处水平承载面。复用 Portable-1、Assembly-2 和 UseRoutes-1，提供空区、相机、逐件接触与像素测量。不能从站位推断实际操作或整室通过。WIR-C2，右手 ENU，米、弧度，水平视角为度。能力限制见[设计说明](design/75-content-trials.md)。
+
+## C2.74 并行集成
+
+LayoutTrials-4 / LayoutPair-1 对同组对象记录选定指标、候选差异和正式复测。ContentRevision-1 以原文特征和匿名观察绑定实物返工。Bridge-1 将可选六项桥接行展开成可编辑装配。VisionContent-1 复核同一实例的原双图与补看。量测不能证明用途或整室活动。WIR-C2，右手 ENU，米、弧度，水平视角为度，见[接口及限制](design/76-mas-integration.md)。

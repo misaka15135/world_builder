@@ -65,3 +65,60 @@ def test_observation_summary_keeps_measured_route_and_per_part_occlusion():
     }
     assert report["blind"] == proof["blind"]
     assert canonical(proof) == original
+
+
+def test_bridge_revision_measures_authored_joint_and_preserves_old_draft():
+    from tests.test_mas_geometry_bridge import ROWS
+    from wb import assembly
+
+    site = dict(centerM=[0, 0, 1], limitM=[0.75, 0.45, 0.37])
+
+    def check(draft):
+        kit = content_trials.assemble(
+            draft, site, "south", "level1/room1/desk1/top1", [-1, -1, 0, 1, 1, 1], {}
+        )
+        cells = assembly.positions(kit["parts"], kit["sizeM"], assembly.VERSION)
+        result = dict(
+            parts=[
+                dict(localM=list(cell[:6]), face=row[7])
+                for cell, row in zip(cells, kit["parts"])
+            ]
+        )
+        content_trials.measure_bridges(draft, result)
+        return result["bridges"][0]
+
+    draft = dict(mounts=deepcopy(ROWS), reason="fixture")
+    first = check(draft)
+    row = deepcopy(ROWS[3])
+    row[4] += 0.01
+    changed = content_trials.single(
+        draft, dict(key="A", part=4, row=row, reason="thickness")
+    )
+    second = check(changed)
+    assert first["arms"] == second["arms"] == [2, 3]
+    assert first["depthM"] - second["depthM"] == pytest.approx(0.01)
+    assert first["spanM"] == second["spanM"]
+    assert draft["mounts"] == ROWS
+
+
+def test_visibility_veto_reaches_design_summary_without_changing_control():
+    proof = dict(
+        route=dict(status="reached", front="south", standingM=[1, 2], lengthM=3),
+        neighbors={},
+        support="s",
+        touch=["x"],
+        views={"station": dict(supportPx=300, partPx=[120, 0])},
+        blind=dict(observed="单块可见", unknown="其他结构未知"),
+        vision=dict(
+            structured=True,
+            controlCommon=[1],
+            pairCommon=[1, 2],
+            direct=[1],
+            features=[dict(state="seen", kind="outline", ids=[2])],
+        ),
+    )
+    snapshot = canonical(proof)
+    assert content_trials.describe(proof)["vision"]["eligible"] is False
+    assert canonical(proof) == snapshot
+    proof["vision"]["features"][0]["ids"] = [1]
+    assert content_trials.describe(proof)["vision"]["eligible"] is True

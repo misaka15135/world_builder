@@ -11,9 +11,10 @@ from . import (
     components,
     content_mounts,
     content_revision,
+    geometry_bridge,
     portable,
-    sample_review,
     sample_tools,
+    vision_content,
 )
 from . import content_evidence as evidence
 from .common import Invalid, canonical, digest, fields, require
@@ -21,8 +22,8 @@ from .layout_trials import words
 
 SCOPE = """你负责空间设计。先找用户原话中明确要在某个承载物上使用、看见或取用的具体内容，检查它是否放对位置。points 为现有水平面，touch 是直接接触的零件种类和数量，free 是可组装空区数，reachedGroup 只代表整组正面，均不证明用途。不要把邻桌物件算在空架上。根据原话自主挑一个最影响体验的真实位置近检。只交 {"mode":"inspect","quote":"连续用户原文","content":"要看清的内容或动作成果","support":"points 中的完整路径","reason":"可能的错配及依据"}。若没有这种明确要求，只交 {"mode":"skip","reason":"依据"}，不能仅因某处空闲而加物。若所需载体不存在或必须另改设计，只交 {"mode":"refer","reason":"缺口及所需负责人"}。"""
 PICK = """原位置的使用关系需核实。选择一个有助于观察实物与承载接触的位置。sites 为有余量的实际空区，局部宽深高上限为米。只交 {"site":"空区编号字符串","reason":"为何在这里核查"}。若无可用位置或只检查已有物件，site 填 existing。"""
-ANGLE = """独立观察这个站位图，选择额外的一个近景来分辨所在表面、上方物件和接触关系，供各稿固定复拍。仅交 {"view":"available 中的一个键","reason":"想看清什么"}。"""
-BLIND = """只按两张匿名实物图和实测部件观察。第一张是使用者站位，第二张是同处近景。实际物体位于画面中心附近。parts 序号代表本次检查的各部件，localM 是局部中心与宽深高（米），X右Y向后Z上。分别辨认实物的形态和它与下方表面的关系，说明能否看清和最缺什么。不能用旁边的物体、自己的猜测或数量替代辨认。只交 {"observed":"实际能辨认的物件、形态与接触","unknown":"看不清、易误认的部分"}。"""
+ANGLE = vision_content.ANGLE
+BLIND = vision_content.BLIND
 ASSESS = """你负责该处实物内容。对照完整 intent 和 confirmedDetail 检查匿名观察与直接接触，focus 只定位一个局部，不能取消其他位置、数量或活动要求。禁止根据名称确认实物。
 已有证据充分交 {"mode":"existing","reason":"内容和支承的证据"}。载体不对或须上级改布局交 {"mode":"refer","reason":"缺口和所需负责人"}。
 若能在所选位置补一件，交 {"mode":"trial","features":["逐项复制 intent 中的连续原文"],"plans":{"A":"构造一","B":"构造二"},"reason":"观察缺口和其他仍待验的要求"}。features 为1至8项，分列物件、明确点名的部位和形态。两案逐一说明关键件如何接触、从 observerFace 看见什么可区分的轮廓。以不同支承分支、伸出方向或截面解决同一要求，单加底座无效。可复用其他台面完整组合或新造，不删除原件。"""
@@ -66,41 +67,37 @@ def describe(proof):
         views={k: [v["supportPx"], v["partPx"]] for k, v in proof["views"].items()},
         parts=proof.get("parts", []),
         blind=proof["blind"],
+        **vision_content.describe(proof),
+        **({"bridges": proof["bridges"]} if "bridges" in proof else {}),
     )
 
 
 def record_geometry(run, task, key, built, proof, shots, paths):
-    existing = [
-        p
-        for p in proof["touch"]
-        if p.rpartition("/")[0] == proof["support"].rpartition("/")[0]
-    ]
-    if not paths:
-        proof["contactPaths"] = existing
-    views, images = evidence.frames(built, proof["support"], shots, paths or existing)
-    proof["views"] = views
-    if hasattr(run, "capture"):
-        run.capture(f"content-{task.id}-{key}", images)
-    log(run, task, "measured", key=key, proof=deepcopy(proof))
-    if paths:
-        require(
-            all(v["supportPx"] and sum(v["partPx"]) for v in views.values()),
-            "站位或近景未同时看见支承与样件",
-        )
-    blind = sample_review.read_blind(
-        run,
-        task,
-        BLIND,
-        dict(
-            parts=proof.get("parts", []),
-            pixels=[[v["supportPx"], v["partPx"]] for v in views.values()],
-        ),
-        list(images.values()),
-        "content-" + key,
+    return vision_content.record_geometry(
+        run, task, key, built, proof, shots, paths, log=log
     )
-    proof["blind"] = blind
-    log(run, task, "observed", key=key, blind=blind)
-    return proof
+
+
+def measure_bridges(reply, proof):
+    """Bind E's selected joints to the actual local boxes before observation."""
+    parts = proof["parts"]
+    cells = [part["localM"] for part in parts]
+    bridges = []
+    for i, row in enumerate(reply.get("mounts", []), 1):
+        if len(row) == 6 and row[2] == "bridge":
+            first, second = row[1], row[3]
+            bridges.append(
+                geometry_bridge.measure(
+                    cells,
+                    i,
+                    first,
+                    second,
+                    parts[first - 1]["face"],
+                    parts[i - 1]["face"],
+                )
+            )
+    if bridges:
+        proof["bridges"] = bridges
 
 
 def assemble(reply, site, front, point, box, sources, *, seen=None):
@@ -258,6 +255,7 @@ def materialize(flow, task, key, base, point, proof, shots, kit, reply):
         built, point, kit, edge=proof["route"].get("observedFrom")
     )
     evidence.preserve(proof, result)
+    measure_bridges(reply, result)
     record_geometry(run, task, key, built, result, shots, kit["sourcePaths"])
     return dict(built=built, proof=result, kit=kit, reply=reply, shots=shots)
 
@@ -290,6 +288,7 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
             ),
             "现有实物未证实接触或被挡",
         )
+        require(vision_content.eligible(proof), "原状缺少同件可见轮廓依据")
         actual = describe(proof)
         actual["touch"] = len(proof["contactPaths"])
         verdict = run.ask(
@@ -435,6 +434,7 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
     log(run, task, "decision", pick=pick)
     require(pick["choice"] in trials, "未保留内容改稿 · " + pick["reason"])
     chosen = trials[pick["choice"]]
+    require(vision_content.eligible(chosen["proof"]), "保留稿缺少同件可见轮廓依据")
     verdict = run.ask(
         "F",
         "check",
