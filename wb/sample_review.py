@@ -31,6 +31,11 @@ def log(run, task, kind, **data):
 def read_blind(run, task, guide, evidence, images, stage):
     """Format-only repair. No intended answers or room names enter either request."""
     answer = run.ask("Q", "assess", guide, evidence, images=images)
+    return parse_blind(run, task, answer, stage)
+
+
+def parse_blind(run, task, answer, stage):
+    """Validate an existing anonymous reading without requesting a second opinion."""
     for attempt in (1, 2):
         try:
             fields(answer, "observed unknown")
