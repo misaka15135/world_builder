@@ -1,6 +1,6 @@
 # World Builder
 
-World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.70**。
+World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.71**。
 
 [快速启动](#快速启动) · [使用指南](#使用指南) · [文件树](#文件树) · [版本更新手册](#版本更新手册) · [待解决问题](#待解决问题) · [历史版本与使用示例](HISTORY.md)
 
@@ -87,7 +87,7 @@ world_builder/
    git fetch origin
    git switch -c codex/improve-export origin/simplification4class
    ```
-2. **统一版本**　应用版本只在 [wb/__init__.py](wb/__init__.py) 的 `VERSION` 定义。下一次增量从 C2.70 开始。窗口标题、任务报告和打包脚本共用该值。同步更新本页当前版本、启动文件名、设计索引和四份规约修订表，历史记录保留原号。只有数据契约变化才调整 WIR、工具或适配器版本并补迁移测试。
+2. **统一版本**　应用版本只在 [wb/__init__.py](wb/__init__.py) 的 `VERSION` 定义。下一次增量从 C2.71 开始。窗口标题、任务报告和打包脚本共用该值。同步更新本页当前版本、启动文件名、设计索引和四份规约修订表，历史记录保留原号。只有数据契约变化才调整 WIR、工具或适配器版本并补迁移测试。
 3. **验证代码**　更新依赖并构建前端。执行下列检查，核对失败用例。对生成逻辑另用已配置的 DeepSeek 实测至少一个历史失败案例和一个未见题材，记录原文、工具路线、失败阶段、实际渲染与重开结果。把“生成成功”和“题材达标”分开记录。
 
 ```powershell
@@ -111,7 +111,7 @@ node spec/tools/docs/print.cjs
 ```powershell
 & .\tools\package.ps1
 # 将下面的目录名替换为本次实际构建名，重复打包时包括时间戳
-$name = 'WorldBuilder-C2.70'
+$name = 'WorldBuilder-C2.71'
 Compress-Archive -LiteralPath ".\dist\$name" -DestinationPath ".\dist\$name-win64.zip"
 Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
 ```
@@ -133,9 +133,13 @@ Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
 
    在 PR 中写明版本、改动范围、验收结果、已知问题和便携包位置（如有）。评审后继续向同一工作分支推送，GitHub 会更新原 PR。
 
+## C2.71 混合陈设与使用面通行
+
+单层新建时，负责人可选择一项活动和实物使用面。工作台、其他陈设共处一室时，可以单独试移受阻实物或阻挡物。系统从入口走到每组同类使用面，再检查站位间能否在室内互通。质量代理核对投影与邻组，负责人按实际位移取舍。实测未修通则保留原布置，正式网格仍未核实的站位会提示复查。静态测量不能证明真人操作或完整绕行。详见[设计说明](spec/design/73-use-routes.md)和[开发实测](MAS_DESIGN_DEVELOPMENT.md)。
+
 ## C2.70 正式建模前的整室试排
 
-新建单层建筑时，空间负责人可以选一项影响多组使用者的布局问题。设计师在同一房间试排两稿，质量代理分别观察入口、顶视和使用位。负责人说明取舍后再正式建模。方案无效或验证失败则保留原布置。当前只改一室一种重复组的位置与朝向，投影省略真实光照和构件曲面。详见[设计说明](spec/design/72-layout-trials.md)和[开发实测](MAS_DESIGN_DEVELOPMENT.md)。
+新建单层建筑时，空间负责人可以选一项影响多组使用者的布局问题。设计师在同一房间试排两稿，质量代理分别观察入口、顶视和使用位。负责人说明取舍后再正式建模。方案无效或验证失败则保留原布置。此版只改一室一种重复组的位置与朝向，投影省略真实光照和构件曲面。详见[设计说明](spec/design/72-layout-trials.md)和[开发实测](MAS_DESIGN_DEVELOPMENT.md)。
 
 ## C2.69 同一试案的多视角复验
 
