@@ -2,24 +2,32 @@
 
 from copy import deepcopy
 
-from . import assembly_faces, draft_conflict, portable
+from . import assembly_faces, draft_conflict, geometry_bridge, portable
 from .common import Invalid, fields, require
 
 VERSION = "SampleTools-1"
 DESIGN = """你负责设计可交接的紧凑物件。用原话和承托面选择能独立辨识的结构，最小方案3至5个实心件，不堆无关附件。实际接触台面的最下件作为首行，父件号0，贴面top，其余件按接触顺序引用先前父件。根件下方无空间。只交 {"mounts":[构件行],"reason":"结构和接触依据"}。
-长方体每行9项 ["名称",父件整数号,"贴面",u,v,宽X,深Y,高Z,"材料"]。
+长方体每行9项 ["名称",父件整数号,"贴面",u,v,宽X,深Y,高Z,"材料"]。换面不交换尺寸。top/bottom 沿 Z 外伸，front/back 沿 Y，left/right 沿 X。
 正圆柱体每行8项 ["名称",父件整数号,"贴面",u,v,直径,沿法向厚度,"材料"]。轴线垂直于贴面，端面为正圆。圆柱体只允许同向同轴在外端盖续接。选形由你决定。
-X朝右、Y远离使用者、Z向上。top/bottom面内靠位u、v对应X、Y。front/back对应X、Z，left/right对应Y、Z。u和v在-1到1，表示靠位比例，0居中，±1对齐边缘，不是米。父件编号从1开始。尺寸单位米，各边至少0.012，整体不得超出limitM。材料从materials选。"""
+X朝右、Y远离使用者、Z向上。top/bottom面内靠位u、v对应X、Y。front/back对应X、Z，left/right对应Y、Z。u和v是-1到1的靠位比例，0居中，±1对齐可移动范围两端。每轴中心偏移米=靠位×max(父面该边长−子件该边长,0)/2，根件按limitM靠位。父件编号从1开始。各边0.012至1.95米，整体不得超出limitM。材料从materials选。
+需要留通孔时可自选桥接。先在同一方体的同一面放两根等尺寸方杆，面内不越边，只让u或v之一不同，如v取-1和1。再用一行6项 ["名称",第一杆号,"bridge",第二杆号,外端横梁厚度米,"材料"]。该行只建一根方梁，贴两杆的相对内侧，与外端齐平，共占3行。梁长=两杆中心距−杆在分隔轴的宽度，孔深=杆外伸量−梁厚，梁长与孔深均须至少0.012米。孔沿另一面内轴贯通，勿填塞。"""
 SUPPORT = """support 引用表示将下方零件改为直接承托整组的根件。保留每个零件、相对位置和材质，全组一起上提。按 ref 字符串选择，不得以件号代替。"""
 
 
 def expand(rows):
-    """Translate a diameter and extrusion into the selected face's XYZ frame."""
+    """Resolve each submitted row to one editable box or axial cylinder."""
     require(isinstance(rows, list) and 3 <= len(rows) <= 5, "初稿需3至5件")
     result = []
     radial = []
+    links = []
     for i, row in enumerate(rows, 1):
-        require(isinstance(row, list) and len(row) in (8, 9), "方体9项，圆柱8项")
+        require(
+            isinstance(row, list) and len(row) in (6, 8, 9), "方体9项，圆柱8项，桥接6项"
+        )
+        if len(row) == 6:
+            result.append(geometry_bridge.connect(row, result, radial))
+            links.append((i, row[1], row[3]))
+            continue
         if len(row) == 9:
             result.append(list(row))
             continue
@@ -32,6 +40,8 @@ def expand(rows):
         dims[assembly_faces.AXES[face][0]] = length
         result.append([name, on, face, u, v, *dims, material])
         radial.append(i)
+    if links:
+        geometry_bridge.preflight(result, links)
     return result, radial
 
 
@@ -155,7 +165,7 @@ def limits(rows):
     return [
         dict(part=i, field=j, value=row[j - 1], rangeM=[0.012, 1.95])
         for i, row in enumerate(rows, 1)
-        for j in range(6, len(row))
+        for j in ((5,) if len(row) == 6 else range(6, len(row)))
         if not number(row[j - 1], 0.012, 1.95)
     ]
 
