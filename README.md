@@ -135,7 +135,7 @@ Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
 
 ## C2.74 并行集成验证
 
-候选版本按独立板块核对兼容性。旧装配与站位、匿名观察和 WIR 重开单独检查。各板块的实际触发与最终保留结果见[开发记录](MAS_DESIGN_DEVELOPMENT.md)。验证方法见[集成说明](spec/design/76-mas-integration.md)。
+试排时可对同一对使用面比较站位间路径、包络净距和可见率。内容设计可核对匿名观察的实物特征，尝试桥接构造或局部修订。站位可达、轮廓可见和实际用途分别验收。首批两次生成只验证了一次布局保留，内容改案均在原话校验处退回。各板块实测见[开发记录](MAS_DESIGN_DEVELOPMENT.md)，方法和限制见[集成说明](spec/design/76-mas-integration.md)。
 
 ## C2.73 使用实物与承载面试建
 

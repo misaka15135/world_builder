@@ -309,7 +309,7 @@
 
 15:19，UTC+8。生成、局改、取证、诊断和回归进程均已退出。下一缺口是把 E 说的部件、实际挂面和 Q 双图中缺失的形态对应起来，并验证真实 D/F 的保留或否决。布局 D 的净距引用仍待实证。仅本地提交，未打包、推送或调整调度。等待审阅。
 
-## 005　C2.74　独立候选准备
+## 005　C2.74　四板块接线与独立候选验证
 
 2026-12-26 15:26 至 15:33，UTC+8。按主目录 [并行协议](MAS_PARALLEL.md) 执行。起点 `9ca7ec1` / C2.73，候选分支 `mas/integration-r005`，工作树在主目录 `.lab/mas_design/integration-r005`。候选版本和共用测试提交 `cba8cf4`。主线最新审阅登记 `7d9262b` 未改动。未合回主线。文档仅更新 Markdown，详见 [设计 76](spec/design/76-mas-integration.md)。
 
@@ -332,3 +332,62 @@
 | mas/handoff | 9ca7ec1 | 开发中。核对跨室实物路径、取用至主区和 F 的真实输入，区分设计约定与用户硬要求。 |
 
 五线均有在途修改，尚无就绪提交。未试合并其他线，正式样本数为零，未作 1.15 评分。基线流程已结束，等待审阅决定实跑范围。
+
+### 15:55 冻结范围与两次实跑
+
+本节证据均在主工作区 `.lab/mas_design/r005/`。候选树为同级 `integration-r005`。按协议 1.1 保留各线提交历史，依次合并布局 `d53cc1f`、物件 `f2c556d`、几何 `1dd953b` 和观察 `009edfa`。范围及函数签名核查见 `tracks-review.json`。接线冻结在 `1f11118`，见 `release-input.json`。跨室 `3c1fac5` 晚于冻结，沿用原有能力。新增灯光材质、建筑外观、自然环境和场景美术均不在本批。新增测试核对 Q 的匿名输入、保留门槛、实际装配测量及既有接口，合并专项 95 项通过（89.43 秒，`combined.log`）。
+
+15:46 至 15:53 通过候选的 Workbench / CreationFlow 串行完成原 W4 和封存新题各一次，再对两个重开副本各局改一次。原话见 `w4.txt`、`new.txt`，封存校验见 `sealed.json`。每题仅一个 Compose-1，均有警告。四次保存与重开通过，局改均只将 `level1/room1/workbench1/top1` 材质从 dark_oak 改为 wine。未重抽。模型原始收发、时序、逐稿数据、保存文件分别见每题 `requests/`、`roles.json`、`events.json` 和 `project/`。
+
+- W4 的 D 原始回执 `eaaf4b66` 选择 A，填入 walkM 5.2 → 4.5 米、差值 −0.7 及代价指标 visiblePct。长句由工具按实测展开。重开网格复测为 4.5 米。第 2、4 桌各南移 0.70 米，E 的北移描述相反。固定第一、二桌使用面对照，包络净距从 1.40 缩至 0.70 米。跟随目标的包络可见率 60.31% → 57.05%（−3.26 个百分点），可见像素 1366/2265 → 2297/4026。B 转向后是 2.4 米、0.30 米、33.82%。这些数据只证明几何关系。D 交回工序核实，Q 对两室回了六项重复编号，首层抽查未完成，整题 F 虽给通过仍只能留草稿。
+- 两题 E 都看到了真实基底和匿名观察，均写出两种意图。W4 的原话特征仅 2/4 逐字匹配，新题 0/4。两次均在内容方案校验处停止，内容试建、单因素修改、桥接和内容保留均未触发。W4 的布局 A/B 与新题后续旧装配的两次试建另列。
+- 新题 `events.json` 从零计数。第 17、19 条中 D/E 已选工作台顶面及空区。第 23 条转交只留工作台组、问题及正面状态。第 51 条 Q 重选该组，第 55 条 E 选 add。第 57 条 existing.paths 又有台面，但 sites 全是地面位置。第 72、94 条两次均选北墙同一地面位置，第 81、107 条拒收，第 108 条退回原资产 `35f39329`。F 明确指出没有落在目标台面。原机位重拍、逐项对账与大回归在继续。
+
+### 调用与保存
+
+[校验索引](.lab/mas_design/r005/index.json)逐项核对候选源码路径、原话、请求输入和图片散列、候选配方、实存 WIR-C2 和编辑前后资产。[逐线实测](.lab/mas_design/r005/tracks-result.json)关联原始回执、盲辨视图、可送审条件、两端量测和未采纳稿。各链接相对主工作区，原话与实物留在本地取证目录。角色数顺序 A/B/C/D/E/Q/F。耗时为角色调用累计和应用起止跨度，单位秒。每次运行另有两次连接检测，计入跨度。
+
+| 样本 | 角色分布 | 调用 / 带图 | 耗时 / 跨度 | 告警 | 源场景 / 建筑资产 |
+|---|---|---|---|---:|---|
+| [原 W4](.lab/mas_design/r005/w4.txt) | 7/1/6/5/21/9/1 | 50 / 6 | 71.431 / 107.76 | 2 | [225ea337 / dcbbb3e9](.lab/mas_design/r005/w4/project/scene.wir.json) |
+| [封存新题](.lab/mas_design/r005/new.txt) | 5/1/6/4/35/22/3 | 76 / 17 | 94.767 / 163.29 | 4 | [742375b5 / 7fac99d5](.lab/mas_design/r005/new/project/scene.wir.json) |
+| [W4 局改](.lab/mas_design/r005/edits/w4/audit.json) | 1/0/0/0/1/0/1 | 3 / 0 | 2.542 / 35.84 | 0 | ecad2bbf，独立副本 |
+| [新题局改](.lab/mas_design/r005/edits/new/audit.json) | 1/0/0/0/1/0/1 | 3 / 0 | 2.364 / 42.26 | 1 | 7cb82e97，原室内要求仍待核实 |
+
+合计 132 次角色调用、8 次连接检测。仅 Q 收图。W4 原始请求 [6bb40c9](.lab/mas_design/r005/w4/requests/6bb40c97f4e64e30b5e52d98e1158882.json)、[c5c1a17](.lab/mas_design/r005/w4/requests/c5c1a1792e254f6f870231aca8e1e5f5.json) 分别为回复格式和工具字段错误，计入分母。两次生成另有 4、2 条 design_rejected 事件，与请求层错误可能重叠。两次局改均提交“只把选中的这个部件改成酒红色，位置、尺寸和其他构件保持不变。”[W4 前](.lab/mas_design/r005/edits/w4/before-leaf.png) / [后](.lab/mas_design/r005/edits/w4/after-leaf.png)及[新题前](.lab/mas_design/r005/edits/new/before-leaf.png) / [后](.lab/mas_design/r005/edits/new/after-leaf.png)分别改变 21,243 和 34,534 像素，等于台面可见像素数。尺寸、其他叶件与原稿不变。
+
+### 逐线判定
+
+- **布局，W4 采纳一次。** [时序](.lab/mas_design/r005/w4/events.json)中 D [aafe5a3e](.lab/mas_design/r005/w4/requests/aafe5a3e23404a8f963ff8ecc1d0eab4.json) 定对象与步行目标。E 三次提案，四次因编号、边界或操作面冲突无效，[cd0903e9](.lab/mas_design/r005/w4/requests/cd0903e99b85406ab7c38ef2e70d6fdd.json) 给出最终两稿。Q 分别观察 [c6ca5812](.lab/mas_design/r005/w4/requests/c6ca58126011491c8e7c6d30a9ddea1a.json)、[4da31a45](.lab/mas_design/r005/w4/requests/4da31a4519514753902ce501bec27698.json)、[001a773a](.lab/mas_design/r005/w4/requests/001a773aaab6442f853f9e6440a26655.json)，D [eaaf4b66](.lab/mas_design/r005/w4/requests/eaaf4b66c5c9498880f42505bc0545bf.json) 作数值选择，[baa5a912](.lab/mas_design/r005/w4/requests/baa5a912a36341ad84943c23e561747b.json) 交回未验活动。A 相对原案只改第 2、4 台及对应工作灯，分别 42、45、4、4 个叶件。B 旋转四台，改 165 个叶件。[复建](.lab/mas_design/r005/w4/witness/audit.json)核对 A 与保留稿四组无丢失。首层 Q [f754c0d](.lab/mas_design/r005/w4/requests/f754c0d217554edc86cc1ca75f709856.json) 回两室各 4、2 条，违反逐室一条，最终 F [a8a8cb7](.lab/mas_design/r005/w4/requests/a8a8cb77f1b34b9db2fa6203cc2d1828.json) 未收到 floorObservations。F 的通过未消除告警。
+- **布局，新题未采纳。** D [9fa26a06](.lab/mas_design/r005/new/requests/9fa26a06f611477aa93c68857ffcba9d.json) 自选库内两架的 gapM。A 将两架南移 1.20 米，66 个叶件改变，间距 1.81636 米、步行 0.9 米、包络可见率 31.97% 均不变。B 三次失败，首次操作面出界，另两次实际只改一架。D [28954c8c](.lab/mas_design/r005/new/requests/28954c8c1b0b4202a4244a4d8f94b01d.json) 选 none，无布局 Q 对照。D 把南移写为北移，且把包络间隙误称为站位间距。预览按六位、网格按五位小数取坐标，原始边界差最大 0.000004 米，逐项差值保存在 coordinateCheck。
+- **观察，验证至 E。** W4 的 D [72094945](.lab/mas_design/r005/w4/requests/72094945a9384df1b9834cc499171c55.json)、E [72dcd351](.lab/mas_design/r005/w4/requests/72dcd35102304adaa8abc370ef9e77fd.json) 选第一张桌面和第 8 空区。Q [0ca8d656](.lab/mas_design/r005/w4/requests/0ca8d656b90d411d9407a79c837a8247.json) 选 high，[8b485691](.lab/mas_design/r005/w4/requests/8b48569102a94c21ba9a4c089b8d735f.json) 复选仍用 high。[aaa887ee](.lab/mas_design/r005/w4/requests/aaa887eea86646bf973b0e0e2877fc3f.json) 的匿名输入只有编号、像素、锚点、图宽高、支承可见量和请求元数据。第 6 件轮廓有命中，第 5 件在站位 541 像素、高角 0 像素，双图共同可见为 1、2、3、4、6。原状达到送审的最低可见条件。新题 D [5188b5bc](.lab/mas_design/r005/new/requests/5188b5bca0d4407fbaac6888de5860e2.json)、E [9690995f](.lab/mas_design/r005/new/requests/9690995f3d804e0fb43d478af19990b1.json) 定位同类空台面。Q [fb67052c](.lab/mas_design/r005/new/requests/fb67052c3dfe431ab51f85f53869ba07.json) 选 left，[7c28aab3](.lab/mas_design/r005/new/requests/7c28aab37190462c854b4d9e671c837a.json) 明报无编号件，原状不可送审。两次均核对 E 的 baseline.vision 与实际观察一致。没有内容 D/F 收到改稿的实证。
+- **物件，方案退回。** E [a1854890](.lab/mas_design/r005/w4/requests/a1854890e89e4b3aaef268c5cfb040b3.json)、[c74e70d0](.lab/mas_design/r005/new/requests/c74e70d0a40444e4a24b2f1a16707fdd.json) 的 features 各有 2、4 项不属原文。各两种文字方案，实建 0/4，修订 0，采纳 0。W4 的刀尺、白模来自更早的 bench_piece 和 studio_plan。新题前期两次遇到工位重复和工序键限制，最终四张桌面均为 none。
+- **几何，待验。** 两次均未走到携带 bridge 选择的内容构造请求。所有模型输出中六项桥接行计数为零。专项装配、接口和历史复测分列，旧补建的九项行不能证明桥接。
+- **跨室及其他板块。** 未包含新跨室代码，旧 handoff_result 也未触发。灯光材质、建筑外观、自然环境和场景美术四线均未纳入冻结范围，建筑渲染不计自然覆盖。
+
+### 新题旧补建路径诊断
+
+[完整事件](.lab/mas_design/r005/new/events.json)中的 t2 选中 `workbench1/top1`，可用中心为 (−4.15909, −2.135, 1.11) 米。旧交接链仍有原话、组路径、缺口和站位状态，通过 contentReview、layoutQuestion 到达布局和首层。t5 重新盲辨 [5fd8177e](.lab/mas_design/r005/new/requests/5fd8177e33db4097b985da0a56844de2.json)、[5f47a2aa](.lab/mas_design/r005/new/requests/5f47a2aab38f4a5e9322c7328ef77035.json)。E [b363bf26](.lab/mas_design/r005/new/requests/b363bf26c43d4ac591802ac16e04a4d6.json) 的 existing.paths 含顶面，goal 仍有问题。[e3304807](.lab/mas_design/r005/new/requests/e33048078af841c5bcd8ac7466e37586.json) 已只收到四处靠墙位置、组内清单和缺件描述，不能选择已知顶面。工具只提供楼地面根件。两次实建均选北侧 (−1.79741, 4.365)，底面 Z=0.16，根件支承 0，路径 `level1/room1/assembly1/module1`。首稿 Q 曾误认桌面，实测位置和 F 均不支持这一判断。
+
+- [原门口](.lab/mas_design/r005/new/sight-t5-1-before-doorway.png) / [第 6 稿门口](.lab/mas_design/r005/new/sight-t5-1-after-doorway.png) / [斜面](.lab/mas_design/r005/new/sight-t5-1-oblique.png)。首件为 0.42 × 0.28 × 0.06 米。Q [d3fd311b](.lab/mas_design/r005/new/requests/d3fd311b96b34461bf4f359a0450ee57.json)、F [fcf1cec9](.lab/mas_design/r005/new/requests/fcf1cec9415f4684b8d844910b784757.json) 否决。E [a10207a1](.lab/mas_design/r005/new/requests/a10207a1bfdb4328bb104e70bc6de80b.json) 要求复看斜面及正面。修改顶部件长高，从 0.26 × 0.10 到 0.34 × 0.08 米，移动前件并把细杆从上贴改为下贴，属于多处修改。第 9 稿尝试另加两块桌面和两条腿，发生底件冲突，E 回选第 8 稿。
+- [第 8 稿门口](.lab/mas_design/r005/new/sight-t5-2-after-doorway.png) / [斜面](.lab/mas_design/r005/new/sight-t5-2-oblique.png)。Q [3ecae5c4](.lab/mas_design/r005/new/requests/3ecae5c403af459d81889eafb49c306b.json)、F [6a8c4bf](.lab/mas_design/r005/new/requests/6a8c4bfb08864ea7ae4fc39ff3a2fe0e.json) 再次否决。两次试装网格 `044e3875`、`598e2a50` 均未留存。保存后移除构件索引再算网格散列，与原稿和回退事件相同。最终 F [1f57c97](.lab/mas_design/r005/new/requests/1f57c972c3a344a582d5d2c470f327e7.json) 按缺件、跨室、视线及通道缺证拒收，保存警告草稿。
+- [最小接线建议](spec/design/76-mas-integration.md)为附带原支承路径和源资产，add 前复测支承，超出地面装配能力时交还内容负责人。本轮不改变交接或特征校验。
+
+### 画面、重开与基准 1.15
+
+[W4 对照图](.lab/mas_design/r005/w4/compare.png)含 C2.51、C2.69、base64 及相对机位。[固定 51](.lab/mas_design/r005/w4/fixed51/views.json)复拍 5 张，entry、cross 与 C2.51 和 C2.69 的世界眼点、目标、水平视角、900 像素图宽一致。[固定 64](.lab/mas_design/r005/w4/fixed64/views.json)另拍 11 张。[入口](.lab/mas_design/r005/w4/fixed51/entry.png)中轴更空，远处单架，原 C2.51 的高窗与前景模型细节减少。[斜向](.lab/mas_design/r005/w4/fixed51/cross.png)已在窗外，窗框遮挡，另见[室内相对机位](.lab/mas_design/r005/w4/station/cross.png)。新题无历史固定镜头，station 随 D 所选的库内架子，工作区另看 arrival、use。
+
+[逐帧差分](.lab/mas_design/r005/view-delta.json)按原尺寸比较 RGB。[W4 同机位复建](.lab/mas_design/r005/w4/witness.png)中 A 与保留稿 7 个镜头零差分。基底对保留稿的入口、第一台使用点各变 5,959、9,031 像素，后排进入前景，近桌工具未换。[新题同机位](.lab/mas_design/r005/new/witness.png)中 A 对原案入口零差分，架前固定视角变 40,570 像素。保留稿与原案 6 个镜头零差分。像素变化不代表画质提高。
+
+[保存后独立检查](.lab/mas_design/r005/supports.json)复测 D 所选叶件及同类兄弟组。用 0.60 米宽、1.80 米高包络和 0.10 米网格，两题各 4 个顶面正面站位连通。台面直接接触叶件数依次为 6/11/6/11 和 0/0/0/0。新题同列间隙 1.87 米，同行间隙 2.78182 米。仅表示当前空桌几何。两题局改前后接触、站位、间隙和构件种类均一致。此项不计应用自主验收。
+
+| 保留稿 | 尺寸，米 | 门内与组正面 | P F I L D V T | 诊断分 | 扣分与结论 |
+|---|---|---|---|---:|---|
+| [W4](.lab/mas_design/r005/w4/retained.png) | 12 × 10 × 4.2 | 10/10 | 3 2 2 2 3 2 2 | 58.0 | 南门、主通道和独立库成立。入口和外墙少用途特征，排间缩窄，灯下偏暗。两对工位有刀尺、木框和不同完成度的白模，第一与第三桌相似。库内两架各 24 个 book。未证实每组均能看清两道工序，首层复核未完。 |
+| [未见题](.lab/mas_design/r005/new/retained.png) | 14 × 12 × 4.2 | 9/9 | 2 2 2 1 0 1 2 | 36.0 | 门内可见桌子，独立库和门洞存在。通用店面，四桌均空且重复，缺设备后的操作空间未验。库内偏暗，工作区和库内三架各 24 个 book。核心实物与跨室内容均缺失，硬失败。 |
+
+两题各一次，分母 2，整题通过 0。按 P/F/I/L/D/V/T 权重 16/18/18/14/16/10/8 加权。未重抽、未补算旧稿、未达到重复抽样要求。
+
+### 16:09 回归和交接
+
+合并专项执行 `python -m pytest -q`，范围为 test_mas_integration、test_content_trials、test_mas_content_revision、test_mas_vision_content、test_mas_geometry_bridge、test_mas_layout_metrics。[13 模块大回归](.lab/mas_design/r005/regression.log)同样使用候选目录和主目录虚拟环境，覆盖 portable、layout_trials、layout_followup、use_routes、activity、fixture_review、floor_review、architecture、cross_review、assembly_faces、handoff、responsibility、draft_observation，201 项通过，267.13 秒。两批共 296 项，未跑全仓。此前基线专项不重复累计。变更 Python 文件通过 Ruff。用 `legacy.py` 对照[合并前](.lab/mas_design/r005/legacy-baseline.json)和[候选](.lab/mas_design/r005/legacy-candidate.json)，四份历史 WIR 与两份旧装配测量一致。仅本地候选，等待审阅验收，未合入主线。
