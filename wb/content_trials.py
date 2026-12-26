@@ -10,6 +10,7 @@ from . import (
     assembly_faces,
     components,
     content_mounts,
+    content_revision,
     portable,
     sample_review,
     sample_tools,
@@ -22,15 +23,18 @@ SCOPE = """你负责空间设计。先找用户原话中明确要在某个承载
 PICK = """原位置的使用关系需核实。选择一个有助于观察实物与承载接触的位置。sites 为有余量的实际空区，局部宽深高上限为米。只交 {"site":"空区编号字符串","reason":"为何在这里核查"}。若无可用位置或只检查已有物件，site 填 existing。"""
 ANGLE = """独立观察这个站位图，选择额外的一个近景来分辨所在表面、上方物件和接触关系，供各稿固定复拍。仅交 {"view":"available 中的一个键","reason":"想看清什么"}。"""
 BLIND = """只按两张匿名实物图和实测部件观察。第一张是使用者站位，第二张是同处近景。实际物体位于画面中心附近。parts 序号代表本次检查的各部件，localM 是局部中心与宽深高（米），X右Y向后Z上。分别辨认实物的形态和它与下方表面的关系，说明能否看清和最缺什么。不能用旁边的物体、自己的猜测或数量替代辨认。只交 {"observed":"实际能辨认的物件、形态与接触","unknown":"看不清、易误认的部分"}。"""
-ASSESS = """你负责该处实物内容。独立观察和直接接触清单能否支持原话？只交 {"mode":"existing或trial或refer","reason":"内容、支承关系和缺口的证据"}。已有证据充分则 existing。若缺口能在所选位置以一个小件解决，trial 申请试建两种真实解法。可复用其他台面的完整现有组合或新造，不删除原件。若所选载体不对、超出单个位置能力或需要改变上级布局才能成立，refer 并说明需要谁解决。禁止根据名称确认实物。"""
+ASSESS = """你负责该处实物内容。对照完整 intent 和 confirmedDetail 检查匿名观察与直接接触，focus 只定位一个局部，不能取消其他位置、数量或活动要求。禁止根据名称确认实物。
+已有证据充分交 {"mode":"existing","reason":"内容和支承的证据"}。载体不对或须上级改布局交 {"mode":"refer","reason":"缺口和所需负责人"}。
+若能在所选位置补一件，交 {"mode":"trial","features":["逐项复制 intent 中的连续原文"],"plans":{"A":"构造一","B":"构造二"},"reason":"观察缺口和其他仍待验的要求"}。features 为1至8项，分列物件、明确点名的部位和形态。两案逐一说明关键件如何接触、从 observerFace 看见什么可区分的轮廓。以不同支承分支、伸出方向或截面解决同一要求，单加底座无效。可复用其他台面完整组合或新造，不删除原件。"""
 DESIGN = (
     sample_tools.DESIGN
     + """
-本次仅在所选承托面上设计一件符合原话的实物。另可只交 {"reuse":"sources 中的完整样件编号字符串","reason":"复用理由"} 或 {"stop":"无法完成原因"}。两份方案要以不同支承方式、零件连接组织或轮廓回应同一活动。若已有另一方案，不得只对其改名、调色、微移、等比缩放或增减重复部件。"""
+本次实现 draft 指定的一案，有 plans 时遵循对应构造。reason 逐项说明 features 对应的件号、实际贴面和从 observerFace 可见的轮廓。坐标始终以承载物正面为准。侧向伸出的构件选实际侧面，多个附件不要重叠堆在同一面中心。对照 other，禁止只增减底座、改名、调色、微移、等比缩放或增减重复部件。也可只交 {"reuse":"sources 中的完整样件编号字符串","reason":"复用理由"} 或 {"stop":"无法完成原因"}。"""
 )
-REFINE = """你负责复查。对照匿名观察指出哪一个部件造成具体误认或遮挡。可选一份新造稿只改一件的尺寸、轮廓或贴装方式，验证一项假设。提交 {"key":"稿号","part":从1起的编号,"row":替换后的完整单行,"reason":"依据观察提出可验证差异"}。只可替换一个实物部件，保留其他行，子件联动。若无必要或无法单因素改善，交 {"stop":"理由"}。"""
-DECIDE = """你负责选择要保留的实际方案。依据同一站位盲辨、原话、支承关系及实际通行，比较各案和原状。仅选能够辨认且有独立净改善的一处。不得声称多处要求或整室活动已满足。只交 {"choice":"稿号或base","reason":"实际所见、取舍和未满足项"}。保留原案选base。"""
-CHECK = """你仅复核本次一个位置能否保留。原话为约束，不能因物件有名字或站位可达判定通过。必须有同一实物的匿名观察支持具体内容，接触和可见性有实测，原站位与邻组无损，符合指定放置位置。无法辨认、依据冲突或物件不对则拒绝。其他位置另验。只交 {"pass":布尔值,"issues":["具体不符理由"]}。"""
+REFINE = """逐案对照 features 与 result.blind。visibility 按件号给出各视图实测像素，0 为完全不可见，名称只定位，不能证明辨认。关键形态被遮、缺失或误认时，主动选一份实建稿做一次单因素试改，保留其余行，子件联动。faceChanges 为保持靠位只改贴面的无穿插选项，boundsM 是空区局部 XYZ 最小及最大值，米，尚未复拍。
+只交 {"key":"稿号","feature":"features 中的一项","evidence":"该稿 observed 或 unknown 的连续短引文","ref":"该稿 faceChanges 的键","reason":"件号、误认成因和预期可见差异"}。也可将 ref 换成 "part":件号,"row":替换后的完整单行，只改一个尺寸、靠位或贴面参数，或保持包围尺寸切换轮廓。不得换名或调色。已有充分证据或单因素无法改善时交 {"stop":"证据或上交原因"}。"""
+DECIDE = """你负责选择要保留的实际方案。对照完整原文、同机位盲辨、支承关系及通行逐项比较 features。若有修订 R，比较 revision.source 原稿与 R 的实测变化和辨认结果。像素增加不代表可辨，无法证实改善则保留更可靠的有效稿，均无法辨认则上交。不得声称多处要求或整室活动已满足。只交 {"choice":"稿号或base","reason":"实际所见、取舍和未满足项"}。保留场景原状选base。"""
+CHECK = """你仅复核本次一个位置能否保留。对照完整原话和确认要求，逐项核对物件和特征，features 可能不全。不能因有名字或站位可达判定通过。必须有同一实物的匿名观察支持具体内容，接触和可见性有实测，原站位与邻组无损，符合指定放置位置。无法辨认、依据冲突或物件不对则拒绝。其他位置和活动另验。只交 {"pass":布尔值,"issues":["具体不符理由"]}。"""
 
 
 def log(run, task, stage, **data):
@@ -46,7 +50,7 @@ def safe_error(run, exc):
     return str(exc)[:240]
 
 
-EDGE = """承载物正面实测受阻。其余三侧只测同一水平面旁的站立位置。根据原话决定是否可以在一处实测可达的侧边独立核查内容。原话或确认要求正面、必须坐下、该侧不符合实际活动或证据不足时选 refer。仅交 {"side":"available 的一个键或 refer","reason":"引用活动解释观察位置与局限"}。侧边观察不修复正面，不代表使用已完成。"""
+EDGE = """承载物正面实测受阻。先看完整 intent 和 confirmedDetail，focus.quote 仅是局部摘录，不得据此否认其他活动要求。侧边仅能独立核查水平面上的物件，不能证明正面可达、就座或实际使用。要求从指定位置观察或无法独立核查时选 refer。仅交 {"side":"available 的一个键或 refer","reason":"引用完整活动，说明观察位置和仍待核实的要求"}。"""
 
 
 def describe(proof):
@@ -99,7 +103,7 @@ def record_geometry(run, task, key, built, proof, shots, paths):
     return proof
 
 
-def assemble(reply, site, front, point, box, sources):
+def assemble(reply, site, front, point, box, sources, *, seen=None):
     parent = point.rpartition("/")[0]
     center = list(site["centerM"][:2])
     if "reuse" in reply:
@@ -115,6 +119,12 @@ def assemble(reply, site, front, point, box, sources):
         state, parts, _ = assembly_draft.inspect(
             rows, dict(limitM=site["limitM"]), assembly.MATERIALS
         )
+        if seen is not None:
+            # Include rejected drafts. A new label, finish or zero-slack ratio
+            # cannot turn the same occupied volumes into a fresh proposal.
+            signature = content_mounts.signature(state, rows, radial)
+            require(signature not in seen, "重复实物参数，未重新试建")
+            seen.add(signature)
         require(
             state["valid"],
             "构件越界或穿插 " + str([state["outside"], state["overlapsM"]])[:160],
@@ -154,23 +164,38 @@ def structural(kit):
     return Counter(nodes)
 
 
+def design_shape(kit, count):
+    """Ignore a surplus stack of sole supports below an otherwise identical body."""
+    rows = kit["parts"]
+    start = 1
+    while len(rows) - start + 1 > count:
+        if (
+            rows[start][1] != start
+            or rows[start][7] != "top"
+            or any(r[1] == start for r in rows[start + 1 :])
+        ):
+            break
+        start += 1
+    tree = {}
+    for i in range(len(rows), start - 1, -1):
+        row = rows[i - 1]
+        token = (row[7], i in kit["roundParts"], tuple(sorted(tree.get(i, []))))
+        tree.setdefault(row[1], []).append(token)
+    body = rows[start - 1 :]
+    size = [
+        max(r[j] + r[k] / 2 for r in body) - min(r[j] - r[k] / 2 for r in body)
+        for j, k in ((2, 4), (3, 5), (8, 6))
+    ]
+    return tree[rows[start - 1][1]], [v / max(size) for v in size]
+
+
 def different(a, b):
+    count = min(len(a["parts"]), len(b["parts"]))
     x, y = structural(a), structural(b)
-
-    def connections(kit):
-        tree = {}
-        for i, row in reversed(list(enumerate(kit["parts"], 1))):
-            token = (row[7], i in kit["roundParts"], tuple(sorted(tree.get(i, []))))
-            tree.setdefault(row[1], []).append(token)
-        return tree[0]
-
-    def proportions(kit):
-        size = kit["sizeM"]
-        return [v / max(size) for v in size]
-
+    first, u = design_shape(a, count)
+    second, v = design_shape(b, count)
     return bool(x - y and y - x) and (
-        connections(a) != connections(b)
-        or max(abs(u - v) for u, v in zip(proportions(a), proportions(b))) >= 0.20
+        first != second or max(abs(i - j) for i, j in zip(u, v)) >= 0.20
     )
 
 
@@ -188,7 +213,11 @@ def single(previous, edit):
         old[0] == edit["row"][0] and old[-1] == edit["row"][-1],
         "单件试改须保留名称和材质",
     )
-    count = sum(a != b for a, b in zip(expanded[n - 1], original[n - 1]))
+    # A round diameter controls two XYZ extents but is one authored parameter.
+    if radial == old_radial:
+        count = sum(a != b for a, b in zip(old, edit["row"]))
+    else:
+        count = sum(a != b for a, b in zip(expanded[n - 1], original[n - 1]))
     require(
         count + int(radial != old_radial) == 1, "只可改变一个尺寸、贴装参数或等外框轮廓"
     )
@@ -240,6 +269,7 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
     sources = source_kits(base, points, boxes, point)
     brief = dict(
         **scope,
+        observerFace=content_revision.observer_face(front, proof["route"]),
         baseline=describe(proof),
         limitM=site["limitM"],
         materials=assembly.MATERIALS,
@@ -249,9 +279,9 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
         },
     )
     judgment = run.ask("E", "propose", ASSESS, brief, task)
-    fields(judgment, "mode reason")
+    plan = content_revision.plan(judgment, scope)
     words(judgment, "mode reason")
-    log(run, task, "diagnosis", reply=judgment)
+    log(run, task, "diagnosis", reply=judgment, observerFace=brief["observerFace"])
     if judgment["mode"] == "existing":
         require(
             proof["contactPaths"]
@@ -268,6 +298,7 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
             CHECK,
             dict(
                 intent=scope["intent"],
+                confirmedDetail=scope.get("confirmedDetail", ""),
                 quote=scope["focus"]["quote"],
                 actual=actual,
                 scope="只评价既有物件，touch 为接触数，使用位置和近景的像素按接触物顺序排列。",
@@ -283,25 +314,32 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
         judgment["mode"] == "trial" and site.get("available", True),
         "实物需上级处理 · " + judgment["reason"],
     )
-    brief["diagnosis"] = judgment["reason"]
+    features = plan.get("features", [scope["focus"]["quote"]])
+    brief.update(plan, diagnosis=judgment["reason"], features=features)
     trials = {}
+    seen = set()
 
-    def build(key, reply, changed=None):
-        kit = assemble(reply, site, front, point, boxes[point], sources)
-        if changed:
-            old = trials[changed]["kit"]
-            require(structural(old) != structural(kit), "单件实物未变")
+    def build(key, reply, edit=None):
+        kit = assemble(reply, site, front, point, boxes[point], sources, seen=seen)
+        if edit:
+            require(
+                all(structural(t["kit"]) != structural(kit) for t in trials.values()),
+                "单件实物未变或重复已有稿",
+            )
         else:
             require(
                 all(different(kit, t["kit"]) for t in trials.values()),
-                "与已有方案结构近似",
+                "与已有方案结构近似，须改变功能件贴面、连接分支或轮廓",
             )
-        trials[key] = materialize(
-            flow, task, key, base, point, proof, shots, kit, reply
-        )
+        trial = materialize(flow, task, key, base, point, proof, shots, kit, reply)
+        if edit:
+            delta = content_revision.compare(trials[edit["key"]], trial, edit)
+            trial["revision"] = delta
+            log(run, task, "compared", key=key, revision=delta)
+        trials[key] = trial
 
     for key in ("A", "B"):
-        request = dict(brief, other=[t["reply"] for t in trials.values()])
+        request = dict(brief, draft=key, other=[t["reply"] for t in trials.values()])
         guide = DESIGN
         for step in (1, 2):
             reply = run.ask("E", "propose", guide, request, task)
@@ -309,6 +347,15 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
             if "stop" in reply:
                 break
             try:
+                if step == 2:
+                    previous = request["previous"]
+                    require(
+                        not any(
+                            k in reply and reply[k] == previous.get(k)
+                            for k in ("mounts", "reuse")
+                        ),
+                        "原样重交无效稿，未重新试建",
+                    )
                 if "select" in reply:
                     require("moves" in request, "本稿无实测贴面选项")
                     reply = content_mounts.apply(
@@ -331,21 +378,36 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
     if len(trials) < 2:
         run.warnings.append("内容试建仅有一份可观察方案，与原稿对照")
     adjustable = {
-        k: dict(design=v["reply"], result=describe(v["proof"]))
+        k: content_revision.review(
+            v["reply"], describe(v["proof"]), site["limitM"], exclude=seen
+        )
         for k, v in trials.items()
         if "mounts" in v["reply"]
     }
     if adjustable:
         try:
+            log(
+                run,
+                task,
+                "review",
+                protocol=content_revision.VERSION,
+                features=features,
+                drafts={
+                    k: dict(visibility=v["visibility"], faceChanges=v["faceChanges"])
+                    for k, v in adjustable.items()
+                },
+            )
             edit = run.ask(
                 "E",
                 "propose",
                 REFINE
                 + "\n"
-                + "只改一个尺寸、一个靠位或贴面参数，或在保持包围尺寸时切换轮廓。长方体每行"
+                + "长方体每行"
                 + sample_tools.DESIGN.partition("长方体每行")[2],
                 dict(
                     **scope,
+                    features=features,
+                    observerFace=brief["observerFace"],
                     drafts=adjustable,
                     materials=assembly.MATERIALS,
                     limitM=site["limitM"],
@@ -356,12 +418,17 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
             if "stop" not in edit:
                 key = edit.get("key")
                 require(isinstance(key, str) and key in adjustable, "只可修订实建稿")
-                revised = single(trials[key]["reply"], edit)
-                build("R", revised, key)
+                change = content_revision.resolve(
+                    edit, adjustable[key], features, legacy=not plan
+                )
+                revised = single(trials[key]["reply"], change)
+                build("R", revised, change)
         except Invalid as exc:
             log(run, task, "invalid", key="R", reason=safe_error(run, exc))
     options = {k: describe(v["proof"]) for k, v in trials.items()}
-    data = dict(**scope, baseline=describe(proof), trials=options)
+    data = dict(**scope, features=features, baseline=describe(proof), trials=options)
+    if "R" in trials:
+        data["revision"] = trials["R"]["revision"]
     pick = run.ask("D", "propose", DECIDE, data)
     fields(pick, "choice reason")
     words(pick, "choice reason")
@@ -372,7 +439,12 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
         "F",
         "check",
         CHECK,
-        dict(**scope, baseline=data["baseline"], actual=options[pick["choice"]]),
+        dict(
+            **scope,
+            features=features,
+            baseline=data["baseline"],
+            actual=options[pick["choice"]],
+        ),
     )
     log(run, task, "checked", key=pick["choice"], verdict=verdict)
     require(
@@ -413,11 +485,14 @@ def rehearse(flow, task, text, detail, floors, compile_rooms, audit):
         audit["handoff"] = dict(
             group=point.rpartition("/")[0],
             question=focus["content"] + " · " + focus["reason"],
-            scope="设计复核建议，核对内容及实际承载关系，不添加用户要求。",
+            scope="只核查一个位置的物件，完整活动、数量和其他位置仍须独立核实。",
+            intent=text,
+            confirmedDetail=detail,
         )
         base = (c, *realize(c, flow.builder, run.active))
         boxes = access.geometry(*base[:2])
         trace = evidence.route(c, boxes, point)
+        audit["handoff"]["frontStatus"] = trace["status"]
         log(run, task, "route", support=point, route=trace, assetHash=base[1].id)
         edge = None
         if trace["status"] != "reached":
@@ -442,6 +517,7 @@ def rehearse(flow, task, text, detail, floors, compile_rooms, audit):
             words(answer, "side reason")
             edge = answer["side"]
             require(edge in options, "原正面受阻，未选择侧面观察 · " + answer["reason"])
+            audit["handoff"]["observedFrom"] = edge
             trace = options[edge]
             run.warnings.append("仅从其他侧边复核内容，正面仍待核实 · " + point)
         proof = evidence.measure(base, point, edge=edge)
@@ -500,11 +576,14 @@ def rehearse(flow, task, text, detail, floors, compile_rooms, audit):
                 kit=chosen["kit"],
             )
             audit["handoff"]["question"] = (
-                "已核实一个位置，仍需按原话核对其他位置及完整活动。"
+                "仅保留此处物件，按完整原话复核活动及其余位置。"
             )
         return chosen
     except Invalid as exc:
         reason = safe_error(run, exc)
+        if "handoff" in audit:
+            audit["handoff"]["question"] += " · 未保留改稿，交上级复核：" + reason
+            log(run, task, "referred", handoff=audit["handoff"])
         log(run, task, "declined", reason=reason)
         run.warnings.append("承载面与内容待核实 · " + reason[:150])
 
