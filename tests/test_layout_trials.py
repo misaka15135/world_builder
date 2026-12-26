@@ -60,7 +60,7 @@ def simulate(winner, vision=True):
                 activity="整理",
                 question="两人如何共用？",
             )
-        if guide == trials.DRAFT:
+        if guide.startswith(trials.DRAFT):
             assert task.id == "t1"
             if ctx["requested"] == ["A", "B"]:
                 return dict(
@@ -199,3 +199,35 @@ def test_north_door_and_reserved_lane():
     room["workroom"] = dict(passage="中央通道")
     with pytest.raises(Invalid, match="净带"):
         trials.arrange(room, "desk", [[[1], "place", 5, 3, "south"]])
+
+
+def test_freedom_is_read_only_and_per_instance():
+    floors, _ = fixture()
+    room = floors["level1"][0]
+    original = deepcopy(room)
+    choices = trials.freedom(room, "desk")
+    assert choices and original == room
+    for indices, op, x, y, face in choices:
+        for index in indices:
+            branch = deepcopy(room)
+            trials.arrange(branch, "desk", [[[index], op, x, y, face]])
+            before = trials.brief(room, "desk")["originalM"]
+            after = trials.brief(branch, "desk")["originalM"]
+            assert [n for n, (a, b) in enumerate(zip(before, after), 1) if a != b] == [
+                index
+            ]
+
+
+def test_formal_mesh_loss_invalidates_selected_layout(monkeypatch):
+    monkeypatch.setattr(
+        trials.access, "shared_state", lambda *args: dict(neighbors={"a": False})
+    )
+    report = dict(widthM=0.6, neighbors={"a": True}, cellsHash="selected")
+    with pytest.raises(Invalid, match="丢失"):
+        trials.verify(
+            SimpleNamespace(log=lambda *a, **k: None),
+            SimpleNamespace(id="test"),
+            report,
+            None,
+            None,
+        )

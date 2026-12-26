@@ -32,6 +32,10 @@ OBSERVE = """独立观察一稿建筑构件包络投影。按图序分别写入�
 DECIDE = """你是设计负责人。结合原话、确认要求、两稿的实际位置、可见像素、通行和独立观察作选择。只交 {"choice":"A或B或base","advantage":"依据本稿观察和数据，说明胜处","cost":"另一稿的优势、代价或未解决问题"}。不得以试案数量、面积利用或可见像素单项替代判断。不能牺牲原要求和通行，证据不足可选base拒绝两案。入口与顶视固定，use从同件正面站位跟随。禁止将包络投影视作最终实景验收。"""
 
 
+FOCUS += " index 只是两稿共用的取证点。question 必须比较多组之间的主次、协作、朝向或通行关系，禁止仅问单件。"
+DRAFT += """ focus.index 仅是复查视点对应的物件，设计对象是整组。每个非空方案都要实际改变至少两件，单件动作不能代表全室方案。尽量让两个不同组织都有实测依据。freedom 列出每种单步 shift 在其余物件固定时逐件测得的自由度。每行是 [可用序号集合,"shift",dx,dy,操作面]。按设计意图自行选择序号子集与动作，可混合多行，组合后仍需复测。优先从可用自由度中组织整排或多组方案，不能把同一序号写入两行。如前次发生冲突，需改换动作或范围，已通过的稿在 accepted 中。"""
+
+
 def choices(room):
     if "suite" not in room or room.get("extras"):
         return {}
@@ -175,6 +179,28 @@ def arrange(room, kind, moves):
             if wr["version"] == studio.VERSION
             else workroom.lighting(poses, kind, room)
         )
+
+
+def freedom(room, kind):
+    """Measure independent degrees of freedom. No combination is selected here."""
+    inventory = brief(room, kind)["originalM"]
+    steps = [(0, 0, face) for face in FACES]
+    for amount in (-1.2, -0.7, 0.7, 1.2):
+        steps.extend([(amount, 0, "keep"), (0, amount, "keep")])
+    measured = []
+    for dx, dy, face in steps:
+        valid = []
+        for n, _, _, old in inventory:
+            if old == face:
+                continue
+            try:
+                arrange(deepcopy(room), kind, [[[n], "shift", dx, dy, face]])
+            except Invalid:
+                continue
+            valid.append(n)
+        if valid:
+            measured.append([valid, "shift", dx, dy, face])
+    return measured
 
 
 def geometry(c, paths):
@@ -419,6 +445,8 @@ def compare(run, task, text, detail, floors, compile_rooms):
     design = dict(
         **context, focus=focus, **brief(rows[index], kind), baseline=evidence(initial)
     )
+    measured = freedom(rows[index], kind)
+    log("freedom", baseHash=base_hash, actions=measured)
     trials = {}
     corrections = {}
     for attempt in range(1, 4):
@@ -427,6 +455,7 @@ def compare(run, task, text, detail, floors, compile_rooms):
             break
         req = dict(
             **design,
+            freedom=measured,
             requested=requested,
             corrections=corrections.copy(),
             accepted={
@@ -434,7 +463,11 @@ def compare(run, task, text, detail, floors, compile_rooms):
                 for k, v in trials.items()
             },
         )
-        reply = run.ask("E", "delegate", DRAFT, req, task)
+        count = len(requested)
+        guide = (
+            DRAFT + f" 本次仅交 {count} 项，按 {requested} 顺序。不要重交已通过的稿。"
+        )
+        reply = run.ask("E", "delegate", guide, req, task)
         log(
             "request",
             baseHash=base_hash,
@@ -442,12 +475,18 @@ def compare(run, task, text, detail, floors, compile_rooms):
             requested=requested,
             reply=reply,
         )
-        fields(reply, "trials")
-        proposals = reply["trials"]
-        require(
-            isinstance(proposals, list) and len(proposals) == len(requested),
-            "按 requested 数量返回试案",
-        )
+        try:
+            fields(reply, "trials")
+            proposals = reply["trials"]
+            require(
+                isinstance(proposals, list) and len(proposals) == count,
+                f"trials 数组只交 {count} 项，不要重新提交已通过的稿",
+            )
+        except Invalid as exc:
+            log("invalid", attempt=attempt, reason=str(exc))
+            for key in requested:
+                corrections.setdefault(key, {})["reason"] = str(exc)
+            continue
         for key, proposal in zip(requested, proposals):
             run.check()
             try:
@@ -456,6 +495,14 @@ def compare(run, task, text, detail, floors, compile_rooms):
                 branch = deepcopy(floors)
                 room = branch["level1"][index]
                 arrange(room, kind, proposal["moves"])
+                if proposal["moves"]:
+                    changed = sum(
+                        p != q
+                        for p, q in zip(
+                            design["originalM"], brief(room, kind)["originalM"]
+                        )
+                    )
+                    require(changed >= 2, "只能提交整组方案，非空方案至少实际改变两件")
                 c = compile_rooms(branch)
                 report, frames = measure(c, room, focus)
                 log(
@@ -484,7 +531,9 @@ def compare(run, task, text, detail, floors, compile_rooms):
                 reason = str(exc)[:240]
                 corrections[key] = dict(previous=proposal, reason=reason)
                 log("invalid", key=key, attempt=attempt, reason=reason)
-    require(len(trials) == 2, "未取得两个可比较的布置 " + str(corrections))
+    if len(trials) != 2:
+        reasons = {key: value["reason"] for key, value in corrections.items()}
+        raise Invalid("未取得两个可比较的布置 " + str(reasons))
     changes = difference(trials["A"][2], trials["B"][2])
     reviews = {}
     for key, (_, proposal, report, frames) in trials.items():
