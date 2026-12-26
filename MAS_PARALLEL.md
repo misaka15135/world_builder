@@ -4,6 +4,8 @@
 
 ## 当前交付与暂停
 
+2026-12-26。独立候选 [C2.91](.lab/mas_design/e-library-priority/MAS_PRIMARY_ASSETS.md)，代码 0990f4b，交付 5e0bd9e。E 可试换主体、独立验收并按所选 WIR 实物核对局改。集成范围与失败分母见报告。未恢复定时派工，未推送。
+
 2026-12-26 22:36 北京时间。按后续单项要求完成底层 E 优先复用本机资产的集成。独立候选 [C2.87](.lab/mas_design/e-library-priority/MAS_E_LIBRARY.md)，代码 4e52951，交付 d27d381。底层 E 在主场景成形前查库，实景中自行决定支承、调整、观察和是否送审。保留原 C2.80 供对照。此次没有恢复定时派工。
 
 两小时里程碑已在窗口内以 **C2.80 本地候选**交付，未合回主线。产品 bad53084bd8ad6fbb61787171ec863ff932d0adb，交付 e294250111cf0fd42421070ddcb3b0ef0bbfaae5。源码在 [.lab/mas_design/integration-r011](.lab/mas_design/integration-r011/README.md)。[独立验收、启动和下一批任务](MAS_DESIGN_REVIEWS.md#里程碑交付-c280)及[首跑证据](.lab/mas_design/r011/README.md)分列。九线均包含于候选，四题中没有一题在比较后保留新方案，湖滨路线断开却被 F 通过。保留此候选供用户运行和后续比较。

@@ -532,3 +532,11 @@ Set-Location .lab/mas_design/integration-r011
 | [鉴赏室](.lab/assetlib/e-priority-87/preview/display/new/standing.png) | 37.8。实景接手时模型格式出错，未复用。站到桌前看不清原建钟面。 |
 
 现有工具能改善部分核心实物的细节。跨区域的主构件质量、替换简模、材料用途、整场复核和单件改材仍不稳定。不得按检索次数、局部 Q 或单张特写宣称整场达标。
+
+## C2.91 主体库件与旧稿局改
+
+2026-12-26，北京时间。本机候选 mas/e-library-priority，代码 0990f4b，交付 5e0bd9e。[启动应用](.lab/mas_design/e-library-priority/Start.cmd) · [交付报告](.lab/mas_design/e-library-priority/MAS_PRIMARY_ASSETS.md) · [12 次应用生成](.lab/assetlib/e-priority-91/rollup.json)。
+
+- C2.88 至 C2.91 真实整场生成中，5 次保存了主体替换，含两次 C2.89 对同一款椅子的复用。C2.90 的[沙发](.lab/assetlib/e-priority-90/preview/music/music/sofa.png)、[布面椅](.lab/assetlib/e-priority-90/preview/guest/guest/chair.png)、[圆边几](.lab/assetlib/e-priority-90/preview/table/new/wood.png)均可见结构变化。另用旧玄关选区更换了[边柜](.lab/assetlib/e-priority-90/preview/foyer/edits_swap/entry.png)，单列验证。
+- C2.91 只修正所选实例的编辑复核。此前三件改材失败的主体按原请求实测 3/3 成功，几何及贴图保持。[选区证据](.lab/assetlib/e-priority-91/selected-results.json)。
+- C2.91 新生成两题主体采纳 0。W1 [固定机位](.lab/assetlib/e-priority-91/w1/fixed.png) 50.5 分，两种替换方案都会丢失台上物，保留原件。新题[书房](.lab/assetlib/e-priority-91/preview/office/office/entry.png) 27.4 分，大书架使用面朝墙。整场使用关系和携带原附件的复合家具仍是缺口。专项 348、核心 137 通过，未跑全仓。
