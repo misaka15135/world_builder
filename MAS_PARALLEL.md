@@ -55,12 +55,13 @@
 | facade | `01a2b14d-220e-7ae2-8ef3-e03bad382558` | `C:/Users/misak/.codex/worktrees/39b5/world_builder` | MAS_TRACK_facade.md |
 | nature | `01a2b14c-df67-7cb3-8773-faa2eac0527e` | `C:/Users/misak/.codex/worktrees/f114/world_builder` | MAS_TRACK_nature.md |
 | art | `01a2b14c-b57b-7ec0-9c5c-139af1c2ff9e` | `C:/Users/misak/.codex/worktrees/ca2c/world_builder` | MAS_TRACK_art.md |
-| integration | `01a2b0bf-24eb-7a93-b6f4-b170fc8869cc` | 主目录与 .lab/mas_design/integration-r007 | MAS_DESIGN_DEVELOPMENT.md |
+| integration | `01a2b0bf-24eb-7a93-b6f4-b170fc8869cc` | 主目录与 .lab/mas_design/integration-r008 | MAS_DESIGN_DEVELOPMENT.md |
 
 ## 审阅和交接
 
 r005 首批五线与 r006 新增四线并行，序号标识集成批次。后四线从 312ec77 切出，已有生产代码与 9ca7ec1 一致。候选基线准备时先核对主线最新协议与审阅日志，禁止旧快照覆盖新记录。对于跨板块请求，签明源版本、目标路径、责任人和由谁复测。灯光、建筑与美术可在同一建筑批次实测，先独立取证再比较组合效果。自然环境安排适用的独立题对。保留各线实际触发和未触发记录，不按一次全局运行推断九线均已验证。
 
 - 打开各板块最近的聊天状态、工作树里的专属日志和分支实际差异。以 git worktree list 和 git log 为准，保留未提交工作。逐线记录已验证事实、阻塞、依赖、可集成提交和任务。检查接口数据能否从生产调用到达实际消费者，孤立未接入的函数不得记为已交付。
-- r005 已随 5637f13 在本地接收。r006 冻结为 c548a7d，交付 ee95bf0，暂不单独合回。mas/integration-r007 从 ee95bf0 起，合入 d0a2cae 审阅记录和 17:04 表格中的九线提交至 3bf679e，另补几何 8eb3bbb 至 8ce1f41。C2.76 冻结 [597d3ba](.lab/mas_design/r007/release-input.json)。建筑与自然各两题首跑结束，等待回归与验收，不重抽。后续增量单列候选，先验证从已有实物取证返回可写面、异室路径和自然步道的实际反馈。单件研究独立核算，不计入场景分母。
+- r005 已随 5637f13 在本地接收。r006 冻结为 c548a7d，交付 ee95bf0。r007 从 ee95bf0 试合至 8ce1f41，C2.76 冻结 [597d3ba](.lab/mas_design/r007/release-input.json)，交付 8805ad8。四题首跑与 17 模块回归已审，只用作后继基底，暂不合回。单件研究独立核算，不计入场景分母。
+- mas/integration-r008 从 8805ad8 起，合入 58a41eb 与[九线指定提交](.lab/mas_design/r008/approved.json)至 282afb7。此处仅为试合点，接线、冻结、原基准与新题实测另验。之后的分支提交独立排队，未经复核不追加到该批。
 - 保存每批确切基线、各线提交、接线版本与候选哈希。审阅端验收后派集成端合回本地主分支，再核对最新审阅与主线未丢失。允许单独接收验证充分的修复并保留明确的整题失败记录。故障必须能定位到提交，退回有问题的分支继续迭代，不用历史最佳图替代合并稿。
