@@ -89,7 +89,8 @@ def test_skip_no_implicit_need():
     assert [r["stage"] for r in log] == ["survey", "focus"]
 
 
-def test_one_position_real_mesh_two_drafts_and_single_revision():
+@pytest.mark.parametrize("needs_repair", [False, True])
+def test_one_position_real_mesh_two_drafts_and_single_revision(needs_repair):
     exe = geometry.detect()
     if not exe:
         pytest.skip("Blender required")
@@ -120,8 +121,15 @@ def test_one_position_real_mesh_two_drafts_and_single_revision():
         if guide == t.DESIGN:
             rows = deepcopy(ROWS)
             if data["other"]:
-                rows[2][2] = "front"
+                if needs_repair:
+                    rows.append(["extra", 2, "top", 0, 0, 0.04, 0.04, 0.03, "iron"])
+                else:
+                    rows[2][2] = "front"
             return dict(mounts=rows, reason="试")
+        if "moves" in data:
+            assert needs_repair and role == "E"
+            assert data["moves"]["3-front"]["left"] == 0
+            return dict(select=["3-front"], reason="移到外侧")
         if guide.startswith(t.REFINE):
             assert set(data["drafts"]) == {"A", "B"}, log[-1]
             row = deepcopy(ROWS[2])
@@ -149,6 +157,7 @@ def test_one_position_real_mesh_two_drafts_and_single_revision():
     )
     assert build(out["built"][0].subdivision).cells == out["built"][0].cells
     assert ev.guard(out, out["built"])["views"] == out["proof"]["views"]
+    assert [e["stage"] for e in log].count("reattached") == int(needs_repair)
     assert [e["stage"] for e in log].count("observed") == 4
     assert (
         len(
@@ -239,3 +248,35 @@ def test_article_sides_use_same_leaf_and_do_not_replace_front():
         if trace["status"] == "reached":
             assert trace["crossingM"] and trace["standingM"] != front["standingM"]
     assert front == ev.route(c, boxes, POINT)
+
+
+def test_mount_choices_are_independent_and_combination_is_rechecked():
+    from wb import content_mounts
+
+    rows = deepcopy(ROWS)
+    rows[1][5:8] = [0.12, 0.12, 0.15]
+    rows[2][5:8] = [0.06, 0.06, 0.03]
+    rows.extend(
+        [[name, 2, "top", 0, 0, 0.04, 0.03, 0.03, "oak"] for name in ("x", "y")]
+    )
+    previous = dict(mounts=rows, reason="试")
+    moves = content_mounts.options(previous, SITE["limitM"])
+    assert moves["4-left"]["left"] == 1 and moves["5-right"]["left"] == 1
+    assert not any(x["part"] in (1, 2) for x in moves.values())
+
+    def select(*choices):
+        return content_mounts.apply(
+            previous, moves, dict(select=list(choices), reason="试")
+        )["mounts"]
+
+    revised = select("4-left", "5-right")
+    assert revised[:-2] == rows[:-2] and rows[-1][2] == "top"
+    assert kit(revised)
+    with pytest.raises(Invalid, match="穿插"):
+        kit(select("4-left", "5-left"))
+    with pytest.raises(Invalid, match="同一件"):
+        select("4-left", "4-right")
+    with pytest.raises(Invalid, match="不存在"):
+        select("1-bottom")
+    assert not content_mounts.options(dict(mounts=revised), SITE["limitM"])
+    assert not content_mounts.options(dict(stop="不适用"), SITE["limitM"])

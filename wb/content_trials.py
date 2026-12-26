@@ -9,6 +9,7 @@ from . import (
     assembly_draft,
     assembly_faces,
     components,
+    content_mounts,
     portable,
     sample_review,
     sample_tools,
@@ -206,9 +207,33 @@ def source_kits(built, points, boxes, target):
     return sources
 
 
-def attempt(flow, task, base, point, site, shots, proof, scope, points):
+def materialize(flow, task, key, base, point, proof, shots, kit, reply):
+    """Measure a single authored kit against the same base and cameras."""
     from .architecture import realize
 
+    run = flow.run
+    trial = portable.realize_source(base[0], kit)
+    log(
+        run,
+        task,
+        "built",
+        key=key,
+        kit=kit,
+        baseHash=proof["cellsHash"],
+        cellsHash=digest(canonical(trial.cells)),
+        changes=components.difference(base[0], trial),
+    )
+    built = (trial, *realize(trial, flow.builder, run.active))
+    require(built[3]["triangles"] <= 2400000, "内容试建超出实例预算")
+    result = evidence.measure(
+        built, point, kit, edge=proof["route"].get("observedFrom")
+    )
+    evidence.preserve(proof, result)
+    record_geometry(run, task, key, built, result, shots, kit["sourcePaths"])
+    return dict(built=built, proof=result, kit=kit, reply=reply, shots=shots)
+
+
+def attempt(flow, task, base, point, site, shots, proof, scope, points):
     run = flow.run
     front = points[point]["front"]
     boxes = access.geometry(*base[:2])
@@ -271,40 +296,37 @@ def attempt(flow, task, base, point, site, shots, proof, scope, points):
                 all(different(kit, t["kit"]) for t in trials.values()),
                 "与已有方案结构近似",
             )
-        trial = portable.realize_source(base[0], kit)
-        log(
-            run,
-            task,
-            "built",
-            key=key,
-            kit=kit,
-            baseHash=proof["cellsHash"],
-            cellsHash=digest(canonical(trial.cells)),
-            changes=components.difference(base[0], trial),
+        trials[key] = materialize(
+            flow, task, key, base, point, proof, shots, kit, reply
         )
-        built = (trial, *realize(trial, flow.builder, run.active))
-        require(built[3]["triangles"] <= 2400000, "内容试建超出实例预算")
-        result = evidence.measure(
-            built, point, kit, edge=proof["route"].get("observedFrom")
-        )
-        evidence.preserve(proof, result)
-        record_geometry(run, task, key, built, result, shots, kit["sourcePaths"])
-        trials[key] = dict(built=built, proof=result, kit=kit, reply=reply, shots=shots)
 
     for key in ("A", "B"):
         request = dict(brief, other=[t["reply"] for t in trials.values()])
+        guide = DESIGN
         for step in (1, 2):
-            reply = run.ask("E", "propose", DESIGN, request, task)
+            reply = run.ask("E", "propose", guide, request, task)
             log(run, task, "proposal", key=key, step=step, reply=reply)
             if "stop" in reply:
                 break
             try:
+                if "select" in reply:
+                    require("moves" in request, "本稿无实测贴面选项")
+                    reply = content_mounts.apply(
+                        request["previous"], request["moves"], reply
+                    )
+                    log(run, task, "reattached", key=key, reply=reply)
                 build(key, reply)
                 break
             except Invalid as exc:
                 reason = safe_error(run, exc)
                 log(run, task, "invalid", key=key, step=step, reason=reason)
+                if step == 2:
+                    break
                 request = dict(request, previous=reply, error=reason)
+                moves = content_mounts.options(reply, site["limitM"])
+                if moves:
+                    request["moves"] = moves
+                    guide += "\n" + content_mounts.REPAIR
     require(trials, "未获得可观察的内容草稿")
     if len(trials) < 2:
         run.warnings.append("内容试建仅有一份可观察方案，与原稿对照")
