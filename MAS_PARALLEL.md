@@ -69,7 +69,7 @@
 | facade | `01a2b14d-220e-7ae2-8ef3-e03bad382558` | `C:/Users/misak/.codex/worktrees/39b5/world_builder` | MAS_TRACK_facade.md |
 | nature | `01a2b14c-df67-7cb3-8773-faa2eac0527e` | `C:/Users/misak/.codex/worktrees/f114/world_builder` | MAS_TRACK_nature.md |
 | art | `01a2b14c-b57b-7ec0-9c5c-139af1c2ff9e` | `C:/Users/misak/.codex/worktrees/ca2c/world_builder` | MAS_TRACK_art.md |
-| integration | `01a2b0bf-24eb-7a93-b6f4-b170fc8869cc` | 主目录与 .lab/mas_design/integration-r009、integration-r010 | MAS_DESIGN_DEVELOPMENT.md |
+| integration | `01a2b0bf-24eb-7a93-b6f4-b170fc8869cc` | 主目录与 .lab/mas_design/integration-r009、integration-r010、integration-r011 | MAS_DESIGN_DEVELOPMENT.md |
 
 ## 审阅和交接
 
@@ -79,5 +79,6 @@ r005 首批五线与 r006 新增四线并行，序号标识集成批次。后四
 - r005 已随 5637f13 在本地接收。r006 冻结为 c548a7d，交付 ee95bf0。r007 从 ee95bf0 试合至 8ce1f41，C2.76 冻结 [597d3ba](.lab/mas_design/r007/release-input.json)，交付 8805ad8。四题首跑与 17 模块回归已审，只用作后继基底，暂不合回。单件研究独立核算，不计入场景分母。
 - mas/integration-r008 从 8805ad8 起，合入 58a41eb 与[九线指定提交](.lab/mas_design/r008/approved.json)至 282afb7。C2.77 冻结 [2dbad0c](.lab/mas_design/r008/release-input.json)，交付 9fb9004。四题与局改、原位补证、17 模块回归已查。两建筑的构件归属问题只在后继版本离线复验，原失败保留。
 - mas/integration-r009 从 9fb9004 起，合入 4b5df57 与 19:09 审阅表指定的九线提交至 [984ded8](.lab/mas_design/r009/merge.log)。C2.78 冻结 [83bd714](.lab/mas_design/r009/release-input.json)，交付 24fa86b 仅增日志。已查[四题和局改](.lab/mas_design/r009/README.md)、254 项回归和旧档兼容。保留为里程碑回退基底。
-- mas/integration-r010 从 83bd714 起，合入主审 545d48e 与 19:34 轮审阅表指定的独立增量至 a7a4c00，再带入 24fa86b 至 74dcca4。接线由集成端独占，九线在冻结提交上只读审阅。19:59 轮确认的风险见 [审阅日志](MAS_DESIGN_REVIEWS.md)。工程回放和模拟选择不得计入正式原题、新题和最终留稿。未完成审阅前不合回主线。
+- mas/integration-r010 从 83bd714 起，合入主审 545d48e 与 19:34 轮审阅表指定的独立增量至 a7a4c00，再带入 24fa86b 至 74dcca4。C2.79 冻结 [c70c98b](.lab/mas_design/r010/README.md)，仅日志交付 fc46633。四题已审。光材试稿回退后占用子任务范围，阻断原稿复核。保留取证，不合主线。
+- mas/integration-r011 从 fc46633 建立。20:28 仅授权集成处理[已复现的回退阻塞](.lab/mas_design/r010/branch-replay.json)，九线维持冻结。不增功能、不重复生成同一题稿。20:36 前能冻结且队列空闲才进入独立正式批次，仍按原新题、留稿与回归协议验收。原定 20:50 进入收尾，21:16 截止。若未验完，仅作隔离修补，已有候选与失败证据原地保留。
 - 保存每批确切基线、各线提交、接线版本与候选哈希。审阅端验收后派集成端合回本地主分支，再核对最新审阅与主线未丢失。允许单独接收验证充分的修复并保留明确的整题失败记录。故障必须能定位到提交，退回有问题的分支继续迭代，不用历史最佳图替代合并稿。
