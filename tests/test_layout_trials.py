@@ -60,7 +60,7 @@ def simulate(winner, vision=True):
                 activity="整理",
                 question="两人如何共用？",
             )
-        if guide.startswith(trials.DRAFT):
+        if guide.startswith((trials.DRAFT, trials.RECOMPOSE)):
             assert task.id == "t1"
             if ctx["requested"] == ["A", "B"]:
                 return dict(
@@ -76,14 +76,17 @@ def simulate(winner, vision=True):
                     ]
                 )
             assert ctx["requested"] == ["B"] and "B" in ctx["corrections"]
+            assert guide.startswith(trials.RECOMPOSE)
+            face = next(
+                key
+                for key, step in ctx["tools"].items()
+                if step == [[1, 2], "shift", 0, 0, "north"]
+            )
             return dict(
                 trials=[
                     dict(
                         idea="后排",
-                        moves=[
-                            [[1], "place", 2, 6, "north"],
-                            [[2], "place", 7, 6, "north"],
-                        ],
+                        moves=[[face, [1, 2]]],
                     )
                 ]
             )
@@ -231,3 +234,13 @@ def test_formal_mesh_loss_invalidates_selected_layout(monkeypatch):
             None,
             None,
         )
+
+
+def test_explicit_subset_no_auto_expansion():
+    tools = {"m8": [[1, 2, 3], "shift", 0, 0.7, "keep"]}
+    assert trials.commands([["m8", [1, 3]]], tools) == [
+        [[1, 3], "shift", 0, 0.7, "keep"]
+    ]
+    for request in ([["m8", [4]]], [["m7", [1]]], [["m8", [True]]]):
+        with pytest.raises(Invalid):
+            trials.commands(request, tools)

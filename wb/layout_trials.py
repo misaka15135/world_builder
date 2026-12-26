@@ -203,6 +203,30 @@ def freedom(room, kind):
     return measured
 
 
+RECOMPOSE = """你是房间设计师。原自由布置发生冲突，改用测量过的动作重组整室。只提交 {"trials":[{"idea":"空间组织与预计观察差异","moves":[["动作键",[所选序号]]]}]}。tools 每项为 [可用家具序号,"shift",向东米,向北米,操作面]，keep保留朝向，其他为操作者所在侧。自行决定改变哪些组的朝向或位置，可选同一动作的多个序号或组合不同动作，每件仅一次。每个动作仅逐件预检，组合仍需试建。两案间至少两处结构差异。若想与原组织比较，可主动提交一稿 moves 为空并说明保留依据，另一稿必须明显不同。非空方案至少改变两件。只补 requested，保留 accepted。原点为本室西南角，单位米。不得牺牲用户原话及确认要求。"""
+
+
+def commands(moves, tools):
+    """Expand only the exact subsets explicitly requested by the designer."""
+    require(isinstance(moves, list) and len(moves) <= 16, "动作列表超限")
+    result = []
+    for row in moves:
+        require(
+            isinstance(row, list)
+            and len(row) == 2
+            and isinstance(row[0], str)
+            and row[0] in tools
+            and isinstance(row[1], list),
+            "使用动作键和序号数组",
+        )
+        ids, op, x, y, face = tools[row[0]]
+        require(
+            all(type(n) is int and n in ids for n in row[1]), "序号不在该动作可用集合"
+        )
+        result.append([row[1], op, x, y, face])
+    return result
+
+
 def geometry(c, paths):
     """Unordered solid geometry, independent of names, colours and instance order."""
     return {
@@ -453,11 +477,14 @@ def compare(run, task, text, detail, floors, compile_rooms):
         requested = [key for key in ("A", "B") if key not in trials]
         if not requested:
             break
+        tools = (
+            {f"m{i}": step for i, step in enumerate(measured, 1)} if attempt > 1 else {}
+        )
         req = dict(
             **design,
-            freedom=measured,
+            **(dict(tools=tools) if tools else dict(freedom=measured)),
             requested=requested,
-            corrections=corrections.copy(),
+            corrections={key: err["reason"] for key, err in corrections.items()},
             accepted={
                 k: dict(idea=v[1]["idea"], poses=v[2]["poses"])
                 for k, v in trials.items()
@@ -465,8 +492,8 @@ def compare(run, task, text, detail, floors, compile_rooms):
         )
         count = len(requested)
         guide = (
-            DRAFT + f" 本次仅交 {count} 项，按 {requested} 顺序。不要重交已通过的稿。"
-        )
+            RECOMPOSE if tools else DRAFT
+        ) + f" 本次仅交 {count} 项，按 {requested} 顺序。不要重交已通过的稿。"
         reply = run.ask("E", "delegate", guide, req, task)
         log(
             "request",
@@ -494,8 +521,12 @@ def compare(run, task, text, detail, floors, compile_rooms):
                 words(proposal, "idea")
                 branch = deepcopy(floors)
                 room = branch["level1"][index]
-                arrange(room, kind, proposal["moves"])
-                if proposal["moves"]:
+                moves = (
+                    commands(proposal["moves"], tools) if tools else proposal["moves"]
+                )
+                log("apply", key=key, attempt=attempt, moves=moves)
+                arrange(room, kind, moves)
+                if moves:
                     changed = sum(
                         p != q
                         for p, q in zip(
@@ -529,7 +560,7 @@ def compare(run, task, text, detail, floors, compile_rooms):
             except Invalid as exc:
                 run.check()
                 reason = str(exc)[:240]
-                corrections[key] = dict(previous=proposal, reason=reason)
+                corrections[key] = dict(reason=reason)
                 log("invalid", key=key, attempt=attempt, reason=reason)
     if len(trials) != 2:
         reasons = {key: value["reason"] for key, value in corrections.items()}
