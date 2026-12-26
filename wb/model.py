@@ -119,6 +119,7 @@ class ModelClient:
     portable_design = True
     responsibility_review = True
     cross_review = True
+    layout_trials = True
     studio_design = True
     habitat_design = True
     gallery_design = True

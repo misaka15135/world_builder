@@ -672,6 +672,13 @@ def shared_state(built, width):
     c, asset = built[:2]
     space = activity_space.snapshot(c, asset, None)
     boxes = geometry(c, asset)
+    walk = entrance_walk(c, space, boxes, width)
+    frames = fronts(c)
+    result, stations = neighbors(walk, space, frames, groups_in(boxes, frames), None)
+    return dict(assetHash=asset.id, widthM=width, neighbors=result, stationsM=stations)
+
+
+def entrance_walk(c, space, boxes, width):
     portals = [
         p for p in space["measuredPortals"] if p["owner"].startswith("structure/")
     ]
@@ -687,7 +694,4 @@ def shared_state(built, width):
         for k, b in boxes.items()
         if b[5] > slab[5] + 0.025 and b[2] < slab[5] + HEIGHT
     }
-    walk = Walk(rect(slab), portals[0], obstacles, width)
-    frames = fronts(c)
-    result, stations = neighbors(walk, space, frames, groups_in(boxes, frames), None)
-    return dict(assetHash=asset.id, widthM=width, neighbors=result, stationsM=stations)
+    return Walk(rect(slab), portals[0], obstacles, width)

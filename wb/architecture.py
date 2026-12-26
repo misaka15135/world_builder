@@ -1302,7 +1302,7 @@ def design(
                     require("banners" not in group or "beams" in group, "挂旗需要梁柱")
         else:
             fittings = [[] for _ in p["rooms"]]
-        journey_enabled = (
+        first_floor = (
             not prior
             and program
             and "study" in program
@@ -1315,8 +1315,8 @@ def design(
                 or item.get("retainedExterior")
             )
             and not getattr(run, "edit_target", None)
-            and getattr(run.model, "journey_review", False)
         )
+        journey_enabled = first_floor and getattr(run.model, "journey_review", False)
         if journey_enabled:
             from . import journey
 
@@ -1472,23 +1472,39 @@ def design(
             ):
                 adjustable.add(key)
 
+        def compile_floor(layout, gap=0, caps=None):
+            return Construction(
+                p,
+                size,
+                gap,
+                fittings,
+                layout,
+                decision["facade"],
+                retained,
+                decision.get("elevation", "plain"),
+                dict(caps or {}),
+                sheltered=sheltered,
+                street_front=street,
+                sky_ports=ports,
+                entry_design=entry_design,
+            ).make()
+
+        selected = None
+        if (
+            first_floor
+            and p["levels"] == 1
+            and not getattr(run, "approved_changes", None)
+            and getattr(run.model, "layout_trials", False)
+        ):
+            from . import layout_trials
+
+            selected = layout_trials.rehearse(
+                run, task, text, item.get("detail", ""), floors, compile_floor
+            )
+
         def construct(gap):
             def compile_rooms(caps):
-                return Construction(
-                    p,
-                    size,
-                    gap,
-                    fittings,
-                    floors,
-                    decision["facade"],
-                    retained,
-                    decision.get("elevation", "plain"),
-                    dict(caps),
-                    sheltered=sheltered,
-                    street_front=street,
-                    sky_ports=ports,
-                    entry_design=entry_design,
-                ).make()
+                return compile_floor(floors, gap, caps)
 
             while True:
                 run.check()
@@ -1555,14 +1571,26 @@ def design(
                         change=f"保留层数和外廓，调整重复开间 {p['bays']} × {p['sides']}，线脚 {p['trim']}",
                     )
 
-        for gap in dict.fromkeys([initial, 0.30]):
+        if selected:
+            original_floors = floors
+            floors, selection = selected
+        for gap in ([initial] if selected else []) + list(
+            dict.fromkeys([initial, 0.30])
+        ):
             run.check()
             try:
                 c = construct(gap)
+                if selected:
+                    require(
+                        digest(canonical(c.cells)) == selection["cellsHash"],
+                        "试案与正式构件不一致",
+                    )
                 run.stage = (
                     f"E · {item['name']} · Blender 建模与校验（{len(c.cells)} 个实体）"
                 )
                 asset, slots, evidence = realize(c, flow.builder, run.active)
+                if selected:
+                    layout_trials.verify(run, task, selection, c, asset)
                 if program:
                     measurements = evidence.get("interiorLevels", {})
                     require(
@@ -1574,6 +1602,17 @@ def design(
                     )
                 break
             except Invalid as exc:
+                if selected:
+                    run.check()
+                    floors, selected = original_floors, None
+                    run.log(
+                        "layout_trial",
+                        version=layout_trials.VERSION,
+                        task=task.id,
+                        stage="rollback",
+                        reason=str(exc)[:240],
+                    )
+                    continue
                 if gap or "开洞或楼梯净空遮挡" not in str(exc) or not p["rooms"]:
                     raise
                 run.log(
@@ -1623,6 +1662,19 @@ def design(
                 )
         if journey_enabled:
             review = journey.finish(run, task, program["study"], c, asset, review)
+        if selected:
+            paths = selection["paths"]
+            actual = layout_trials.geometry(c, paths)
+            run.log(
+                "layout_trial",
+                version=layout_trials.VERSION,
+                task=task.id,
+                stage="realized",
+                cellsHash=selection["cellsHash"],
+                retained=digest(canonical(sorted(actual.values())))
+                == selection["solidHash"],
+                assetHash=asset.id,
+            )
         require(
             evidence["triangles"] * item["count"] <= 2400000, "建筑原型超出实例预算"
         )

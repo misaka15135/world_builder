@@ -61,7 +61,6 @@ def snapshot(c, asset, focus, *, slots=None):
         activity.refresh((c, asset), focus)["physical"] if focus is not None else None
     )
     rows = [r for r in c.subdivision["level1"] if "entrySlots" not in r]
-    rooms = {r["id"] + "/fittings": r for r in rows}
     spans = components.binding(c, asset.mesh)["spans"]
     xyz = np.asarray(asset.mesh["positions"]).reshape(-1, 3)
     indices = np.asarray(asset.mesh["indices"])
@@ -71,6 +70,22 @@ def snapshot(c, asset, focus, *, slots=None):
         points = xyz[indices[start : start + count]]
         return np.round([*points.min(0), *points.max(0)], 5).tolist()
 
+    portals, fronts = openings(c, rows, bounds)
+    if physical is None:
+        require(slots is None, "无目标不能测使用面视角")
+        return dict(
+            version=VERSION,
+            assetHash=asset.id,
+            localENU="m",
+            measuredPortals=portals,
+            plannedFronts=fronts,
+        )
+    return focused(c, asset, slots, focus, physical, bounds, rows, portals, fronts)
+
+
+def openings(c, rows, bounds):
+    """Use identical jamb and opening rules for mesh and cell measurements."""
+    rooms = {r["id"] + "/fittings": r for r in rows}
     frames = defaultdict(list)
     fallback = defaultdict(list)
     for path, cell in zip(c.index.paths, c.cells):
@@ -118,15 +133,10 @@ def snapshot(c, asset, focus, *, slots=None):
                 side="north" if reverse else "south",
             )
         )
-    if physical is None:
-        require(slots is None, "无目标不能测使用面视角")
-        return dict(
-            version=VERSION,
-            assetHash=asset.id,
-            localENU="m",
-            measuredPortals=portals,
-            plannedFronts=fronts,
-        )
+    return portals, fronts
+
+
+def focused(c, asset, slots, focus, physical, bounds, rows, portals, fronts):
     surfaces = {path: bounds(path) for path in physical["surfacePaths"]}
     require(surfaces, "使用面构件缺失")
     views = {}
