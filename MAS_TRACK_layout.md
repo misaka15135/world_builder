@@ -1,6 +1,6 @@
 # 空间布局与方案比较
 
-## r005 · 开发中
+## r005 · 待合并，应用实测待验
 
 2026-12-26 15:26 +08:00，933b 独立工作树，mas/layout 从 9ca7ec1 建立。已核对 wb 导入路径。目标为 D 自选体验指标、同对构件的原稿与多案实测、矛盾复核和原稿保护。先只读复核 r004/w4，再做专项测试与本地隔离试建。证据目录为本树 .lab/mas_design/r005/layout/。模型、全量回归、合并及真机验证由集成负责。
 
@@ -21,3 +21,17 @@
 - `compat-failure.log` 保留首次扩充专项的失败。旧调用在提前转交时无 model 属性，初版协议检查直接读属性导致 1 项失败。改为可选读取，旧转交和应用模型漏填字段两项定向重测均通过。
 
 本轮仅覆盖同室同种构件、静态网格及包络遮挡。实物辨识、多人操作、整题评分和保存重开均不由本地夹具证明。下一步交集成在合并候选中用原基准和异题检查真实 D 立题、E 返工、Q 原稿与候选观察、选稿矛盾处置、正式复测和 WIR 保留结果，未触发项待验。
+
+### 15:41 +08:00 · 待合并
+
+代码与规约提交 `9514238`，基线 `9ca7ec1`。仅改 layout 授权的 7 个文件。项目解释器使用主目录 .venv，wb 来自 933b 工作树，TEMP 和 TMP 指向本树证据目录。
+
+```powershell
+$py = 'D:/TongJi_Bache/RIKA/world_builder/.venv/Scripts/python.exe'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+$env:TEMP = (Resolve-Path .lab/mas_design/r005/layout).Path
+$env:TMP = $env:TEMP
+& $py -m pytest -q -p no:cacheprovider tests/test_mas_layout_metrics.py tests/test_layout_trials.py tests/test_use_routes.py tests/test_layout_followup.py tests/test_content_trials.py
+```
+
+修复后 68 项通过，119.88 秒，见 `suite.log`。包括新增 14 项和既有 54 项，不与早先批次重复累计。对本次五个 Python 文件执行 ruff check、ruff format --check 均通过。git diff --cached --check 通过。未调用用户模型，未跑全量回归，未推送或打包。待审阅与集成复核。
