@@ -1,8 +1,8 @@
-"""LayoutTrials-3. Recheck a selected first-floor layout, local ENU metres."""
+"""LayoutTrials-4. Recheck a selected first-floor layout, local ENU metres."""
 
 from copy import deepcopy
 
-from . import access, components, use_routes
+from . import access, components, layout_metrics, use_routes
 from . import layout_trials as trials
 from .common import Invalid, canonical, digest, fields, require
 
@@ -56,11 +56,20 @@ def protect(previous, old, new):
         )
         require(room, "后续改案丢失核验房间")
         prior = before["useRoutes"]
+        boxes = access.geometry(c, asset)
+        pair = before.get("basePair")
         check = use_routes.examine(
-            c, access.geometry(c, asset), room, previous["paths"], prior["surface"]
+            c,
+            boxes,
+            room,
+            previous["paths"],
+            prior["surface"],
+            origin=pair["groups"][0] if pair else None,
         )
         use_routes.preserve(prior, check)
         measured["useRoutes"] = check
+        if pair:
+            measured.update(layout_metrics.recheck(c, boxes, check, before))
     return measured
 
 

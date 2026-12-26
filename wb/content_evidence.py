@@ -114,18 +114,30 @@ def cameras(boxes, face, site, trace):
 
 def frames(built, point, shots, paths):
     """Full scene occlusion with per-leaf triangle masks, no inserted labels."""
+    views, images, _ = project(built, point, shots, paths)
+    return views, images
+
+
+def project(built, point, shots, paths):
+    """Same raster as frames. IDs are -1 elsewhere, 0 on support, 1..N on paths."""
     group = point.rpartition("/")[0]
-    parts = sight.partition(*built[:3], group, individual=True)
     lookup = {path: i for i, path in enumerate([point, *paths], 1)}
+    require(
+        len(lookup) == len(paths) + 1
+        and all(components.within(p, group) for p in paths),
+        "逐件编号重复或跨承载组",
+    )
+    parts = sight.partition(*built[:3], group, individual=True)
     labels = np.array([0] + [lookup.get(part["id"], 0) for part, _, _ in parts])
     require(set(lookup.values()) <= set(labels), "缺少承载面或内容的逐件网格")
     views = {}
     images = {}
+    masks = {}
     for name, (eye, aim, hfov) in shots.items():
         rgb, ids = sight.raster(parts, eye, aim, sight.WIDTH, hfov)
-        pixels = np.bincount(labels[ids].ravel(), minlength=len(lookup) + 1)[
-            1:
-        ].tolist()
+        visible = labels[ids]
+        pixels = np.bincount(visible.ravel(), minlength=len(lookup) + 1)[1:].tolist()
+        masks[name] = visible - 1
         images[name] = sight.png(rgb)
         views[name] = dict(
             supportPx=pixels[0],
@@ -134,7 +146,7 @@ def frames(built, point, shots, paths):
             widthPx=sight.WIDTH,
             hash=digest(images[name]),
         )
-    return views, images
+    return views, images, masks
 
 
 def measure(built, point, kit=None, *, edge=None):
@@ -160,26 +172,28 @@ def measure(built, point, kit=None, *, edge=None):
             place["support"] == point and paths[0] in checked["touch"],
             "底件未接触所选表面",
         )
-        colors = dict(zip(c.index.paths, [r[2] for r in c.cells]))
-        dims = portable.measure(kit, place, paths, boxes, colors)
-        profiles = portable.silhouettes(built, kit, paths, place)
         checked.update(
-            paths=paths,
-            parts=[
-                dict(
-                    id=i,
-                    parent=row[1],
-                    face=row[7],
-                    localM=shape,
-                    profile=profile,
-                    material=row[-1],
-                )
-                for i, (row, shape, profile) in enumerate(
-                    zip(kit["parts"], dims, profiles), 1
-                )
-            ],
+            paths=paths, parts=measured_parts(built, kit, paths, place, boxes)
         )
     return checked
+
+
+def measured_parts(built, kit, paths, place, boxes):
+    c = built[0]
+    colors = dict(zip(c.index.paths, [r[2] for r in c.cells]))
+    dims = portable.measure(kit, place, paths, boxes, colors)
+    profiles = portable.silhouettes(built, kit, paths, place)
+    return [
+        dict(
+            id=i,
+            parent=row[1],
+            face=row[7],
+            localM=shape,
+            profile=profile,
+            material=row[-1],
+        )
+        for i, (row, shape, profile) in enumerate(zip(kit["parts"], dims, profiles), 1)
+    ]
 
 
 def preserve(before, after):

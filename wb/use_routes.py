@@ -81,7 +81,7 @@ def connections(walk, bounds, stations):
     return dict(components=components, links=links)
 
 
-def examine(c, boxes, room, paths, surface):
+def examine(c, boxes, room, paths, surface, *, origin=None):
     """Use the same D-selected leaf on every instance. Never substitute another leaf."""
     faces = access.fronts(c)
     space = space_for(c, boxes)
@@ -103,6 +103,10 @@ def examine(c, boxes, room, paths, surface):
             else:
                 route.update(status="unverified", reason="未经过目标室前缘")
         routes[path] = route
+    # The spanning paths have one root per component. Anchor the chosen pair
+    # there so its distance is a direct BFS result, never a detour via a third stand.
+    if origin in stands:
+        stands = {origin: stands[origin], **stands}
     links = connections(walk, room["boundsM"], stands)
     return dict(
         version=VERSION,
