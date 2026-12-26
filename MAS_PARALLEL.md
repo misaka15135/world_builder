@@ -1,6 +1,12 @@
 # MAS 并行开发与集成
 
-协议 1.1，2026-12-26，北京时间。起点为 C2.73 / aa5b5bc，主分支 simplification4class。世界坐标 ENU，米，角度依协议注明弧度或度。WIR 和对应资产为源，平台导出为派生结果。旧八小时任务已结束。
+协议 1.2，2026-12-26，北京时间。起点为 C2.73 / aa5b5bc，主分支 simplification4class。世界坐标 ENU，米，角度依协议注明弧度或度。WIR 和对应资产为源，平台导出为派生结果。旧八小时任务已结束。
+
+## 当前交付与暂停
+
+两小时里程碑已在窗口内以 **C2.80 本地候选**交付，未合回主线。产品 bad53084bd8ad6fbb61787171ec863ff932d0adb，交付 e294250111cf0fd42421070ddcb3b0ef0bbfaae5。源码在 [.lab/mas_design/integration-r011](.lab/mas_design/integration-r011/README.md)。[独立验收、启动和下一批任务](MAS_DESIGN_REVIEWS.md#里程碑交付-c280)及[首跑证据](.lab/mas_design/r011/README.md)分列。九线均包含于候选，四题中没有一题在比较后保留新方案，湖滨路线断开却被 F 通过。保留此候选供用户运行和后续比较。
+
+用户在交付时要求暂时停止任务。已删除本聊天的 25 分钟调度，并通知九个板块及集成聊天暂停。保留各分支、候选及证据，等待用户明确恢复。下方时间表和分工为历史记录，不自动执行。
 
 ## 九线功能里程碑
 
@@ -80,5 +86,5 @@ r005 首批五线与 r006 新增四线并行，序号标识集成批次。后四
 - mas/integration-r008 从 8805ad8 起，合入 58a41eb 与[九线指定提交](.lab/mas_design/r008/approved.json)至 282afb7。C2.77 冻结 [2dbad0c](.lab/mas_design/r008/release-input.json)，交付 9fb9004。四题与局改、原位补证、17 模块回归已查。两建筑的构件归属问题只在后继版本离线复验，原失败保留。
 - mas/integration-r009 从 9fb9004 起，合入 4b5df57 与 19:09 审阅表指定的九线提交至 [984ded8](.lab/mas_design/r009/merge.log)。C2.78 冻结 [83bd714](.lab/mas_design/r009/release-input.json)，交付 24fa86b 仅增日志。已查[四题和局改](.lab/mas_design/r009/README.md)、254 项回归和旧档兼容。保留为里程碑回退基底。
 - mas/integration-r010 从 83bd714 起，合入主审 545d48e 与 19:34 轮审阅表指定的独立增量至 a7a4c00，再带入 24fa86b 至 74dcca4。C2.79 冻结 [c70c98b](.lab/mas_design/r010/README.md)，仅日志交付 fc46633。四题已审。光材试稿回退后占用子任务范围，阻断原稿复核。保留取证，不合主线。
-- mas/integration-r011 从 fc46633 建立。20:28 仅授权集成处理[已复现的回退阻塞](.lab/mas_design/r010/branch-replay.json)，九线维持冻结。不增功能、不重复生成同一题稿。20:36 前能冻结且队列空闲才进入独立正式批次，仍按原新题、留稿与回归协议验收。原定 20:50 进入收尾，21:16 截止。若未验完，仅作隔离修补，已有候选与失败证据原地保留。
+- mas/integration-r011 从 fc46633 建立。仅处理[已复现的回退阻塞](.lab/mas_design/r010/branch-replay.json)，20:30 冻结 bad5308。四题独立首跑、[冻结专项](.lab/mas_design/r011/scope-frozen.log)、[回归](.lab/mas_design/r011/regression.log)、旧档和启动模块已核。e294250 仅追加交付日志。撤回时释放子任务仅有隔离验证，实跑当轮未触发。
 - 保存每批确切基线、各线提交、接线版本与候选哈希。审阅端验收后派集成端合回本地主分支，再核对最新审阅与主线未丢失。允许单独接收验证充分的修复并保留明确的整题失败记录。故障必须能定位到提交，退回有问题的分支继续迭代，不用历史最佳图替代合并稿。
