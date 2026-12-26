@@ -540,3 +540,11 @@ Set-Location .lab/mas_design/integration-r011
 - C2.88 至 C2.91 真实整场生成中，5 次保存了主体替换，含两次 C2.89 对同一款椅子的复用。C2.90 的[沙发](.lab/assetlib/e-priority-90/preview/music/music/sofa.png)、[布面椅](.lab/assetlib/e-priority-90/preview/guest/guest/chair.png)、[圆边几](.lab/assetlib/e-priority-90/preview/table/new/wood.png)均可见结构变化。另用旧玄关选区更换了[边柜](.lab/assetlib/e-priority-90/preview/foyer/edits_swap/entry.png)，单列验证。
 - C2.91 只修正所选实例的编辑复核。此前三件改材失败的主体按原请求实测 3/3 成功，几何及贴图保持。[选区证据](.lab/assetlib/e-priority-91/selected-results.json)。
 - C2.91 新生成两题主体采纳 0。W1 [固定机位](.lab/assetlib/e-priority-91/w1/fixed.png) 50.5 分，两种替换方案都会丢失台上物，保留原件。新题[书房](.lab/assetlib/e-priority-91/preview/office/office/entry.png) 27.4 分，大书架使用面朝墙。整场使用关系和携带原附件的复合家具仍是缺口。专项 348、核心 137 通过，未跑全仓。
+
+## C2.96 资产筛选、成组试摆和附件迁移
+
+2026-12-27 北京时间。候选 mas/e-library-priority，代码 eedb6e3，交付 2975b9e。[启动](.lab/mas_design/e-library-priority/Start.cmd) · [版本记录与同机位图](.lab/mas_design/e-library-priority/MAS_ROOM_ASSETS.md) · [12 次自然生成汇总](.lab/assetlib/e-priority-96/rollup.json)。
+
+- E 可按结构、使用侧和宽深比较同类。库 500→540 件。[新增组合件检查图](.lab/assetlib/collection-v4/studio.jpg)。12 次生成中 7 场保存了 13 件主体，另增 2 组附件。统计含四版重测和一次模型终审中断。
+- [W1 原机位](.lab/assetlib/e-priority-95/w1/fixed.png)实评 50.5 分，与 C2.91 持平。[保存的带纹理工作台](.lab/assetlib/e-priority-95/preview/w1/w1/cross.png)保留 27 件，5 件位置改变。单箱改色的首轮操作因索引问题未成功，修复后用[相同 A、E 操作离线重放](.lab/assetlib/e-priority-95/exact-replay/result.json)验证。
+- C2.95 书房与新理发室均为 36.6 分。书房[试摆](.lab/assetlib/e-priority-96/preview/study/pose-replay/entry.png)是固定稿 E 的真实动作重放，转椅旋转 180°，轴向净距 0.45 米。整场尚无联合重排正式采纳。理发室终审遇到 DeepSeek 余额不足 HTTP 402，未换外部服务。C2.96 通过本地 606 项测试，缺新的在线验证。
