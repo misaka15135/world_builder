@@ -51,9 +51,15 @@
 | geometry | `01a2b13e-4a67-7431-8362-a9b602d5e51a` | `C:/Users/misak/.codex/worktrees/c2d3/world_builder` | MAS_TRACK_geometry.md |
 | vision | `01a2b13e-6edf-78d0-9dcc-bb41f8e2ba7a` | `C:/Users/misak/.codex/worktrees/b3d4/world_builder` | MAS_TRACK_vision.md |
 | handoff | `01a2b13e-5a24-7fc1-a9c8-7c66e2c101bb` | `C:/Users/misak/.codex/worktrees/790c/world_builder` | MAS_TRACK_handoff.md |
+| lighting | `01a2b14c-9a2a-7903-96b0-11520b3f16d3` | `C:/Users/misak/.codex/worktrees/4c5e/world_builder` | MAS_TRACK_lighting.md |
+| facade | `01a2b14d-220e-7ae2-8ef3-e03bad382558` | `C:/Users/misak/.codex/worktrees/39b5/world_builder` | MAS_TRACK_facade.md |
+| nature | `01a2b14c-df67-7cb3-8773-faa2eac0527e` | `C:/Users/misak/.codex/worktrees/f114/world_builder` | MAS_TRACK_nature.md |
+| art | `01a2b14c-b57b-7ec0-9c5c-139af1c2ff9e` | `C:/Users/misak/.codex/worktrees/ca2c/world_builder` | MAS_TRACK_art.md |
 | integration | `01a2b0bf-24eb-7a93-b6f4-b170fc8869cc` | 主目录与 .lab/mas_design/integration-r005 | MAS_DESIGN_DEVELOPMENT.md |
 
 ## 审阅和交接
+
+r005 首批五线与 r006 新增四线并行，序号标识集成批次。后四线从 312ec77 切出，已有生产代码与 9ca7ec1 一致。候选基线准备时先核对主线最新协议与审阅日志，禁止旧快照覆盖新记录。对于跨板块请求，签明源版本、目标路径、责任人和由谁复测。灯光、建筑与美术可在同一建筑批次实测，先独立取证再比较组合效果。自然环境安排适用的独立题对。保留各线实际触发和未触发记录，不按一次全局运行推断九线均已验证。
 
 - 打开各板块最近的聊天状态、工作树里的专属日志和分支实际差异。以 git worktree list 和 git log 为准，保留未提交工作。逐线记录已验证事实、阻塞、依赖、可集成提交和任务。检查接口数据能否从生产调用到达实际消费者，孤立未接入的函数不得记为已交付。
 - r005 候选分支为 mas/integration-r005，基线 9ca7ec1。集成端可先试合就绪提交。首次实跑前审阅聊天按各线进度确定范围并派发。至少核对一项真实可触发的新改动，勿为等待慢线阻塞已就绪的独立成果。后到的提交保留到下一批。在途分支可继续做不影响冻结提交的工作。
