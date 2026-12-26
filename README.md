@@ -1,5 +1,7 @@
 # World Builder
 
+**本机新增 C2.87 资产复用候选**　[启动 C2.87](.lab/mas_design/e-library-priority/Start.cmd) · [生成实测与操作说明](.lab/mas_design/e-library-priority/MAS_E_LIBRARY.md) · [玄关同机位前](.lab/assetlib/e-priority-87/preview/foyer/foyer_before/entry.png) / [后](.lab/assetlib/e-priority-87/preview/foyer/foyer/entry.png) · [工作台原基准对照](.lab/assetlib/e-priority-87/w1/fixed.png)。以上链接指向本机独立工作树和实测文件。根目录启动入口仍为下述课程版。
+
 World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.74**。
 
 [快速启动](#快速启动) · [使用指南](#使用指南) · [文件树](#文件树) · [版本更新手册](#版本更新手册) · [待解决问题](#待解决问题) · [历史版本与使用示例](HISTORY.md)

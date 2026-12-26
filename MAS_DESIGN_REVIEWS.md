@@ -518,3 +518,17 @@ Set-Location .lab/mas_design/integration-r011
 | [湖滨观鸟区](.lab/mas_design/r011/wild/relative.png) | 1 — — 1 2 2 1，35.2 | 路心相隔 263.1067 米，未接南岸。[F 收到测量后仍通过](.lab/mas_design/r011/wild/requests/2dfc5a3d2b5149b389e896613496dd70.json)，人工否决。 |
 
 九线只读验收发现，物件与观察均因拼接非连续引文中断。几何在制件已建，独立可携装配未落地。场景美术交给布局后收到反提，未执行。灯光目标不可写，外观补查缺字段。恢复时优先处理硬约束与实测冲突、跨句证据绑定、量测端点和跨区域通行。当前不继续派工。
+
+## C2.87 底层 E 资产优先复用
+
+2026-12-26，北京时间。沿用 C2.80 集成候选，在本机独立分支 mas/e-library-priority 接入 A15，代码 4e52951，文档交付 d27d381。使用[新版启动入口](.lab/mas_design/e-library-priority/Start.cmd)。WIR-C2 是源，右手 ENU，米和弧度，水平视场角为度。GLB 是 Y 向上静态派生物。库只在本机登记，不随代码提交。主线保留原产品。未推送，未恢复九线调度。
+
+[完整设计、实测及边界](.lab/mas_design/e-library-priority/MAS_E_LIBRARY.md)与[逐例数据](.lab/assetlib/e-priority-87/rollup.json)。本次七个版本共 17 次应用自然语言独立生成，获派任务 44/44 主动检索，4 次生成各有一件 A 级库资产留稿。C2.87 在原题、新题、复测题上合计 6 次分派、4 次采用决策、4 个几何有效稿、4 次局部送审，2 件最终留存，整场 F 通过 0/3。模型不获文件路径，图像只向已授权 Q 提供。候选重开和 GLB 验证 3/3，单件副本变更 2/3，工作台哑光效果方向错误。两组不重复专项共 474 项通过，未跑全仓。
+
+| 场景 | 实际观察 |
+|---|---|
+| [W1 固定机位](.lab/assetlib/e-priority-87/w1/fixed.png) | 50.5 → 50.5。对照 [C2.80](.lab/assetlib/e-priority-87/preview/w1/prior_prior_mas_design_r011_w1/workbench1.png)、[C2.87 加件前](.lab/assetlib/e-priority-87/preview/w1/w1_before/workbench1.png)、[留稿](.lab/assetlib/e-priority-87/preview/w1/w1/workbench1.png)与[工具近景](.lab/assetlib/e-priority-87/preview/tools/w1/front.png)。保留双螺丝刀，皮料加工与墙边材料收纳缺证。 |
+| [公寓玄关](.lab/assetlib/e-priority-87/preview/foyer/foyer/entry.png) | 30.5 → 42.7。E 缩放、遇阻、重测换面，[盆栽细节](.lab/assetlib/e-priority-87/preview/leaf/foyer/close.png)保留。F 对证据版本判错，实物右侧 [40 × 25 厘米空位](.lab/assetlib/e-priority-87/right-clearance.json)由事后独立验证。 |
+| [鉴赏室](.lab/assetlib/e-priority-87/preview/display/new/standing.png) | 37.8。实景接手时模型格式出错，未复用。站到桌前看不清原建钟面。 |
+
+现有工具能改善部分核心实物的细节。跨区域的主构件质量、替换简模、材料用途、整场复核和单件改材仍不稳定。不得按检索次数、局部 Q 或单张特写宣称整场达标。
