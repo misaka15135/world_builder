@@ -462,6 +462,32 @@ def check_focus(reply, offers, text):
     return reply
 
 
+def observation_fields(run, reply, blind):
+    """Keep opinions separate from measurements, including model restatements."""
+    require(isinstance(reply, dict), "观察回复必须为对象")
+    expected = "entry room use risk" + (" peer safe" if "checks" in blind else "")
+    extras = sorted(reply.keys() & blind.keys())
+    opinion = {k: v for k, v in reply.items() if k not in extras}
+    fields(opinion, expected)
+    words(opinion, "entry room use risk")
+    if "checks" in blind:
+        words(opinion, "peer")
+        require(type(opinion["safe"]) is bool, "需要独立站位判断")
+    if extras:
+        changed = [k for k in extras if canonical(reply[k]) != canonical(blind[k])]
+        run.log(
+            "layout_observation_discard",
+            version=VERSION,
+            ignored=extras,
+            changed=changed,
+        )
+        require(
+            not changed or opinion.get("safe") is False,
+            "观察者改写了量测，不能据此确认站位",
+        )
+    return opinion
+
+
 def view_report(run, report, frames, subject=None):
     images = list(frames.values()) if getattr(run.model, "vision", False) else None
     blind = dict(
@@ -484,21 +510,15 @@ def view_report(run, report, frames, subject=None):
                     boxM=report["neighborBoxesM"].get(k),
                     reached=v,
                     standM=report["stationsM"].get(k),
-                    examined=k == subject,
+                    examined=k == (subject or report["target"]),
                 )
                 for k, v in sorted(report["neighbors"].items())
             ],
         )
         guide += " checks 按图内组序列出同一接触面的入口路径与室内连通分量。neighbors 按固定序列列出各组和门内的站位复测。请核对 sample 对应叶件与 leafPx，以及 examined 标出的对象、其他同类与邻组。另交 peer 字符串说明受阻或未证实的关系。safe 布尔值说明本站位可否用于本次静态动作，不得仅凭包络宣称完整用途达标。"
+    guide += " 仅写观察字段，禁止回传测量表、样本号和输入字段。"
     reply = run.ask("Q", "assess", guide, blind, images=images)
-    fields(
-        reply, "entry room use risk" + (" peer safe" if "useRoutes" in report else "")
-    )
-    if "useRoutes" in report:
-        words(reply, "peer")
-        require(type(reply["safe"]) is bool, "需要独立站位判断")
-    words(reply, "entry room use risk")
-    return reply
+    return observation_fields(run, reply, blind)
 
 
 def evidence(report):

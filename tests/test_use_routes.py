@@ -211,6 +211,31 @@ def test_user_quote_retry_and_escalation_without_authorized_move(monkeypatch):
     assert events[-1]["stage"] == "refer" and run.warnings
 
 
+def test_q_echo_cannot_override_measurements_or_inject_choices():
+    events = []
+    run = SimpleNamespace(log=lambda event, **kw: events.append(kw))
+    blind = dict(neighbors=[False], sample=2, checks=dict(connected=[[1]]))
+    before = deepcopy(blind)
+    opinion = dict(
+        entry="入口", room="房间", use="未见", risk="阻挡", peer="邻组", safe=False
+    )
+    reply = dict(opinion, neighbors=[True], sample=2, checks={"connected": [[1, 2]]})
+    assert t.observation_fields(run, reply, blind) == opinion
+    assert events[-1]["changed"] == ["checks", "neighbors"]
+    assert blind == before
+    assert t.observation_fields(run, dict(opinion, **blind, safe=True), blind)["safe"]
+    with pytest.raises(Invalid, match="改写"):
+        t.observation_fields(run, dict(reply, safe=True), blind)
+    for extra in (
+        dict(safe="true"),
+        dict(action="pick"),
+        dict(choice="B"),
+        dict(peer=""),
+    ):
+        with pytest.raises(Invalid):
+            t.observation_fields(run, dict(reply, **extra), blind)
+
+
 def test_displacement_does_not_repeat_intent():
     assert t.delta([[2, 2, 4.4, "north"]], [[2, 2, 3.7, "north"]]) == [
         dict(index=2, eastM=0, northM=-0.7, oldFace="north", newFace="north")
