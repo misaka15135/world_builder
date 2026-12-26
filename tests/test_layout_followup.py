@@ -12,6 +12,83 @@ from wb import layout_trials as t
 from wb.common import Invalid, canonical, digest
 
 
+def test_symmetric_turn_does_not_hide_sparse_positions(monkeypatch):
+    floors, build = mixed()
+    room = floors["level1"][0]
+    c = build(floors)
+    initial, _ = t.measure(c, room, focus())
+    # A half-turn of an unordered pair of identical solids only swaps the IDs.
+    p = initial["target"]
+    fake = SimpleNamespace(
+        index=SimpleNamespace(paths=[p + "/a", p + "/b"]),
+        cells=[["", "", "", -5.5, 2, 1, 1, 1, 1], ["", "", "", -4.5, 2, 1, 1, 1, 1]],
+    )
+    initial["symmetricHalfTurns"] = t.symmetric_turns(fake, room)
+    assert initial["symmetricHalfTurns"] == [p]
+    monkeypatch.setattr(t, "freedom", lambda *args: [[[1], "shift", 0, 0, "north"]])
+    tools = t.local_tools(room, initial)
+    shifts = [x for x in tools.values() if x["group"] == p]
+    assert shifts and all(x["face"] == "south" for x in shifts)
+
+
+@pytest.mark.parametrize("pick", ["A1", "none"])
+def test_designer_controls_existing_baseline_comparison(pick):
+    from tests.test_layout_trials import fixture
+
+    floors, build = fixture()
+    calls = []
+
+    def ask(role, action, guide, ctx, task=None, **kw):
+        calls.append(role)
+        if guide == t.FOCUS:
+            return dict(
+                room="level1/room1",
+                kit="desk",
+                index=1,
+                quote="使用",
+                activity="使用",
+                question="两组比较",
+            )
+        if role == "E":
+            proposed = dict(
+                idea="横排",
+                moves=[[[1], "place", 2, 3, "south"], [[2], "place", 7, 3, "south"]],
+            )
+            return dict(trials=[proposed, proposed])
+        if guide == t.CONTROL:
+            assert "A1" in ctx["available"] and "base" not in ctx["available"]
+            return dict(compare=pick, reason="对照原案")
+        if role == "Q":
+            return dict(entry="门", room="室", use="台", risk="受限")
+        assert role == "D" and set(ctx["trials"]) == {"base", "A1"}
+        return dict(choice=pick, advantage="宽", cost="远")
+
+    run = SimpleNamespace(
+        ask=ask,
+        log=lambda *a, **k: None,
+        check=lambda: None,
+        warnings=[],
+        model=SimpleNamespace(vision=False),
+    )
+    result = t.rehearse(run, SimpleNamespace(id="t"), "使用", "", floors, build)
+    assert not run.warnings
+    assert bool(result) == (pick != "none")
+    assert calls.count("Q") == 2 * int(pick != "none")
+
+
+def test_control_must_pass_full_difference_threshold():
+    initial = dict(
+        poses=[[1, 0, 0, "north"], [2, 2, 0, "north"]], shapes=["a", "a"], solidHash="s"
+    )
+    alternative = dict(
+        initial, poses=[[1, 0.2, 0, "north"], [2, 5, 0, "north"]], solidHash="v"
+    )
+    with pytest.raises(Invalid, match="结构差异"):
+        t.control_pair(
+            None, None, {"B": ({}, {}, alternative, {})}, {}, initial, None, None
+        )
+
+
 def double():
     floors, build = mixed()
     r = floors["level1"][0]

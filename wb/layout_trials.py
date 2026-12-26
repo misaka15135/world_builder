@@ -274,6 +274,24 @@ def geometry(c, paths):
     }
 
 
+def symmetric_turns(c, room):
+    """Find half-turns that only permute solid boxes around their real pivots."""
+    counts = Counter()
+    pivots = {}
+    for k, x, y, _ in interior_design.placements(room, 16):
+        counts[k] += 1
+        pivots[f"{room['id']}/{k}{counts[k]}"] = (x, y)
+    symmetric = []
+    for path, rows in geometry(c, pivots).items():
+        if not rows:
+            continue
+        rotated = np.asarray(rows, dtype=float)
+        rotated[:, :2] = 2 * np.array(pivots[path]) - rotated[:, :2]
+        if sorted(np.round(rotated, 5).tolist()) == sorted(np.round(rows, 5).tolist()):
+            symmetric.append(path)
+    return symmetric
+
+
 def difference(left, right):
     def unmatched(a, b):
         return sum(
@@ -392,7 +410,11 @@ def measure(c, room, focus):
     if focus.get("surface"):
         check = use_routes.examine(c, boxes, room, paths, focus["surface"])
         route = check["routes"][target]
-        extra = dict(useRoutes=check, neighborBoxesM=groups)
+        extra = dict(
+            useRoutes=check,
+            neighborBoxesM=groups,
+            symmetricHalfTurns=symmetric_turns(c, room),
+        )
     conflicts = []
     for i, j in candidate_pairs(extents):
         a, b = extents[i], extents[j]
@@ -588,7 +610,7 @@ REPAIR = """你是房间设计师。负责人已选实物和活动，原案已�
 
 
 def remote_positions(room, kind, pose):
-    """Sparse translation probes when rotation and short axial steps all fail."""
+    """Sparse translation probes when short axial steps fail."""
     n, x, y, _ = pose
     a, b, d, e = room["boundsM"]
     actions = []
@@ -621,9 +643,17 @@ def local_tools(room, initial):
             if p not in candidates:
                 continue
             actions = [row for row in freedom(room, kind) if i in row[0]]
-            if not actions:
-                actions = remote_positions(room, kind, before[i - 1])
+            if not any(x or y for _, _, x, y, _ in actions):
+                actions.extend(remote_positions(room, kind, before[i - 1]))
+            opposite = FACES[(FACES.index(before[i - 1][3]) + 2) % 4]
             for ids, _, x, y, face in actions:
+                if (
+                    not x
+                    and not y
+                    and face == opposite
+                    and p in initial.get("symmetricHalfTurns", ())
+                ):
+                    continue
                 if i in ids:
                     tools[f"m{len(tools) + 1}"] = dict(
                         group=p,
@@ -834,6 +864,57 @@ def net_change(before, after):
     )
 
 
+CONTROL = """你是设计负责人。两份新布局之间未形成有效对照，不过已有试稿与原布置之间存在足够大的实际几何差异。依据用户活动和实测位移判断，有没有值得与原布置独立看图比较的一稿。只交 {"compare":"available 中的一个键或 none","reason":"对照能回答的具体问题或放弃原因"}。这不是选胜案。不要以单项路径或像素决定。"""
+
+
+def control_pair(run, log, alternatives, design, initial, original, floors):
+    """Only D may request a comparison with the actual, unchanged control."""
+    candidates = {}
+    changes = {}
+    seen = set()
+    for name, (_, _, r, _) in alternatives.items():
+        if r["solidHash"] in seen:
+            continue
+        try:
+            changes[name] = difference(initial, r)
+        except Invalid:
+            continue
+        seen.add(r["solidHash"])
+        candidates[name] = dict(
+            actualChange=delta(initial["poses"], r["poses"]),
+            effect=net_change(initial, r),
+            evidence=evidence(r),
+        )
+    require(candidates, "没有一稿与原布置有足够的结构差异")
+    choice = run.ask(
+        "D",
+        "propose",
+        CONTROL,
+        dict(
+            intent=design["intent"],
+            confirmedDetail=design["confirmedDetail"],
+            focus=design["focus"],
+            baseline=design["baseline"],
+            available=candidates,
+        ),
+    )
+    log(
+        "control",
+        baseHash=initial["cellsHash"],
+        available=list(candidates),
+        choice=choice,
+    )
+    fields(choice, "compare reason")
+    words(choice, "compare reason")
+    key = choice["compare"]
+    if key == "none":
+        return None
+    require(key in candidates, "负责人未指定可用对照稿")
+    return {"base": (floors, {}, initial, original), key: alternatives[key]}, changes[
+        key
+    ]
+
+
 def compare(run, task, text, detail, floors, compile_rooms, audit=None):
     """Return a selected branch only after independent observation and D's decision."""
 
@@ -945,6 +1026,7 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
     measured = freedom(rows[index], kind)
     log("freedom", baseHash=base_hash, actions=measured)
     trials = {}
+    alternatives = {}
     corrections = {}
     for attempt in range(1, 4):
         requested = [key for key in ("A", "B") if key not in trials]
@@ -1036,6 +1118,7 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
                 require(report["route"]["status"] == "reached", "未到达选定的正面站位")
                 if "useRoutes" in report:
                     use_routes.preserve(initial["useRoutes"], report["useRoutes"])
+                alternatives[f"{key}{attempt}"] = (branch, proposal, report, frames)
                 if trials:
                     difference(next(iter(trials.values()))[2], report)
                 trials[key] = (branch, proposal, report, frames)
@@ -1047,8 +1130,13 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
                 log("invalid", key=key, attempt=attempt, reason=reason)
     if len(trials) != 2:
         reasons = {key: value["reason"] for key, value in corrections.items()}
-        raise Invalid("未取得两个可比较的布置 " + str(reasons))
-    changes = difference(trials["A"][2], trials["B"][2])
+        require(alternatives, "未取得两个可比较的布置 " + str(reasons))
+        pair = control_pair(run, log, alternatives, design, initial, original, floors)
+        if pair is None:
+            return
+        trials, changes = pair
+    else:
+        changes = difference(trials["A"][2], trials["B"][2])
     reviews = {}
     for key, (_, proposal, report, frames) in trials.items():
         q = view_report(run, report, frames)
@@ -1059,13 +1147,17 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
             measuredChange=net_change(initial, report),
             independent=q,
         )
+    options = list(dict.fromkeys([*reviews, "base"]))
     decision = run.ask(
-        "D", "propose", DECIDE, dict(**design, changedPositions=changes, trials=reviews)
+        "D",
+        "propose",
+        DECIDE.replace("A或B或base", "或".join(options)),
+        dict(**design, changedPositions=changes, trials=reviews),
     )
     fields(decision, "choice advantage cost")
     words(decision, "advantage cost")
     key = decision["choice"]
-    require(key in ("A", "B", "base"), "没有明确选择")
+    require(isinstance(key, str) and key in options, "没有明确选择")
     report = initial if key == "base" else trials[key][2]
     log(
         "decision",
