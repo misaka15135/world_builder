@@ -70,6 +70,13 @@ export function installLayout(locked) {
           ["提交要求", "Ctrl + Enter"],
           ["自由视角移动", "W A S D"],
           ["上升或下降", "空格 / Ctrl"],
+          ...($("gameMap") ? [["路线暂停或继续", "空格"]] : []),
+          ...($("gameMap") || $("sceneWalk")
+            ? [
+                ["步行移动与快走", "W A S D / Shift"],
+                ["退出路线或步行", "Esc"],
+              ]
+            : []),
           ["退出自由视角或收起侧栏", "Esc"],
         ]
           .map(

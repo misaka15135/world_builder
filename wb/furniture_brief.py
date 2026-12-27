@@ -866,7 +866,24 @@ def measure(c, rows):
     return checks
 
 
-def report(c, recipe, run):
+def verified_section(note, facts):
+    """Resolve only unconstrained structural nouns against the bound mesh."""
+    if not facts:
+        return False
+    if re.fullmatch(r"(?:通高|贯通|挑空|中央)?中庭", note):
+        return bool(facts.get("atrium"))
+    if not re.fullmatch(
+        r"(?:上下行|上行和下行|双向|成对)?(?:自动扶梯|扶梯|滚梯)", note
+    ):
+        return False
+    pairs = facts.get("upDown", {})
+    count = len(facts["levels"])
+    return count >= 2 and all(
+        min(pairs.get(f"{i}F-{i + 1}F", [0, 0])) > 0 for i in range(1, count)
+    )
+
+
+def report(c, recipe, run, *, asset=None):
     relations = []
     if any(r.get("relations") for rows in c.subdivision.values() for r in rows):
         from .room_relations import audit
@@ -911,9 +928,18 @@ def report(c, recipe, run):
             run.warnings.append(
                 f"原要求「{row['quote']}」位置或数量有偏差，符合 {len(row['matched'])}/{row['count']} 组，全栋同类 {row['total']} 组"
             )
-    for note in dict.fromkeys(
+    notes = dict.fromkeys(
         [*study.get("unsupported", []), *study.get("relationUnsupported", [])]
-    ):
+    )
+    facts = None
+    if notes and asset and c.landmark_massing:
+        from .section_proof import asset_proof
+
+        facts = asset_proof(asset)
+    for note in notes:
+        if verified_section(note, facts):
+            run.log("section_requirement_verified", quote=note, mesh=facts["mesh"])
+            continue
         matched = [r for r in checks if r["quote"] == note]
         wall_only = (
             note in study.get("relationUnsupported", [])

@@ -228,6 +228,10 @@ def compact_review(value, evidence, changes, target):
         ),
     )
     cfg = value.data["settings"]
+    if cfg.get("generator") == "GameMap-1":
+        from wb.game_map.flow import compact as map_settings
+
+        cfg = map_settings(cfg)
     if cfg.get("generator") == "OpenLand-1":
         for obj in objs:
             if state := obj["geometry"].get("landRegions"):
@@ -244,8 +248,21 @@ def compact_review(value, evidence, changes, target):
         src = cfg["parametric"]
         visual = src["visual"]
         if src.get("districtProgram"):
+            from wb.landmark_proof import floor_proof
             from wb.urban import hubs
+            from wb.urban.landmarks import entrance_evidence
 
+            proofs = {}
+            for obj in objs:
+                if obj["kind"] == "item_landmark" and obj["geometry"].get(
+                    "architecture", {}
+                ).get("landmark"):
+                    facts = floor_proof(value, obj)
+                    access = entrance_evidence(value, obj)
+                    if facts or access:
+                        proofs[obj["id"]] = dict(floors=facts, approach=access)
+            if proofs:
+                compact["landmarkProof"] = proofs
             compact["districtProgram"] = src["districtProgram"]
             compact["occupied"] = hubs.measure(objs)
             compact["upperWalkways"] = dict(
@@ -570,6 +587,38 @@ def compact_review(value, evidence, changes, target):
             continue
         geometry = o["geometry"]
         if recipe := geometry.get("architecture"):
+            # Aperture geometry remains in WIR. Review the measured result by
+            # storey instead of paying for a second copy of every XYZ vector.
+            if infill := recipe.get("retained", {}).get("infill"):
+                retained = recipe["retained"]
+                recipe = dict(
+                    recipe,
+                    retained=dict(
+                        retained,
+                        infill={k: v for k, v in infill.items() if k != "windowsM"},
+                    ),
+                )
+                if proof := infill.get("windowCheck"):
+                    compact["windowCheck"] = proof
+            if reference := recipe.get("interiorStudy", {}).get("venue"):
+                compact["venueReview"] = dict(
+                    use=reference["use"],
+                    flow=reference["flow"],
+                    anchors=reference["anchors"],
+                    sizeM=recipe["sizeM"],
+                    actual={
+                        level: row["groups"]
+                        for level, row in recipe["evidence"]
+                        .get("interiorLevels", {})
+                        .items()
+                    },
+                    limits="核对实际成组实物与用途是否相符，参考实物不等于用户要求。"
+                    + (
+                        "原外壳入口已开洞，未验证整个街区到门的通路。"
+                        if recipe.get("retained", {}).get("entrance")
+                        else "未验证室内门与原外墙贯通。"
+                    ),
+                )
             # Measurements are already in compact.buildings; omit layer hashes
             # and repeated tool lists so deep room edits remain reviewable.
             geometry = dict(

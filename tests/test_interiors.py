@@ -5,7 +5,7 @@ from copy import deepcopy
 import pytest
 
 from tests.test_architecture import BASE
-from wb import components, interiors
+from wb import components, interiors, venue_fixtures
 from wb.architecture import realize
 from wb.common import Invalid
 from wb.component_edit import preflight
@@ -106,6 +106,7 @@ def test_furniture_groups_and_rebuild():
     assert {
         k for row in measured.values() for k in row["groups"]
     } == interiors.KITS.keys() - {
+        *venue_fixtures.KITS,
         "reading",
         "divider",
         "workbench",

@@ -90,9 +90,11 @@ def main():
         "WorldBuilder-" + VERSION
     ):
         raise ValueError("Use a current build under dist")
-    if not (folder / (folder.name + ".exe")).is_file() or "GEOS OK" not in (
-        folder / "smoke.log"
-    ).read_text("utf-8"):
+    smoke = (folder / "smoke.log").read_text("utf-8")
+    if not (folder / (folder.name + ".exe")).is_file() or not all(
+        check in smoke
+        for check in ("GEOS OK", "Windows credentials OK", "FixtureStock-1 OK")
+    ):
         raise ValueError("Missing executable or successful native test")
     for file in files(ROOT / "spec"):
         if file.read_bytes() != (folder / file.relative_to(ROOT)).read_bytes():

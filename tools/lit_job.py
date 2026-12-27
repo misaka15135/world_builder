@@ -46,6 +46,9 @@ def render():
         material.use_nodes = True
         inputs = material.node_tree.nodes.get("Principled BSDF").inputs
         inputs["Base Color"].default_value = m["baseColor"]
+        # Cycles reads opacity from its own socket, independently of colour.
+        if m.get("alphaMode") != "OPAQUE":
+            inputs["Alpha"].default_value = m["baseColor"][3]
         inputs["Metallic"].default_value = m["metallic"]
         inputs["Roughness"].default_value = m["roughness"]
         if m.get("emissive"):

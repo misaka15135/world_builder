@@ -108,6 +108,10 @@ def encode(header, value):
         bufferViews=[],
         accessors=[],
     )
+    if s.get("settings", {}).get("generator") == "GameMap-1":
+        from .game_map.runtime import manifest
+
+        g["scenes"][0]["extras"] = dict(gameMap=manifest(value))
     binary = bytearray()
 
     def view(data):
@@ -251,6 +255,13 @@ def verify(path, header, value):
         and g["asset"]["extras"]["source"] == identity(header),
         "源版本不符",
     )
+    if value.data.get("settings", {}).get("generator") == "GameMap-1":
+        from .game_map.runtime import manifest
+
+        require(
+            g["scenes"][g["scene"]].get("extras", {}).get("gameMap") == manifest(value),
+            "地图运行数据与源场景不符",
+        )
 
     def view(i):
         require(0 <= i < len(g["bufferViews"]), "缓冲视图越界")

@@ -15,7 +15,9 @@ import {
 } from "./dom";
 import { SceneIndex, displayChange, editable } from "./scene-index";
 import { Drafts, observeJob, submitJob, transient } from "./interaction";
+import { interiorOffer, interiorPrompt, newInterior } from "./interior";
 import { inspect } from "./components/inspector";
+import { markFloor } from "./components/interior";
 import { monitorJob } from "./components/jobs";
 import { projectDialog, exportDialog } from "./components/projects";
 import { knowledgeDialog, assetsDialog } from "./components/library";
@@ -184,10 +186,14 @@ function select(id, refresh = false) {
   showTrail(o, byId, pickNode);
   inspect(id, o, s, {
     byId,
+    preview,
     branches,
     sceneGroups,
     setMode,
-    adapter,
+    fill,
+    get adapter() {
+      return adapter;
+    },
     pickNode,
   });
   selections.set(s.view, id);
@@ -283,18 +289,23 @@ function setMode(m) {
               : "描述本区的树种、密度、种植行数或田间步道…"
             : current().room
               ? "描述房间布局、陈设和精细程度…"
-              : "描述所选构件的材质、尺寸或位置…"
+              : /^level\d+$/.test(current().component)
+                ? "描述本层的房间布局，或选中具体房间调整陈设…"
+                : "描述所选构件的材质、尺寸或位置…"
         : current()?.editableGroup
           ? "描述要修改的成员类别和外观，或整组平移、旋转…"
-          : current()?.geometry?.architecture
-            ? "描述内部楼层、楼梯位置或立面调整…"
-            : state.settings?.generator
-              ? ["road", "bridge", "river", "hillside", "ceiling"].includes(
-                  current().kind,
-                )
-                ? "描述主材质或其他材质的调整…"
-                : "描述材质、位移、旋转、缩放或重新设计构件…"
-              : "描述想修改的尺寸、材质或位置…"
+          : current()?.interiorOffer?.available &&
+              !current()?.geometry?.architecture
+            ? "描述内部用途、楼层与陈设，或调整选中的建筑…"
+            : current()?.geometry?.architecture
+              ? "描述内部楼层、楼梯位置或立面调整…"
+              : state.settings?.generator
+                ? ["road", "bridge", "river", "hillside", "ceiling"].includes(
+                    current().kind,
+                  )
+                  ? "描述主材质或其他材质的调整…"
+                  : "描述材质、位移、旋转、缩放或重新设计构件…"
+                : "描述想修改的尺寸、材质或位置…"
       : "描述任意室内外场景的用途、尺寸、布局和细节…";
 }
 $("mode").onchange = () => setMode(value("mode"));
@@ -312,6 +323,14 @@ bind("example", () => {
       ? "只把" + sample.name + "的外墙换成米白色，保留门窗和内部。"
       : "把" + (sample?.name || "地板") + "改成浅橡木，保留其他物件。";
     $("text").focus();
+    return;
+  }
+  if (
+    mode === "edit" &&
+    interiorOffer(current())?.available &&
+    !current().geometry?.architecture?.plan.rooms.length
+  ) {
+    $("text").value = interiorPrompt(current(), $("interiorLevels")?.value);
     return;
   }
   $("text").value =
@@ -409,11 +428,12 @@ async function drawState(revision, candidate, previous, preferred) {
     (s.blenderReady ? "已验证" : "待检测");
   $("undoEdit").hidden = !s.candidate?.canUndo;
   $("undoEdit").title = "可连续撤回 " + (s.candidate?.undoDepth || 0) + " 次";
+  const interior = newInterior(s);
   if (s.candidate) {
     const c = s.candidate;
     const id = c.component ? c.lastTarget + "::" + c.component : c.lastTarget;
     if (s.view === "candidate" && (preferred || !selected)) {
-      selected = c.summary?.focus || preferred || id || null;
+      selected = interior || c.summary?.focus || preferred || id || null;
       if (selected && preferred && selected !== preferred) $("find").value = "";
       if (selected && !byId.has(selected)) $("find").value = "";
     }
@@ -423,11 +443,17 @@ async function drawState(revision, candidate, previous, preferred) {
     $("changes").textContent =
       (s.view !== "candidate"
         ? "只读对比 · 返回候选继续修改"
-        : c.summary?.lines.length === 1
-          ? displayChange(c.summary.lines[0], names)
-          : label
-            ? label + " · 本次 " + c.latestChanges.length + " 项变化"
-            : "整场 · 可直接描述修改") + (warnings ? " · 含待确认项" : "");
+        : interior
+          ? ((label?.length > 18 ? label.split(" · ")[0] : label) ||
+              "所选建筑") +
+            " · 室内候选 · " +
+            c.diff[1].building.plan.rooms.length +
+            " 层"
+          : c.summary?.lines.length === 1
+            ? displayChange(c.summary.lines[0], names)
+            : label
+              ? label + " · 本次 " + c.latestChanges.length + " 项变化"
+              : "整场 · 可直接描述修改") + (warnings ? " · 含待确认项" : "");
     $("changes").title = [
       ...(c.summary?.lines || []).map((line) => displayChange(line, names)),
       "相对正式稿累计 " + c.changes.length + " 项变化",
@@ -468,17 +494,39 @@ async function drawState(revision, candidate, previous, preferred) {
         pickNode,
         diagnostic,
       );
-    adapter.port.onFly = (on) => {
-      $("fly").setAttribute("aria-pressed", String(on));
-      $("navHelp").textContent = on
-        ? "右键环视　WASD 移动　空格上升 Ctrl 下降　Shift 加速　Esc 退出"
-        : "左键旋转　右键平移　滚轮缩放";
+    adapter.port.onFly = (on, route, walking) => {
+      $("fly").setAttribute("aria-pressed", String(on && !walking));
+      $("navHelp").textContent = route
+        ? "右键环视　空格暂停或继续　Esc 退出路线"
+        : walking
+          ? "右键环视　WASD 步行　Shift 快走　Esc 退出步行"
+          : on
+            ? "右键环视　WASD 移动　空格上升 Ctrl 下降　Shift 加速　Esc 退出"
+            : "左键旋转　右键平移　滚轮缩放";
+    };
+    adapter.port.visitInterior = (id) => {
+      if (pending || applying || switching || !byId.has(id)) return;
+      pickNode(id);
+      $("enterInterior")?.click();
     };
     adapter.port.groups = sceneGroups;
     adapter.port.records = byId;
+    adapter.port.walkSite = s.settings;
     await adapter.load(s.snap);
     if (revision === epoch) {
       adapter.highlight(selected);
+      if (
+        preferred === interior &&
+        interior &&
+        selected === interior &&
+        byId.has(interior + "::level1")
+      ) {
+        // Preview the new interior while keeping subsequent edits scoped to
+        // the whole selected building. A floor click explicitly narrows it.
+        adapter.port.floor(interior, null, "level1");
+        markFloor("1");
+        $("props").scrollTop = 0;
+      }
       refreshViewTools();
     }
   } catch (e) {
@@ -497,7 +545,10 @@ function refreshViewTools() {
   $("context").textContent =
     port?.isolated && !port.inContext ? "查看周围" : "单独查看";
   $("roomTools").hidden =
-    pending || !state?.snap || ($("roofToggle").hidden && $("context").hidden);
+    pending ||
+    !preview ||
+    !state?.snap ||
+    ($("roofToggle").hidden && $("context").hidden && !$("interiorTools"));
 }
 bind("roofToggle", () => {
   adapter?.port.showTop(!adapter.port.openTop);
@@ -514,11 +565,15 @@ bind("context", () => {
   } else p.floor(current().owner, null, current().component);
   refreshViewTools();
 });
-bind("fly", () => adapter?.port.fly(!adapter.port.flying));
+bind("fly", () => {
+  const port = adapter?.port;
+  if (port) port.fly(!port.flying || !!port.walker?.walking);
+});
 bind("undoEdit", () => decide("undoEdit"));
 bind("street", () => adapter?.port.street(state.settings?.parametric));
 bind("reset", () => {
   adapter?.port.reset();
+  if ($("interiorFloor")) markFloor("all");
   if (adapter?.active && selected && !pending)
     adapter.port.highlight(adapter.active.snapshotId, selected, true);
   refreshViewTools();

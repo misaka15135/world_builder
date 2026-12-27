@@ -1,6 +1,6 @@
 """Access-1. Static first-floor approach measurement, WIR-C2 local ENU metres."""
 
-from collections import Counter, defaultdict, deque
+from collections import Counter, defaultdict
 from math import ceil, floor
 
 import numpy as np
@@ -11,6 +11,7 @@ from .common import Invalid, fields, require
 
 VERSION = "Access-1"
 STEP = 0.10
+MAX_SAMPLES = 2_500_000
 HEIGHT = 1.80
 TOOLS = ("approach", "shared")
 REQUEST = """你是独立的通行检查员。按实际使用者与可用高度选择一个具体使用面叶件和一次通行工具。只交 {"tool":"shared","surface":"从 surfaces 复制一个完整叶件路径","widthM":0.6,"reason":"使用者要到哪里、从哪侧接近及选择依据"}。reason 限120字，禁止代填站位、通行结果或罗列坐标。approach 从实测南门到该使用面的正面站位，同时检查各室门内。shared 另列周边设备正面站位坐标，两者都保留邻区通行检查。宽度只选 0.6、0.75 或 0.9 米，为抽查方形包络，不是法规。给出更宽要求时不能据较窄结果判合格。front 是实建布置坐标的正面方向。不能用旁边空地或背面代替正面。"""
@@ -105,7 +106,7 @@ class Walk:
         i1 = floor((self.domain[2] - self.start[0]) / STEP)
         ny = floor((v - y - width) / STEP) + 1
         require(
-            i0 <= 0 <= i1 and ny > 0 and (i1 - i0 + 1) * ny <= 180000,
+            i0 <= 0 <= i1 and ny > 0 and (i1 - i0 + 1) * ny <= MAX_SAMPLES,
             "入口或通行抽样范围不可用",
         )
         self.x = np.round(self.start[0] + np.arange(i0, i1 + 1) * STEP, 6)
@@ -123,24 +124,31 @@ class Walk:
                 np.searchsorted(self.y, f) : np.searchsorted(self.y, t, "right"),
                 np.searchsorted(self.x, l) : np.searchsorted(self.x, h, "right"),
             ] = True
-        self.dist = np.full(bad.shape, -1, int)
-        self.prev = {}
-        queue = deque()
-        if not self.entrance and not bad[self.entry]:
-            queue.append(self.entry)
-            self.dist[self.entry] = 0
-        while queue:
-            j, i = queue.popleft()
-            for z, w in ((j + 1, i), (j, i - 1), (j, i + 1), (j - 1, i)):
-                if (
-                    0 <= z < ny
-                    and 0 <= w < len(self.x)
-                    and not bad[z, w]
-                    and self.dist[z, w] < 0
-                ):
-                    self.dist[z, w] = self.dist[j, i] + 1
-                    self.prev[z, w] = (j, i)
-                    queue.append((z, w))
+        # One padded grid prevents stepping across row boundaries. Keep a
+        # distance and one predecessor index per cell, including large venues.
+        self.stride = len(self.x) + 2
+        dist = np.full((ny + 2, self.stride), -2, dtype=np.int32)
+        self.dist = dist[1:-1, 1:-1]
+        self.dist[~bad] = -1
+        self.prev = np.full(dist.size, -1, dtype=np.int32)
+        if self.entrance or bad[self.entry]:
+            return
+        self.dist[self.entry] = 0
+        flat = dist.ravel()
+        frontier = np.array([self.stride + 1 - i0], dtype=np.int32)
+        steps = np.array([self.stride, -1, 1, -self.stride], dtype=np.int32)
+        depth = 0
+        while frontier.size:
+            depth += 1
+            adjacent = (frontier[:, None] + steps).ravel()
+            free = np.flatnonzero(flat[adjacent] == -1)
+            # Match north, west, east, south FIFO ordering even at ties.
+            first = np.unique(adjacent[free], return_index=True)[1]
+            edges = free[np.sort(first)]
+            following = adjacent[edges]
+            self.prev[following] = frontier[edges // 4]
+            flat[following] = depth
+            frontier = following
 
     def hits(self, area):
         a, b, d, e = area
@@ -150,15 +158,15 @@ class Walk:
 
     def destination(self, band):
         a, b, d, e = band
-        y, x = np.where(
-            (self.dist >= 0)
-            & ((a <= self.x) & (self.x <= d))[None, :]
-            & ((b <= self.y) & (self.y <= e))[:, None]
-        )
+        # A station occupies only a small fraction of a public floor.
+        x0, x1 = np.searchsorted(self.x, a), np.searchsorted(self.x, d, "right")
+        y0, y1 = np.searchsorted(self.y, b), np.searchsorted(self.y, e, "right")
+        area = self.dist[y0:y1, x0:x1]
+        y, x = np.where(area >= 0)
         if not len(x):
             return None
-        k = np.argmin(self.dist[y, x])
-        return int(y[k]), int(x[k])
+        k = np.argmin(area[y, x])
+        return int(y0 + y[k]), int(x0 + x[k])
 
     def bottleneck(self, path):
         x, y, u, v = self.blocks.T
@@ -268,7 +276,9 @@ class Walk:
             points.append(point)
             if node == self.entry:
                 break
-            node = self.prev[node]
+            parent = int(self.prev[(j + 1) * self.stride + i + 1])
+            row, column = divmod(parent, self.stride)
+            node = row - 1, column - 1
         path = [self.start, *reversed(points)]
         return dict(
             data,

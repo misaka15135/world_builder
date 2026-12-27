@@ -23,6 +23,7 @@ markdown-it-py==4.4.0
 mdurl==0.1.2
 numpy==2.5.5
 opentelemetry-api==1.46.2
+orjson==3.13.0
 packaging==26.4
 pefile==2024.8.26
 pillow==12.3.0

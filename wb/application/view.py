@@ -127,6 +127,9 @@ def workbench_state(p, settings, library, candidate, previous=False, known=froze
         info["settings"] = scene.data["settings"]
         try:
             info["snap"] = project(scene, p.doc, current.id if current else None)
+            from ..retrofit import offers
+
+            offers(scene, info["objects"], info["snap"])
             reuse_buffers(info["snap"], known)
         except Exception as e:
             info["diagnostic"] = str(e)

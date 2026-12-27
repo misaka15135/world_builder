@@ -6,10 +6,26 @@ from math import ceil
 
 import shapely as sh
 
+from . import venue_fixtures
 from .common import fields, require
 
 # Independent design exercises. No copied measurements, assets or runtime requests.
 SOURCES = {
+    "castleford": (
+        "卡斯尔福德罗马浴场",
+        "https://historicengland.org.uk/listing/the-list/list-entry/1428421",
+        "遗址外廓约23×13米。按场地和人流选择主厅与配套区比例，穹顶高度不计入普通楼层。",
+    ),
+    "ravenglass": (
+        "雷文格拉斯罗马浴场",
+        "https://www.english-heritage.org.uk/visit/places/ravenglass-roman-bath-house/history/",
+        "区分更衣、冷浴和温热浴区，以过渡空间连接干湿活动；不要把公共浴场简化为住宅盥洗间。",
+    ),
+    "bb103": (
+        "英国教育部 BB103 小学教室面积示例",
+        "https://assets.publishing.service.gov.uk/media/5f23ec238fa8f57acac33720/BB103_Area_Guidelines_for_Mainstream_Schools.pdf#page=14",
+        "参考约55平方米的班级活动空间，给教学面、课桌排间、储物与活动分别留位，按实际人数调整。",
+    ),
     "oodi": (
         "赫尔辛基 Oodi 中央图书馆",
         "https://oodihelsinki.fi/en/what-is-oodi/architecture/",
@@ -172,9 +188,26 @@ SIZES = {
     "lounge": (1.98, 1.90),
     "fitness": (1.08, 2.10),
     "garden": (1.98, 1.16),
+    **venue_fixtures.SIZES,
 }
-BACK = ("archive", "locker", "washroom", "kitchen", "bed", "stage")
+BACK = (
+    "archive",
+    "locker",
+    "washroom",
+    "kitchen",
+    "bed",
+    "stage",
+    *venue_fixtures.BACK,
+)
 COUNTERS = ("reception", "checkout", "coffeeBar")
+DOUBLE_SIDED = ("merchandiseRack", "retailAisle")
+ISLANDS = (
+    *DOUBLE_SIDED,
+    "billiardTable",
+    "boutiqueDisplay",
+    "garmentRail",
+    "boothDining",
+)
 
 
 def accessible(width, depth, footprints):
@@ -185,8 +218,17 @@ def accessible(width, depth, footprints):
     targets = []
     obstacles = []
     for (l, f, r, t), kind, turn in footprints:
+        if kind == "billiardTable":
+            # Cue strokes reserve clear floor against *other* fixtures. A
+            # player can walk through that floor and approach all four rails.
+            l, f, r, t = l + 1.4, f + 1.4, r - 1.4, t - 1.4
         obstacles.append(sh.box(l - radius, f - radius, r + radius, t + radius))
-        if kind in (
+        if kind == "billiardTable" or kind in DOUBLE_SIDED:
+            if kind == "billiardTable" or abs(turn) == 1:
+                targets.extend([sh.Point(x, (f + t) / 2) for x in (l, r)])
+            if kind == "billiardTable" or abs(turn) != 1:
+                targets.extend([sh.Point((l + r) / 2, y) for y in (f, t)])
+        elif kind in (
             "archive",
             "locker",
             "washroom",
@@ -194,6 +236,7 @@ def accessible(width, depth, footprints):
             *COUNTERS,
             "stage",
             "workbench",
+            *venue_fixtures.KITS,
         ):
             # Storage, lecterns and counters must present a usable face.
             x = r if turn == 1 else l if turn == -1 else (l + r) / 2
@@ -213,6 +256,19 @@ def accessible(width, depth, footprints):
 
 # x, y and quarter turns relative to the entrance. Positive local y faces the back.
 def placements(room, cap):
+    result = _placements(room, cap)
+    windows = room.get("spatialPlan", {}).get("windowsM")
+    if windows and not any(
+        k in room
+        for k in ("stations", "entrySlots", "lineSlots", "serviceSlots", "compactBench")
+    ):
+        from .daylight import clear_shelves
+
+        return list(map(tuple, clear_shelves(room, result, windows)))
+    return result
+
+
+def _placements(room, cap):
     if "stations" in room:
         return [tuple(row) for row in room["stations"]["poses"][:cap]]
     if "entrySlots" in room:
@@ -221,16 +277,82 @@ def placements(room, cap):
         return [tuple(row) for row in room["lineSlots"][:cap]]
     if "serviceSlots" in room:
         return [tuple(row) for row in room["serviceSlots"][:cap]]
+    # Do not let a speculative link turn one chair away from its stage.
+    # Explicit directions, quoted links and prescribed lines keep their solver.
+    kinds = (room["fixture"], *room["suite"])
+    if (
+        (room.get("galleryLayout") or room.get("spatialPlan"))
+        and not line_kinds(room)
+        and not any(wall != "any" for _, wall in room.get("anchors", ()))
+        and not any(quote for *_, quote in room.get("relations", ()))
+    ):
+        quantities = room.get("quantities", ()) or (1,) * len(kinds)
+        args = (
+            tuple(room["boundsM"]),
+            room["northDoor"],
+            tuple(zip(kinds, quantities)),
+            cap,
+        )
+        islands = ()
+        plan = room.get("spatialPlan")
+        if plan and plan.get("version") == "InteriorPlan-1":
+            from .interior_plan import aisles, sleeping
+
+            light = tuple(plan["daylightEdges"])
+            if "bed" in kinds and plan.get("companions") == "Companions-1":
+                islands = sleeping(*args, light)
+            if not islands:
+                islands = aisles(*args, light)
+        if not islands and room.get("galleryLayout") == "Aisles-1":
+            islands = infill_rows(*args)
+        if not islands and room.get("galleryLayout"):
+            islands = gallery_rows(*args)
+        if islands:
+            return list(islands)
+    if (
+        any(k in kinds for k in (*ISLANDS, "cinemaScreen", "audienceBank"))
+        and not any(side != "any" for _, side in room.get("anchors", ()))
+        and not line_kinds(room)
+        and all(
+            not q
+            or (
+                op == "face"
+                and a in ("audienceBank", "audienceRow")
+                and b in ("cinemaScreen", "proscenium", "stage")
+            )
+            for a, op, b, q in room.get("relations", ())
+        )
+    ):
+        counts = room.get("quantities", (1,) * len(kinds))
+        layout = venue_banks(
+            tuple(room["boundsM"]), room["northDoor"], tuple(zip(kinds, counts)), cap
+        )
+        if layout:
+            return list(layout)
+    if (
+        any(k in kinds for k in ("audienceRow", "pew", "chalkboard", "prayerRug"))
+        and not any(q for *_, q in room.get("relations", ()))
+        and not any(side != "any" for _, side in room.get("anchors", ()))
+        and not line_kinds(room)
+    ):
+        counts = tuple(room.get("quantities", (1,) * len(kinds)))
+        focal = focal_rows(
+            tuple(room["boundsM"]), room["northDoor"], tuple(zip(kinds, counts)), cap
+        )
+        if focal:
+            return list(focal)
     rows = _arrange(
         tuple(room["boundsM"]),
         room["arrangement"],
         room["northDoor"],
-        (room["fixture"], *room["suite"]),
+        kinds,
         tuple(room.get("quantities", ())),
         cap,
         tuple(map(tuple, room.get("anchors", ()))),
         tuple((v["kit"], v["groups"]) for v in room.get("capacity", ())),
         room.get("capacityFirst", False),
+        room.get("compactEntry", False),
+        bool(room.get("spatialPlan")),
     )
     if room.get("activityBanks"):
         rows = activity_banks(
@@ -251,6 +373,417 @@ def placements(room, cap):
             tuple(map(tuple, room["relations"])),
         )
     return list(rows)
+
+
+@lru_cache(maxsize=256)
+def infill_rows(bounds, north, request, cap):
+    """Pack mixed activity rows in a retained shell, in door-local metres.
+
+    Keep storage against the back wall. Split work and waiting rows across a
+    central aisle. Different service units can share a single counter line.
+    Return nothing if we cannot place *every* unit and reach its use face.
+    """
+    from .room_relations import footprint
+
+    a, b, d, e = bounds
+    width, depth = d - a, e - b
+    if min(width, depth) < 5 or not 3 <= sum(n for _, n in request) <= cap:
+        return ()
+    storage = {"archive", "storageRack", "locker", "garmentRail"}
+    service = {*COUNTERS, "foodCounter", "ticketBooth"}
+    waiting = {"waitingBench", "lounge"}
+    free = {
+        "reading",
+        "desk",
+        "lab",
+        "dining",
+        "pair",
+        "workbench",
+        "fitness",
+        "displayCase",
+        "boutiqueDisplay",
+        "meeting",
+    }
+    if any(k not in storage | service | waiting | free for k, _ in request):
+        return ()
+    wall, counters, groups = [], [], []
+    for k, n in request:
+        if k in storage:
+            wall.extend([k] * n)
+        elif k in service:
+            counters.extend([k] * n)
+        else:
+            groups.append([k] * n)
+    if not groups or not (wall or counters):
+        return ()
+    # Small gaps between wall units, full approaches between freestanding units.
+    rows = []
+    limit = depth - 0.84
+    if wall:
+        span = sum(SIZES[k][0] for k in wall) + 0.28 * (len(wall) - 1)
+        if span > width - 0.56:
+            return ()
+        x = (width - span) / 2
+        for k in wall:
+            w, h = SIZES[k]
+            rows.append((k, x + w / 2, depth - 0.23 - h / 2, 0))
+            x += w + 0.28
+        limit = depth - 0.23 - max(SIZES[k][1] for k in wall) - 1.15
+    aisle = min(2.4, max(1.4, width * 0.11))
+    bank = (width - aisle) / 2 - 0.85
+    lines = []
+    for group in groups + ([counters] if counters else []):
+        step = max(SIZES[k][0] for k in group)
+        across = 2 * int((bank + 0.9) / (step + 0.9))
+        if not across:
+            return ()
+        n = ceil(len(group) / across)
+        for j in range(n):
+            line = group[j * len(group) // n : (j + 1) * len(group) // n]
+            gap = 1.25 if not lines else 1.65 if line[0] in service else 0.97
+            lines.append((line, gap, max(SIZES[k][1] for k in line)))
+    spare = limit - sum(gap + h for _, gap, h in lines)
+    if spare < 0:
+        return ()
+    y = 0
+    for j, (line, gap, h) in enumerate(lines):
+        y += gap + spare / (len(lines) + 1) + h / 2
+        for side in (0, 1):
+            units = line[(side + j) % 2 :: 2]
+            if not units:
+                continue
+            pitch = (bank + 0.9) / len(units)
+            for i, k in enumerate(units):
+                offset = (i + 0.5) * pitch - 0.45
+                if len(units) == 1 and k in free:
+                    offset = min(offset, SIZES[k][0] / 2 + 0.48)
+                x = width / 2 + (2 * side - 1) * (aisle / 2 + offset)
+                rows.append((k, x, y, 2 if counters and k in waiting else 0))
+        y += h / 2
+    if not accessible(width, depth, list(map(footprint, rows))):
+        return ()
+    return tuple((k, a + x, e - y if north else b + y, t) for k, x, y, t in rows)
+
+
+@lru_cache(maxsize=256)
+def gallery_rows(bounds, north, request, cap):
+    """Public floor layout in entrance coordinates, using full activity envelopes.
+
+    Keep a through aisle between two banks. Waiting seats look towards service,
+    while casework, desks and equipment present their usable side to the entry.
+    Infeasible programmes fall back intact to the existing placement solvers.
+    """
+    from .room_relations import footprint
+
+    a, b, d, e = bounds
+    width, depth = d - a, e - b
+    counts = Counter()
+    for kind, amount in request:
+        counts[kind] += amount
+    service = {*COUNTERS, "foodCounter", "ticketBooth"}
+    waiting = {"waitingBench", "lounge"}
+    shelving = {"archive", "locker", "storageRack", "garmentRail"}
+    mobile = {
+        "workbench",
+        "reading",
+        "desk",
+        "screen",
+        "lab",
+        "meeting",
+        "dining",
+        "pair",
+        "fitness",
+        "examBed",
+        "displayCase",
+        "boutiqueDisplay",
+        "boothDining",
+        *DOUBLE_SIDED,
+    }
+    if (
+        min(width, depth) < 8
+        or width * depth < 95
+        or not 4 <= sum(counts.values()) <= cap
+        or not counts.keys() <= (service | waiting | shelving | mobile)
+        or max(counts.values()) < 2
+    ):
+        return ()
+    main = min(3.2, max(1.85, width * 0.09))
+    bank = (width - main) / 2 - 0.92
+    # Work in distinct activity bands. In a service hall the last waiting row
+    # faces the counter across a queue, leaving space behind it for staff.
+    counter = bool(service.intersection(counts))
+    priority = {
+        k: 0 if k in waiting else 2 if k in service else 3 if k in shelving else 1
+        for k in counts
+    }
+    groups = sorted(counts, key=priority.get)
+    # Choose the number of parallel rows for each activity by its share of
+    # usable floor, balancing empty seats per row against crowded approaches.
+    weights = {k: counts[k] * (SIZES[k][0] + 1) * (SIZES[k][1] + 1.2) for k in groups}
+    levels = {}
+    minima = {}
+    for k in groups:
+        sx, sy = SIZES[k]
+        gap = 1.25 if k in DOUBLE_SIDED or k in service else 0.9
+        across = 2 * int((bank + gap) / (sx + gap))
+        if not across:
+            return ()
+        min_rows = ceil(counts[k] / across)
+        budget = depth * weights[k] / sum(weights.values())
+        best = min_rows
+        best_cost = float("inf")
+        for n in range(min_rows, max(min_rows, ceil(counts[k] / 2)) + 1):
+            cols = ceil(counts[k] / (2 * n))
+            cost = abs(bank / cols / (sx + gap) - budget / n / (sy + 1.25)) + 0.12 * (
+                2 * cols * n - counts[k]
+            )
+            if cost < best_cost:
+                best, best_cost = n, cost
+        levels[k] = best
+        minima[k] = min_rows
+    # Full-depth clearance at the entrance, queue and rear circulation. These
+    # spaces are in addition to any seats or working zones included in SIZES.
+    while True:
+        lines = [
+            (k, counts[k] // levels[k] + int(j < counts[k] % levels[k]))
+            for k in groups
+            for j in range(levels[k])
+        ]
+        gaps = [
+            1.65 if i == 0 else 1.9 if k in service else 1.2
+            for i, (k, _) in enumerate(lines)
+        ]
+        spare = depth - 1.08 - sum(gaps) - sum(SIZES[k][1] for k, _ in lines)
+        if spare >= 0:
+            break
+        options = [k for k in groups if levels[k] > minima[k]]
+        if not options:
+            return ()
+        levels[max(options, key=lambda k: SIZES[k][1])] -= 1
+    if lines[-1][0] in service:
+        # Leave an independent staff route behind the island, even where
+        # there are no shelves or other fittings at the far end of the room.
+        spare -= min(spare * 0.45, depth * 0.15)
+    step = spare / (len(lines) + 1)
+    y = 0
+    rows = []
+    for j, (k, n) in enumerate(lines):
+        sx, sy = SIZES[k]
+        y += gaps[j] + step + sy / 2
+        for s in (-1, 1):
+            count = n // 2 + int(n % 2 and s == (-1 if j % 2 else 1))
+            if not count:
+                continue
+            gap = 1.25 if k in DOUBLE_SIDED or k in service else 0.9
+            pitch = min((bank + gap) / count, sx + 3.2)
+            inset = min(1.0, (bank - sx - (count - 1) * pitch) / 2)
+            for i in range(count):
+                offset = (
+                    (sx / 2 + inset + i * pitch)
+                    if count > 1
+                    else max(sx / 2, bank * 0.4)
+                )
+                x = width / 2 + s * (main / 2 + offset)
+                rows.append((k, x, y, 2 if counter and k in waiting else 0))
+        y += sy / 2
+    if not accessible(width, depth, list(map(footprint, rows))):
+        return ()
+    return tuple((k, a + x, e - y if north else b + y, t) for k, x, y, t in rows)
+
+
+def _banks_with_extras(bounds, north, rows, demand, cap):
+    """Accept only a reachable layout that still holds all auxiliary groups."""
+    from .room_relations import footprint
+
+    a, b, d, e = bounds
+    boxes = list(map(footprint, rows))
+    if not accessible(d - a, e - b, boxes):
+        return ()
+    placed = tuple((k, a + x, e - y if north else b + y, t) for k, x, y, t in rows)
+    if not demand:
+        return placed
+    complete = _place(
+        bounds,
+        "perimeter",
+        north,
+        tuple(demand.items()),
+        cap,
+        (),
+        initial=(placed, boxes),
+    )
+    return complete if len(complete) == len(rows) + sum(demand.values()) else ()
+
+
+@lru_cache(maxsize=256)
+def venue_banks(bounds, north, request, cap):
+    """Venue-2. New kits opt into hall layouts. Older WIR keeps its solver."""
+    demand = Counter()
+    for k, count in request:
+        demand[k] += count
+    a, b, d, e = bounds
+    w, h = d - a, e - b
+    if demand["cinemaScreen"] or demand["audienceBank"]:
+        focus = next(
+            (k for k in ("cinemaScreen", "proscenium", "stage") if demand[k] == 1), None
+        )
+        seat = "audienceBank" if demand["audienceBank"] else "audienceRow"
+        if not focus or not demand[seat]:
+            return ()
+        n = demand.pop(seat)
+        del demand[focus]
+        n = min(n, cap - 1 - sum(demand.values()))
+        fw, fd = SIZES[focus]
+        sw, sd = SIZES[seat]
+        if w < fw + 0.4 or n < 1:
+            return ()
+        # Try full banks first. In shallow rooms choose fewer facing rows
+        # rather than letting the general wall solver turn a bank backwards.
+        designs = []
+        for cols in (2, 4, 6, 1):
+            if n < cols:
+                continue
+            span = sw + 1.94 if cols == 1 else cols * sw + (cols - 2) * 0.38 + 2.20
+            if span > w:
+                continue
+            start = 1.72 if cols == 1 else 0.24
+            depth = h - start - 0.24 - fd
+            levels = min(ceil(n / cols), int((depth - 0.95) / (sd + 0.81)))
+            if levels < 1:
+                continue
+            count = min(n, cols * levels)
+            # In a very wide room prefer seats near the axis of the picture.
+            penalty = abs(span / w - levels * (sd + 0.81) / depth) + (cols == 1)
+            designs.append((-count, penalty, cols, levels, depth))
+        for neg_count, _, cols, levels, depth in sorted(designs):
+            spare = depth - levels * sd - (levels - 1) * 0.81
+            gap = min(5.0, 1.76 + (spare - 1.76) * 0.66)
+            pitch = sd + min(1.55, (spare - gap) / max(1, levels - 1) + 0.81)
+            y = h - 0.24 - fd - gap - sd / 2
+            rows = [(focus, w / 2, h - 0.24 - fd / 2, 0)]
+            for i in range(-neg_count):
+                j, k = divmod(i, cols)
+                dx = 0 if cols == 1 else 0.9 + sw / 2 + (k // 2) * (sw + 0.38)
+                rows.append(
+                    (seat, w / 2 + (-dx if k % 2 == 0 else dx), y - j * pitch, 2)
+                )
+            if result := _banks_with_extras(bounds, north, rows, demand, cap):
+                return result
+        return ()
+
+    kind = max(ISLANDS, key=lambda k: (demand[k], SIZES[k][0] * SIZES[k][1]))
+    n = demand.pop(kind, 0)
+    if not n or sum(demand.values()) + n > cap:
+        return ()
+    sw, sd = SIZES[kind]
+    # Distribute cases across the entire usable rectangle. Aisles may run
+    # across or along the room. Each double-sided case needs two approaches.
+    pool = kind == "billiardTable"
+    options = []
+    for turn in (0, 1):
+        xsize, ysize = (sd, sw) if turn else (sw, sd)
+        edge = 0.21 if pool else 1.0
+        front = 0.31 if pool else 1.72
+        spacing = 0.24 if pool else 1.05
+        for cols in range(1, n + 1):
+            levels = ceil(n / cols)
+            if w < cols * xsize + (cols - 1) * spacing + 2 * edge:
+                continue
+            if h < levels * ysize + (levels - 1) * spacing + edge + front:
+                continue
+            # Minimise wasted slots and unequal circulation bands.
+            side = (w - cols * xsize) / (cols + 1)
+            end = (h - levels * ysize) / (levels + 1)
+            cost = abs(side - end) + 0.55 * (cols * levels - n)
+            options.append(
+                (cost, cols, levels, turn, xsize, ysize, front, edge, spacing)
+            )
+    for _, cols, levels, turn, xsize, ysize, front, edge, spacing in sorted(options):
+        dx = (w - 2 * edge + spacing) / cols
+        dy = (h - edge - front + spacing) / levels
+        rows = []
+        for i in range(n):
+            j, k = divmod(i, cols)
+            offset = k - (min(n - j * cols, cols) - 1) / 2
+            x = w / 2 + offset * dx
+            y = front - spacing / 2 + (j + 0.5) * dy
+            rows.append((kind, x, y, turn))
+        if result := _banks_with_extras(bounds, north, rows, demand, cap):
+            return result
+    return ()
+
+
+@lru_cache(maxsize=256)
+def focal_rows(bounds, north, request, cap):
+    """Place full, forward-facing banks. Retain normal packing for small rooms."""
+    from .room_relations import footprint
+
+    demand = Counter()
+    for k, n in request:
+        demand[k] += n
+    if sum(demand.values()) > cap:
+        return ()
+    for focus, seat in (
+        ("proscenium", "audienceRow"),
+        ("stage", "audienceRow"),
+        ("shrine", "pew"),
+        ("chalkboard", "desk"),
+        ("archive", "prayerRug"),
+    ):
+        if demand[focus] == 1 and demand[seat]:
+            break
+    else:
+        return ()
+    n = demand.pop(seat)
+    del demand[focus]
+    a, b, d, e = bounds
+    w, h = d - a, e - b
+    fw, fd = SIZES[focus]
+    sw, sd = SIZES[seat]
+    if w < fw + 0.4:
+        return ()
+    # Keep a 1.8 m centre aisle clear all the way to the presentation area.
+    # A single narrow bank needs a side aisle and its own door landing.
+    designs = []
+    for cols in (1, 2, 4, 6):
+        if cols > n:
+            break
+        count = ceil(n / cols)
+        span = sw + 1.94 if cols == 1 else cols * sw + (cols - 2) * 0.36 + 2.2
+        start = 1.72 if cols == 1 else 0.24
+        free = h - 0.24 - fd - start - count * sd
+        if span > w or free < 0.85 * count:
+            continue
+        cost = abs(span / w - (h - free + count * 0.85) / h) + 0.1 * (cols * count - n)
+        designs.append((cost + 0.55 * (cols == 1), cols, free, count))
+    for _, cols, free, count in sorted(designs):
+        gap = min(1.25, (free - 0.85) / max(1, count - 1))
+        y = h - 0.24 - fd - min(2.35, free - gap * (count - 1)) - sd / 2
+        rows = [(focus, w / 2, h - 0.24 - fd / 2, 0)]
+        for i in range(n):
+            j, k = divmod(i, cols)
+            dx = 0 if cols == 1 else 0.90 + sw / 2 + (k // 2) * (sw + 0.36)
+            x = w / 2 + (-dx if k % 2 == 0 else dx)
+            rows.append((seat, x, y - j * (sd + gap), 2))
+        boxes = list(map(footprint, rows))
+        if not accessible(w, h, boxes):
+            continue
+        placed = tuple(
+            (k, x + a, e - y if north else b + y, turn) for k, x, y, turn in rows
+        )
+        if not demand:
+            return placed
+        complete = _place(
+            bounds,
+            "perimeter",
+            north,
+            tuple(demand.items()),
+            cap,
+            (),
+            initial=(placed, boxes),
+        )
+        if len(complete) == len(placed) + sum(demand.values()):
+            return complete
+    return ()
 
 
 SMALL = {"reception": (1.32, 0.74), "dining": (1.34, 1.86), "meeting": (1.34, 1.86)}
@@ -388,14 +921,21 @@ def recover_width(rooms):
         return demand + len(line_misses(room, placements(room, 16))), errors
 
     for i, room in enumerate(rooms):
-        if not (room.get("capacity") or line_kinds(room)) or not score(room)[0]:
+        compact = room.get("spatialPlan", {}).get("balance")
+        if not (room.get("capacity") or line_kinds(room) or compact):
             continue
         prior = score(room)
+        if not prior[0] and not (compact and prior[1]):
+            continue
+        if not prior[0]:
+            retained = Counter(k for k, *_ in placements(room, 16))
         best = None
         for j in (i + 1, i - 1):
             if j < 0 or j >= len(rooms):
                 continue
             other = rooms[j]
+            if not prior[0] and not other.get("spatialPlan", {}).get("balance"):
+                continue
             a, b = room["boundsM"], other["boundsM"]
             edge = 2 if i < j else 0
             if a[1::2] != b[1::2] or a[edge] != b[2 - edge]:
@@ -403,7 +943,10 @@ def recover_width(rooms):
             slack = b[2] - b[0] - (2.8 if line_kinds(room) else 3.4)
             if slack <= 0.01:
                 continue
-            for shift in sorted({slack, min(slack, 0.35), min(slack, 0.7)}):
+            shifts = {slack, min(slack, 0.35), min(slack, 0.7)}
+            if compact:
+                shifts.update((min(slack, 0.10), min(slack, 0.2), min(slack, 0.3)))
+            for shift in sorted(shifts):
                 left, right = (
                     dict(room, boundsM=a.copy()),
                     dict(other, boundsM=b.copy()),
@@ -419,14 +962,20 @@ def recover_width(rooms):
                     fit_service(candidate)
                 result = score(left)
                 if (
-                    result[0] >= prior[0]
+                    (result[0] >= prior[0] if prior[0] else result >= prior)
                     or result[1] > prior[1]
                     or score(right) != (0, 0)
+                ):
+                    continue
+                if not prior[0] and retained - Counter(
+                    k for k, *_ in placements(left, 16)
                 ):
                     continue
                 rank = (*result, shift)
                 if best is None or rank < best[0]:
                     best = rank, left, other, right
+                if rank[:2] == (0, 0):
+                    break
         if best:
             _, left, other, right = best
             for target, source in ((room, left), (other, right)):
@@ -441,7 +990,30 @@ def fit_service(room):
     if line_kinds(room) and fit_line(room):
         return
     compact = dict(SMALL, workbench=(1.33, 0.78))
-    if not room.get("capacity") or not set(kinds) & compact.keys() or sum(amounts) > 6:
+    a, b, d, e = room["boundsM"]
+    w, h = d - a, e - b
+    spatial = (
+        room.get("spatialPlan")
+        and min(w, h) < 5.8
+        and w * h < 48
+        and not set(kinds)
+        & {
+            "workbench",
+            "billiardTable",
+            "audienceRow",
+            "chalkboard",
+            "cinemaScreen",
+            "audienceBank",
+        }
+        and not room.get("singleRow")
+        and not room.get("equipment")
+        and not room.get("anchors")
+        and not room.get("capacity")
+        and 2 <= sum(amounts) <= 5
+    )
+    if not spatial and (
+        not room.get("capacity") or not set(kinds) & compact.keys() or sum(amounts) > 6
+    ):
         return
     if any(wall != "any" for _, wall in room.get("anchors", ())):
         return
@@ -453,8 +1025,6 @@ def fit_service(room):
         for need in room["capacity"]
     ):
         return
-    a, b, d, e = room["boundsM"]
-    w, h = d - a, e - b
     full = room.get("opening") == "open"
     # Only the actual full-width opening can use the continuous exterior passage
     # as its approach. No furniture may project into it.
@@ -637,10 +1207,22 @@ def _arrange(
     anchors=(),
     capacity=(),
     capacity_first=False,
+    compact_entry=False,
+    measured=False,
 ):
     counts = quantities or (1,) * len(kits)
     request = tuple(zip(kits, counts))
     best = _place(bounds, mode, north, request, cap, anchors)
+    if compact_entry and len(best) < min(sum(counts), cap):
+        # The door is 1.04 m. With the furniture buffer on each side,
+        # a 1.20 m landing still leaves 1.54 m clear. Check reachability
+        # and keep every existing group before accepting a tighter layout.
+        trial = _place(bounds, mode, north, request, cap, anchors, landing=0.60)
+        pinned = Counter(k for k, _ in anchors)
+        before = Counter(k for k, *_ in best)
+        after = Counter(k for k, *_ in trial)
+        if before < after or (before & pinned) < (after & pinned):
+            best = trial
     if capacity:
         # Retain named wall assignments, then try the requested user load
         # before spending the remaining frontage on optional fittings.
@@ -678,6 +1260,14 @@ def _arrange(
         return best
     if len(best) >= min(sum(counts), cap) or len(set(kits)) <= 1:
         return best
+    if measured and not anchors and sum(counts) <= 5:
+        priority = tuple((k, "any") for k, n in request for _ in range(n))
+        for strategy in ("back", "side"):
+            trial = _place(
+                bounds, mode, north, request, cap, priority, packing=strategy
+            )
+            if len(trial) == sum(counts):
+                return trial
 
     # A small desk can take the only usable edge for a communal table.
     # Retry the same programme by envelope area and by wall dependence.
@@ -705,14 +1295,23 @@ def _arrange(
 
 
 def _place(
-    bounds, mode, north, request, cap, anchors=(), *, packing=None, initial=None
+    bounds,
+    mode,
+    north,
+    request,
+    cap,
+    anchors=(),
+    *,
+    packing=None,
+    initial=None,
+    landing=0.7,
 ):
     a, b, d, e = bounds
     width, depth = d - a, e - b
     mid = width / 2
     placed = []
     footprints = []
-    occupied = [(mid - 0.7, 0, mid + 0.7, 1.5)]
+    occupied = [(mid - landing, 0, mid + landing, 1.5)]
     if initial:
         placed, footprints = map(list, initial)
         occupied.extend(v[0] for v in footprints)
@@ -743,8 +1342,10 @@ def _place(
         }
         for turn in (facing[wall],) if wall in facing else (0, 1, -1):
             sx, sy = (h, w) if abs(turn) == 1 else (w, h)
-            left, right = 0.20 + sx / 2, width - 0.20 - sx / 2
-            low, high = 0.22 + sy / 2, depth - 0.22 - sy / 2
+            margin_x = 1.0 if kind in DOUBLE_SIDED and abs(turn) == 1 else 0.20
+            margin_y = 1.0 if kind in DOUBLE_SIDED and abs(turn) != 1 else 0.22
+            left, right = margin_x + sx / 2, width - margin_x - sx / 2
+            low, high = margin_y + sy / 2, depth - margin_y - sy / 2
             if right < left or high < low:
                 continue
             rear = kind in BACK

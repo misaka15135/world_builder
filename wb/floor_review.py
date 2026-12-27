@@ -588,7 +588,16 @@ def inspect(flow, task, owner, text, item, study, initial):
         require(not enabled, "首层实物清单超出抽查预算，活动未经核验")
         report(run, task, "skip", reason="首层实物清单超出抽查预算")
         return initial, None
-    spec = activity.plan(run, task, text) if enabled else None
+    spec = (
+        activity.plan(
+            run,
+            task,
+            text,
+            interior=bool(item.get("landmark") and item.get("districtLevels")),
+        )
+        if enabled
+        else None
+    )
     fixtures = getattr(run.model, "fixture_review", False)
     if fixtures:
         from . import fixture_review

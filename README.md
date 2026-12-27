@@ -1,12 +1,12 @@
 # World Builder
 
-World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前版本 **C2.110** 支持直接描述修改目标、逐级点选、对照上一步和连续撤回。
+World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言描述场景，工作台生成可检查、可继续修改的 WIR 工程。当前版本 **C2.116** 在实测外墙上开窗，按入口、采光面和可用面积安排房间与陈设。先打开「河口 · 双层商店」「旧厂 · 设计学院」或「海岸 · 临海宿舍」。在左下角「传送到地标」的「已建室内」中选楼，右上角可换层。旧版已建室内可选中整栋，输入「补窗，保留房间和家具」。
 
 [工程档案](spec/process/index.html) · [四册规约与工作产品](spec/process/README.md) · [接口契约](spec/openapi.json) · [验证报告](spec/process/verification.md) · [验收手册](spec/process/acceptance.md) · [交付与维护](spec/process/delivery.md)
 
 本机前端和后端通过 HTTP v1 交互。桌面窗口和独立浏览器连接到同一套应用服务。正式提交由项目领域对象控制，三维画面只消费预览快照。
 
-[C2.110 里程碑说明](spec/process/milestone-c2-110.md) · [离线示例与快捷键](spec/process/index.html#milestone-c2-110)
+[C2.116 室内、窗景与实测](spec/process/daylight-c2-116.md) · [C2.115 选楼建室内与实测](spec/process/interiors-c2-115.md) · [C2.114 游戏地图与实测](spec/process/game-map-c2-114.md) · [C2.113 中庭与退台](spec/process/landmark-c2-113.md) · [配套设施库](spec/fixture-stock.md) · [C2.112 大型地标与街区](spec/process/landmark-c2-112.md) · [C2.111 建筑尺度与功能空间](spec/process/venue-c2-111.md) · [C2.110 里程碑说明](spec/process/milestone-c2-110.md) · [离线示例与快捷键](spec/process/index.html#milestone-c2-110)
 
 ![C2.110 主卧离线示例](spec/image/v110/bedroom.png)
 
@@ -45,7 +45,7 @@ npm.cmd run build
 
 ## 使用指南
 
-以下步骤保留早期研究室操作截图。C2.110 的配置和导出选项见[操作手册](spec/process/delivery.md)。
+以下步骤保留早期研究室操作截图。C2.116 的配置和导出选项见[操作手册](spec/process/delivery.md)。
 
 1. **打开或新建项目**　单击左上角项目名。可先离线打开 [研究室](examples/lab/scene.wir.json)，或浏览 [离线 3D 展示](showcases/Explore.html)。测试时使用项目副本。复制、归档和交接请保留整个目录，尤其是 `scene.wir.json`、`assets` 和 `library`。
 
@@ -111,7 +111,7 @@ world_builder/
 
 ```powershell
 & ./tools/package.ps1
-& ./tools/deliver.ps1 -Folder ./dist/WorldBuilder-C2.110
+& ./tools/deliver.ps1 -Folder ./dist/WorldBuilder-C2.116
 ```
 
 5. **交接和版本管理**　比对 [需求追踪](spec/process/trace.md) 与 [验收表](spec/process/acceptance.md)。未取得授权时不运行计费模型。审批与分发由项目负责人决定。以下为历史协作流程，分支名仅作示例。

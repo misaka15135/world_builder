@@ -52,24 +52,34 @@ def review_arguments(data, receipt):
 
 
 def credential(ref=SERVICE, value=None):
-    import win32cred
-
     if value is not None:
         require(re.fullmatch(r"[A-Za-z0-9_.-]{8,256}", value), "密钥格式错误")
-        win32cred.CredWrite(
-            dict(
-                Type=1,
-                TargetName=ref,
-                UserName="DeepSeek" if ref == SERVICE else "WorldBuilder",
-                CredentialBlob=value,
-                Persist=2,
-            ),
-            0,
-        )
     try:
-        return win32cred.CredRead(ref, 1)["CredentialBlob"].decode("utf-16-le")
-    except Exception:
-        raise Invalid("请为当前模型服务配置本机凭据") from None
+        import pywintypes
+        import win32cred
+
+        if value is not None:
+            win32cred.CredWrite(
+                dict(
+                    Type=1,
+                    TargetName=ref,
+                    UserName="DeepSeek" if ref == SERVICE else "WorldBuilder",
+                    CredentialBlob=value,
+                    Persist=2,
+                ),
+                0,
+            )
+        blob = win32cred.CredRead(ref, 1)["CredentialBlob"]
+    except ImportError:
+        raise Invalid("本机凭据组件缺失，请安装完整的 Windows 版本") from None
+    except pywintypes.error as exc:
+        if exc.winerror == 1168 and value is None:
+            raise Invalid("本机凭据未设置，请填写当前模型服务的 API 密钥") from None
+        raise Invalid(f"本机凭据读写失败，Windows 错误码 {exc.winerror}") from None
+    try:
+        return blob.decode("utf-16-le")
+    except (AttributeError, UnicodeDecodeError):
+        raise Invalid("本机凭据格式异常，请重新保存 API 密钥") from None
 
 
 def safe_text(s):
@@ -92,6 +102,7 @@ class ModelClient:
     furniture_brief = True
     mobility_brief = True
     plan_relations = True
+    landmark_design = True
     terrain_protocol = "Site-1"
     architecture_guides = True
     building_sections = True
@@ -186,7 +197,15 @@ class ModelClient:
             dict(
                 model=self.model,
                 temperature=0.5
-                if role == "E" and "required" in context and "specs" in context
+                if role == "E"
+                and (
+                    ("required" in context and "specs" in context)
+                    or (
+                        "purpose" in context
+                        and "sizeM" in context
+                        and "tools" in context
+                    )
+                )
                 else 0.1,
                 max_tokens=6200 if role in ("A", "E") else 3500,
                 **(

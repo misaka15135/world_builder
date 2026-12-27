@@ -103,8 +103,12 @@ def side_distances(value, row):
     return result
 
 
-def subjects(value, owners, *, buildings=True, thin=False):
-    """Only actual floor-standing instances and room units with an intact WIR binding."""
+def subjects(value, owners, *, buildings=True, thin=False, targets=None):
+    """Bind floor-standing instances or intact room units.
+
+    Optional targets map owner → {room unit path: kit}. These are complete
+    replacements, so do not split a specialist fixture at a horizontal trim.
+    """
     objs = table(value.data["objects"])
     blocked = {o["parentId"] for o in objs.values()}
     blocked.update(
@@ -132,12 +136,15 @@ def subjects(value, owners, *, buildings=True, thin=False):
             features=features,
             site=site,
         )
-        if path:
+        if path and targets is None:
             carry.detect(mesh, xyz, row)
         result["m" + str(len(result) + 1)] = row
 
     deck = None
     for key in sorted(owners):
+        selected = None if targets is None else targets.get(key, {})
+        if selected is not None and not selected:
+            continue
         if key not in objs or key in blocked:
             continue
         o = objs[key]
@@ -148,7 +155,8 @@ def subjects(value, owners, *, buildings=True, thin=False):
         xyz = points(locations[key], np.reshape(mesh["positions"], (-1, 3)))
         g = o["geometry"]
         if (
-            set(g) == {"type"}
+            selected is None
+            and set(g) == {"type"}
             and asset.tool.startswith("compose.shape_")
             and value.data["settings"]["parametric"]["plan"]["environment"] == "indoor"
         ):
@@ -178,11 +186,37 @@ def subjects(value, owners, *, buildings=True, thin=False):
         nodes = table(tree["nodes"])
         indices = np.array(mesh["indices"])
         slabs = {}
+        levels = None if selected is None else {p.split("/")[0] for p in selected}
+        finishes = {}
+        if selected is not None:
+            # Public bays can stand on a single raised finish. Never borrow a
+            # neighbouring room's support or treat a tiled wet floor as one slab.
+            for level in levels:
+                for room in g["architecture"]["subdivision"].get(level, ()):
+                    if not room.get("publicBay"):
+                        continue
+                    prefix = room["id"] + "/fittings/pavingStone"
+                    if (
+                        prefix + "1" in tree["spans"]
+                        and prefix + "2" not in tree["spans"]
+                    ):
+                        finishes[room["id"]] = prefix + "1"
+            # A finish already supplies its own verified support token. Avoid
+            # hashing the whole building again for slabs we will never use.
+            levels = {
+                path.split("/")[0]
+                for path in selected
+                if path.rpartition("/")[0] not in finishes
+            }
         for path, n in nodes.items():
+            if levels is not None and n["parentId"] not in levels:
+                continue
             if n["kind"] == "slab" and path in tree["spans"]:
                 for site in bridge.surfaces(value, key, path):
                     slabs.setdefault(n["parentId"], []).append(site)
         for path, n in nodes.items():
+            if selected is not None and selected.get(path) != n["kind"]:
+                continue
             parent = nodes.get(n["parentId"], {})
             if (
                 any(
@@ -210,6 +244,18 @@ def subjects(value, owners, *, buildings=True, thin=False):
                 ),
                 None,
             )
+            if floor is None and parent["id"] in finishes:
+                for site in bridge.surfaces(value, key, finishes[parent["id"]]):
+                    a, b, d, e = site["boundsXY_M"]
+                    if (
+                        abs(bounds[0, 2] - site["zM"]) <= TOL
+                        and bounds[0, 0] >= a - TOL
+                        and bounds[1, 0] <= d + TOL
+                        and bounds[0, 1] >= b - TOL
+                        and bounds[1, 1] <= e + TOL
+                    ):
+                        floor = site
+                        break
             if floor:
                 add(
                     o,

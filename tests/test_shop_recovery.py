@@ -38,7 +38,8 @@ def test_period_service_room(era):
         interiors.divide(2, "起居", spec, interiors.space(size, "east"), study)
 
 
-def test_sparse_candidate_saved_before_escalation():
+@pytest.mark.parametrize("size", [[7, 7, 4], [10, 9, 4]])
+def test_sparse_candidate_saved_before_escalation(size):
     class Planner:
         ready = True
         room_relations = True
@@ -61,13 +62,21 @@ def test_sparse_candidate_saved_before_escalation():
     run = Scheduler(Planner(), {})
     task = run.delegate(None, "室内分配", ["test"], "site")
     p = dict(levels=1, stairs="east")
-    item = dict(name="小屋", size=[10, 9, 4])
+    item = dict(name="小屋", size=size)
     program = interiors.programme(run, propose, task, "一层", item, p, 4)
     floors = interiors.layout(run, propose, task, "test", "一层", item, p, program)
-    assert (
-        len(run.calls) == 3 and len(run.warnings) == 1 and "仅设一柜" in run.warnings[0]
-    )
-    assert floors["level1"][0]["fixture"] == "locker"
+    room = floors["level1"][0]
+    assert room["fixture"] == "locker"
+    if size[0] == 7:
+        # Compact bays still retain a sparse but usable candidate after review.
+        assert len(run.calls) == 3 and len(run.warnings) == 1
+        assert "仅设一柜" in run.warnings[0]
+        assert len(interiors.groups(room, 16)) == 1
+    else:
+        # The larger storage room fits its own complementary shelving, without
+        # a second proposal or an extra relationship request.
+        assert len(run.calls) == 2 and not run.warnings
+        assert {k for k, *_ in interiors.groups(room, 16)} == {"locker", "storageRack"}
 
 
 def test_oblique_large_prop_gets_width_before_lots():

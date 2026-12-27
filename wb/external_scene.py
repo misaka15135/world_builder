@@ -128,6 +128,18 @@ def integrate(flow, value, evidence, text, *, target=None):
     ):
         _close(run, session, dict(status="cancelled", accepted=False))
         return value, evidence, None
+    if (
+        not target
+        and mount is not None
+        and value.data["settings"].get("generator") == "Urban-1"
+    ):
+        from . import assetlib_landmark
+
+        # A completed district is not a blank placement canvas. Look up
+        # compatible equipment rather than commissioning the building again.
+        if report := assetlib_landmark.district_inventory(flow, value, text):
+            _close(run, session, report)
+            return value, evidence, report
     from . import assetlib_scene as bridge
 
     source = bridge.stamp(value)

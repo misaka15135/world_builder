@@ -7,6 +7,11 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { attachedTo, corners, frameBounds } from "./view-tools";
 import { plazaLighting, roomLighting } from "./room-light";
+import { GameMap, isGameMap } from "./game-map.js";
+import { sceneWalker } from "./scene-walk.js";
+import { sectionWalls } from "./interior-section.js";
+import { interiorExposure } from "./game-render.js";
+import { interiorLight } from "./interior-light.js";
 
 const keys = ["projectId", "revision", "candidateId", "snapshotId"];
 const same = (a, b) =>
@@ -156,11 +161,17 @@ export class PreviewPort {
       "三维预览，自由视角 WASD 移动，空格上升，Ctrl 下降",
     );
     el.onkeydown = (e) => {
+      if (this.game?.key(e)) return;
       if (!this.flying || e.altKey || e.metaKey) return;
       if (e.code === "Escape") {
         this.fly(false);
         return;
       }
+      if (
+        this.walker?.walking &&
+        !/^(Key[WASD]|Shift(Left|Right))$/.test(e.code)
+      )
+        return;
       if (
         ![
           "KeyW",
@@ -195,6 +206,10 @@ export class PreviewPort {
     window.addEventListener("blur", this.stopMotion);
     el.oncontextmenu = (e) => e.preventDefault();
     el.onpointermove = (e) => {
+      if (this.game?.active && this.drag === e.pointerId) {
+        this.game.look(e.movementX, e.movementY);
+        return;
+      }
       if (!this.flying || this.drag !== e.pointerId) return;
       const dir = this.camera.getWorldDirection(new T.Vector3());
       const angle = Math.atan2(dir.y, dir.x) - e.movementX * 0.004;
@@ -216,7 +231,7 @@ export class PreviewPort {
     };
     el.onpointerup = el.onpointercancel = () => (this.drag = null);
     el.onpointerdown = (e) => {
-      if (this.flying) {
+      if (this.flying || this.game?.active) {
         el.focus({ preventScroll: true });
         if (e.button === 2) {
           this.drag = e.pointerId;
@@ -288,12 +303,20 @@ export class PreviewPort {
     });
   }
   fly(on) {
+    const wasWalking = this.walker?.walking;
+    this.game?.leave();
+    this.walker?.stopWalking();
     this.stopMotion();
     this.flying = !!on && !!this.snapshot;
     this.controls.enabled = !this.flying;
+    if (this.game) {
+      this.camera.fov = on ? 68 : (this.snapshot.camera.fovY * 180) / Math.PI;
+      this.camera.updateProjectionMatrix();
+    }
     this.onFly?.(this.flying);
     if (this.flying) this.renderer.domElement.focus({ preventScroll: true });
     else if (this.snapshot) this.controls.update();
+    if (wasWalking) this.draw();
   }
   step(t) {
     this.frame = 0;
@@ -313,12 +336,15 @@ export class PreviewPort {
           this.keys.has("ControlRight") ||
           down("Q"),
       );
-    const speed =
-      this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? 24 : 3;
+    const boosted = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
+    const walking = this.walker?.walking;
+    if (walking) delta.z = 0;
+    const pace = walking ? (boosted ? 5.2 : 2.1) : boosted ? 24 : 3;
     delta
       .normalize()
-      .multiplyScalar(speed * Math.min(0.08, (t - this.last) / 1000));
+      .multiplyScalar(pace * Math.min(0.08, (t - this.last) / 1000));
     this.last = t;
+    if (walking) this.walker.world.move(this.camera.position, delta);
     this.camera.position.add(delta);
     this.controls.target.add(delta);
     this.draw();
@@ -326,6 +352,10 @@ export class PreviewPort {
   }
   draw() {
     if (!this.scene) return;
+    this.scene.userData.section = !!this.isolated;
+    this.game?.draw();
+    this.interiorLight?.(this.camera.position, this.isolated);
+    this.walker?.update?.();
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
     if (this.pins?.length) {
@@ -361,12 +391,14 @@ export class PreviewPort {
     });
     this.draw();
   }
-  frameScene(box, direction, padding) {
-    frameBounds(this.camera, this.controls, box, direction, padding);
+  frameScene(box, direction, padding, placement = null) {
+    frameBounds(this.camera, this.controls, box, direction, padding, placement);
+    if (box === this.bounds) this.game?.frameOverview();
     this.autoFrame = {
       box,
       direction,
       padding,
+      placement,
       eye: this.camera.position.clone(),
       target: this.controls.target.clone(),
     };
@@ -386,12 +418,13 @@ export class PreviewPort {
     } else if (changed && this.autoFrame && this.snapshot && !this.flying) {
       // Follow the viewport only while the last automatic pose is intact.
       // A user orbit, zoom or pan takes priority over subsequent resizes.
-      const { box, direction, padding, eye, target } = this.autoFrame;
+      const { box, direction, padding, eye, target, placement } =
+        this.autoFrame;
       if (
         this.camera.position.distanceToSquared(eye) < 1e-10 &&
         this.controls.target.distanceToSquared(target) < 1e-10
       )
-        this.frameScene(box, direction, padding);
+        this.frameScene(box, direction, padding, placement);
       else this.autoFrame = null;
     }
     this.draw();
@@ -425,6 +458,12 @@ export class PreviewPort {
     this.removeMark();
     this.selectedPart = null;
     this.partBox = null;
+    if (this.sectionWalls) {
+      this.sectionWalls.removeFromParent();
+      this.sectionWalls.geometry.dispose();
+      this.sectionWalls.material.dispose();
+      this.sectionWalls = null;
+    }
     if (!item) return;
     item.geometry.dispose();
     item.geometry = item.userData.whole;
@@ -437,13 +476,45 @@ export class PreviewPort {
     id,
     choice,
     path = null,
-    { context = false, retain = false, nearby = false } = {},
+    { context = false, retain = false, nearby = false, structure = null } = {},
   ) {
+    if (this.game || this.walker?.walking) this.fly(false);
     this.restoreFloor();
     const item = this.items.get(id);
     if (!item) return;
+    if (choice === "court" || choice === "overlook") {
+      const mass = structure?.landmarkMassing;
+      if (!mass?.courtM) return;
+      const [x, y] = mass.courtM;
+      const pitch = structure.evidence.pitchM;
+      const overlook = choice === "overlook";
+      // Keep the complete authoritative mesh intact. Both camera positions
+      // are inside the measured opening, under the lantern.
+      const point = (a, b, c) =>
+        new T.Vector3(a, b, c).applyMatrix4(item.matrix);
+      const eye = overlook
+        ? point(x * 0.38, -y * 0.35, pitch * structure.plan.levels - 0.65)
+        : point(-x / 2 - mass.loopM * 0.74, -y * 0.43, 1.86);
+      const target = overlook
+        ? point(0, 0, pitch * 0.68)
+        : point(x * 0.08, 0, pitch * 0.93);
+      this.autoFrame = null;
+      this.fly(false);
+      this.camera.position.copy(eye);
+      this.controls.target.copy(target);
+      this.controls.update();
+      this.draw();
+      return;
+    }
     if (choice === "all") {
-      this.focus(id);
+      if (structure?.landmarkMassing) {
+        // An indoor or top-down viewing direction hides the main facade.
+        this.fly(false);
+        const front = new T.Vector3(0.65, -1, 0.54).transformDirection(
+          item.matrix,
+        );
+        this.frameScene(new T.Box3().setFromObject(item), front, 1.15);
+      } else this.focus(id);
       this.draw();
       return;
     }
@@ -494,6 +565,10 @@ export class PreviewPort {
       id,
       section || path || "level" + choice,
     );
+    const architecture = this.records?.get(id)?.geometry?.architecture;
+    const levelIndex = Number(/^level(\d+)$/.exec(path)?.[1] || choice);
+    const plate =
+      !context && levelIndex && architecture?.infill ? new T.Box3() : null;
     if (!context || section) {
       for (const o of this.items.values())
         o.visible = o === item || attached.has(o.name);
@@ -502,14 +577,25 @@ export class PreviewPort {
       item.material = item.userData.normal;
       item.geometry = geometry({ ...raw, indices, parts });
       this.isolated = item;
+      if (plate) {
+        this.sectionWalls = sectionWalls(raw, architecture, levelIndex);
+        if (this.sectionWalls) {
+          this.sectionWalls.matrixAutoUpdate = false;
+          this.sectionWalls.matrix.copy(item.matrix);
+          this.scene.add(this.sectionWalls);
+          this.sectionWalls.geometry.computeBoundingBox();
+          plate.union(this.sectionWalls.geometry.boundingBox);
+        }
+      }
     }
     const box = new T.Box3();
     const attr = item.geometry.getAttribute("position"),
       v = new T.Vector3();
-    for (const i of selected.length ? selected : indices)
-      box.expandByPoint(
-        v.fromBufferAttribute(attr, i).applyMatrix4(item.matrix),
-      );
+    for (const i of selected.length ? selected : indices) {
+      v.fromBufferAttribute(attr, i);
+      plate?.expandByPoint(v);
+      box.expandByPoint(v.applyMatrix4(item.matrix));
+    }
     if (room || level === path)
       for (const key of attachedTo(this.records, id, path))
         if (this.items.has(key)) box.expandByObject(this.items.get(key));
@@ -539,6 +625,20 @@ export class PreviewPort {
         around.intersect(box.clone().expandByScalar(radius));
       }
       this.frameScene(around, new T.Vector3(0.26, -0.85, 0.74), 1.25);
+    } else if (plate && !retain && !attached.size) {
+      // Fit the oriented floor, not the larger world-axis bounds of a
+      // diagonal plot. Keep its long edge along the wider screen axis.
+      const size = plate.getSize(new T.Vector3());
+      const side = size.x > size.y !== this.camera.aspect > 1;
+      const angle = side
+        ? new T.Vector3(0.63, 0.09, 0.94)
+        : new T.Vector3(0.09, -0.63, 0.94);
+      this.frameScene(
+        plate,
+        angle.transformDirection(item.matrix),
+        1.15,
+        item.matrix,
+      );
     } else if (!retain && !context)
       this.frameScene(box, new T.Vector3(0.22, -0.57, 0.84), 1.16);
     this.draw();
@@ -580,6 +680,7 @@ export class PreviewPort {
   }
   reset() {
     this.fly(false);
+    this.game?.mark();
     this.restoreFloor();
     this.autoFrame = null;
     if (!this.snapshot) return;
@@ -606,6 +707,7 @@ export class PreviewPort {
     this.draw();
   }
   focus(id) {
+    if (this.game || this.walker?.walking) this.fly(false);
     const [owner, part] = (id || "").split("::");
     if (part && part !== this.selectedPart)
       return this.floor(owner, null, part);
@@ -627,6 +729,10 @@ export class PreviewPort {
     this.frameScene(box, dir, 1.3);
   }
   clear() {
+    this.walker?.dispose();
+    this.walker = null;
+    this.game = null;
+    this.interiorLight = null;
     this.pinChoices();
     this.fly(false);
     this.restoreFloor();
@@ -665,11 +771,18 @@ export class PreviewPort {
     check(s.format === "Preview-1", "未知预览协议");
     const scene = new T.Scene();
     scene.environment = this.env.texture;
-    const night = s.lighting === "night";
-    const dusk = s.lighting === "dusk",
+    const game = isGameMap(s.gameMap) ? s.gameMap : null;
+    const lighting = game?.time || s.lighting;
+    const night = lighting === "night";
+    const dusk = lighting === "dusk" || lighting === "sunset",
       dawn = s.lighting === "dawn";
+    const ratio = Math.min(devicePixelRatio, game ? 1.35 : 2);
+    if (ratio !== this.renderer.getPixelRatio())
+      this.renderer.setPixelRatio(ratio);
     const room = s.presentation === "room";
     scene.environmentIntensity = night ? 0.18 : dusk ? 0.31 : room ? 0.59 : 0.6;
+    if (game && (night || dusk))
+      scene.environmentIntensity = night ? 0.29 : 0.47;
     this.host.parentElement.classList.toggle("night", night);
     this.host.parentElement.classList.toggle("dusk", dusk);
     this.host.parentElement.classList.toggle("dawn", dawn);
@@ -762,7 +875,8 @@ export class PreviewPort {
         }
         if (valid(m.emissive, 3)) {
           mat.emissive.fromArray(m.emissive);
-          mat.emissiveIntensity = night || dusk ? 1.65 : 0.24;
+          mat.emissiveIntensity =
+            night || dusk ? 1.65 : m.materialId === "work_light" ? 1 : 0.24;
         }
         if (m.externalPbr) {
           const { maps, alphaMode, alphaCutoff, doubleSided, extensions } =
@@ -886,7 +1000,7 @@ export class PreviewPort {
         scene.add(lamp);
       }
     }
-    if (dusk || night) {
+    if (!game && (dusk || night)) {
       let n = 0;
       for (const o of this.items.values()) {
         if (!o.material.some((m) => m.emissive.getHex() > 0) || n === 8)
@@ -961,14 +1075,18 @@ export class PreviewPort {
     if (span < 80 && !s.presentation) scene.add(grid);
     this.renderer.shadowMap.needsUpdate = true;
     Object.assign(this.camera, {
-      near: c.near,
-      far: c.far,
+      near: game ? Math.min(0.065, c.near) : c.near,
+      far: game ? Math.max(c.far, span * 2.5) : c.far,
       fov: (c.fovY * 180) / Math.PI,
     });
     this.snapshot = s;
     this.reframe = !retain;
     this.scene = scene;
-    if (night) {
+    if (game) {
+      this.interiorLight = interiorLight(this.renderer, s, this.items, keep, sun);
+      this.game = new GameMap(this, game, sun, keep);
+      scene.userData.interiorExposure = interiorExposure(s, this.items);
+    } else if (night) {
       scene.fog = new T.FogExp2(0x221842, 0.47 / span);
       if (
         !s.buildId &&
@@ -985,11 +1103,13 @@ export class PreviewPort {
         this.composer = composer;
       }
     }
+    this.walker = this.game || sceneWalker(this);
     this.fit();
     return { ...identity(s), type: "FirstFrame" };
   }
   highlight(sid, id, context = false) {
     if (this.snapshot?.snapshotId !== sid) return false;
+    if (id) this.game?.pause();
     const previouslyIsolated = !!this.isolated;
     this.restoreFloor();
     const retain = !!id && this.retainedPick === id;

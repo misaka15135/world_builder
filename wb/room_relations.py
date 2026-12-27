@@ -24,7 +24,26 @@ def grounded(quote, left, right, requirements, level):
 
 def design(run, propose, task, text, batch, study):
     rooms = {
-        r["id"]: dict(name=r["name"], kits=[r["fixture"], *r["suite"]])
+        r["id"]: dict(
+            name=r["name"],
+            # A local, optional addition must not trigger a new model call
+            # or be mistaken for a user-requested relationship.
+            kits=[r["fixture"], *r["suite"]][
+                : r.get("spatialPlan", {}).get("assignedKinds")
+            ],
+            **(
+                dict(
+                    doorSide="north" if r["northDoor"] else "south",
+                    daylightEdges=r["spatialPlan"]["daylightEdges"],
+                    opening=r.get("opening", "door"),
+                )
+                if r.get("spatialPlan")
+                else {}
+            ),
+            sizeM=[round(r["boundsM"][i + 2] - r["boundsM"][i], 3) for i in (0, 1)]
+            if "boundsM" in r
+            else None,
+        )
         for rows in batch.values()
         for r in rows
         if "entrySlots" not in r
@@ -60,6 +79,9 @@ def design(run, propose, task, text, batch, study):
             )
             rid, a, op, b, q = row
             keys = rooms.get(rid, {}).get("kits", [])
+            if not q and a == b and a in keys:
+                # An inferred self-link cannot constrain two distinct tools.
+                continue
             require(
                 a in keys
                 and b in keys
@@ -86,7 +108,13 @@ def design(run, propose, task, text, batch, study):
         GUIDE
         + " 原话必须点名两件实物并明确给出两者间的方向或距离关系，才可填证据。并列列举、同房安放、房间内设置一个柜台、活动容量都不表示相邻，推断的联系证据务必留空。"
         + " 只处理 assigned 所列层号。只依据本层 requirements 选择点名工具。同一层以外的要求、任何靠墙要求和数量要求既不列入 links，也不要写入 unsupported。同行布置同类物品由 singleRow 核验，独立分室由 spaces 核验，这两种要求不得列为缺失。若同句另含不支持的关系，只摘录那段原话。",
-        dict(intent=text, assigned=list(batch), requirements=requirements, rooms=rooms),
+        dict(
+            intent=text,
+            assigned=list(batch),
+            requirements=requirements,
+            rooms=rooms,
+            venue=study.get("venue"),
+        ),
         check,
         task,
         alternative=fallback,
@@ -120,11 +148,20 @@ def measure(op, a, b):
     distance = max(0.001, hypot(dx, dy))
     along = fx * dx + fy * dy
     toward = -(bx * dx + by * dy)
+    # A spectator faces the projected picture area, not a single point.
+    # Use the nearest edge of the visible front and reject turned-away seats.
+    face = along >= 0.90 * distance
+    if (a[1] in ("audienceBank", "audienceRow") and b[1] == "cinemaScreen") or (
+        a[1] == "audienceBank" and b[1] in ("proscenium", "stage")
+    ):
+        half_span = ((s - u) if fy else (q - v)) / 2
+        cross = max(0, abs(fy * dx - fx * dy) - half_span)
+        face = (fx, fy) == (-bx, -by) and along > 0 and cross <= along
     passed = dict(
         near=gap <= 1.2,
         far=gap >= 2,
         aligned=min(abs(dx), abs(dy)) <= 0.32,
-        face=along >= 0.90 * distance,
+        face=face,
         front=toward >= 0.90 * distance,
         side=gap <= 1.2 and abs(toward) <= 0.38 * distance,
     )[op]

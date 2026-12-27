@@ -5,6 +5,8 @@ import random
 
 from wb.common import require
 
+from .scale import HOUSE_M
+
 
 def split(rect, box):
     x, y, u, v = rect
@@ -33,6 +35,7 @@ def reserve(p, blocks):
         }.get(zone, ((0.23 + j * 0.618) % 1, (0.4 + j * 0.382) % 1))
         tx, ty = target[0] * w, target[1] * d
         width, depth, _ = a["size"]
+        anchor = a["name"] in p.get("anchorNames", ())
         margin = 1 if a["type"] == "building" else 0.4
         dx, dy = width / 2 + margin, depth / 2 + margin
         candidates = []
@@ -41,6 +44,10 @@ def reserve(p, blocks):
             if u - x < dx * 2 or v - y < dy * 2:
                 continue
             cx, cy = min(u - dx, max(x + dx, tx)), min(v - dy, max(y + dy, ty))
+            if anchor:
+                if y < 3.01 or not any(abs(y - b - 3) < 1e-6 for _, b, _, _ in blocks):
+                    continue
+                cy = min(v - dy, y + dy + 4)
             if (
                 (zone == "north" and cy < d * 0.64)
                 or (zone == "south" and cy > d * 0.36)
@@ -58,7 +65,9 @@ def reserve(p, blocks):
         )
         _, cx, cy, rect = min(candidates)
         space.remove(rect)
-        space.extend(split(rect, (cx - dx, cy - dy, cx + dx, cy + dy)))
+        space.extend(
+            split(rect, (cx - dx, rect[1] if anchor else cy - dy, cx + dx, cy + dy))
+        )
         fixed.append((a, cx, cy, j))
     return fixed, space
 
@@ -81,7 +90,10 @@ def parcels(space, p, ds):
             continue
         i = nearest(ds, (a + c) / 2, (b + d) / 2, p)
         target = pitch * ds[i]["plot"]
-        nx, ny = [min(8, max(1, round(length / target))) for length in (c - a, d - b)]
+        nx, ny = [
+            min(8, max(1, min(round(length / target), int(length / (HOUSE_M + 1.1)))))
+            for length in (c - a, d - b)
+        ]
         dx, dy = (c - a) / nx, (d - b) / ny
         for k in range(nx):
             for j in range(ny):
@@ -119,14 +131,20 @@ def buildings(p, ds, fixed, lots, adjust, seed):
         )
         z *= 1 - (1 - adjust.get("focusScale", 1)) * max(0, influence)
         width, depth = [
-            min(length - 1.1, length * ratio * rng.uniform(0.82, 1.06) * adjust["fill"])
+            min(
+                length - 1.1,
+                max(HOUSE_M, length * ratio * rng.uniform(0.82, 1.06) * adjust["fill"]),
+            )
             for length in (dx, dy)
         ]
         if adjust.get("districtFill"):
             width, depth = [
                 min(
                     length - 1.2,
-                    length * adjust["districtFill"] * rng.uniform(0.955, 1.045),
+                    max(
+                        HOUSE_M,
+                        length * adjust["districtFill"] * rng.uniform(0.955, 1.045),
+                    ),
                 )
                 for length in (dx, dy)
             ]
@@ -162,6 +180,17 @@ def fit_roads(r, p):
         rows = sorted(rows)
         yield rows
         while rows:
+            if len(rows) == 1 and p.get("anchorNames"):
+                # With one through street there is no middle block. Put the
+                # road below the entrance, leaving a real block on both sides.
+                width = rows[0][1]
+                span = max(
+                    a["size"][axis]
+                    for a in p["landmarks"]
+                    if a["name"] in p["anchorNames"]
+                )
+                edge = max(24.01, (length - span) / 2 - (8 if axis else 4) - width)
+                yield [[100 * (edge + width / 2) / length, width]]
             # Keep the widest through routes, return remaining space in proportion
             # to the original relative spacing. No uniform grid is substituted.
             gaps = []
@@ -186,7 +215,8 @@ def fit_roads(r, p):
                         [0, -1] if not axis else [len(gaps) // 4, len(gaps) * 3 // 4]
                     )
                 for i in indexes:
-                    lower[i] = max(lower[i], a["size"][axis] + 8.1)
+                    extra = 4 if axis and a["name"] in p.get("anchorNames", ()) else 0
+                    lower[i] = max(lower[i], a["size"][axis] + 8.1 + extra)
             spare = length - sum(v for _, v in rows) - sum(lower)
             if spare >= 0:
                 weights = [max(1, gap - size) for gap, size in zip(gaps, lower)]

@@ -9,13 +9,30 @@ from pathlib import Path
 
 from filelock import FileLock
 
-from .common import AXES, UNITS, atomic, canonical, decode, digest, inside, require, uid
+from .common import (
+    AXES,
+    UNITS,
+    Invalid,
+    atomic,
+    canonical,
+    decode,
+    digest,
+    inside,
+    require,
+    uid,
+)
 from .geometry import Asset, mesh_bytes
 from .scene import COLLECTIONS, Scene, SceneCheck, material_images, table
 
 FEATURES = ["mesh-1", "trs", "anchors", "keep_clear", "pbr"]
 EXTERNAL = "ExternalMesh-1"
 BASE = ("projectId", "revision", "contentHash", "commitId")
+
+# A re-open can create another ProjectFile in the same process. Share only
+# full document digests of previously verified large, entirely local maps.
+# File existence, path containment, byte size and asset digests are checked on
+# every read. No project metadata or geometry is retained by this history.
+_verified_maps = deque(maxlen=3)
 
 
 def content_hash(d):
@@ -30,6 +47,18 @@ def content_hash(d):
             s, **{k: sorted(s[k], key=lambda v: v["id"]) for k in COLLECTIONS}
         )
     return digest(canonical(body))
+
+
+def _damaged(scene, ref, key):
+    # Diagnostic only. Looking up every material of every object for every
+    # healthy payload cost far more than reading the payloads on large maps.
+    materials = {m["id"] for m in scene["materials"] if key in material_images(m)}
+    users = [
+        obj["id"]
+        for obj in scene["objects"]
+        if obj["assetRef"] == key or not materials.isdisjoint(obj["materialSlots"])
+    ]
+    return Invalid(f"资源缺失或损坏 {ref}，涉及 {users}")
 
 
 @dataclass
@@ -93,7 +122,9 @@ class ProjectFile:
     def _load(self, path, header_only):
         raw = (path or inside(self.root, "scene.wir.json")).read_bytes()
         fingerprint = digest(raw)
-        verified = fingerprint in tuple(self._verified)
+        verified = fingerprint in tuple(self._verified) or fingerprint in tuple(
+            _verified_maps
+        )
         d = decode(raw)
         require(
             d["format"] == "WIR-C2" and d["units"] == UNITS and d["axes"] == AXES,
@@ -105,7 +136,10 @@ class ProjectFile:
             type(d["revision"]) is int and d["revision"] >= 0 and d["projectId"],
             "项目头损坏",
         )
-        require(d["contentHash"] == content_hash(d), "正式内容摘要不一致")
+        # The raw digest covers the entire previous header, including the
+        # asserted canonical content hash. Referenced files are always reread.
+        if not verified:
+            require(d["contentHash"] == content_hash(d), "正式内容摘要不一致")
         if d["revision"] == 0:
             require(
                 d["scene"] is None and d["commitId"] is None and d["assets"] == [],
@@ -128,28 +162,16 @@ class ProjectFile:
                 "非法资源路径或类型",
             )
             p = inside(self.root, ref)
-            users = [
-                o["id"]
-                for o in d["scene"]["objects"]
-                if o["assetRef"] == k
-                or any(
-                    t["id"] in o["materialSlots"] and k in material_images(t)
-                    for t in d["scene"]["materials"]
-                )
-            ]
-            error = f"资源缺失或损坏 {ref}，涉及 {users}"
-            require(p.is_file() and p.stat().st_size == m["bytes"], error)
+            if not p.is_file() or p.stat().st_size != m["bytes"]:
+                raise _damaged(d["scene"], ref, k)
             data = p.read_bytes()
-            require(digest(data) == k, error)
+            if digest(data) != k:
+                raise _damaged(d["scene"], ref, k)
             if verified and header_only:
                 continue
             if ref.endswith(".json"):
-                require(
-                    m["version"] == "Mesh-1"
-                    and m["units"] == UNITS
-                    and m["axes"] == AXES,
-                    error,
-                )
+                if m["version"] != "Mesh-1" or m["units"] != UNITS or m["axes"] != AXES:
+                    raise _damaged(d["scene"], ref, k)
                 if m["source"]["tool"] == "external.gltf":
                     from .assetlib_bridge import restore_asset
 
@@ -159,7 +181,8 @@ class ProjectFile:
                         k in keys for keys in tuple(self._canonical_meshes)
                     )
                     assets[k] = Asset._reopen(k, data, known, **m["source"])
-                require(assets[k].id == k, error)
+                if assets[k].id != k:
+                    raise _damaged(d["scene"], ref, k)
             else:
                 assets[k] = Texture(data, m)
         if verified and header_only:
@@ -173,9 +196,21 @@ class ProjectFile:
         if not verified:
             SceneCheck().run(value)
         require(value.subset().keys() == assets.keys(), "清单含孤立资源")
-        if not verified:
+        if fingerprint not in tuple(self._verified):
             self._verified.append(fingerprint)
             self._remember_meshes(assets)
+        if (
+            not verified
+            and value.data["settings"].get("generator") == "GameMap-1"
+            and len(value.data["objects"]) > 100
+            and EXTERNAL not in d["requiredFeatures"]
+            and all(
+                type(a) in (Asset, Texture)
+                and getattr(a, "tool", None) != "external.gltf"
+                for a in assets.values()
+            )
+        ):
+            _verified_maps.append(fingerprint)
         return d, value
 
     def write(self, doc, value, base):

@@ -236,7 +236,7 @@ def architecture():
                 ):
                     relief(bm, profile, w, d, h)
                 else:
-                    radial(bm, profile, w, d, h, r)
+                    radial(bm, profile, w, d, h, r or 0.001)
                 bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
             else:
                 bmesh.ops.create_cube(bm, size=1)
@@ -245,14 +245,15 @@ def architecture():
                     fx = 1 if gable == "crossGable" else f
                     fy = 1 if gable == "gable" else f
                     v.co = (v.co.x * w * fx, v.co.y * d * fy, v.co.z * h)
-                bmesh.ops.bevel(
-                    bm,
-                    geom=list(bm.edges),
-                    offset=r,
-                    segments=2 if taper < 1 or r > 0.016 else 1,
-                    affect="EDGES",
-                    profile=0.5,
-                )
+                if r > 0:
+                    bmesh.ops.bevel(
+                        bm,
+                        geom=list(bm.edges),
+                        offset=r,
+                        segments=2 if taper < 1 or r > 0.016 else 1,
+                        affect="EDGES",
+                        profile=0.5,
+                    )
             bmesh.ops.triangulate(bm, faces=list(bm.faces))
             # BMesh bevel on wide tapered roofs can overshoot a supporting
             # plane. Fit once in prototype space, before both BVH and export.

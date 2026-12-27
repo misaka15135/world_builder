@@ -16,6 +16,11 @@ def review(run, context):
             pendingScope="pendingReviews 为保留稿待复核事项。confirmedAlternatives 也可能含未解决的警告，不能视为用户豁免或已实现。按原话、确认字段和当前实物逐项复核，不能用其他区域的通过替代。",
         )
     spatial = "复核意图、确认参数与实测结果。在 arguments 中填写布尔值 pass 和字符串数组 issues，存在缺口则 pass 为 false 并逐项列举。保留空间是 minM 到 maxM 的三维净空体，净高为两者 Z 之差。spaces 是逐件网格与该空间的最大相交体积，超过 1e-12 立方米才判侵入。桥面、地板可以位于保留空间下方。若有 arrangement，它列出所有实例的总数和底面中心坐标范围，toolCounts 是单件的展开工具数量。"
+    if context.get("evidence", {}).get("gameAccess"):
+        spatial += " 如有 windowCheck，windows 为实建并安装透明玻璃的窗洞数，clear 为穿过当前建筑的透景抽检通过数，originalBays 仅表示借用原窗带的数量。新增窗与借用窗的窗框均按洞口建造。该检查不代表日照时长、无遮挡天空或采光照度。"
+        spatial += " gameAccess 是从已构建的室外游戏地图测量。counts 是实际实例数，places 对应具名地标及实测高度，routes 的 stops 为路线经过的地标观察位置，clear 表示静态通行包络与地物、桥体检查通过，samples 为地表支承抽样数，maxGrade 为最大坡度比。跨河桥通过 bridge 及水域实测核对。仅核对要求的室外关卡、路线与气氛，不推断实现实时玩法。没有要求到达全部地点的每一条路线可以只经过部分地点。检查地点之间有无所要求的连通或先后关系，路线的子段也可以使用。需要具体地形、密度、环线、色彩或设施时，应以实测数量、已核验材质、位置及反馈为准。"
+    if context.get("evidence", {}).get("landmarkProof"):
+        spatial += " landmarkProof 是当前地标逐层实建网格和入口前场实测。将其与匿名首层观察逐项对照。盲辨未能确定的物件可由同一房间的实建组件组合佐证。房名或意图不能替代物件，缺少依据仍须报告。街道到入口用 approach 核验，首层室内视图未覆盖室外。inventory_only 只比对可选外部资产，命中数不代表场内数量。"
     if context.get("finishPalette"):
         spatial += " finishPalette 为最终实例实际绑定的色板释义和 sRGB 底色。按该表理解材质键，不能凭英文键推断木种。例如 pine 指墨绿色。是否应用到指定部位须结合 componentEdit 或目标对象的实际改动。"
     if context.get("settings", {}).get("generator") == "OpenLand-1":

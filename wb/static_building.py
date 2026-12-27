@@ -13,6 +13,13 @@ def building(obj, generator, text=""):
     kind = obj["kind"].removeprefix("item_").lower()
     if generator == "Urban-1":
         return kind in {"tower", "landmark"}
+    if generator == "GameMap-1":
+        from .game_map.buildings import FOOTPRINTS
+
+        return (
+            obj["kind"].removeprefix("item_") in FOOTPRINTS
+            and kind not in {"market", "mine"}
+        ) or bool(re.fullmatch(r"zone[1-6]", kind))
     label = obj["name"]
     if re.search(
         r"灯塔|水塔|电塔|信号塔|通讯塔|通信塔|输电塔|铁塔|广告塔|冷却塔|发射塔|储罐|储水塔|电线塔|雕塑|纪念碑|路灯|喷泉|楼梯|窗框|栏杆|钟面|模型底座|桥梁|书架|塔吊",
@@ -26,7 +33,12 @@ def building(obj, generator, text=""):
         return False
     return bool(
         re.search(
-            r"(?:^|_)(?:building|house|church|bell|tower|keep|castle|palace|hall|library|museum|office|hotel|lab|watchtower|barracks|station|hospital|school|shop|factory|warehouse|apartment|villa|skyscraper|temple|cathedral|theatre|theater|mansion|residence|mall|arena|pavilion)(?:_|$)",
+            r"(?:浴场|浴堂|澡堂|汤屋|洗浴中心|铁匠铺|工坊|作坊|学堂|学校|学舍|医馆|诊所|剧院|剧场|火车站|客运站|车站|菜市场|旅店|神庙|礼拜堂|市政厅|酒馆|食堂|咖啡馆|餐厅|\b(?:bath[ -]?house|thermae|hammam|public baths?|clinic|infirmary|chapel|smithy|workshop|train station))\s*(?:[0-9]+号?)?$",
+            label,
+            re.I,
+        )
+        or re.search(
+            r"(?:^|_)(?:building|house|church|bell|tower|keep|castle|palace|hall|library|museum|office|hotel|lab|watchtower|barracks|station|hospital|school|shop|factory|warehouse|apartment|villa|skyscraper|temple|cathedral|theatre|theater|mansion|residence|mall|arena|pavilion|bathhouse|clinic|smithy|workshop)(?:_|$)",
             kind,
         )
         or re.search(
@@ -49,7 +61,7 @@ def building(obj, generator, text=""):
 def protects_interior(text):
     return bool(
         re.search(
-            r"(?:不改[动变]?|不要|不需要|不动|保留|保持|无需|禁止修改)(?:原有|现有|原)?(?:内部|室内|内饰|里面)|(?:内部|室内|内饰|里面)(?:保持)?不变|仅外观|只改外观|exterior only|keep (?:the )?interior",
+            r"(?:不改[动变]?|不要|不需要|不动|保留|保持|无需|禁止修改)(?:原有|现有|原)?(?:内部|室内|内饰|里面|里边)|(?:内部|室内|内饰|里面|里边)(?:保持)?不变|仅外观|只改外观|exterior only|keep (?:the )?interior",
             text,
             re.I,
         )
@@ -58,9 +70,60 @@ def protects_interior(text):
 
 def wants_interior(text):
     return bool(
-        re.search(r"内部|楼层|分室|房间|楼梯|室内|内饰|内装|interior", text, re.I)
+        re.search(
+            r"内部|楼层|分室|房间|楼梯|室内|内饰|内装|interior|(?:里面|里边|屋内|楼内|进门).{0,8}(?:布局|装修|陈设|摆设|布置|家具|放置|接待|设计)|(?:完善|设计|丰富|装修|布置|做一下).{0,8}(?:里面|里边|屋内|楼内)",
+            text,
+            re.I,
+        )
         and not protects_interior(text)
     )
+
+
+def landmark(data, obj):
+    """Return the selected instance's retained floor programme if present."""
+    cfg = data.get("settings", {}).get("parametric") or {}
+    return cfg.get("landmarkPrograms", {}).get(obj["id"])
+
+
+def original_use(data, obj, asset):
+    """Read only the selected building's brief, never its neighbours' uses."""
+    from . import venue
+    from .urban.vernacular import LANDMARKS
+
+    cfg = data["settings"].get("parametric", {})
+    plan = cfg.get("plan", {})
+    kind = obj.get("kind", "").removeprefix("item_")
+    if kind == "tower" and data["settings"].get("generator") == "Urban-1":
+        district = re.split(r"[：:]", obj["name"], maxsplit=1)[0]
+        if re.search(r"商住|住商", district):
+            return "临街商住楼，上层住宅"
+        if re.search(r"居住|住宅|公寓|民居|住区", district):
+            return "住宅"
+    if kind in ("landmark", "tower") and (known := venue.brief(obj["name"])):
+        return known["use"]
+    if kind == "landmark":
+        for row in cfg.get("landmarks", []):
+            form = row.get("form")
+            if (
+                row.get("id") == obj["id"]
+                and isinstance(form, (list, tuple))
+                and form
+                and isinstance(form[0], str)
+                and form[0] in LANDMARKS
+            ):
+                return LANDMARKS[form[0]]
+        rows = [row for row in plan.get("landmarks", []) if row["name"] == obj["name"]]
+        if len(rows) == 1 and rows[0].get("use") in LANDMARKS:
+            return LANDMARKS[rows[0]["use"]]
+    if kind in ("tower", "landmark") and asset:
+        code = cfg.get("forms", {}).get(asset.tool.removeprefix("compose."))
+        if code and len(code) == 6 and code[0] == "Envelope-1":
+            return LANDMARKS.get(code[-1], "")
+    if kind and cfg.get("version") == "Compose-1":
+        for item in plan.get("items", []):
+            if item.get("id") == kind:
+                return str(item.get("detail", ""))[:240]
+    return ""
 
 
 def envelope(data, obj, asset):

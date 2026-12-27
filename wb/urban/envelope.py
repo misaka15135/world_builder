@@ -5,6 +5,8 @@ import math
 import numpy as np
 
 from wb.common import fields, require, vector
+from wb.landmark_skin import VERSION as LANDMARK_VERSION
+from wb.landmark_skin import recipe as landmark_recipe  # noqa: F401
 from wb.parametric.kit import rot
 
 from . import massing, section
@@ -209,6 +211,10 @@ def arena(recipe):
 
 
 def build(recipe, levels, mirror, compact=False):
+    if recipe.get("version") == LANDMARK_VERSION:
+        from wb.landmark_skin import build as landmark_shell
+
+        return landmark_shell(recipe, compact=compact)
     if recipe.get("version") == "Farmstead-1":
         from . import farmstead
 
@@ -399,6 +405,10 @@ def build(recipe, levels, mirror, compact=False):
 
 
 def budgeted(recipe, levels, mirror, budget):
+    if recipe.get("version") == LANDMARK_VERSION:
+        # Preserve the floor count and the core while bounding detail in
+        # dense views. The incoming budget may be for the entire city.
+        budget = min(50_000, budget)
     model = build(recipe, levels, mirror)
     if (
         sum(len(faces) for blocks in model.blocks.values() for _, faces, _ in blocks)

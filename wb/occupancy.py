@@ -8,7 +8,24 @@ from .common import fields, require
 
 # Number of independently usable places in one delivered group.
 PLACES = dict(
-    desk=1, screen=1, workbench=1, lab=1, pair=2, meeting=4, dining=4, reading=6, bed=1
+    desk=1,
+    screen=1,
+    workbench=1,
+    lab=1,
+    pair=2,
+    meeting=4,
+    dining=4,
+    reading=6,
+    bed=1,
+    audienceRow=4,
+    audienceBank=8,
+    billiardTable=2,
+    boothDining=4,
+    pew=3,
+    waitingBench=3,
+    changingBench=3,
+    examBed=1,
+    rinseStation=2,
 )
 GUIDE = """单独从 intent 识别本栋要求同时服务的人数、座位数、独立工位或并行活动组数，只返回 {"needs":[{"quote":"连续原文","number":"原文中的数字","unit":"people","level":1,"room":"原文房名","kit":"工具键"}]}。
 原文没有明确服务量就返回空数组。楼层、房间、家具数量、形状、时代、尺寸不能当服务量。不自行假设人数。楼层取实际正整数，room 有房名时逐字摘录房间名，不加数字和楼层，无房名用空串。number 必须为原文中表示服务量的完整阿拉伯或中文数字字符串。
@@ -20,6 +37,17 @@ def count(raw):
         return int(raw)
     raw = raw.replace("两", "二")
     digits = "零一二三四五六七八九"
+    if raw == "二百":
+        return 200
+    if raw.startswith("一百"):
+        tail = raw[2:]
+        if not tail:
+            return 100
+        if re.fullmatch("零[一二三四五六七八九]", tail):
+            return 100 + digits.index(tail[1])
+        if re.fullmatch("[一二三四五六七八九]十[一二三四五六七八九]?", tail):
+            return 100 + count(tail)
+        return 0
     if not re.fullmatch(
         "[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九]", raw
     ):
@@ -102,7 +130,7 @@ def parse(reply, text, levels, kits):
 
 def shared_tables(rows):
     """When two numbers describe the same tables, bind seats and groups once."""
-    table_kits = {"pair", "meeting", "dining", "reading"}
+    table_kits = {"pair", "meeting", "dining", "reading", "boothDining"}
     remaining = list(rows)
     for people in rows:
         if people["unit"] != "people" or people["kit"] not in table_kits:
@@ -153,6 +181,7 @@ def extract(run, propose, task, text, name, floors, kits):
         "E",
         "delegate",
         GUIDE
+        + " 影厅与剧院同时容纳超过60人时优先使用八连座 audienceBank，较小厅优先用四连座 audienceRow。四人餐饮卡座用 boothDining。双人对局台球桌用 billiardTable。"
         + " 若原话明确要求多个工位并排成单行，在对应项添加 singleRow=true，quote 包含排列原话。其余不加。"
         + " 同一活动既规定人数又规定分桌组数时，提交两项，分别用 people 和 stations，二者使用相同的完整引文、房间、楼层和能满足每桌人数的同一个工具。禁止将分桌数另算成额外的小桌。"
         + " number 必须逐字取自 numberOptions，严禁改写。room 只从 intent 摘录，不能照抄规划的楼层用途，未给房名用空串。",
@@ -226,14 +255,41 @@ def audit(c, needs, units):
         k = u["kit"]
         if k not in PLACES:
             continue
-        components = Counter(c.cells[i][1] for i in c.index.members(u["path"]))
-        seats = (
-            components["seat"]
-            if k in ("desk", "screen", "pair", "meeting", "reading", "dining")
-            else 1
-        )
-        if not components["bed" if k == "bed" else "top"]:
-            continue
+        parts = [c.cells[i] for i in c.index.members(u["path"])]
+        components = Counter(part[1] for part in parts)
+        if k in ("pew", "waitingBench", "changingBench"):
+            # The nominal three places require actual uninterrupted seating width.
+            width = max(
+                (max(p[6:8]) for p in parts if p[1] in ("seat", "seatRail")), default=0
+            )
+            seats = int(width / 0.60)
+        elif k in ("audienceRow", "audienceBank"):
+            seats = min(components["seat"], components["seatBack"])
+        elif k == "billiardTable":
+            if not components["tableFelt"] or components["pocket"] != 6:
+                continue
+            seats = min(components["cueTip"], components["cueShaft"])
+        elif k == "rinseStation":
+            seats = min(components["basin"], components["tap"])
+        elif k == "examBed":
+            seats = int(components["frame"] and components["seatPad"] >= 2)
+        else:
+            seats = (
+                components["seat"]
+                if k
+                in (
+                    "desk",
+                    "screen",
+                    "pair",
+                    "meeting",
+                    "reading",
+                    "dining",
+                    "boothDining",
+                )
+                else 1
+            )
+            if not components["bed" if k == "bed" else "top"]:
+                continue
         capacities[u["path"]] = min(seats, PLACES[k])
     for req in sorted(needs, key=lambda r: not r["room"]):
         groups = {}

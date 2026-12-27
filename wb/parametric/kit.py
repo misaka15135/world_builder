@@ -371,7 +371,7 @@ class Mesh:
             verts = [(b, -a, z) for a, b, z in verts]
         self.add(c, verts, f)
 
-    def pack(self, tag, namespace="showcase"):
+    def buffers(self):
         data = dict(positions=[], normals=[], indices=[], parts=[])
         slots = list(self.blocks)
         for slot, (color, blocks) in enumerate(self.blocks.items()):
@@ -404,7 +404,11 @@ class Mesh:
                         name=color,
                     )
                 )
-        if namespace == "compose" and (
+        return data, slots
+
+    def pack(self, tag, namespace="showcase"):
+        data, slots = self.buffers()
+        if namespace == "game" or namespace == "compose" and (
             tag.startswith("shape_")
             or tag in ("walls", "roof", "ground", "walkway", "plaza", "bank", "water")
         ):

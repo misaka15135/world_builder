@@ -227,6 +227,14 @@ def wall_candidates(room, dimensions, kind):
         if kind == "bench"
         else (rear, "west", "east", front)
     )
+    if plan := room.get("spatialPlan"):
+        # A free-standing cabinet favours an interior wall. Keep all sides
+        # as fallbacks if the preferred face blocks the required passage.
+        lit = plan["daylightEdges"]
+        if kind in ("rack", "cabinet"):
+            order = sorted(order, key=lambda side: side in lit)
+        elif kind in ("bench", "desk"):
+            order = sorted(order, key=lambda side: side not in lit)
     for side in order:
         vertical = side in ("west", "east")
         w, h = dimensions[::-1] if vertical else dimensions

@@ -8,7 +8,7 @@ from wb.parametric.kit import COLORS
 VERSION = "DistrictProgram-1"
 
 GUIDE = """A 独立核对空间从属。区分街区背景、可进入的独立建筑与楼内各房间。只交 {"buildings":[{"name":"原话建筑名","quote":"含楼名及其室内要求的连续原话","rooms":["原话房名或功能"],"levels":1}],"gallery":"","links":0}。
-buildings 只列明确要进门、分室或建造内部的建筑，最多3种。原话中同一栋楼的各用途列在该行 rooms，不得拆成多座地标。name、quote、各房名须逐字摘自原文。rooms 只列明确独立的房间或要求分开的用途，最多10个，无具体房间用空数组。levels 是该栋层数，未指定优先一层解决，单层建议至多四间。不要把背景楼层算入主楼。只做外观时 buildings=[]。
+buildings 只列明确要进门、分室或建造内部的建筑，最多3种。原话中同一栋楼的各用途列在该行 rooms，不得拆成多座地标。name、quote、各房名须逐字摘自原文。rooms 只列明确独立的房间或要求分开的用途，最多10个，无具体房间用空数组。levels 是该栋层数，未指定优先一层解决，单层建议至多四间。中庭、楼梯、扶梯、天窗、退台、屋顶花园属于公共空间或建筑构件，不能列为独立 rooms。不要把背景楼层算入主楼。只做外观时 buildings=[]。
 当楼群有地面之上的走廊联系（包括只表达上层廊道而未点名两端建筑的情形），gallery 必须摘录含位置的相应原文，links 只填用户指定的跨数，未指定填0。不要把地面骑楼、长廊、室内走廊、公路桥、高架车道当楼间连廊。无此项时 gallery 为空字符串，links=0。不凭题材猜测需求。"""
 
 
@@ -171,11 +171,12 @@ def verify(plan, program):
         )
 
 
-def prepare(flow, root, text, program, plan, book, propose):
+def prepare(flow, root, text, program, plan, book, propose, *, planned=None):
     """Compile before visual trials. Only keep ephemeral meshes outside the WIR."""
     run = flow.run
     result = {}
     for index, b in enumerate(program["buildings"]):
+        exterior = b.get("exteriorOnly", False)
         target = next(
             (
                 a
@@ -191,7 +192,12 @@ def prepare(flow, root, text, program, plan, book, propose):
         branch = "occupied" + str(index)
         size = target["size"]
         before = set(run.tasks)
-        task = run.part(root, "world", branch, name + " · 内外联合建造")
+        task = run.part(
+            root,
+            "world",
+            branch,
+            name + (" · 逐层外观" if exterior else " · 内外联合建造"),
+        )
         owner = next(iter(task.scope))
         item = dict(
             id=branch,
@@ -200,9 +206,12 @@ def prepare(flow, root, text, program, plan, book, propose):
             count=target["count"],
             districtLevels=b["levels"],
             districtRooms=b["rooms"],
-            requireInterior=True,
+            requireInterior=not exterior,
+            landmarkExterior=exterior,
             detail=b["quote"],
         )
+        if name in (planned or {}):
+            item["landmark"] = planned[name]
         try:
             require(flow.builder is not None, "未检测到 Blender")
             require(
@@ -224,7 +233,8 @@ def prepare(flow, root, text, program, plan, book, propose):
             recipe, pair = architecture.design(
                 flow, text, item, task, propose, owner=owner, guidance=guide
             )
-            require(recipe.get("interiorVersion"), "未取得可核对的分室结果")
+            if not exterior:
+                require(recipe.get("interiorVersion"), "未取得可核对的分室结果")
             run.deliver(
                 task,
                 task.brief(),
@@ -244,7 +254,10 @@ def prepare(flow, root, text, program, plan, book, propose):
             if not recovery.recoverable(exc):
                 raise
             run.release(root, before)
-            run.warnings.append(name + " · 分室未通过，暂保留外观 · " + str(exc)[:144])
+            reason = (
+                "精建立面未通过，使用街区外观" if exterior else "分室未通过，暂保留外观"
+            )
+            run.warnings.append(name + " · " + reason + " · " + str(exc)[:144])
             run.log("occupied_deferred", name=name, reason=str(exc)[:220])
     return result
 

@@ -10,7 +10,7 @@ from shapely import LineString, Point, box
 
 from wb.common import Invalid, fields, number, require, vector
 
-from . import density, highland, layout
+from . import density, highland, landmarks, layout
 
 LAND = """你是地形规划 B。根据城市功能、尺度、地理和用户方向选择谷地、河道与山坡，留出可建的街区。只返回含 axis、spine、waterM、hills、surface 的对象。axis 是河流或谷地延伸方向，y南北、x东西。spine 为沿该轴 0,25,50,75,100% 五处的横向中心百分数，均在28到72，相邻差≤20，要求蜿蜒时中心百分数宜有15至23的总摆幅，自然转折。waterM 为河宽米，0表示无河，否则6至横向宽度的16%。hills 为0至5组山坡 [世界x百分数,世界y百分数,半径米,高度米]，西南为(0,0)，东北为(100,100)，北侧y大于50。选河道两侧或边缘，半径12至场地短边的35%，高度3至场高。surface 可选 grass sand slabs concrete。保留明确要求的山坡、河道，不要把自然地物放入地标清单。"""
 ROUTES = """你是跨区交通 D。根据 B 的地形、用途、地标留出空间。只输出含 along, across, fly, liftM 四个字段的对象。针对当前河谷设计，横线弓高可取场地纵深的4%至8%，交替偏转，避免只弯几米。along 为顺河曲线道路，每项[横向位置百分数,宽度米]，位置在7至93，严格递增至少差7，在50两侧各有至少一条。across 为跨河线路，每项[起点纵向百分数,终点纵向百分数,宽度米,曲线弓高米]，从横向0延伸到100%，起终点在8至92，从左至右依次列出，所有第一列自小到大，所有第二列也必须自小到大，禁止反序，弓高绝对值小于纵深的10%。每方向2到8条、宽5至16米。优先留足可建空间，道路中心间距宜85至130米。适当错开，避免均匀棋盘。fly 指定一条跨区高架，从1开始计数，优先中部。无需高架时 fly 和 liftM 均为0，否则桥面抬升6到14米。立交需包含一条高架。其余横线在跨水处为平桥。"""
@@ -448,6 +448,22 @@ def allot(p, ds, data, *, phase=0, fine=1):
     W, D, _ = p["size"]
     fixed = []
     bookings = [(a, j) for a in p["landmarks"] for j in range(a["count"])]
+    anchors = p.get("anchorNames", ())
+    if anchors:
+        streets = []
+        obstacles = [water.buffer(3)] + [
+            LineString(r["path"]).buffer(4) for r in design["ramps"]
+        ]
+        for i, road in enumerate(design["roads"]):
+            stroke = LineString([pt[:2] for pt in road["pointsM"]]).buffer(
+                road["widthM"] / 2
+            )
+            if road["liftM"]:
+                obstacles.append(stroke.buffer(2))
+            else:
+                streets.append((i, stroke))
+        pavement = sh.union_all([s for _, s in streets])
+        blocked = sh.union_all(obstacles)
     for a, j in sorted(bookings, key=lambda item: -math.prod(item[0]["size"][:2])):
         zone = a["zone"]
         dx, dy = [v / 2 + 0.5 for v in a["size"][:2]]
@@ -473,16 +489,38 @@ def allot(p, ds, data, *, phase=0, fine=1):
         from .waterfront import beside
 
         scores = ((xx / W - tx) ** 2 + (yy / D - ty) ** 2)[ok]
+        anchor = a["name"] in anchors and a["type"] == "building"
+        if anchor:
+            # Favour the block edge with room for a forecourt. Test the full
+            # route below, including other landmarks and the real road bends.
+            fronts = sh.points(xx[ok], yy[ok] - a["size"][1] / 2)
+            scores += 0.004 * np.abs(sh.distance(fronts, pavement) - 9)
         if beside(p, a["name"]) and not water.is_empty:
             scores = scores * 0.12 + sh.distance(
                 sh.points(xx[ok], yy[ok]), water
             ) / min(W, D)
         table = sorted(zip(scores, xx[ok], yy[ok]))
+        sh.prepare(usable)
         for _, cx, cy in table:
             pad = box(cx - dx, cy - dy, cx + dx, cy + dy)
             if usable.covers(pad):
+                if anchor:
+                    access = landmarks.approach(
+                        streets,
+                        a["name"],
+                        float(cx),
+                        float(cy),
+                        *a["size"][:2],
+                        blocked,
+                    )
+                    if not access:
+                        continue
+                    design.setdefault("approaches", []).append(access)
+                    pad = pad.union(landmarks.mask([access]).buffer(1))
                 fixed.append((a, float(cx), float(cy), j))
                 usable = usable.difference(pad)
+                if anchors:
+                    blocked = blocked.union(pad)
                 break
         else:
             raise LandmarkSpace(
@@ -684,22 +722,21 @@ def _fit_curves(run, p, ds, terrain, request, text):
 
 
 def fit_network(run, p, ds, terrain, request, text):
+    if p.get("anchorNames") and re.search(
+        r"(?:保留|保持|固定|不得调整|不改变|不改动)(?:原有|现有|原)?(?:路网|街网|道路位置|街道位置)"
+        r"|(?:路网|街网|道路位置|街道位置)(?:不变|固定)|fixed (?:streets|road network)",
+        text,
+        re.I,
+    ):
+        return request, allot(p, ds, solve(p, terrain, request, text))
     try:
         return _align_network(run, p, ds, terrain, request, text)
     except LandmarkSpace as conflict:
-        # Only adjust model-inferred streets. Do not remove explicit infrastructure.
-        if re.search(
-            r"路|街|桥|立交|匝道|高架|road|street|bridge|avenue|lane|highway|interchange|viaduct",
-            text,
-            re.I,
-        ):
-            raise
-        for row in sparser_networks(request):
+        for row in landmarks.reroute(p, terrain, request):
             run.check()
             try:
                 result = _align_network(run, p, ds, terrain, row, text)
             except Invalid:
-                run.check()
                 continue
             run.log(
                 "landmark_clearance",
@@ -708,6 +745,29 @@ def fit_network(run, p, ds, terrain, request, text):
                 reason=str(conflict),
             )
             return result
+        # Only adjust model-inferred streets. Do not remove explicit infrastructure.
+        if re.search(
+            r"路|街|桥|立交|匝道|高架|road|street|bridge|avenue|lane|highway|interchange|viaduct",
+            re.sub(r"街区|街道区域|neighbou?rhood", "", text, flags=re.I)
+            if p.get("anchorNames")
+            else text,
+            re.I,
+        ):
+            raise
+        for candidate in sparser_networks(request):
+            for row in (candidate, *landmarks.reroute(p, terrain, candidate)):
+                run.check()
+                try:
+                    result = _align_network(run, p, ds, terrain, row, text)
+                except Invalid:
+                    continue
+                run.log(
+                    "landmark_clearance",
+                    initial=request,
+                    adjusted=result[0],
+                    reason=str(conflict),
+                )
+                return result
         raise
 
 

@@ -587,8 +587,20 @@ def build(form, roof, bays, mirror=0, *, dragon=False):
                 else:
                     dome(m, 0.34 * s, 0.32 * t, 0.137, 0.38, 0.188, roof)
         for j in range(bays + 1):
+            if form == "bath" and 2 * j == bays:
+                continue  # The middle of the portico is the approach to the dry lobby.
             b("limestone", 0.84 * (j / bays - 0.5), -0.45, 0.15, 0.045, 0.045, 0.3)
         b("wall", 0, -0.448, 0.326, 0.93, 0.103, 0.052)
+        if form == "bath":
+            # Retained exterior. Clerestories light the wet hall above sight level.
+            b("limestone", 0, -0.422, 0.097, 0.135, 0.014, 0.194)
+            for side in (-1, 1):
+                b("walnut", side * 0.027, -0.432, 0.086, 0.052, 0.006, 0.172)
+                b("brass", side * 0.008, -0.436, 0.078, 0.004, 0.002, 0.019)
+                for j in range(bays):
+                    y = 0.69 * ((j + 0.5) / bays - 0.5)
+                    b("limestone", side * 0.468, y, 0.237, 0.006, 0.425 / bays, 0.097)
+                    b("window", side * 0.473, y, 0.237, 0.004, 0.346 / bays, 0.077)
     else:
         raise ValueError("未知传统建筑功能")
     return m

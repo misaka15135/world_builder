@@ -356,3 +356,17 @@ def test_only_tool_arguments_are_used_and_diagnostic_views_stay_in_logs():
     )
     record["activityEvidence"]["accessOnly"] = False
     assert access.decision_input(record) == record
+
+
+def test_large_plate_keeps_ten_centimetre_steps_and_cannot_wrap_at_edges():
+    slab = (-51, -38, 51, 38)
+    door = dict(DOOR, yM=[-38.1, -37.9])
+    wall = {"divider": [2, -38, 2.12, 38]}
+    walk = access.Walk(slab, door, wall, 0.75)
+    assert walk.dist.size > 700_000
+    assert np.diff(walk.x) == pytest.approx(0.1)
+    assert walk.prev.nbytes < 4_000_000
+    assert walk.trace([0, 36.1, 1, 36.5])["status"] == "reached"
+    assert walk.trace([49, 36.1, 50, 36.5])["status"] == "blocked"
+    with pytest.raises(Invalid, match="抽样范围"):
+        access.Walk((-500, -500, 500, 500), door, {}, 0.75)

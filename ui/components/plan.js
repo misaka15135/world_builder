@@ -1,4 +1,5 @@
 import { $, pairs, names, section, esc, detail, pretty } from "../dom";
+import { gameOptions } from "../game-plan";
 
 const changes = {
   color: "主材质",
@@ -149,6 +150,10 @@ export function groupSummary(p, byId) {
   );
 }
 export function planFields(draft, changed) {
+  const game = draft.kind === "gameMap";
+  const custom = game && draft.theme === "custom";
+  const permitsViaduct = () =>
+    custom ? draft.layout === "blocks" : draft.theme !== "frontier";
   const labels = {
     name: "名称",
     style: "风格",
@@ -178,6 +183,23 @@ export function planFields(draft, changed) {
     carpet: "地毯",
     desks: "桌数",
     seats: "座位",
+    ...(game
+      ? {
+          size: "场地尺寸（每边 320 到 1600 米）",
+          0: "东西宽度 (m)",
+          1: "南北长度 (m)",
+          theme: "地图主题",
+          purpose: "分区用途",
+          layout: "道路布局",
+          siting: "所在方位",
+          time: "时段",
+          water: "地表",
+          density: "建设密度",
+          viaduct: "高架快速路",
+          districts: "分区",
+          role: "用途",
+        }
+      : {}),
   };
   const directions = {
     free: "自由",
@@ -189,6 +211,7 @@ export function planFields(draft, changed) {
     flanks: "两侧",
   };
   const root = $("planFields");
+  root.classList.toggle("gameFields", game);
   function draw() {
     root.replaceChildren();
     function add(parent, tag, text) {
@@ -201,17 +224,27 @@ export function planFields(draft, changed) {
       for (const [key, value] of Object.entries(obj)) {
         if (["kind", "problem", "lampAsset"].includes(key) || value == null)
           continue;
+        if (custom && key === "role") continue;
         if (typeof value === "object") {
           const group = add(parent, "fieldset", "");
           add(group, "legend", labels[key] || key);
+          if (game && key === "districts")
+            add(
+              group,
+              "p",
+              custom
+                ? "首个分区是出发地。可编辑名称、用途和方位，增减分区请在下方说明。"
+                : "首个分区是出发地。城市可选 3 到 6 种不同用途，乡野可选 3 到 5 种。",
+            ).className = "muted";
           if (
             Array.isArray(value) &&
-            ["items", "landmarks", "furniture"].includes(key)
+            ["items", "landmarks", "furniture", "districts"].includes(key)
           ) {
             value.forEach((row, i) => {
               const box = add(group, "fieldset", "");
               add(box, "legend", String(i + 1));
               fields(box, row);
+              if (custom && key === "districts") return;
               for (const action of ["复制新增", "删除"]) {
                 const btn = add(box, "button", action);
                 btn.type = "button";
@@ -232,10 +265,31 @@ export function planFields(draft, changed) {
         line.style.display = "block";
         const zone =
           ["region", "zone"].includes(key) && Object.hasOwn(directions, value);
-        const input = add(line, zone ? "select" : "input", "");
-        if (zone)
-          for (const [id, title] of Object.entries(directions))
-            add(input, "option", title).value = id;
+        const options = zone ? directions : game && gameOptions[key];
+        const prose = custom && ["style", "purpose"].includes(key);
+        const input = add(
+          line,
+          options ? "select" : prose ? "textarea" : "input",
+          "",
+        );
+        if (prose) input.rows = 2;
+        if (game && (prose || key === "name")) input.maxLength = 48;
+        if (game && key === "viaduct") {
+          input.disabled = !permitsViaduct();
+          if (input.disabled) line.title = "高架快速路仅适用于城市街巷网络";
+        }
+        if (options) {
+          let group = input;
+          for (const [id, title] of Object.entries(options)) {
+            if (key === "theme" && (id === "custom") !== custom) continue;
+            if (game && key === "role" && (id === "port" || id === "town")) {
+              group = add(input, "optgroup", "");
+              group.label = id === "port" ? "城市" : "乡野";
+            }
+            add(group, "option", title).value = id;
+          }
+          if (custom && key === "theme") input.disabled = true;
+        }
         if (typeof value === "boolean") {
           input.type = "checkbox";
           input.checked = value;
@@ -243,6 +297,10 @@ export function planFields(draft, changed) {
           if (typeof value === "number") {
             input.type = "number";
             input.step = "any";
+            if (game && obj === draft.size) {
+              input.min = "320";
+              input.max = "1600";
+            }
           }
           input.value = value;
         }
@@ -253,6 +311,10 @@ export function planFields(draft, changed) {
               : typeof value === "number"
                 ? input.valueAsNumber
                 : input.value;
+          if (game && (key === "theme" || key === "layout")) {
+            if (!permitsViaduct()) draft.viaduct = false;
+            draw();
+          }
           sync();
         };
       }

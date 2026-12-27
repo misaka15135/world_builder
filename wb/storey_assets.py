@@ -109,7 +109,8 @@ def binding(value, row):
     owner = row["owner"]
     obj = table(value.data["objects"])[owner]
     mesh = value.assets[obj["assetRef"]].mesh
-    pos = points(world(value.data)[owner], np.reshape(mesh["positions"], (-1, 3)))
+    transform = world(value.data)[owner]
+    pos = points(transform, np.reshape(mesh["positions"], (-1, 3)))
     bounds = primary_carry.bounds(mesh, pos, row["path"])
     for peer in row.get("floorPeers", []):
         bounds.pop(peer)
@@ -130,8 +131,15 @@ def binding(value, row):
             if kind + str(counts[kind]) == unit:
                 face = lt.direction(room, t)[0].upper()
                 break
+    if row.get("stockIntent") and face:
+        # Placement faces are building-local. External assets use world ENU
+        # quarter turns, which cannot preserve an oblique operating side.
+        cardinal = {"E": (1, 0), "N": (0, 1), "W": (-1, 0), "S": (0, -1)}
+        axis = transform[:2, :2] @ cardinal[face]
+        direction = axis / np.linalg.norm(axis)
+        face = next((k for k, v in cardinal.items() if np.allclose(direction, v)), None)
     return dict(
-        canReplace=roots == 1,
+        canReplace=roots == 1 and ("stockIntent" not in row or face is not None),
         groundedBodies=roots,
         useFace=None if row.get("floorPeers") else face,
         retainedParts=len(row.get("floorPeers", [])),
@@ -149,11 +157,19 @@ def plan(work, value, group, task, stock):
             sizeM=r["sizeM"],
             features=r["features"],
             transfer=primary_carry.brief(r),
+            **({"stockIntent": r["stockIntent"]} if "stockIntent" in r else {}),
             **binding(value, r),
         )
         for k, r in group.items()
     }
     sample = next(iter(group.values()))
+    intent = sample.get("stockIntent")
+    if intent and not any(subject["canReplace"] for subject in compact.values()):
+        return (
+            dict(tool="keep", reason="保留无法整件替换或无法确认操作方向的设备"),
+            [],
+            compact,
+        )
     frames, actual = shot(value, sample, stock)
     q = work.run.ask(
         "Q",
@@ -162,21 +178,41 @@ def plan(work, value, group, task, stock):
         dict(room=compact, measured=actual),
         images=frames,
     )
-    coverage = [
-        dict(category=b["category"], grades=b["grades"], traits=b["keywords"])
-        for b in work.catalog.coverage()
-    ]
+    if intent:
+        from collections import Counter
+
+        coverage = [
+            dict(
+                category=intent["category"],
+                grades=dict(
+                    Counter(h["quality"]["grade"] for h in sample["_stockHits"])
+                ),
+                traits=intent["query"].split(),
+            )
+        ]
+    else:
+        coverage = [
+            dict(category=b["category"], grades=b["grades"], traits=b["keywords"])
+            for b in work.catalog.coverage()
+        ]
     ctx = dict(
         request=work.text,
         primary=compact,
         observed=q.get("observation"),
         coverage=coverage,
     )
+    focus = (
+        " 按 stockIntent 的楼层活动和使用者核对整件。类别和查询词已按功能锁定，"
+        "只可从已匹配的完整设备中试装。缺少附件、展示品或影响操作时保留原件。"
+        if intent
+        else ""
+    )
     action = invoke(
         work.run,
         task,
         GUIDE
-        + " 已有清晰可用的主体、成组座位或专用设备时优先保留。只有观察到具体功能或造型缺陷且 coverage 有匹配物时才查库。不能为了丰富画面引入与用途无关的装饰。保留时仍给 inspect。",
+        + " 已有清晰可用的主体、成组座位或专用设备时优先保留。只有观察到具体功能或造型缺陷且 coverage 有匹配物时才查库。不能为了丰富画面引入与用途无关的装饰。保留时仍给 inspect。"
+        + focus,
         ctx,
     )
     work.run.log(
@@ -205,7 +241,8 @@ def improve(work, value, owners, groups):
         )
         report = dict(accepted=False)
         try:
-            group = members(value, group)
+            if not any("stockIntent" in r for r in group.values()):
+                group = members(value, group)
             action, original, compact = plan(work, value, group, task, stock)
             ids = {k: k for k in group}
             for k, r in group.items():

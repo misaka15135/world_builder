@@ -42,6 +42,47 @@ def surfaces(initial):
     return result
 
 
+def representative_surfaces(data):
+    """Bound a large transfer inquiry by a physical sample of each family."""
+    from collections import defaultdict
+
+    # D chooses a room pair. The actual handoff then measures its own contact
+    # surface and validates placement. Never invent an averaged support.
+    compact = dict(data, inventory=[], supports=[])
+    for room in data["inventory"]:
+        families = defaultdict(list)
+        for g in room["groups"]:
+            kind = g["path"].rsplit("/", 1)[-1].rstrip("0123456789")
+            families[(kind, g.get("process"))].append(g)
+        compact["inventory"].append(
+            dict(
+                room,
+                groups=[
+                    dict(items[0], totalOfKind=len(items))
+                    for items in families.values()
+                ],
+            )
+        )
+    by_room = defaultdict(dict)
+    for row in data["supports"]:
+        path = row["path"].split("/")
+        family = tuple(k.rstrip("0123456789") for k in path[2:])
+        by_room["/".join(path[:2])].setdefault(family, row)
+    compact["sampleRule"] = (
+        "每室同种陈设仅列一个实物样本与总数。支承面按房间和种类抽样，未列出不代表不存在。仅供分派，最终交接面需复测。"
+    )
+    room_rows = [list(v.values()) for v in by_room.values()]
+    budget = 25200 - len(canonical(compact))
+    for i in range(max(map(len, room_rows), default=0)):
+        for choices in room_rows:
+            if i < len(choices):
+                cost = len(canonical(choices[i])) + 1
+                if cost <= budget:
+                    compact["supports"].append(choices[i])
+                    budget -= cost
+    return compact
+
+
 def decide(run, task, initial, context):
     from . import handoff
 
@@ -49,6 +90,8 @@ def decide(run, task, initial, context):
     data = dict(context, supports=supports)
     if "entrySurvey" in data and len(canonical(data)) > 26000:
         data.pop("entrySurvey")
+    if getattr(initial[0], "landmark_massing", None) and len(canonical(data)) > 26000:
+        data = representative_surfaces(data)
     require(len(canonical(data)) <= 26000, "首层支承面清单超出本次分派预算")
     rooms = [r["id"] for r in context["inventory"]]
     guide = handoff.PLAN + ROUTE

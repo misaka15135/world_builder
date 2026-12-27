@@ -550,6 +550,26 @@ class Catalog:
             partialExamples=deepcopy(list(examples.values())),
         )
 
+    def fixture_hits(self, intents, *, max_triangles):
+        """One trusted metadata pass for all storeys. Never match raw provider text."""
+        wanted = defaultdict(list)
+        hits = {}
+        for key, brief in intents.items():
+            hits[key] = []
+            for category in brief["categories"]:
+                wanted[category].append((key, set(brief["query"].split())))
+        if not wanted:
+            return hits
+        for ref, entry in self._matches(max_triangles=max_triangles):
+            category = category_key(entry["category"])
+            if category not in wanted:
+                continue
+            labels = {group.split()[0] for group in entry["labels"]}
+            for key, required in wanted[category]:
+                if required <= labels:
+                    hits[key].append(deepcopy(_public(ref, entry)))
+        return hits
+
     def search(self, query="", *, offset=0, limit=None, diagnose=False, **filters):
         """Only return requested metadata. Model bytes are opened by inspect/resolve."""
         require(

@@ -410,6 +410,36 @@ VOCABULARY = """
 台钻 drillpress
 检修 工坊 workshop
 敞腿空间 膝部空间 kneeopening
+电影银幕 电影宽银幕 影院银幕 放映银幕 moviescreen cinemascreen projectionscreen
+影厅排椅 剧场排椅 影院座椅 cinemaseat theaterseat theatreseat auditoriumseat
+台球桌 桌球台 撞球桌 斯诺克球桌 billiardtable billiardstable pooltable snookertable
+商品货架 超市货架 商品架 商超货架 retailshelf retailshelving gondolashelving
+成衣挂架 服装衣架 服装架 挂衣架 garmentrack clothingrack clothesrail
+精品展台 商品展台 陈列台 displaystand displayplinth
+餐饮档口 配餐台 自助餐台 foodcounter buffetcounter
+餐饮卡座 餐厅卡座 diningbooth restaurantbooth
+售票窗 售票亭 ticketbooth
+玻璃展柜 博物馆展柜 displaycase showcase
+仓储货架 仓库货架 storagerack warehouserack
+演出舞台 剧场舞台 proscenium theaterstage
+候车长椅 候诊长椅 waitingbench
+诊疗床 检查床 exambed examinationtable
+接待台 前台 receptiondesk
+收银台 checkoutcounter
+储物柜 更衣柜 locker lockers
+双面 doublesided
+带货 满载 stocked
+悬挂服装 挂满衣物 hangingclothes
+提包 手袋 handbag handbags
+展品 exhibitedartifact
+分餐盘 分餐盆 servingtrays
+货箱 货盒 cartons crates
+咖啡吧台 咖啡柜台 coffeebar coffeecounter
+实验台 实验桌 labbench laboratorybench
+工作台 工作桌 workbench
+会议桌 conferencetable meetingtable
+阅览桌 阅读桌 readingtable
+健身器材 健身器械 gymmachine fitnessequipment
 """.strip().splitlines()
 
 
@@ -456,6 +486,59 @@ def _labels(words, category):
             "living room",
         )
         if phrase in words
+    )
+    padded = " " + words + " "
+    tokens.update(
+        phrase.replace(" ", "")
+        for phrase in (
+            "movie screen",
+            "cinema screen",
+            "projection screen",
+            "theater seat",
+            "theatre seat",
+            "cinema seat",
+            "auditorium seat",
+            "pool table",
+            "snooker table",
+            "billiard table",
+            "billiards table",
+            "retail shelf",
+            "retail shelving",
+            "gondola shelving",
+            "garment rack",
+            "clothing rack",
+            "clothes rail",
+            "display stand",
+            "display plinth",
+            "food counter",
+            "buffet counter",
+            "dining booth",
+            "restaurant booth",
+            "ticket booth",
+            "display case",
+            "storage rack",
+            "warehouse rack",
+            "theater stage",
+            "waiting bench",
+            "exam bed",
+            "examination table",
+            "reception desk",
+            "checkout counter",
+            "double sided",
+            "hanging clothes",
+            "exhibited artifact",
+            "serving trays",
+            "coffee bar",
+            "coffee counter",
+            "lab bench",
+            "laboratory bench",
+            "conference table",
+            "meeting table",
+            "reading table",
+            "fitness equipment",
+            "gym machine",
+        )
+        if " " + phrase + " " in padded or " " + phrase + "s " in padded
     )
     groups = [g for g in VOCABULARY if tokens.intersection(g.split())]
     category = category_key(category) or "其他"

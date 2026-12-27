@@ -1,4 +1,3 @@
-import json
 import math
 import os
 import re
@@ -10,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+import orjson
 
 from .common import (
     AXES,
@@ -241,7 +241,7 @@ def validate_mesh(m, slots):
 def mesh_bytes(mesh):
     """Mesh-1 JCS bytes. Batch the long, flat numeric buffers only.
 
-    CPython's JSON encoder and rfc8785 use the same shortest float repr.
+    Use shortest round-trip decimals for finite numeric buffers.
     Delegate exponent spelling and exceptional values to the reference code.
     Metadata, including component names, is always encoded by rfc8785.
     """
@@ -260,12 +260,14 @@ def mesh_bytes(mesh):
             -(2**53) < min(values) and max(values) < 2**53
         ):
             return canonical(values)
-        raw = json.dumps(values, separators=(",", ":"), allow_nan=False).encode("ascii")
+        raw = orjson.dumps(values)
         if types == {int}:
             return raw
+        if b"null" in raw:
+            raise ValueError("Non-finite mesh coordinate")
         if b"e" in raw:
             raw = re.sub(
-                rb"(?<=[,\[])-?\d(?:\.\d+)?e[+-]\d+",
+                rb"(?<=[,\[])-?\d(?:\.\d+)?e[+-]?\d+",
                 lambda match: canonical(float(match[0])),
                 raw,
             )
@@ -304,7 +306,7 @@ class Asset:
         afresh to isolate mutable geometry between readers.
         """
         try:
-            mesh = json.loads(data.decode("utf-8"))
+            mesh = orjson.loads(data)
             require(
                 isinstance(mesh, dict) and "externalRef" not in mesh,
                 "外部网格不可作为自产配方重开",

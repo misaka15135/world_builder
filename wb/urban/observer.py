@@ -27,7 +27,56 @@ def png(rgb):
     )
 
 
-def paint(tri, colors, owner, depth, rgb, ids, glow, emission):
+def _sampled_faces(projected, faces, width, height):
+    """Exact pre-shading subset of paint's front-facing integer sample boxes.
+
+    The urban camera samples at integer coordinates. Retain edges exactly on
+    those centres and any interior faces that can be seen through a window.
+    Chunking bounds temporary storage even on million-triangle buildings.
+    """
+    rows = []
+    for start in range(0, len(faces), 32768):
+        x, y, _ = projected[faces[start : start + 32768]].transpose(2, 1, 0)
+        det = (x[1] - x[0]) * (y[2] - y[0]) - (y[1] - y[0]) * (x[2] - x[0])
+        keep = det > 1e-10
+        for p, limit in ((x, width), (y, height)):
+            lo = np.ceil(np.minimum(np.minimum(p[0], p[1]), p[2]))
+            hi = np.floor(np.maximum(np.maximum(p[0], p[1]), p[2]))
+            keep &= (lo <= hi) & (hi >= 0) & (lo < limit)
+        rows.append(np.flatnonzero(keep) + start)
+    return np.concatenate(rows)
+
+
+def _scanlines(tri, det, lo, hi, rows):
+    """Conservative integer spans, in the same face and pixel order as paint."""
+    counts = hi[rows, 1] - lo[rows, 1] + 1
+    ix = np.repeat(rows, counts)
+    yy = lo[ix, 1] + np.arange(len(ix)) - np.repeat(np.cumsum(counts) - counts, counts)
+    left = lo[ix, 0].astype(float)
+    right = hi[ix, 0].astype(float)
+    # Facing triangles have positive determinant. Intersect the row with
+    # three oriented half-planes, expanding beyond the final barycentric
+    # tolerance (1e-7) to retain edges and thin details on pixel centres.
+    margin = 1e-6 * det[ix] + 1e-7
+    for start in range(3):
+        x, y = tri[ix, start, :2].T
+        u, v = tri[ix, (start + 1) % 3, :2].T
+        dy = v - y
+        crossing = (u - x) * (yy - y) + margin
+        np.divide(crossing, dy, out=crossing, where=dy != 0)
+        crossing += x
+        np.maximum(left, crossing, out=left, where=dy < 0)
+        np.minimum(right, crossing, out=right, where=dy > 0)
+    left = np.ceil(left)
+    counts = np.maximum(0, np.floor(right) - left + 1).astype(int)
+    xx = np.repeat(left - (np.cumsum(counts) - counts), counts).astype(int)
+    xx += np.arange(len(xx))
+    return np.repeat(ix, counts), xx, np.repeat(yy, counts)
+
+
+def paint(
+    tri, colors, owner, depth, rgb, ids, glow, emission, *, coverage=None, spans=False
+):
     # Discard back faces and fragments outside the sensor before allocating samples.
     h, w = ids.shape
     t = tri[:, 0]
@@ -46,11 +95,15 @@ def paint(tri, colors, owner, depth, rgb, ids, glow, emission):
             int(np.searchsorted(ends, (ends[start - 1] if start else 0) + 180000)),
         )
         n = sizes[start:stop]
-        ix = np.repeat(take[start:stop], n)
-        offset = np.arange(len(ix)) - np.repeat(np.cumsum(n) - n, n)
+        batch = take[start:stop]
         start = stop
-        xx = lo[ix, 0] + offset % dim[ix, 0]
-        yy = lo[ix, 1] + offset // dim[ix, 0]
+        if spans and n.sum() > 8 * dim[batch, 1].sum():
+            ix, xx, yy = _scanlines(tri, det, lo, hi, batch)
+        else:
+            ix = np.repeat(batch, n)
+            offset = np.arange(len(ix)) - np.repeat(np.cumsum(n) - n, n)
+            xx = lo[ix, 0] + offset % dim[ix, 0]
+            yy = lo[ix, 1] + offset // dim[ix, 0]
         dx = xx - t[ix, 0]
         dy = yy - t[ix, 1]
         a = (dx * v[ix, 1] - dy * v[ix, 0]) / det[ix]
@@ -58,7 +111,12 @@ def paint(tri, colors, owner, depth, rgb, ids, glow, emission):
         z = t[ix, 2] + a * u[ix, 2] + b * v[ix, 2]
         valid = (a >= -1e-7) & (b >= -1e-7) & (a + b <= 1.0000001)
         xx, yy, z, ix = xx[valid], yy[valid], z[valid], ix[valid]
+        if coverage is not None:
+            # A solo render marks every covered pixel regardless of occlusion.
+            coverage[yy, xx] = True
         np.maximum.at(depth, (yy, xx), z)
+        if colors is None:
+            continue
         valid = z == depth[yy, xx]
         x, y, k = xx[valid], yy[valid], ix[valid]
         ids[y, x] = owner
@@ -137,6 +195,27 @@ def render(
             projected[:, :2] = projected[:, :2] * distance * inv[:, None] - offset
             projected[:, 2] = inv
         projected[:, :2] = projected[:, :2] * unit + [(width - 1) / 2, (height - 1) / 2]
+        dense = (
+            len(faces) >= 16384
+            and o["kind"] == "item_landmark"
+            and o["geometry"].get("architecture", {}).get("interiorVersion")
+        )
+        if dense:
+            sampled = _sampled_faces(projected, faces, width, height)
+            faces = faces[sampled]
+            if shadow:
+                paint(
+                    projected[faces],
+                    None,
+                    index,
+                    depth,
+                    rgb,
+                    ids,
+                    glow,
+                    None,
+                    spans=True,
+                )
+                continue
         materials = o["materialSlots"]
         if overrides := o["geometry"].get("partColors"):
             parts = scene.assets[ref].mesh["parts"]
@@ -144,6 +223,8 @@ def render(
                 overrides.get(str(p["first"]), materials[p["slot"]]) for p in parts
             ]
             slots = np.repeat(np.arange(len(parts)), [p["count"] // 3 for p in parts])
+        if dense:
+            slots = slots[sampled]
         lights = np.array([mats[k].get("emissive", [0, 0, 0]) for k in materials])[
             slots
         ]
@@ -160,19 +241,24 @@ def render(
         colors = (np.clip(albedo * light + lights, 0, 1) ** (1 / 2.2) * 255).astype(
             np.uint8
         )
-        paint(projected[faces], colors, index, depth, rgb, ids, glow, lights.max(1) > 0)
-        if masks is not None and o["kind"] == "item_landmark":
-            solo = np.zeros_like(ids)
-            paint(
-                projected[faces],
-                colors,
-                index,
-                np.full_like(depth, -np.inf),
-                np.empty_like(rgb),
-                solo,
-                np.empty_like(glow),
-                lights.max(1) > 0,
-            )
+        solo = (
+            np.zeros_like(glow)
+            if masks is not None and o["kind"] == "item_landmark"
+            else None
+        )
+        paint(
+            projected[faces],
+            colors,
+            index,
+            depth,
+            rgb,
+            ids,
+            glow,
+            lights.max(1) > 0,
+            coverage=solo,
+            spans=dense,
+        )
+        if solo is not None:
             masks[index] = np.flatnonzero(solo[::-1])
     if shadow:
         return depth, basis, unit
@@ -255,6 +341,10 @@ def inspect(scene, check, cache, views=None):
             for cell in np.array_split(row, 6)
         ),
     )
+    if "footprintGuide" in scene.data["settings"]["parametric"]:
+        from .scale import measure
+
+        metrics["envelopeM"] = measure(scene)
     reverse, back, _ = render(
         scene, False, check, cache, reverse=True, sun=sun, masks=far
     )

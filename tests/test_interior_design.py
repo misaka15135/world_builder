@@ -246,7 +246,8 @@ def test_one_owner_per_level_and_best_feasible_draft():
     assert len(interiors.groups(floors["level2"][0], 16)) == 1
 
 
-def test_source_annotation_does_not_discard_valid_floors():
+@pytest.mark.parametrize("technology", ["traditional", "modern"])
+def test_source_annotation_does_not_discard_valid_floors(technology):
     from wb.composition.flow import propose
     from wb.tasks import Scheduler
 
@@ -257,7 +258,7 @@ def test_source_annotation_does_not_discard_valid_floors():
         def request(self, role, action, guide, ctx, rec):
             return dict(
                 purpose="住宅的用途说明" * 40,
-                study=dict(SOURCE, sources=["unknown"]),
+                study=dict(SOURCE, sources=["unknown"], technology=technology),
                 floors=[dict(name="卧室", theme="bedroom")],
             )
 
@@ -274,6 +275,7 @@ def test_source_annotation_does_not_discard_valid_floors():
     )
     assert len(run.calls) == 1 and p["floors"][0]["name"] == "卧室"
     assert not p["study"]["sources"]
+    assert p["study"]["technology"] == technology
     assert p["purpose"] == "小屋"
     assert any(e["event"] == "interior_reference_omitted" for e in run.events)
 

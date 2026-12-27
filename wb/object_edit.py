@@ -480,11 +480,17 @@ def finish_part(flow, text, data, obj, asset, path):
 
 def upgrade(flow, text, data, obj, asset):
     """Convert one static building envelope only after explicit scope confirmation."""
-    from . import architecture, inherited, static_building
+    from . import architecture, daylight, inherited, landmark, static_building, venue
 
     size, metric, before = static_building.envelope(data, obj, asset)
+    original = static_building.original_use(data, obj, asset)
+    stored = static_building.landmark(data, obj)
+    schedule = landmark.revise(stored, text, obj["name"])
+    reference = venue.for_item(dict(name=obj["name"], detail=original), text)
+    faces = []
+    original_reference = reference
     try:
-        meta, layers = inherited.carve(data, obj, asset, metric)
+        meta, layers = inherited.carve(data, obj, asset, metric, text, reference, faces)
     except Invalid as exc:
         if not flow.run.choose:
             raise
@@ -495,13 +501,34 @@ def upgrade(flow, text, data, obj, asset):
         )
         raise composition.KeepExisting(str(exc)) from exc
     plan = data["settings"].get("parametric", {}).get("plan", {})
-    meta["style"] = str(plan.get("style", ""))[:400]
+    era = (
+        "前工业时代，保留传统工艺与用具。"
+        if plan.get("civic", {}).get("preindustrial")
+        else ""
+    )
+    room = meta.get("infill")
+    if room:
+        room["daylight"] = daylight.schedule(faces, room, text)
+        original = room["use"]
+        reference = venue.for_item(dict(name=obj["name"], detail=original), text)
+        if game := data["settings"].get("gameMap"):
+            era = f"{game['name']} · {game['theme']} · {game['time']}。"
+    meta["style"] = era + str(plan.get("style", ""))[:400]
+    core = meta["coreM"]
+    sheltered = meta.get("sheltered", False)
+    choices = (
+        dict(flat=room["levels"])
+        if room
+        else inherited.partition_levels(core, sheltered=sheltered)
+    )
+    max_levels = max((max(row) for row in choices.values()), default=0)
+    require(max_levels, "实测净区放不下分室、入口和通道。请选更宽或更深的建筑。")
     require(
         not any(v["parentId"] == obj["id"] for v in data["objects"]),
         "请选中没有下挂实例的独立建筑",
     )
     require(
-        min(size[:2]) >= 4 and size[2] >= 3.08,
+        room or min(size[:2]) >= 4 and size[2] >= 3.08,
         "原外廓不足以容纳内部，至少需要 4 × 4 × 3.08 米",
     )
     run = flow.run
@@ -511,27 +538,62 @@ def upgrade(flow, text, data, obj, asset):
     def check(r):
         fields(r, "brief")
         require(
-            isinstance(r["brief"], str) and 1 <= len(r["brief"]) <= 800,
-            "请给出内部与外观的设计说明",
+            isinstance(r["brief"], str) and 1 <= len(r["brief"].strip()) <= 800,
+            "brief 必须是 1 至 800 字的设计摘要。合并相同用途的连续楼层，省略尺寸复述和逐层家具清单。",
         )
         return r["brief"]
 
+    scope = (
+        f"保留原墙和屋顶，在净区 {' × '.join(f'{v:.2f}' for v in core)} 米内建造 {room['selected']} 层。"
+        + ("打通原入口，保留门廊。" if room["entrance"] else "未开外门，按楼层剖视。")
+        + (
+            "对齐楼层与原窗带，按净空在可用墙面开窗并安装透明窗格。"
+            if room["daylight"]["facades"]
+            else "保留外墙，不开新窗。"
+        )
+        if room
+        else (
+            f"保留原有顶棚和柱架，在实测净区 {meta['coreM']} 米内增加单层分隔与陈设，不增加外墙。"
+            if sheltered
+            else f"保留这一实例的外观，在主楼内 {meta['coreM']} 米的空间建造可编辑楼层。按楼层查看，室内门窗不贯通原外墙。"
+        )
+    )
     brief = composition.propose(
         run,
         "A",
         "propose",
-        '已测量选中的静态建筑，屋顶、翼楼、立面、原材质锁定，在主楼内设计与当地建筑风格和用途一致的室内。按 sizeM 的实际米制空间设计，1至16层，平顶预留0.28米，每层至少2.8米，不要超过可用层高。仅返回 {"brief":"用途、层数和继承当地特色的室内设计说明"}。必须保留原位置、朝向和外廓尺寸。简述用途、建议层数与风格，逐层布局交给 E。只可承诺真实门窗、楼板、直梯、分室及家具，不承诺电梯、管井、旧网格或穹顶。'
-        " 单层与多层的可用净区见 usableBoundsM（西南东北）。若仅要求首层功能且多层净区局促，优先单层，避免楼梯挤占操作空间。用户指定层数时不得减少。"
+        (
+            '仅返回 {"brief":"用不超过300字概括入口顺序、主次功能、靠窗活动、后勤和饰面"}。'
+            "相同功能合并成标准层，写作第几到第几层，保留用户指定的例外。区分单户与多户，多户、多租户或多班组使用的建筑按层重复完整单元。不要逐层罗列家具或复述尺寸。沿用实测墙体与屋顶。"
+            "根据 exterior.infill.daylight.facades 可用朝向、glazedBays 原窗带和层高规划采光，南为入口侧。"
+            "长时间停留的活动优先占有外窗，高柜和后勤布置在内墙，不堵门。遮光、私密场所不强求通透。"
+            "本次只建设一个实测连续净区。不能把外观中的侧翼、门廊、连廊写成额外可用房间，"
+            "不可虚构窗的位置、楼梯以外的垂直交通或额外楼层。" + scope
+            if room
+            else '已测量选中的静态建筑，屋顶、翼楼、立面、原材质锁定，在主楼内设计与当地建筑风格和用途一致的室内。按 sizeM 的实际米制空间设计，1至16层，平顶预留0.28米，每层至少2.8米，不要超过可用层高。仅返回 {"brief":"用途、层数和继承当地特色的室内设计说明"}。必须保留原位置、朝向和外廓尺寸。简述用途、建议层数与风格，逐层布局交给 E。只可承诺真实门窗、楼板、直梯、分室及家具，不承诺电梯、管井、旧网格或穹顶。'
+        )
+        + " 单层与多层的可用净区见 usableBoundsM（西南东北）。partitionLevelsByRoof 按内部顶盖类型列出满足层高、直梯踏面与分室净区的可选层数，上限以内仍可能有缺口。若仅要求首层功能且多层净区局促，优先单层，避免楼梯挤占操作空间。用户指定层数时不得减少。"
+        " 依据 selected、originalUse 和 venue 识别建筑用途，用户要求改作其他用途时遵从新用途。venue 的 minM、targetM 第三项是建议层高。结合实际净区说明主空间、配套设施和从入口到核心活动的顺序。紧凑场地允许小功能合设，勿把各件设施拆成独立房间。不要以原外廓或穹顶高度计算可用室内面积和层数。"
         " exterior.raisedBaseM 非空表示净区起点已经在架空层之上，此时上层仓室就是净区第一层。不要把下方保留的柱架当作室内楼层重复建造。",
         dict(
             intent=text,
             selected=obj["name"],
-            sizeM=meta["coreM"],
+            originalUse=original,
+            landmark=schedule,
+            venue=reference,
+            outerSizeM=size,
+            sizeM=core,
+            maxPartitionLevels=max_levels,
+            partitionLevelsByRoof=choices,
             usableBoundsM=dict(
                 single=architecture.interiors.space(
-                    meta["coreM"], "east", 1, sheltered=meta.get("sheltered", False)
+                    core, "east", 1, sheltered=sheltered, infill=bool(room)
                 ),
-                multiple=architecture.interiors.space(meta["coreM"], "east", 2),
+                multiple=architecture.interiors.space(
+                    core, "east", 2, infill=bool(room)
+                )
+                if max_levels > 1
+                else None,
             ),
             exterior=meta,
             materials=obj["materialSlots"],
@@ -544,11 +606,7 @@ def upgrade(flow, text, data, obj, asset):
                 target=target,
                 before="静态外观网格",
                 after=brief,
-                scope=(
-                    f"保留原有顶棚和柱架，在实测净区 {meta['coreM']} 米内增加单层分隔与陈设，不增加外墙。"
-                    if meta.get("sheltered")
-                    else f"保留这一实例的外观，在主楼内 {meta['coreM']} 米的空间建造可编辑楼层。按楼层查看，室内门窗不贯通原外墙。"
-                ),
+                scope=scope,
                 sizeM=size,
             )
         ),
@@ -562,13 +620,26 @@ def upgrade(flow, text, data, obj, asset):
         name=obj["name"],
         count=1,
         size=meta["coreM"],
-        detail=brief
+        detail=(f"原用途及设计依据：{original}。" if original else "")
+        + brief
         + "。室内配色参考原材料 "
         + ", ".join(meta["materials"])
         + "。场景风格："
         + meta["style"],
         requireInterior=True,
         retainedExterior=True,
+        **(
+            dict(
+                infill=True,
+                infillLevels=room["selected"],
+                entryXM=room.get("doorX"),
+                daylight=room["daylight"],
+            )
+            if room
+            else {}
+        ),
+        landmark=schedule,
+        partitionLevelsByRoof=choices,
         **(dict(raisedBaseM=meta["raisedBaseM"]) if "raisedBaseM" in meta else {}),
         sheltered=meta.get("sheltered", False),
     )
@@ -582,7 +653,31 @@ def upgrade(flow, text, data, obj, asset):
         owner=target,
     )
     require(recipe["plan"]["rooms"], "内部设计未交付")
+    if room:
+        from .retrofit import lining
+
+        windows = daylight.layout(faces, room, recipe, new.mesh)
+        if windows:
+            _, layers = inherited.carve(
+                data, obj, asset, metric, text, original_reference, windows=windows
+            )
+        room["windowsM"] = windows
+        layers.extend(
+            daylight.lining(recipe, room) if windows else lining(recipe, room)
+        )
     new, slots = inherited.join(new, slots, recipe, meta, layers)
+    if room:
+        check = daylight.audit(new.mesh, slots, windows)
+        room["windowCheck"] = check
+        run.log("daylight", target=target, **check)
+        if room["daylight"]["facades"] and check["clear"] != len(windows):
+            run.warnings.append(
+                f"{obj['name']} · 透景检查通过 {check['clear']}/{len(windows)} 扇，部分窗外有遮挡。"
+            )
+        if not windows and room["daylight"]["facades"]:
+            run.warnings.append(
+                f"{obj['name']} · 未找到不遮挡楼梯、分隔和陈设的窗位，保留封闭墙面。"
+            )
     obj["transform"] = metric
     obj.update(
         assetRef=new.id,
@@ -595,9 +690,12 @@ def upgrade(flow, text, data, obj, asset):
     error = static_building.verify(before, after)
     flow.assets[new.id] = new
     run.deliver(task, task.brief(), {target: new.id}, uid())
+    retention = dict(meta)
+    if room:
+        retention["infill"] = {k: v for k, v in room.items() if k != "windowsM"}
     flow.component_evidence = dict(
         upgrade=target,
-        retained=meta,
+        retained=retention,
         maxCornerErrorM=error,
         bottomCenterM=before[::2].mean(axis=0).tolist(),
         purpose=recipe.get("purpose"),

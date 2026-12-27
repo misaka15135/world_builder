@@ -172,7 +172,7 @@ class CreationFlow:
         self.catalog = {
             k: v
             for k, v in lib.data["assets"].items()
-            if not v["tool"].startswith(("showcase.", "compose."))
+            if not v["tool"].startswith(("showcase.", "compose.", "game."))
         }
         self.assets = dict(project.value.assets) if project.value else {}
         self.cache_lock = threading.RLock()
@@ -276,8 +276,10 @@ class CreationFlow:
 
                     run.checkpoint = Checkpoint(run, text)
                 from .external_scene import discover
+                from .game_map import eligible
 
-                discover(self, text)
+                if not eligible(text):
+                    discover(self, text)
                 value, hard = self.generate(text)
             if value.data["settings"].get("generator") == composition.VERSION:
                 from .composition import surfaces
@@ -296,7 +298,7 @@ class CreationFlow:
                     value = self.repair(value, e, target, hard)
                     evidence = SceneCheck().run(value)
             external = None
-            if not target:
+            if not target and value.data["settings"].get("generator") != "GameMap-1":
                 from .external_scene import integrate
 
                 value, evidence, external = integrate(self, value, evidence, text)
@@ -310,6 +312,7 @@ class CreationFlow:
                 "Urban-1",
                 "Habitat-1",
                 "OpenLand-1",
+                "GameMap-1",
                 composition.VERSION,
             ):
                 context = detailed.compact_review(value, evidence, changes, target)
@@ -332,6 +335,29 @@ class CreationFlow:
                     reserved=value.data["constraints"],
                     settings=value.data["settings"],
                 )
+            # Verify the final triangles, not just the dimensions proposed by A.
+            for obj in value.data["objects"]:
+                architecture_data = obj["geometry"].get("architecture", {})
+                if not architecture_data.get("landmarkMassing"):
+                    continue
+                from .landmark_proof import floor_proof
+                from .section_proof import section_proof
+
+                facts = section_proof(value, obj)
+                if facts:
+                    proof = (
+                        context["evidence"]
+                        .setdefault("landmarkProof", {})
+                        .setdefault(obj["id"], {})
+                    )
+                    proof["section"] = facts
+                    if "floors" not in proof:
+                        proof["floors"] = floor_proof(value, obj)
+                    if units := architecture_data["evidence"].get("stockUnits"):
+                        proof["editableStockGroups"] = units
+                    run.log(
+                        "landmark_section_verified", object=obj["id"], measured=facts
+                    )
             from . import assembly_faces
 
             for observed in assembly_faces.world_evidence(value):
@@ -382,6 +408,45 @@ class CreationFlow:
                     ):
                         continue
                     record = dict(event["review"])
+                    if not run.approved_changes and context.get("evidence", {}).get(
+                        "landmarkProof"
+                    ):
+                        from . import landmark_proof
+
+                        obj = next(
+                            (
+                                o
+                                for o in value.data["objects"]
+                                if o["assetRef"] == event["assetHash"]
+                                and o["name"] == event["building"]
+                            ),
+                            None,
+                        )
+                        if obj is not None:
+                            try:
+                                followup = landmark_proof.reconsider(
+                                    run, value, obj, record, text
+                                )
+                            except (Invalid, OSError) as exc:
+                                run.check()
+                                if str(exc).startswith(
+                                    ("拒绝", "鉴权", "访问被拒", "动作未获授权")
+                                ):
+                                    raise
+                                run.log(
+                                    "landmark_room_unresolved", reason=str(exc)[:180]
+                                )
+                                followup = None
+                            if followup:
+                                run.log("landmark_room_verification", **followup)
+                                observations.append(
+                                    dict(
+                                        query=record["query"],
+                                        building=event["building"],
+                                        verifiedGroups=followup,
+                                    )
+                                )
+                                continue
                     if not run.approved_changes:
                         for gap in review_signals.floor_gaps(record, text):
                             coverage.append(
@@ -556,7 +621,13 @@ class CreationFlow:
             return a, trial
 
     def generate(self, text):
+        from .game_map import eligible
         from .urban import plan as urban
+
+        if eligible(text):
+            from .game_map.flow import generate
+
+            return generate(self, text)
 
         run = self.run
         route = None
@@ -564,6 +635,10 @@ class CreationFlow:
             from .intent import classify
 
             route = classify(run, text, composition.propose)
+            if route == "gameMap":
+                from .game_map.flow import generate
+
+                return generate(self, text)
             if route == "landscape":
                 from .open_land import generate
 
@@ -572,12 +647,15 @@ class CreationFlow:
                 from .composition.habitat import generate
 
                 return generate(self, text)
+        from . import landmark
+
+        run.landmark_program = landmark.advise(run, composition.propose, text)
         if route == "urban" or (route is None and urban.eligible(text)):
             from .urban.flow import generate
 
             return generate(self, text)
 
-        from . import floor_load
+        from . import floor_load, venue
         from .composition import public_space
 
         public = (run.intent or {}).get("special") == "plaza"
@@ -645,6 +723,26 @@ class CreationFlow:
                             "site_policy", reason="用户指定近似尺寸，按实际占用分配场地"
                         )
                 try:
+                    if getattr(run.model, "plan_relations", False) and not (
+                        river or skywalk.applies(run) or run.approved_changes
+                    ):
+                        changes = venue.reserve(r, text)
+                        changes.extend(landmark.reserve(r, text, run.landmark_program))
+                        if run.landmark_program:
+                            chosen = landmark.owners(r, text, run.landmark_program)
+                            for it in r["items"]:
+                                if (
+                                    isinstance(it.get("id"), str)
+                                    and it["id"] in chosen
+                                    and "detail" in it
+                                ):
+                                    it["detail"] = landmark.scope_text(
+                                        it["detail"],
+                                        text,
+                                        chosen[it["id"]].get("section"),
+                                    )
+                        if changes:
+                            run.log("venue_reservation", adjustments=changes)
                     validate({"problem": "", **r})
                     if public:
                         public_space.assigned(r, text)
@@ -764,7 +862,7 @@ class CreationFlow:
                 else ""
             )
             + (
-                " floorLoad 估算入口、前后分区或同层分室所需外廓。roomsByLevel 为各层明确房间数，横向已考虑楼梯与侧廊。除非原文明确限制，单栋 items[0].size 的宽深分别不小于 floorLoad.widthM 和 depthM，场地要能容纳外廓。每层至多5间，更多时明确报告限制。"
+                " floorLoad 估算入口、前后分区或同层分室所需外廓。roomsByLevel 为各层明确房间数，横向已考虑楼梯与侧廊。除非原文明确限制，单栋 items[0].size 的宽深分别不小于 floorLoad.widthM 和 depthM，场地要能容纳外廓。按净宽、排数与入口计算容量，每排上限8间，首层前排至多2间，全层至多12间。"
                 if estimate
                 else ""
             )
@@ -778,6 +876,14 @@ class CreationFlow:
 size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0,0,0]。fixedDrop 只在用户明确指定下垂时为 true。灯仅支持黄铜环形吊灯，未要求可为 0，仍保留默认 ring 参数。如需 namedLamps 中的灯，ring 必须取对应参数，填写 lampCount。家具 tool 可选 shelf, desk, chair, box, cylinder 或命名资产编号。颜色取 {COLORS}。数量准确。其他简单物品可用 box 表达。矛盾或不能满足的硬要求写入 problem。""",
             dict(
                 intent=text,
+                **(
+                    dict(
+                        venueScale=venue.compact_catalog(),
+                        landmark=run.landmark_program,
+                    )
+                    if route == "compose"
+                    else {}
+                ),
                 **(
                     dict(
                         interiorExamples=interior_design.notes(),
@@ -1116,7 +1222,17 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
         )
         a = self.assets[o["assetRef"]]
         if o["geometry"].get("architecture"):
-            from . import component_edit
+            from . import component_edit, relight
+            from .retrofit import redesign_level
+
+            if relight.requested(
+                o["geometry"]["architecture"], text, getattr(self, "component", None)
+            ):
+                return relight.upgrade(self, text, data, o, a)
+            if o["geometry"]["architecture"].get("infill") and (
+                level := redesign_level(text, getattr(self, "component", None))
+            ):
+                return architecture.edit(self, text, data, o, only_level=level)
 
             path = component_edit.selected_path(
                 o["geometry"]["architecture"], text, getattr(self, "component", None)
@@ -1127,7 +1243,7 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
         if self.component:
             return object_edit.finish_part(self, text, data, o, a, self.component)
         lamp = o["kind"] == "hanging_lamp"
-        rich = a.tool.startswith(("showcase.", "compose."))
+        rich = a.tool.startswith(("showcase.", "compose.", "game."))
         if (
             rich
             and static_building.wants_interior(text)

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import manifold3d as mf
 import numpy as np
+import orjson
 
 from .common import (
     AXES,
@@ -120,6 +121,33 @@ def overlap(a, b):
 
 def candidate_pairs(bounds):
     """Sweep east; return potential intersections in original object order."""
+    if len(bounds) > 2048:
+        # A large floor may have thousands of coincident X coordinates. Scan
+        # candidate ranges in C and keep the scalar sweep's strict tolerances.
+        keys = list(bounds)
+        data = np.asarray(list(bounds.values()), dtype=float)
+        indices = np.argsort(data[:, 0, 0], kind="stable")
+        indices = indices[data[indices, 1, 0] - data[indices, 0, 0] > 1e-7]
+        low, high = data[indices, 0, :3], data[indices, 1, :3]
+        stops = np.searchsorted(low[:, 0], high[:, 0], side="left")
+        pairs = []
+        for i, stop in enumerate(stops):
+            if stop <= i + 1:
+                continue
+            tail = slice(i + 1, stop)
+            hit = high[i, 0] - low[tail, 0] > 1e-7
+            for axis in (1, 2):
+                hit &= (
+                    np.minimum(high[i, axis], high[tail, axis])
+                    - np.maximum(low[i, axis], low[tail, axis])
+                    > 1e-7
+                )
+            a = int(indices[i])
+            for j in indices[tail][hit]:
+                pairs.append((a, int(j)) if a < j else (int(j), a))
+        for i, j in sorted(pairs):
+            yield keys[i], keys[j]
+        return
     order = {k: i for i, k in enumerate(bounds)}
     active = []
     pairs = []
@@ -166,6 +194,60 @@ def solids(mesh, xyz):
         )
         parts.append(solid)
     return parts
+
+
+class _TerrainIndex:
+    """Reject separated terrain components before requesting exact solids.
+
+    A material may contain hundreds of disconnected lane markings. Use the
+    transformed manifold's own double coordinates and indexed connectivity.
+    Connected shells, including a surrounding shell of a cavity, stay intact.
+    A possible hit brings the entire original material back for the CSG test.
+    """
+
+    def __init__(self, parts):
+        bounds = []
+        rows = []
+        for row, part in enumerate(parts):
+            source = part.to_mesh64()
+            xyz, tris = source.vert_properties[:, :3], source.tri_verts
+            if len(source.merge_from_vert) or part.num_vert() != len(xyz):
+                # Property seams can split a connected shell into separate
+                # index islands. The original bounds remain conservative.
+                bounds.append(np.asarray([part.bounding_box()]))
+                rows.append(row)
+                continue
+            labels = np.arange(len(xyz))
+            # Propagate a shared representative along triangle edges. A long
+            # chain has a conservative fallback to the unsplit material.
+            for _ in range(32):
+                old = labels.copy()
+                np.minimum.at(labels, tris, labels[tris].min(axis=1)[:, None])
+                labels = labels[labels]
+                if np.array_equal(old, labels):
+                    break
+            else:
+                labels.fill(0)
+            ids, indices = np.unique(labels, return_inverse=True)
+            low = np.full((len(ids), 3), np.inf)
+            high = np.full((len(ids), 3), -np.inf)
+            np.minimum.at(low, indices, xyz)
+            np.maximum.at(high, indices, xyz)
+            bounds.append(np.hstack((low, high)))
+            rows.extend([row] * len(ids))
+        boxes = np.vstack(bounds)
+        # Split at the test object's bottom. Most marks are coplanar with its
+        # feet and therefore fail the same strict comparison as part_bounds.
+        order = boxes[:, 5].argsort()
+        self.boxes = boxes[order]
+        self.materials = np.asarray(rows)[order]
+
+    def query(self, other):
+        low, high = other[:, :3].min(0), other[:, 3:].max(0)
+        first = self.boxes[:, 5].searchsorted(low[2], side="right")
+        boxes = self.boxes[first:]
+        hit = ((boxes[:, :3] < high) & (low < boxes[:, 3:])).all(axis=1)
+        return tuple(np.unique(self.materials[first:][hit]))
 
 
 class Conflict(Invalid):
@@ -449,9 +531,22 @@ class Scene:
             require(new.get(child["id"]) == expected, "只允许同步承载资产引用")
 
 
-# Only repeatable pairwise collision passes are memoized. This cache contains
-# no geometry or verdict supplied by the project. Each new process starts cold.
+# No project supplies reusable proofs. Keep only bounded digests of in-process
+# checks, never manifold objects, mutable buffers, file paths or scene results.
 _clear_city_geometry = deque(maxlen=6)
+_clear_maps = deque(maxlen=3)
+
+
+def _map_instances(objs, local, signatures):
+    result = {}
+    for position, (key, obj) in enumerate(objs.items()):
+        ref = obj["assetRef"]
+        if ref:
+            token = hashlib.sha256(orjson.dumps([position, key, ref, obj["kind"]]))
+            token.update(local[key].astype("<f8").tobytes())
+            token.update(signatures[ref])
+            result[key] = token.digest()
+    return result
 
 
 def city_geometry_key(objs, assets, local):
@@ -464,13 +559,7 @@ def city_geometry_key(objs, assets, local):
             hasher.update(local[key].astype("<f8").tobytes())
             if ref not in refs:
                 # Hash the in-memory mesh, even if its declared asset id is stale.
-                hasher.update(
-                    hashlib.sha256(
-                        json.dumps(
-                            assets[ref].mesh, allow_nan=False, separators=(",", ":")
-                        ).encode()
-                    ).digest()
-                )
+                hasher.update(hashlib.sha256(orjson.dumps(assets[ref].mesh)).digest())
                 refs.add(ref)
     return hasher.digest()
 
@@ -483,7 +572,8 @@ class SceneCheck:
         ]
         transforms = world(scene)
         frame = scene["rootId"]
-        local = {i: np.linalg.inv(transforms[frame]) @ m for i, m in transforms.items()}
+        inverse = np.linalg.inv(transforms[frame])
+        local = {i: inverse @ m for i, m in transforms.items()}
         cfg = scene["settings"]
         extent = cfg["sizeM"]
         plan = cfg.get("parametric", {}).get("plan", {})
@@ -543,6 +633,16 @@ class SceneCheck:
         ).get("waterEvidence")
         meshes = {}
         closed_meshes = {}
+        # External bindings and thin prisms also depend on omission records.
+        # Run their entire proof on every check. Bound both history and row count.
+        memo = (
+            cfg.get("generator") == "GameMap-1"
+            and 100 < len(objs) <= 8192
+            and len(assets) <= 512
+            and not any(o["geometry"].get("external") for o in objs.values())
+        )
+        recent = tuple(_clear_maps) if memo else ()
+        signatures = {}
         for i, o in objs.items():
             g = o["geometry"]
             ref = o["assetRef"]
@@ -612,11 +712,25 @@ class SceneCheck:
             token = (ref, len(slots))
             if token not in meshes:
                 meshes[token] = validate_mesh(mesh, len(slots))
-                if not mesh.get("thin"):
+                # Always validate types, indices, normals, UVs, components and
+                # slot counts. Only reuse the closed-solid check for identical
+                # geometry; a stale asset id alone is never sufficient.
+                if memo and ref not in signatures:
+                    signatures[ref] = hashlib.sha256(orjson.dumps(mesh)).digest()
+                if mesh.get("thin"):
+                    memo = False
+                elif ref not in closed_meshes and not any(
+                    signatures.get(ref) in valid for valid, _ in recent
+                ):
                     closed_meshes[ref] = solids(mesh, meshes[token])
             v = points(local[i], meshes[token])
             vertices[i] = v
-            lo, hi = bounds[i] = (v.min(0), v.max(0))
+            if len(v) >= 512:
+                # Single-axis reductions avoid a slow three-column inner loop.
+                lo, hi = (np.array([f(col) for col in v.T]) for f in (np.min, np.max))
+            else:
+                lo, hi = v.min(0), v.max(0)
+            bounds[i] = lo, hi
             if primary := g.get("external", {}).get("primary"):
                 actual = points(transforms[i], meshes[token])
                 saved = primary.get("boundsM")
@@ -717,29 +831,45 @@ class SceneCheck:
             "吊灯缺少挂点",
         )
 
+        terrain = {
+            i
+            for i in bounds
+            if objs[i]["kind"] == "floor"
+            and len(assets[objs[i]["assetRef"]].mesh["indices"]) > 10000
+        }
+
         @lru_cache(None)
-        def parts(i):
-            mesh = assets[objs[i]["assetRef"]].mesh
+        def transformed(i):
+            ref = objs[i]["assetRef"]
+            mesh = assets[ref].mesh
             require(not mesh.get("thin"), "薄面干涉无法判定")
+            if ref not in closed_meshes:
+                closed_meshes[ref] = solids(
+                    mesh, meshes[(ref, len(objs[i]["materialSlots"]))]
+                )
             # Transforms have positive scale. Transform checked closed solids
             # without re-welding identical seams for every instance.
             transform = np.ascontiguousarray(local[i][:3, :4])
-            items = [
-                part.transform(transform) for part in closed_meshes[objs[i]["assetRef"]]
-            ]
-            if objs[i]["kind"] == "floor" and len(mesh["indices"]) > 10000:
-                # Disjoint components of large terrain solids have very different
-                # bounds. Retain any shell with cavities as a single solid.
-                result = []
-                for item in items:
-                    components = item.decompose()
-                    result.extend(
-                        components
-                        if components and all(c.volume() > 0 for c in components)
-                        else [item]
-                    )
-                return result
-            return items
+            return [part.transform(transform) for part in closed_meshes[ref]]
+
+        @lru_cache(None)
+        def components(i, row):
+            item = transformed(i)[row]
+            split = item.decompose()
+            # Retain any shell with cavities as one solid.
+            return split if split and all(c.volume() > 0 for c in split) else [item]
+
+        @lru_cache(None)
+        def terrain_index(i):
+            return _TerrainIndex(transformed(i))
+
+        @lru_cache(None)
+        def parts(i, rows=None):
+            if i not in terrain:
+                return transformed(i)
+            if rows is None:
+                rows = range(len(transformed(i)))
+            return [s for row in rows for s in components(i, row)]
 
         for k, r in constraints.items():
             lo, hi = np.array(r["minM"]), np.array(r["maxM"])
@@ -783,8 +913,8 @@ class SceneCheck:
                 )
 
         @lru_cache(None)
-        def part_bounds(i):
-            return np.asarray([part.bounding_box() for part in parts(i)])
+        def part_bounds(i, rows=None):
+            return np.asarray([part.bounding_box() for part in parts(i, rows)])
 
         def intersects(i, j):
             # An open imported mesh has no volume to test. Its entire enclosing
@@ -852,28 +982,52 @@ class SceneCheck:
                 return False
             # Large terrain/bridge meshes contain many distant closed components.
             # Only disjoint component bounds are pruned; keep exact volume tests.
-            a, b = part_bounds(i), part_bounds(j)
+            if i in terrain:
+                i, j = j, i
+            a = part_bounds(i)
+            rows = terrain_index(j).query(a) if j in terrain else None
+            if rows == ():
+                return False
+            b = part_bounds(j, rows)
+            left, right = parts(i), parts(j, rows)
             if len(a) > len(b):
-                i, j, a, b = j, i, b, a
+                left, right, a, b = right, left, b, a
             for k, row in enumerate(a):
                 mask = ((row[:3] < b[:, 3:]) & (b[:, :3] < row[3:])).all(axis=1)
                 for n in np.flatnonzero(mask):
-                    if (parts(i)[k] ^ parts(j)[n]).volume() > 1e-12:
+                    if (left[k] ^ right[n]).volume() > 1e-12:
                         return True
             return False
 
-        key = (
-            city_geometry_key(objs, assets, local)
-            if cfg.get("generator") == "Urban-1" and len(bounds) > 100
-            else None
-        )
-        if key is None or key not in tuple(_clear_city_geometry):
+        key = None
+        unchanged = frozenset()
+        if memo:
+            instances = _map_instances(objs, local, signatures)
+            current = frozenset(instances.values())
+            # Both endpoints must have passed together in ONE earlier scene.
+            # A union of separate passes would hide new pairwise collisions.
+            unchanged = max(
+                (current & rows for _, rows in recent), key=len, default=frozenset()
+            )
+        elif cfg.get("generator") == "Urban-1" and len(bounds) > 100:
+            key = city_geometry_key(objs, assets, local)
+        if (not memo or len(unchanged) < len(bounds)) and (
+            key is None or key not in tuple(_clear_city_geometry)
+        ):
             for i, j in candidate_pairs(bounds):
+                if memo and instances[i] in unchanged and instances[j] in unchanged:
+                    continue
                 if overlap(bounds[i], bounds[j]) and intersects(i, j):
                     raise Conflict("COLLISION", [i, j])
             if key is not None:
                 _clear_city_geometry.append(key)
         connections = {}
+        if cfg.get("generator") == "GameMap-1":
+            from .game_map.proof import inspect as inspect_map
+
+            connections["gameAccess"] = inspect_map(value, vertices, bounds=bounds)
+            if memo and (not recent or current != recent[-1][1]):
+                _clear_maps.append((frozenset(signatures.values()), current))
         if cfg.get("generator") == "Habitat-1":
             from .composition.habitat import inspect
 
@@ -908,6 +1062,8 @@ class SceneCheck:
 
 
 def project(value, header, candidate=None, select=True):
+    from .retrofit import walking
+
     s = value.data
     matrices = world(s)
     objects = []
@@ -956,6 +1112,7 @@ def project(value, header, candidate=None, select=True):
                 dict(
                     objectId=o["id"],
                     meshId=ref,
+                    **walking(o),
                     materialIds=slots,
                     worldMatrix=matrices[o["id"]].flatten("F").tolist(),
                     selectable=select
@@ -1021,6 +1178,9 @@ def project(value, header, candidate=None, select=True):
             center = size * [0.5, 0.60, 0]
             center[2] = min(1.08, size[2] * 0.35)
     stage = {}
+    if cfg.get("generator") == "GameMap-1":
+        game = cfg["gameMap"]
+        stage = dict(gameMap=game, presentation="site", stageDirection=[0.54, -1, 0.63])
     if kind == "compose":
         from .composition.camera import stage as compose_stage
 

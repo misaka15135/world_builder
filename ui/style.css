@@ -437,6 +437,33 @@ canvas {
   font-size: 12px;
   padding: 4px 7px;
 }
+#interiorTools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 5px;
+  background: var(--mint);
+  color: var(--accent);
+}
+#interiorTools > svg {
+  margin-left: 7px;
+}
+#interiorFloor {
+  max-width: min(180px, 32vw);
+  padding: 4px 3px;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+#roomTools #enterInterior {
+  color: white;
+  background: var(--accent);
+}
+#roomTools #enterInterior:hover {
+  background: #085d57;
+}
+#roomTools:has(#enterInterior[data-level]) #context {
+  display: none;
+}
 #cam button {
   padding: 7px 9px;
 }
@@ -546,7 +573,8 @@ canvas {
 #locateNow {
   border: 1px solid #cae2de;
 }
-#fly[aria-pressed="true"] {
+#fly[aria-pressed="true"],
+#sceneWalk[aria-pressed="true"] {
   background: var(--accent);
   color: white;
 }
@@ -732,6 +760,88 @@ canvas {
   width: 100%;
   margin-top: 12px;
 }
+.interiorPanel {
+  display: grid;
+  gap: 10px;
+}
+.interiorPanel button,
+.interiorPanel p,
+.interiorPanel b {
+  margin: 0;
+}
+.interiorHead,
+.buildLevels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.interiorHead span,
+.interiorUse {
+  font-size: 13px;
+  color: var(--accent);
+}
+.buildLevels,
+.measuredBox {
+  font-size: 12px;
+  color: var(--muted);
+}
+.measuredBox span {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: #243440;
+}
+.buildLevels select {
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: #243440;
+}
+#interiorDraft {
+  color: white;
+  background: var(--accent);
+}
+#interiorDraft:hover {
+  background: #085d57;
+}
+.floorChoices {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.floorChoices button {
+  padding: 7px;
+  gap: 5px;
+  font-size: 12px;
+}
+.floorChoices button strong {
+  font:
+    600 13px "Segoe UI",
+    sans-serif;
+  letter-spacing: 0;
+  padding: 0;
+  border: none;
+  min-width: 22px;
+}
+.floorChoices button span {
+  flex: 1;
+  text-align: left;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.floorChoices button small {
+  color: inherit;
+  font-size: 11px;
+}
+.floorChoices button:hover {
+  background: #d1eae4;
+}
+.floorChoices button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
 dl {
   font-size: 13px;
   display: grid;
@@ -864,6 +974,15 @@ dialog h4 {
 #modal:has(.gallery) {
   width: min(800px, 94vw);
 }
+#modal:has(.gallery) #feedback {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #233843;
+  color: white;
+  pointer-events: none;
+}
 .gallery {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -941,6 +1060,68 @@ dialog h4 {
 #content input[type="number"] {
   width: 85px;
 }
+#planFields.gameFields fieldset {
+  min-width: 0;
+  margin: 12px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px 12px 12px;
+}
+#planFields.gameFields fieldset fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#planFields.gameFields fieldset fieldset label {
+  margin: 0;
+}
+#planFields.gameFields input[type="text"],
+#planFields.gameFields input:not([type]) {
+  width: min(12em, 48vw);
+}
+#planFields.gameFields button {
+  padding: 6px 8px;
+  font-size: 12px;
+}
+#planFields.gameFields label:has(textarea) {
+  flex-basis: 100%;
+  order: 1;
+}
+#planFields.gameFields > label:has(textarea) {
+  order: initial;
+}
+@media (min-width: 650px) {
+  #planFields.gameFields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+  }
+  #planFields.gameFields > :is(fieldset, label:has(textarea)) {
+    grid-column: 1 / -1;
+  }
+  #planFields.gameFields fieldset:has(input[type="number"]) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+}
+#planFields.gameFields textarea {
+  display: block;
+  width: 100%;
+  padding: 6px;
+  line-height: 1.5;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  resize: vertical;
+}
+#content #gameCustomPrompt {
+  width: 100%;
+  color: var(--accent);
+  background: var(--mint);
+  font-weight: 600;
+}
 #content pre {
   background: #f5f8f9;
   padding: 12px;
@@ -1002,6 +1183,10 @@ summary {
   display: none !important;
 }
 @media (max-width: 1100px) {
+  #cam #sceneWalk {
+    font-size: 0;
+    gap: 0;
+  }
   header {
     gap: 0;
     padding: 0 10px;
@@ -1035,6 +1220,14 @@ summary {
     padding: 0 5px;
   }
 }
+@media (max-width: 445px) {
+  #cam:has(#sceneWalk):has(#street:not([hidden])) {
+    top: 96px;
+  }
+  #stage:has(#sceneWalk):has(#street:not([hidden])) #roomTools {
+    top: 139px;
+  }
+}
 @media (max-height: 730px) {
   body {
     grid-template-rows: 50px minmax(0, 1fr) 29px;
@@ -1064,6 +1257,18 @@ summary {
 .levels button {
   font-size: 12px;
   padding: 5px 8px;
+}
+.levels.partNav {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+}
+.levels.partNav button {
+  padding: 6px 2px;
+  margin: 0;
+}
+.levels.roomList button {
+  white-space: normal;
+  margin: 0;
 }
 @media (min-width: 941px) and (max-width: 1200px) {
   .scopeRow {
@@ -1135,6 +1340,10 @@ summary {
   }
 }
 @media (max-width: 650px) {
+  #roomTools:has(#interiorTools) {
+    top: 98px;
+    right: 9px;
+  }
   strong {
     font-size: 0;
     gap: 0;
@@ -1212,5 +1421,330 @@ summary {
   }
   #content input#newName {
     min-width: 120px;
+  }
+}
+
+/* GameMap-1 navigation. The plan is north-up, at a uniform metric scale. */
+#viewport:has(#gameMap) {
+  container: world / size;
+}
+#stage:has(#scale:not([hidden])) #gameMap {
+  display: none;
+}
+#gameMap {
+  --land: #284650;
+  --water: #102c42;
+  --blocks: #3c6068;
+  --roads: #728e93;
+  --route: #ffd077;
+  --player: #50f5dc;
+  position: absolute;
+  left: 18px;
+  bottom: 14px;
+  width: min(236px, calc(100% - 36px));
+  max-height: calc(100% - 86px);
+  overflow: auto;
+  color: #f1f7f7;
+  background: #112a34f7;
+  border: 1px solid #e2fffa3b;
+  border-radius: 13px;
+  box-shadow: 0 5px 22px #0c202949;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#gameMap[data-theme="neon"] {
+  --land: #263751;
+  --water: #101e36;
+  --blocks: #3d5174;
+  --roads: #6c82a2;
+  --route: #ffd78e;
+  background: #131f35f7;
+}
+#gameMap[data-theme="frontier"] {
+  --land: #4b473c;
+  --water: #1a3746;
+  --blocks: #6e6351;
+  --roads: #9f9077;
+  background: #282e2cf7;
+}
+#gameMap button {
+  font-size: 13px;
+  padding: 6px 8px;
+  gap: 6px;
+}
+#gameMap :is(button, select):hover {
+  background-color: #ffffff16;
+}
+#gameMap :focus-visible {
+  outline: 2px solid var(--player);
+  outline-offset: -2px;
+}
+#gameMap svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+#gameMap #gameMapToggle {
+  width: 100%;
+  min-height: 37px;
+  padding-inline: 11px;
+  gap: 8px;
+}
+#gameMapToggle b {
+  flex: 1;
+  text-align: left;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#gameMapToggle span {
+  color: #c0d3d7;
+  font-size: 11px;
+}
+#gameMapToggle[aria-expanded="false"] svg:last-child {
+  transform: rotate(180deg);
+}
+.gmChart {
+  container-type: size;
+  height: clamp(118px, 28cqh, 202px);
+  background: var(--land);
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background-image:
+    linear-gradient(#d4ffff0c 1px, transparent 1px),
+    linear-gradient(to right, #d4ffff0c 1px, transparent 1px);
+  background-size: 23px 23px;
+  background-position: center;
+}
+.gmPlan {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+  aspect-ratio: var(--ratio);
+}
+.gmRoads {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gmWater {
+  fill: var(--water);
+}
+.gmBuildings {
+  fill: var(--blocks);
+}
+.gmRoad {
+  stroke: var(--roads);
+}
+.gmRoad.major {
+  stroke: #a1b3b7;
+}
+.gmPath {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2.7px;
+  stroke: var(--route);
+}
+.gmPath.outline {
+  stroke-width: 5.5px;
+  stroke: #091e2a96;
+}
+.gmPath.done {
+  stroke: var(--player);
+}
+.gmCursor {
+  width: 21px;
+  height: 21px;
+  fill: var(--player);
+  stroke: #071a24;
+  stroke-linejoin: round;
+  stroke-width: 1.8px;
+  z-index: 2;
+  filter: drop-shadow(0 0 5px #43e7d6);
+  position: absolute;
+  pointer-events: none;
+}
+.gmLeader {
+  position: absolute;
+  height: 1px;
+  background: white;
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+#gameMap [data-game-place] {
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  padding: 0;
+  background: #f5faf7;
+  color: #103638;
+  border: 1px solid #14262dbf;
+  box-shadow: 0 1px 3px #09232d78;
+  font:
+    600 12px "Segoe UI",
+    sans-serif;
+}
+#gameMap [data-game-place]:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background-color: var(--route);
+  z-index: 1;
+  outline: 2px solid #162a35;
+  outline-offset: 1px;
+}
+.gmNorth,
+.gmScale,
+.gmLabel {
+  pointer-events: none;
+  position: absolute;
+  font-size: 10px;
+  text-shadow: 0 1px 3px #0b222a;
+  color: white;
+}
+.gmNorth {
+  top: 8px;
+  right: 9px;
+  line-height: 1;
+  text-align: center;
+}
+.gmNorth::before {
+  content: "";
+  display: block;
+  margin-bottom: 3px;
+  width: 10px;
+  height: 13px;
+  background: linear-gradient(90deg, white 50%, #9dbac2 50%);
+  clip-path: polygon(50% 0%, 100% 100%, 50% 77%, 0% 100%);
+}
+.gmScale {
+  left: 10px;
+  bottom: 10px;
+  border-bottom: 1px solid;
+  padding-bottom: 2px;
+  white-space: nowrap;
+}
+.gmLabel {
+  background: #0b1e2bee;
+  border-radius: 5px;
+  bottom: 5px;
+  font-size: 12px;
+  z-index: 3;
+  max-width: 92%;
+  padding: 3px 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gmPicker,
+.gmTrip,
+.gmArrival,
+.gmActions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 10px;
+}
+.gmPicker {
+  min-width: 0;
+  flex: 1;
+}
+.gmArrival .gmPicker {
+  padding: 0;
+}
+#gameMap #gameWalk {
+  color: #a8e4de;
+  padding: 4px 6px;
+}
+#gameMap #gameWalk[aria-pressed="true"] {
+  color: #103033;
+  background-color: var(--player);
+}
+.gmPicker svg {
+  color: #a2c8ce;
+}
+.gmPicker select {
+  flex: 1;
+  text-overflow: ellipsis;
+  padding: 6px 1px;
+  border-radius: 5px;
+  color-scheme: dark;
+}
+.gmPicker option {
+  background-color: #162c37;
+}
+.gmTrip {
+  border-top: 1px solid #e5ffff20;
+}
+.gmTrip .gmPicker {
+  padding: 0;
+}
+#gameDistance {
+  color: var(--route);
+  font-size: 11px;
+}
+#gameProgress {
+  display: block;
+  appearance: none;
+  width: calc(100% - 20px);
+  accent-color: var(--route);
+  background: linear-gradient(
+      90deg,
+      var(--route) var(--progress, 0%),
+      #ffffff38 var(--progress, 0%)
+    )
+    center / 100% 3px no-repeat;
+  height: 18px;
+  margin: 0 10px;
+  cursor: pointer;
+}
+#gameProgress::-webkit-slider-thumb {
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--route);
+  box-shadow: 0 0 0 2px #1129388f;
+}
+#gameProgress:focus-visible {
+  outline-offset: 1px;
+  border-radius: 6px;
+}
+.gmActions {
+  padding-block: 6px 10px;
+}
+#gameMap #gamePlay {
+  background-color: var(--route);
+  font-weight: 600;
+  color: #102734;
+  flex: 1;
+}
+#gameMap #gamePlay:hover {
+  background-color: #ffe2ae;
+}
+#gameMap #gamePlay:focus-visible {
+  outline-color: #173c4d;
+}
+#gameSpeed {
+  min-width: 36px;
+}
+#gameMap.compact[data-state="idle"] {
+  width: min(180px, calc(100% - 24px));
+}
+#gameMap.compact[data-state="idle"] .gmActions {
+  display: none;
+}
+#gameMap.compact .gmActions {
+  padding-top: 0;
+}
+@container world (max-width: 630px) or (max-height: 520px) {
+  #gameMap {
+    left: 10px;
+    bottom: 8px;
+    width: min(219px, calc(100% - 20px));
+    max-height: calc(100% - 68px);
+  }
+  .gmChart {
+    height: clamp(86px, 28cqh, 140px);
   }
 }

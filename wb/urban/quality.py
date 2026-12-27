@@ -36,10 +36,14 @@ def validate(v):
 URBAN = """ 这是高密山地城镇。结合画面和所附实测数据检查街墙、楼群疏密、地标前后景、双岸绿带、立交可读性。coverage 是建筑实际投影占比，densityTarget 是规划目标，bankGreen 是滨水绿轴的绿地长度占比，minVisibility 是两个视角中地标最小可见比例。sparseCells 是偏空区域百分比坐标。不要因屋顶稠密就一律要求减小占地。针对最明显的问题提出结构性调整，可分别指定两个区域 E 改造不同街区。另加 urban 对象，含 pitch 为新地块面宽系数0.78–1.24，减小可加密细分、增大可合并大楼，park 为岸线到建筑最小退距10至20米，clearance 为地标视廊强度0至1。不得为了显示迭代进步提高分数。"""
 
 
-def assess(run, intent, step, frames, *, terrain=False, measurements=None):
+def assess(
+    run, intent, step, frames, *, terrain=False, measurements=None, envelope=None
+):
     if not getattr(run.model, "vision", False):
         return dict(mode="metrics", reason="未启用渲染图外发")
     ctx = dict(intent=intent, round=step, views=["俯视", "东南斜视", "西南透视"])
+    if envelope and not measurements:
+        ctx["envelopeM"] = envelope
     if measurements:
         ctx["measurements"] = {k: v for k, v in measurements.items() if k != "hashes"}
     for attempt in range(2):
@@ -48,7 +52,15 @@ def assess(run, intent, step, frames, *, terrain=False, measurements=None):
             result = run.ask(
                 "Q",
                 "assess",
-                GUIDE + (DIRECT if terrain else "") + (URBAN if measurements else ""),
+                GUIDE
+                + (DIRECT if terrain else "")
+                + (URBAN if measurements else "")
+                + (
+                    " envelopeM 是实测外廓。belowCompact 是偏小地标，limitedOrdinary 是外廓偏小的普通楼数量。"
+                    "核对人的尺度、用途、前场和可进入性，不要通过缩窄建筑来改善遮挡。外观不证明已建造内部。"
+                    if envelope
+                    else ""
+                ),
                 ctx,
                 images=images,
             )

@@ -261,12 +261,13 @@ def run_room(run, task, text, c, key, compile_floor):
 
     for i, plan in enumerate(plans):
         build("AB"[i], plan)
-    for step in range(3):
+    revisions = 0 if getattr(c, "landmark_facade", None) else 2
+    for step in range(revisions + 1):
         tools = {"keep": ("keep", None)}
-        if step < 2:
+        if step < revisions:
             tools["redesign"] = ("edit", None)
         for k in drafts:
-            if step < 2:
+            if step < revisions:
                 tools["revise_" + k] = ("edit", k)
             if notes[k].get("improved"):
                 tools["submit_" + k] = ("submit", k)
@@ -275,7 +276,7 @@ def run_room(run, task, text, c, key, compile_floor):
         response = invoke(
             run,
             task,
-            DECIDE + (" 现在仅可 submit 或 keep。" if step == 2 else ""),
+            DECIDE + (" 现在仅可 submit 或 keep。" if step == revisions else ""),
             dict(**scope, trials=notes, tools=list(tools)),
         )
         run.log("storey_decision", room=key, order=response)
@@ -290,7 +291,7 @@ def run_room(run, task, text, c, key, compile_floor):
                 "必须选 tools 的完整字符串。新方案用 redesign，不能用房间或家具名称。"
             )
             continue
-        if operation == "edit" and step < 2:
+        if operation == "edit" and step < revisions:
             if not response.get("actions") and not response.get("free"):
                 # Separate the high-level decision from execution when only intent was given.
                 details = invoke(
@@ -328,8 +329,42 @@ def run_room(run, task, text, c, key, compile_floor):
     return c, dict(accepted=False, built=len(drafts))
 
 
+def focus_rooms(c, text):
+    """Review different activities across floors before revisiting a similar bay."""
+    all_rooms = rooms(c)
+    if not getattr(c, "landmark_facade", None) or len(all_rooms) <= 4:
+        return list(all_rooms)
+    selected = []
+    seen = set()
+    for group in c.subdivision.values():
+        possible = [
+            r for r in group if not r.get("entrySlots") and r["fixture"] != "empty"
+        ]
+        if not possible:
+            continue
+
+        def priority(r, seen=seen):
+            a, b, d, e = r["boundsM"]
+            return (
+                r["name"] in text,
+                r["fixture"] not in seen,
+                sum(r.get("quantities", [])),
+                (d - a) * (e - b),
+            )
+
+        chosen = max(possible, key=priority)
+        selected.append(chosen["id"])
+        seen.add(chosen["fixture"])
+    if len(selected) > 4:
+        selected = [selected[round((len(selected) - 1) * i / 3)] for i in range(4)]
+    return selected
+
+
 def improve(run, parent, owner, text, c, compile_floor):
-    for i, key in enumerate(rooms(c)):
+    targets = focus_rooms(c, text)
+    if len(targets) < len(rooms(c)):
+        run.log("landmark_room_review", total=len(rooms(c)), selected=targets)
+    for i, key in enumerate(targets):
         run.check()
         task = run.part(parent, owner, "roomLayout" + str(i), "整室设计 " + key)
         try:

@@ -3,7 +3,8 @@
 import secrets
 from pathlib import Path
 
-from fastapi import FastAPI, Query, Request
+import orjson
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import FileResponse, JSONResponse
@@ -23,7 +24,19 @@ PUBLIC = {
     "/fonts/sc600.woff2": "fonts/sc600.woff2",
     **{
         f"/gallery/{name}.jpg": f"gallery/{name}.jpg"
-        for name in ("cafe", "bedroom", "park", "studio", "living", "shop")
+        for name in (
+            "cafe",
+            "bedroom",
+            "park",
+            "studio",
+            "living",
+            "shop",
+            "gameNeon",
+            "gameHarbor",
+            "gameFrontier",
+            "gamePolar",
+            "gameAbbey",
+        )
     },
 }
 CSP = (
@@ -39,6 +52,8 @@ def problem(status, message):
 
 def result(data):
     # Keep large Preview-1 arrays out of the recursive Pydantic response encoder.
+    if isinstance(data, dict) and data.get("snap"):
+        return Response(orjson.dumps({"data": data}), media_type="application/json")
     return JSONResponse({"data": data})
 
 

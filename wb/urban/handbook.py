@@ -10,7 +10,7 @@ from wb.library import ARCHITECTURE, now
 from wb.model import safe_text
 from wb.tasks import parallel
 
-from . import batch, massing, plan, precedents
+from . import batch, massing, plan, precedents, scale
 
 VERSION = "Architecture-Guide-1"
 
@@ -190,6 +190,7 @@ class Handbook:
             "优先考虑本栋而非所有人都能使用的广场、动线与色板。可使用非对称平面。"
             "说明人如何进入、哪一跨需要更高或更宽、从广场看见的标志性轮廓、与其他重要建筑的区别。"
             "只转译空间关系，禁止复制案例或引入不合时代的设施。不要只写配色、贴花和形容词。"
+            + scale.ENVELOPE
             if landmark
             else ""
         )
@@ -270,6 +271,13 @@ class Handbook:
             if name not in contexts:
                 return self.draft("建筑", name, self.scene)
             parent = dict(scene=self.scene, neighbors=[n for n in focus if n != name])
+            parent["footprintGuide"] = [
+                guide
+                for row in self.p["landmarks"]
+                if row["name"] == name
+                and "size" in row
+                and (guide := scale.budget(row))
+            ]
             return self.draft("建筑", name, parent, references=contexts[name])
 
         names = list(dict.fromkeys(focus + (ordinary if self.precise else [])))
@@ -303,9 +311,11 @@ class Handbook:
                 run,
                 "E",
                 "propose",
-                '独立决定本区地块和天际线，已有数值仅作参考。返回 {"heightM":[最低米,最高米],"plot":1}，高度至少4米且不超过场高，地块尺度系数0.65至1.6。保留后续外观设计自由度。',
+                '独立决定本区地块和天际线，已有数值仅作参考。返回 {"heightM":[最低米,最高米],"plot":1}，高度至少4米且不超过场高，地块尺度系数0.65至1.6。保留后续外观设计自由度。'
+                + scale.ZONING,
                 dict(
                     brief=self.p,
+                    footprintGuide=scale.report(self.p, None),
                     terrain=terrain,
                     district=d,
                     neighbors=[x["name"] for x in ds],
@@ -371,10 +381,11 @@ class Handbook:
                 run,
                 "E",
                 "delegate",
-                section.GUIDE + (section.TECHNOLOGY if period else ""),
+                section.GUIDE + (section.TECHNOLOGY if period else "") + scale.ENVELOPE,
                 dict(
                     intent=self.text,
                     target=target,
+                    footprintGuide=scale.budget(target),
                     building=self.types[name],
                     neighbors=[a["name"] for a in focus if a["name"] != name],
                 ),
@@ -387,7 +398,7 @@ class Handbook:
             return brief
 
         def instructions(landmark, brief=None):
-            wing_guide = envelope.LANDMARK
+            wing_guide = envelope.LANDMARK + scale.ENVELOPE
             local = brief is not None and brief.get("industrialBasis") == ""
             if detailed:
                 wing_guide = (
@@ -503,6 +514,8 @@ class Handbook:
                     if simple:
                         explicit.add(i)
                     issue = massing.silhouette(rows)
+                    if revision == 0 and not issue:
+                        issue = scale.wing_issue(target, rows[0])
                     if (
                         issue
                         and not candidate
@@ -524,6 +537,7 @@ class Handbook:
                     dict(
                         intent=self.text,
                         target=target,
+                        footprintGuide=scale.budget(target) if landmark else None,
                         section=brief,
                         landmark=landmark,
                         failures=failures,
@@ -551,6 +565,7 @@ class Handbook:
                         if landmark
                         else [],
                         target=target,
+                        footprintGuide=scale.budget(target) if landmark else None,
                         section=brief,
                         separatelyBuilt=others,
                         terrain=terrain,
@@ -635,6 +650,7 @@ class Handbook:
                 dict(
                     intent=self.text,
                     target=target,
+                    footprintGuide=scale.budget(target),
                     scene=self.scene,
                     building=self.types[name],
                     initial=current,

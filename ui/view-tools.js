@@ -2,13 +2,22 @@ import * as T from "three";
 
 // Fit the eight corners in camera space. The blank strip above the scene
 // leaves the version and camera controls clear, including in a narrow window.
-export function frameBounds(camera, controls, box, direction, padding = 1.1) {
+export function frameBounds(
+  camera,
+  controls,
+  box,
+  direction,
+  padding = 1.1,
+  placement = null,
+) {
   if (box.isEmpty()) return;
   const axis = direction.clone().normalize();
   const right = new T.Vector3().crossVectors(camera.up, axis).normalize();
   if (!right.lengthSq()) right.set(1, 0, 0);
   const up = new T.Vector3().crossVectors(axis, right);
   const center = box.getCenter(new T.Vector3());
+  const basis = placement && new T.Matrix3().setFromMatrix4(placement);
+  if (placement) center.applyMatrix4(placement);
   const half = box.getSize(new T.Vector3()).multiplyScalar(0.5);
   const tan = Math.tan((camera.fov * Math.PI) / 360);
   const corner = new T.Vector3();
@@ -19,6 +28,7 @@ export function frameBounds(camera, controls, box, direction, padding = 1.1) {
       i & 2 ? half.y : -half.y,
       i & 4 ? half.z : -half.z,
     );
+    if (basis) corner.applyMatrix3(basis);
     const x = Math.abs(corner.dot(right)) / camera.aspect;
     const y = Math.abs(corner.dot(up));
     distance = Math.max(

@@ -29,6 +29,7 @@ export class Drafts {
 export const planType = (kind) =>
   ({
     habitat: "密封舱群 · 静态外观",
+    gameMap: "游戏地图",
     urban: "城市分区与渲染复查",
     compose: "自主组合建模",
     town: "运河城 · 静态外观",

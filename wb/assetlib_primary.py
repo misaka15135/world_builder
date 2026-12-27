@@ -69,15 +69,23 @@ def options(cat, row, category, query, want=(), avoid=()):
         and len(query) <= 80,
         "须指定库内类别和单件词",
     )
-    hits = cat.search(category=category, limit=1000)["hits"]
-    exact = (
-        {
-            h["ref"]
-            for h in cat.search(category=category, query=query, limit=1000)["hits"]
-        }
-        if query
-        else set()
-    )
+    if intent := row.get("stockIntent"):
+        require(
+            category == intent["category"] and query == intent["query"],
+            "地标候选限于已核对的功能类别和设备",
+        )
+        hits = row["_stockHits"]
+        exact = {h["ref"] for h in hits}
+    else:
+        hits = cat.search(category=category, limit=1000)["hits"]
+        exact = (
+            {
+                h["ref"]
+                for h in cat.search(category=category, query=query, limit=1000)["hits"]
+            }
+            if query
+            else set()
+        )
 
     def score(h):
         grade = h.get("quality", {}).get("grade", "")
@@ -102,17 +110,20 @@ def options(cat, row, category, query, want=(), avoid=()):
             continue
         seen.add(h["geometrySHA256"])
         chosen.append(h)
-        if len(chosen) >= 9:
+        if len(chosen) >= (3 if row.get("stockIntent") else 9):
             break
     return chosen, exact
 
 
 def card(h, row, match, want=(), avoid=()):
     factors = [fit(row["sizeM"], h["sizeM"], a) for a in (0, 90)]
+    angles = [a for a in (0, 90, 180, 270) if factors[(a // 90) % 2]["stretch"] <= 1.7]
+    if row.get("stockIntent"):
+        from .assetlib_landmark import fits
+
+        angles = [a for a in angles if fits(row["sizeM"], h["sizeM"], a)]
     return dict(
-        fittingAngles=[
-            a for a in (0, 90, 180, 270) if factors[(a // 90) % 2]["stretch"] <= 1.7
-        ],
+        fittingAngles=angles,
         grade=h["quality"]["grade"],
         terms=[t.split()[0] for t in h["labels"][:12]],
         wanted=matched(h, want),
@@ -306,6 +317,10 @@ def design(run, task, catalog, text, value, row, job, child, *, room_check=None)
     scope = {
         k: row[k] for k in ("owner", "path", "name", "sizeM", "features", "boundsM")
     }
+    intent = row.get("stockIntent")
+    if intent:
+        scope["stockIntent"] = intent
+        job = dict(job, category=intent["category"], query=intent["query"])
     base = stamp(value)
     face_lock = row.get("useFace")
     if face_lock:
@@ -359,8 +374,8 @@ def design(run, task, catalog, text, value, row, job, child, *, room_check=None)
     for step in range(1, 10):
         run.check()
         menu = ["keep"]
-        if step < 7:
-            menu += ["search", "look"]
+        if step < 7 and (not intent or cards.keys() - seen.keys()):
+            menu += ["look"] if intent else ["search", "look"]
         ready = {
             k: [
                 a
@@ -397,15 +412,23 @@ def design(run, task, catalog, text, value, row, job, child, *, room_check=None)
             trial=draft[1] if draft else None,
             limits="stretch 最大 1.7。sides 是东西南北各面中部60%到地面边界或家具外框的净距米，不能证明动线。选择使用面朝向时避开贴墙和受阻侧。tested 已测过，不可原样再试。仅原话是硬要求，原稿的风格、附加细节可以改变。",
         )
-        op = invoke(
-            run,
-            task,
+        if intent:
+            ctx["limits"] = (
+                "只试装当前精确匹配的完整设备。保留使用者所需的部件、操作侧和容量，"
+                "仅可选 fittingAngles，三轴比例限制 0.7 至 1.4，stretch 最大 1.3。"
+                "无法核实时选 keep。"
+            )
+        guide = (
             DESIGN
+            + " 此次已按 stockIntent 精确检索。只能用 tools 给出的操作，禁止另查或拆分。"
+            "trial 必须选 viableTrials 已核对的编号和角度。front0 是世界零度使用侧线索。"
+            if intent
+            else DESIGN
             + " trial 必须从 viableTrials 中选择实物编号和一个可行角度。fittingAngles 为空表示无法在当前尺寸使用，改查同类其他件。"
             + " search 另可给 want 正向和 avoid 避免的特征短词数组，各最多八个。在同类中比较，不匹配项仍会返回。front0 是库内标注的零度使用侧，仅为线索。look 的 top.coverage 为原件最高水平面的面积占比。"
-            " 若 transfer 非空，工具会将所有 groups 保留在新顶面，removed 是将拆除部分，核对有无不可丢失的功能。组坐标相对原中心。trial 可附 offsetsM 对象，键是各组编号，值是世界 XY 平移米数数组。未列组原位保留。loose 下层独立件将在 trial 后另行调用工具让你重排，不会被删除。look 的 shelfCount 按转角测量可容纳整组的候选层板数，未验证穿插和支承。优先选择有真实支承面、符合所需功能和比例的实物。",
-            ctx,
+            " 若 transfer 非空，工具会将所有 groups 保留在新顶面，removed 是将拆除部分，核对有无不可丢失的功能。组坐标相对原中心。trial 可附 offsetsM 对象，键是各组编号，值是世界 XY 平移米数数组。未列组原位保留。loose 下层独立件将在 trial 后另行调用工具让你重排，不会被删除。look 的 shelfCount 按转角测量可容纳整组的候选层板数，未验证穿插和支承。优先选择有真实支承面、符合所需功能和比例的实物。"
         )
+        op = invoke(run, task, guide, ctx)
         try:
             tool = op.get("tool")
             require(tool in menu, "请从 tools 中选择可执行操作")
@@ -459,8 +482,9 @@ def design(run, task, catalog, text, value, row, job, child, *, room_check=None)
                 hit = found[i]
                 spec = fit(row["sizeM"], hit["sizeM"], angle)
                 require(
-                    allowed(seen[i], angle),
-                    "试装转角与原有使用面冲突，请从 viableTrials 选取",
+                    allowed(seen[i], angle)
+                    and (not intent or angle in ready.get(i, [])),
+                    "试装转角与原有使用面或设备比例冲突，请从 viableTrials 选取",
                 )
                 require(spec["stretch"] <= 1.7, "该朝向会造成过度拉伸，需改选或转向")
                 shifts = op.get("offsetsM", {})
@@ -579,7 +603,13 @@ def design(run, task, catalog, text, value, row, job, child, *, room_check=None)
                     )
                     if g and g["gapM"] < 0.40
                 }
-                if blocked:
+                if intent and face_lock and side not in (face_lock, "any"):
+                    last = dict(
+                        rejected="未能核实设备操作侧与实际使用方向一致，请换向或保留",
+                        side=side,
+                        expected=face_lock,
+                    )
+                elif blocked:
                     last = dict(
                         rejected="观察到的使用侧过窄，须核对方向再试或保留原稿",
                         side=side,
@@ -680,18 +710,24 @@ def improve(work, value):
         run.log("primary_unavailable", reason="未授权实物对照")
         return value, results
     try:
-        pool = subjects(value, owners)
-        if not pool:
-            return value, results
-        from . import storey_assets
+        from . import assetlib_landmark, storey_assets
 
+        recipes = (
+            {} if run.approved_changes else assetlib_landmark.programmes(value, owners)
+        )
+        ordinary = {key: task for key, task in owners.items() if key not in recipes}
+        pool = subjects(value, ordinary) if ordinary else {}
         groups = storey_assets.inventory(value, pool)
+        if recipes and all(r["path"] for r in pool.values()):
+            groups.update(assetlib_landmark.inventory(work, value, recipes))
         if (
             groups
             and all(r["path"] for r in pool.values())
             and not run.approved_changes
         ):
             return storey_assets.improve(work, value, owners, groups)
+        if not pool:
+            return value, results
         from . import primary_layout
 
         work.layout = primary_layout.survey(work, value, pool)

@@ -61,7 +61,8 @@ def decide(row, text, *, district_programs=False):
         row,
         "scope interior network links special quote"
         + (" partition" if "partition" in row else "")
-        + (" traits" if "traits" in row else ""),
+        + (" traits" if "traits" in row else "")
+        + (" exploration" if "exploration" in row else ""),
     )
     traits = row.get("traits", {})
     require(isinstance(traits, dict), "traits 须为对象，没有特征时填空对象")
@@ -194,6 +195,20 @@ def decide(row, text, *, district_programs=False):
         route = special
     else:
         route = "compose"
+    cue = row.get("exploration", "")
+    require(
+        isinstance(cue, str) and len(cue) <= 96 and cue in text,
+        "exploration 须摘录明确要求游玩探索或关卡路线的原文",
+    )
+    if (
+        cue.strip()
+        and scope in ("site", "district")
+        and not row["interior"]
+        and special == "none"
+        and network != "forbidden"
+        and not modes.intersection({"sealed", "enclose", "aqueduct"})
+    ):
+        route = "gameMap"
     return dict(row, scope=scope, network=network, route=route)
 
 
@@ -218,12 +233,27 @@ def verify_scope(r, text):
 
 
 def classify(run, text, propose):
+    from . import landmark
+
     reduced = None
     mixed = getattr(getattr(run, "model", None), "district_programs", False)
+    street_context = mixed and landmark.needs_neighborhood(text)
 
     def check(row):
         nonlocal reduced
         try:
+            if (
+                street_context
+                and isinstance(row, dict)
+                and row.get("scope") == "district"
+                and row.get("interior") is True
+                and row.get("special") == "none"
+                and isinstance(row.get("partition"), str)
+                and row["partition"] in text
+            ):
+                # An interior excerpt is valid evidence, but district jobs
+                # carry it on the building rather than as a single-site limit.
+                row = dict(row, partition="")
             result = decide(row, text, district_programs=mixed)
             if (
                 result["route"] == "landscape"
@@ -281,6 +311,12 @@ def classify(run, text, propose):
         "A",
         "propose",
         GUIDE
+        + " 若整片户外场地或城区明确要求玩家在多个地点间探索、第一人称漫游、沿路线驾驶或作为关卡游玩，增加 exploration 字段并摘录至多96字逐字原文。仅有步道、交通规划、游览气氛、室内动线、游戏美术风格、单个道具或未提出游玩需求的场景不得添加此字段。"
+        + (
+            " 用户需要大型建筑融入周围街道，必须同时规划街道、入口前场和邻栋。选 district 和 streets，partition 为空，楼内要求保留 interior。建筑仍是一栋，楼层功能不能作为独立建筑。"
+            if street_context
+            else ""
+        )
         + (
             " 成片街区中还要求个别建筑能进入、分室时，保持 scope=district，interior=true，partition 留空，后续独立核对楼内功能。不得因一栋的室内需求舍弃整个街区。若传统聚落内所需内部仅为带廊旅店、马牛分栏饲喂、装卸草料或谷物存放，必须在 traits 中加 farmInterior，逐字摘录实际室内要求。没有这些室内要求不要加此键。"
             if mixed
@@ -297,7 +333,21 @@ def classify(run, text, propose):
         default=recovery,
     )
     if (
+        street_context
+        and result["special"] == "none"
+        and result["network"] != "forbidden"
+        and result["scope"] in ("object", "site", "district")
+    ):
+        candidate = {k: v for k, v in result.items() if k != "route"}
+        candidate.update(scope="district", network="streets", partition="")
+        checked = decide(candidate, text, district_programs=True)
+        if checked["route"] == "urban":
+            if result != checked:
+                run.log("landmark_street_scope", prior=result["scope"])
+            result = checked
+    if (
         getattr(getattr(run, "model", None), "street_blocks", False)
+        and not street_context
         and result["route"] == "urban"
         and result["special"] == "none"
         and set(result.get("traits", {}))

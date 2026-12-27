@@ -1,6 +1,6 @@
 """Shape-1. Closed parts fitted to a local 100-unit design box, then metres."""
 
-from functools import lru_cache
+from functools import lru_cache, partial
 
 import manifold3d as mf
 import numpy as np
@@ -41,6 +41,56 @@ PRIMITIVES = {
     "rail": "横向栏杆",
     "leaf": "细长叶片",
 }
+# Public Shape-1 names stay independent from the map generator's private keys.
+# Only decorative exteriors are offered here. The editable "building" route is
+# handled separately by composition.flow and retains its floor specifications.
+SCENERY = {
+    "pine_tree": "pine",
+    "oak_tree": "oak",
+    "palm_tree": "palm",
+    "shrub": "scrub",
+    "cactus": "cactus",
+    "boulder": "rock",
+    "fence": "fence",
+    "billboard": "billboard",
+    "traffic_light": "signal",
+    "utility_pole": "utility",
+    "windmill": "windmill",
+    "water_tower": "waterTower",
+    "fruit_stand": "stall",
+    "shipping_container": "container",
+    "dock_crane": "crane",
+    "cargo_stack": "cargo",
+    "wagon": "wagon",
+    "sedan": "car",
+    "box_truck": "truck",
+    "motorboat": "boat",
+    "cabin_shell": "cabin",
+    "barn_shell": "barn",
+    "warehouse_shell": "warehouse",
+    "shop_shell": "shop",
+    "station_shell": "station",
+}
+
+
+def _scenery(name):
+    if name.endswith("_shell"):
+        from wb.game_map.buildings import building
+
+        return building(SCENERY[name], 0)[0]
+    from wb.game_map.props import prop
+
+    mesh, _ = prop(SCENERY[name], 0)
+    if name in ("wagon", "sedan", "box_truck", "motorboat"):
+        # Travel direction in the map is +X. Frontage in Compose is -Y.
+        turn = rot(-PI / 2)
+        for blocks in mesh.blocks.values():
+            for xyz, _, normals in blocks:
+                xyz[:] = xyz @ turn.T
+                normals[:] = normals @ turn.T
+    return mesh
+
+
 PARTS = {
     **fine.TOOLS,
     **fixtures.TOOLS,
@@ -56,6 +106,7 @@ PARTS = {
     "streetlight": town.streetlight,
     "fountain": town.fountain,
     "stall": town.market,
+    **{name: partial(_scenery, name) for name in SCENERY},
 }
 TOOLS = tuple(PRIMITIVES) + tuple(PARTS)
 OP_LIMIT = 22
@@ -284,6 +335,16 @@ def append_fit(dest, src, center, extent, mat=None, angle=0, origin=None):
 def prototype(name):
     mesh = base_shape(name)
     return mesh, sum(len(f) for group in mesh.blocks.values() for _, f, _ in group)
+
+
+def scenery_sizes(features):
+    """Measured width, depth, height in metres for the selected models only."""
+    sizes = {}
+    for name in features:
+        if name in SCENERY:
+            low, high = bounds(prototype(name)[0])
+            sizes[name] = (high - low).round(4).tolist()
+    return sizes
 
 
 def check_ops(ops):

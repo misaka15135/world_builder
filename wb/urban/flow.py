@@ -3,7 +3,7 @@
 import math
 import random
 
-from wb import contour_farm, open_land, shore_land
+from wb import contour_farm, open_land, shore_land, venue
 from wb.common import Invalid, canonical, digest, require, uid
 from wb.composition import landscape
 from wb.composition.flow import propose
@@ -25,6 +25,7 @@ from . import (
     gallery,
     highland,
     hubs,
+    landmarks,
     layout,
     marine,
     observer,
@@ -35,6 +36,7 @@ from . import (
     vernacular,
     waterfront,
 )
+from . import scale as sizing
 
 STREET_SIZE = {
     "lamp": [1.8, 0.65, 5.5],
@@ -48,7 +50,7 @@ STREET_SIZE = {
 }
 
 
-def furniture(w, p, blocks, kit, fixed, seed):
+def furniture(w, p, blocks, kit, fixed, seed, approaches=()):
     rng = random.Random(seed)
     street = w.group("group_street", "沿街设施与交通")
 
@@ -117,6 +119,12 @@ def furniture(w, p, blocks, kit, fixed, seed):
                     else "iron"
                 )
                 a, b = (along, cross) if horizontal else (cross, along)
+                if any(
+                    abs(a - r["thresholdM"][0]) < size[0] / 2 + 4
+                    and r["walkM"][1] <= b <= r["thresholdM"][1]
+                    for r in approaches
+                ):
+                    continue
                 put(
                     k,
                     a,
@@ -229,7 +237,10 @@ def build(
         floor = w.put(
             "streets", [0, 0, 0], site, name="路口、标线与人行道", kind="floor"
         )
-        furniture(w, p, blocks, street, fixed, seed)
+        approaches = landmarks.flat_access(p, fixed, blocks)
+        if approaches:
+            source = dict(source, approaches=approaches)
+        furniture(w, p, blocks, street, fixed, seed, approaches)
 
     def stage(ids, label):
         for key in {w.specs[i][1] for i in ids}:
@@ -350,8 +361,8 @@ def build(
         if not dense and not a and net and net["bankDistancesM"]:
             distance = net["bankDistancesM"][index - len(landmark)]
             scale = 1 - (1 - adjust.get("bankScale", 1)) * max(0, 1 - distance / 45)
-            width *= scale
-            depth *= scale
+            width = sizing.compact(width, scale)
+            depth = sizing.compact(depth, scale)
         if not a and settlement and settlement.get("rural", {}).get("common"):
             # Small inward-facing lots cannot carry the same cluster of tall
             # outbuildings as broad district plots.
@@ -362,6 +373,17 @@ def build(
         region = reserved.get(index - len(landmark)) if not a else None
         if region is not None and not surface and not (net or settlement):
             width, depth = [v - 1.1 for v in lots[index - len(landmark)][2:4]]
+        if (
+            not a
+            and region is None
+            and not settlement
+            and not gallery_plans
+            and p.get("anchorNames")
+            and source.get("plannedLandmarks")
+        ):
+            width, depth, h = landmarks.transition(
+                fixed, p["anchorNames"], x, y, width, depth, h, rank
+            )
         z = 0
         if not a and settlement and (rise := settlement.get("rural", {}).get("grade")):
             z = rise["padM"][index - len(landmark)]
@@ -381,8 +403,8 @@ def build(
                     x,
                     y,
                     yaw,
-                    width * shrink,
-                    depth * shrink,
+                    sizing.compact(width, shrink),
+                    sizing.compact(depth, shrink),
                     lots[index - len(landmark)],
                 )
                 turns.append(round(turn, 5))
@@ -394,12 +416,12 @@ def build(
                     # Cut across the fall line only. Keep the full contour frontage.
                     slope_scale = max(0.74, min(1, 7.5 / max(0.1, rise)))
                     if depth < width:
-                        depth *= slope_scale
+                        depth = sizing.compact(depth, slope_scale)
                     else:
-                        width *= slope_scale
+                        width = sizing.compact(width, slope_scale)
                     slope_scale = 1.0
-                width *= slope_scale
-                depth *= slope_scale
+                width = sizing.compact(width, slope_scale)
+                depth = sizing.compact(depth, slope_scale)
                 h = max(4, h * slope_scale)
             z = terraces.foundation(
                 surface, x, y, width, depth, yaw, p["size"][2] - (h if a else 4)
@@ -513,6 +535,12 @@ def build(
             recipe = None
         traits = source.get("traits", {})
         use = a.get("use") if a else None
+        if a and a["name"] in source.get("plannedLandmarks", {}):
+            recipe = envelope.landmark_recipe(source["plannedLandmarks"][a["name"]])
+            use = None
+            floors = recipe["levels"]
+        elif (recipe or {}).get("version") == envelope.LANDMARK_VERSION:
+            recipe = None
         if settlement and not a:
             use = vernacular.nearby(fixed, x, y, p["size"], rank)
             if use == "vineyard":
@@ -534,6 +562,10 @@ def build(
         ):
             yaw = waterfront.working_face(settlement or net, p["size"], x, y, depth)
         if recipe:
+            if recipe.get("wings"):
+                ref = sizing.reference(a) if a else None
+                pitch = ref["targetM"][2] if ref else style["pitchM"]
+                floors = sizing.storeys(recipe, h, pitch)
             code = (
                 "Envelope-1",
                 digest(canonical(recipe))[:16],
@@ -573,7 +605,9 @@ def build(
             window=("warm_window" if sample % 3 else accent) if p["night"] else "glass",
             pane="midglass" if p["night"] else "glass",
         )
-        if settlement:
+        if (recipe or {}).get("version") == envelope.LANDMARK_VERSION:
+            colors.update(pane="midglass", trim="limestone")
+        elif settlement:
             colors.update(
                 trim=style["timber"],
                 iron=style["timber"],
@@ -671,6 +705,14 @@ def build(
         source = dict(source, farmsteads=service)
     if areas:
         source = dict(source, openEvidence=open_evidence)
+    if by_name := source.get("plannedLandmarks"):
+        source = dict(source)
+        source.pop("plannedLandmarks")
+        source["landmarkPrograms"] = {
+            row["id"]: by_name[row["name"]]
+            for row in landmark
+            if row["name"] in by_name
+        }
     evidence.verify(p, scene.data["objects"], settlement)
     triangles = sum(
         len(w.ready[k][0].mesh["indices"]) // 3 for _, k, _ in w.specs.values()
@@ -698,9 +740,17 @@ def build(
 
 
 def generate(flow, text):
+    from wb import landmark
+
     from . import site
 
     run = flow.run
+    hint = getattr(run, "landmark_program", None) or landmark.brief(text)
+    scale_context = dict(intent=text, scaleGuide=venue.compact_catalog())
+    scale_guide = sizing.GUIDE
+    if hint:
+        scale_context["landmark"] = landmarks.summary(hint)
+        scale_guide += landmarks.GUIDE
     procedural = getattr(run.model, "terrain_protocol", None) == "Site-1"
     natural = procedural or relief.wants(text)
     traits = (run.intent or {}).get("traits", {})
@@ -906,18 +956,20 @@ def generate(flow, text):
             run.log("watercourse", basis=rural["watercourse"])
         if "river" in shore_land.domains(areas) and isinstance(row.get("civic"), dict):
             row["civic"]["river"] = True
+        row = landmarks.reserve(row, text, hint)
         check_plan(row)
         open_land.verify_transfers(moved, row["landmarks"])
         if procedural:
             require("civic" in row, "请补充 civic 四个布尔字段")
             civic.check_brief(row, text)
-        return row
+        return sizing.reserve(row, text, program)
 
     p = propose(
         run,
         "A",
         "propose",
         plan.BRIEF.replace("平地", "山水与曲线道路")
+        + scale_guide
         + "。密集山城和复杂立交的大城市通常可安排约220–350栋，覆盖目标0.36–0.43，保留低密度和乡镇需求。"
         + "。山坡、河流、道路、桥梁、立交及绿化由专门的 B/D/跨区 E 负责，不能列入地标。考虑水面和坡地预留合理覆盖率。"
         + (civic.BRIEF + civic.PARCELS + vernacular.GUIDE if procedural else "")
@@ -933,8 +985,10 @@ def generate(flow, text):
         + " 除非明确指定专用构筑物的形制，重要公共建筑保留设计空间，省略 use，由负责该栋的建筑师根据用途独立设计。"
         + channel_guide
         if natural
-        else plan.BRIEF + (civic.BRIEF + marine.BRIEF if offshore else ""),
-        dict(intent=text),
+        else plan.BRIEF
+        + scale_guide
+        + (civic.BRIEF + marine.BRIEF if offshore else ""),
+        scale_context,
         initial,
         recovery_title="A · 城市规划",
     )
@@ -943,18 +997,20 @@ def generate(flow, text):
         rows = waterfront.land_only(
             waterfront_plan, open_land.unclaimed(areas, r["landmarks"])
         )
-        result = check_plan(dict(p, landmarks=rows))
+        result = check_plan(landmarks.reserve(dict(p, landmarks=rows), text, hint))
+        rows = result["landmarks"]
         open_land.verify_transfers(moved, rows)
         evidence.preserve(p["landmarks"], rows)
         if procedural:
             civic.check_brief(result, text)
-        return result
+        return sizing.reserve(result, text, program)
 
     p = propose(
         run,
         "A",
         "propose",
         plan.AUDIT
+        + scale_guide
         + plan.DISTRICT_SCOPE
         + " 逐行原样保留初稿已有条目和全部字段，允许补充漏项或增加不足数量。"
         + channel_guide
@@ -971,7 +1027,7 @@ def generate(flow, text):
             if natural
             else ""
         ),
-        dict(intent=text, initial=p),
+        dict(scale_context, initial=p),
         audit,
         alternative=lambda _: p,
     )
@@ -986,6 +1042,7 @@ def generate(flow, text):
             "时段": "夜景" if p["night"] else "日景",
             "同款建筑": "同一行的多栋建筑使用相同造型和饰面。不同造型请分行命名。",
         }
+        uses = landmarks.select(text, p["landmarks"], hint)
         for i, a in enumerate(p["landmarks"]):
             labels[f"{i + 1} · {a['name']}"] = (
                 f"{a['count']} 件 · "
@@ -1007,6 +1064,22 @@ def generate(flow, text):
                     else ""
                 )
             )
+            if use := uses.get(a["name"]):
+                labels[f"{i + 1} · 分层用途"] = (
+                    "，".join(
+                        f"{r['level']} 层 {r['name'] or '按用途细化'}"
+                        + (f" 约 {r['areaM2']} m²" if r["areaM2"] else "")
+                        for r in use["floors"]
+                    )
+                    if any(r["name"] for r in use["floors"])
+                    else f"{use['use']} · {use['levels']} 层"
+                )
+            elif guide := sizing.budget(a, program):
+                if sizing.below(a["size"], guide["minEnvelopeM"]):
+                    minimum = " × ".join(map(str, guide["minEnvelopeM"]))
+                    labels[f"{i + 1} · 室内预留"] = (
+                        f"外廓偏紧，建议至少 {minimum} m。保留当前尺寸可能限制分室"
+                    )
         if program:
             for b in program["buildings"]:
                 labels[b["name"] + " · 内部"] = (
@@ -1129,6 +1202,9 @@ def generate(flow, text):
         flow, text, dict(p, refine=wants_detail(text)), summary, checked_draft
     )
     refine = p.pop("refine")
+    planned, program = landmarks.confirmed(p, text, hint, program)
+    if planned:
+        p["anchorNames"] = list(planned)
     waterfront_plan = p.get("waterfront")
     areas = p.get("openAreas", [])
     run.log("urban_detail", refine=refine)
@@ -1140,7 +1216,22 @@ def generate(flow, text):
         if getattr(run.model, "architecture_guides", False)
         else None
     )
-    ctx = dict(intent=text, brief=p)
+    footprint = sizing.report(p, program)
+    if planned:
+        flows = {r["name"]: r["flow"] for r in footprint["buildings"]}
+        footprint["buildings"] = [
+            r for r in footprint["buildings"] if r["name"] not in planned
+        ] + [
+            dict(
+                landmarks.summary(info),
+                name=name,
+                minEnvelopeM=info["sizeM"],
+                flow=flows.get(name, "入口连接各室")
+                + "。入口前场与街道相接，各层用途按需求表预留",
+            )
+            for name, info in planned.items()
+        ]
+    ctx = dict(intent=text, brief=p, footprintGuide=footprint)
     if areas:
         ctx.update(openAreas=areas)
     if book:
@@ -1159,7 +1250,7 @@ def generate(flow, text):
 
     def prepare(role):
         if role == "B":
-            zoning = plan.LAND
+            zoning = plan.LAND + sizing.ZONING
             if areas:
                 zoning += " openAreas 已分配独立用地和建造代理，不属于背景建筑。districts 中每个区都要建房，不要把农田、林地、公园或空地本身列为建筑分区。"
             if p.get("rural"):
@@ -1179,10 +1270,19 @@ def generate(flow, text):
                 recovery_title="B · 城市分区",
             )
         return propose(
-            run, "D", "propose", plan.ROADS, ctx, roads, recovery_title="D · 街坊与道路"
+            run,
+            "D",
+            "propose",
+            plan.ROADS + sizing.ZONING,
+            ctx,
+            roads,
+            recovery_title="D · 街坊与道路",
         )
 
     extra = {"traits": traits} if traits else {}
+    if planned:
+        extra["plannedLandmarks"] = planned
+    extra["footprintGuide"] = footprint
     if offshore:
         terrain = dict(kind="ocean", waterlineM=-4.5)
         ctx = dict(ctx, terrain=terrain)
@@ -1197,7 +1297,7 @@ def generate(flow, text):
             run,
             "D",
             "propose",
-            marine.GUIDE,
+            marine.GUIDE + sizing.ZONING,
             dict(ctx, districts=ds),
             platforms,
             recovery_title="D · 水道和浮台",
@@ -1369,6 +1469,7 @@ def generate(flow, text):
             "D",
             "propose",
             civic.ROUTES
+            + sizing.ZONING
             + (
                 " 已有贯穿河道，bridges 取1至5。"
                 if terrain["waterM"]
@@ -1381,6 +1482,7 @@ def generate(flow, text):
             )
             if period
             else relief.ROUTES
+            + sizing.ZONING
             + relief.guidance(p, terrain)
             + (
                 " 普通道路避让 openAreas 大片用地，中央公园仅保留外围通路。用户未明确要求时禁止高架，fly=0，liftM=0。"
@@ -1457,6 +1559,7 @@ def generate(flow, text):
                 scene=book.scene,
                 zoning=book.zoning,
                 terrain=ctx.get("terrain"),
+                footprintGuide=footprint,
             ),
             {
                 "d" + str(i): dict(
@@ -1478,6 +1581,7 @@ def generate(flow, text):
                 dict(
                     intent=text,
                     buildings=designs,
+                    footprintGuide=footprint,
                     **(
                         dict(
                             sceneGuide=book.scene,
@@ -1595,14 +1699,45 @@ def generate(flow, text):
         if focus and not period and replies[-1]
         else []
     )
-    if book:
-        rows = book.envelopes(root, ds, designs, ctx.get("terrain"), styles)
-        extra["envelopes"] = rows[: len(ds)] + [
-            rows[len(ds) + owner] for owner in owners
+    if book or planned:
+        other = [row for row in designs if row["name"] not in planned]
+        rows = (
+            book.envelopes(root, ds, other, ctx.get("terrain"), styles)
+            if book
+            else [[] for _ in range(len(ds) + len(other))]
+        )
+        drafts = iter(rows[len(ds) :])
+        resolved = [
+            [envelope.landmark_recipe(planned[row["name"]])]
+            if row["name"] in planned
+            else next(drafts)
+            for row in designs
         ]
+        extra["envelopes"] = rows[: len(ds)] + [resolved[owner] for owner in owners]
     if period:
         require(book and all(extra["envelopes"]), "传统建筑必须有独立的翼楼设计")
     occupied = {}
+    occupied_program = active_program
+    if (
+        planned
+        and getattr(flow, "builder", None)
+        and not (period or offshore)
+        and getattr(run.model, "landmark_design", False)
+    ):
+        rows = (active_program or {}).get("buildings", [])
+        exterior = [
+            dict(
+                name=name,
+                levels=info["levels"],
+                rooms=[],
+                quote=text,
+                exteriorOnly=True,
+            )
+            for name, info in planned.items()
+            if not info["interior"] and not any(b["name"] == name for b in rows)
+        ]
+        if exterior:
+            occupied_program = dict(buildings=rows + exterior)
     if active_program:
         extra["districtProgram"] = active_program
         if active_program["gallery"]:
@@ -1619,7 +1754,10 @@ def generate(flow, text):
                     layout.buildings(p, ds, fixed, lots, dict(fill=1, front=1), seed)
                 ),
             )
-        occupied = hubs.prepare(flow, root, text, active_program, p, book, propose)
+    if occupied_program:
+        occupied = hubs.prepare(
+            flow, root, text, occupied_program, p, book, propose, planned=planned
+        )
         extra["occupiedAssets"] = {
             name: entry[1][0].id for name, entry in occupied.items()
         }
@@ -1753,6 +1891,7 @@ def generate(flow, text):
             frames,
             terrain=vision,
             measurements=stats if packed else None,
+            envelope=stats.get("envelopeM"),
         )
         record = dict(
             step=step + 1,

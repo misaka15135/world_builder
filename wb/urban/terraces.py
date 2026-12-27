@@ -183,6 +183,29 @@ def ground(w, net, surface, street, style, seed, adjust, pads):
     path = sh.union_all([asphalt.buffer(1.85), water.buffer(5.2)])
     tiles = np.linspace(0, W, max(2, math.ceil(W / 10) + 1))
     tiles = sh.box(tiles[:-1], 0, tiles[1:], D)
+    for access in net.get("approaches", []):
+        from .landmarks import mask
+
+        x, y = access["thresholdM"]
+        # Tie the pavement surface to the actual entrance terrace, then
+        # interpolate back to the ground at the street edge.
+        levels = [
+            z
+            for cx, cy, z, width, depth, yaw in pads.values()
+            if abs(cx - x) < 1e-5 and abs(cy - depth / 2 - y) < 1e-5 and not yaw
+        ]
+        if not levels:
+            continue
+        entrance = mask([access]).intersection(green).difference(cuts)
+        edge = access["walkM"][1]
+        access["landingHeightM"] = levels[0]
+
+        def level(u, v, edge=edge, y=y, z=levels[0]):
+            fraction = np.clip((v - edge) / (y - 0.27 - edge), 0, 1)
+            return surface(u, v) * (1 - fraction) + fraction * z
+
+        terrain_patch(m, "limestone", entrance, tiles, level, -2, 0)
+        cuts = cuts.union(entrance)
     natural = green.difference(path).difference(cuts)
     color = dict(grass="grass", sand="sand", slabs="paving", concrete="gray")[
         net["terrain"]["surface"]

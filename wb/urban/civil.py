@@ -320,8 +320,11 @@ def streetscape(w, net, kit, fixed, seed, adjust, sizes):
         (LineString([pt[:2] for pt in r["pointsM"]]), r["widthM"]) for r in net["roads"]
     ]
     water = river(net, bounds)
+    from .landmarks import mask
+
+    entrances = mask(net.get("approaches", []))
     avoid = sh.union_all(
-        [water.buffer(4)]
+        [water.buffer(4), entrances]
         + [LineString(r["path"]).buffer(4) for r in net["ramps"]]
         + [
             LineString(r["pointsM"]).buffer(r["widthM"] / 2 + 2)
@@ -347,6 +350,7 @@ def streetscape(w, net, kit, fixed, seed, adjust, sizes):
                 pt = ring.interpolate(t)
                 if (
                     not bounds.buffer(-1).contains(pt)
+                    or entrances.distance(pt) < 1.5
                     or any(line.distance(pt) < width / 2 + 2 for line, width in lines)
                     or any(LineString(r["path"]).distance(pt) < 5 for r in net["ramps"])
                 ):

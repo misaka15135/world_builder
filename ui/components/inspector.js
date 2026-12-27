@@ -10,7 +10,22 @@ import {
   refreshIcons,
 } from "../dom";
 import { displayMaterials, editable } from "../scene-index";
+import {
+  dimensions,
+  instanceMetrics,
+  instanceScale,
+  landmarkMetrics,
+  placedKits,
+  roomMetrics,
+} from "../instance-metrics";
 import { overview } from "./overview";
+import {
+  interiorPanel,
+  prepareInterior,
+  previewInterior,
+  markFloor,
+} from "./interior";
+import { interiorOffer } from "../interior";
 
 function finishList(s, o) {
   const ids = s.snap
@@ -42,15 +57,31 @@ function finishList(s, o) {
   );
 }
 
+function roomButtons(level, items) {
+  return items
+    .map(
+      (r) =>
+        '<button data-room="' +
+        esc(r.id) +
+        '" data-level="' +
+        esc(level) +
+        '">' +
+        esc(level + "F · " + r.name) +
+        "</button>",
+    )
+    .join("");
+}
+
 function component(
   p,
   s,
   o,
   id,
-  { byId, branches, pickNode, adapter, setMode },
+  { byId, branches, pickNode, adapter, setMode, preview },
 ) {
   const parent = byId.get(o.parentId);
   const root = byId.get(o.owner);
+  const floor = /^level(\d+)(?:\/|$)/.exec(o.component)?.[1];
   const allow = editable(o) && (!s.candidate || s.view === "candidate");
   p.innerHTML = section(
     "<small>" +
@@ -62,7 +93,7 @@ function component(
       "</small>",
   );
   p.innerHTML += section(
-    '<div class="levels"><button id="upPart">上一级</button><button id="wholePart">完整对象</button><button id="focusPart">聚焦</button></div>' +
+    '<div class="levels partNav"><button id="upPart">上一级</button><button id="wholePart">完整对象</button><button id="focusPart">聚焦</button></div>' +
       pairs({
         所属: parent?.name,
         ...(o.landRegion
@@ -82,24 +113,40 @@ function component(
           ? "单个部件"
           : (branches.get(id)?.length || 0) + " 个直接子项",
         ...(o.room
-          ? {
-              平面尺寸:
-                (o.room.boundsM[2] - o.room.boundsM[0]).toFixed(2) +
-                " × " +
-                (o.room.boundsM[3] - o.room.boundsM[1]).toFixed(2) +
-                " m",
-              陈设: {
-                archive: "书架",
-                bed: "床",
-                desk: "书桌椅",
-                altar: "展台",
-                empty: "空房",
-                fireplace: "壁炉",
-              }[o.room.fixture],
-            }
+          ? roomMetrics(
+              o.room,
+              instanceScale(
+                s.snap?.objects.find((v) => v.objectId === o.owner),
+              ) || [1, 1, 1],
+            )
           : {}),
       }),
   );
+  if (floor && root.geometry.architecture?.plan.rooms.length) {
+    p.innerHTML += interiorPanel(
+      s,
+      root,
+      instanceMetrics(s.snap, root.id),
+      false,
+      floor,
+      preview,
+    );
+    const rooms = root.geometry.architecture.subdivision?.["level" + floor];
+    if (allow && rooms?.length && o.component === "level" + floor)
+      p.innerHTML += section(
+        "<b>本层房间</b>" +
+          '<div class="levels roomList">' +
+          roomButtons(floor, rooms) +
+          "</div>",
+      );
+  } else if (
+    interiorOffer(root)?.available &&
+    !root.geometry.architecture?.plan.rooms.length &&
+    (!s.candidate || s.view === "candidate")
+  )
+    p.innerHTML += section(
+      '<button id="interiorDraft">为整栋建筑填写室内要求</button>',
+    );
   p.innerHTML += finishList(s, o);
   if (o.windows?.length)
     p.innerHTML += section(
@@ -122,7 +169,7 @@ function component(
         (o.leaf ? "当前部件" : "当前节点及下属部件") +
         (o.appearanceOnly
           ? "的材质，其他实例不变。</p>"
-          : "，关联变更由责任 E 审核。</p>"),
+          : "。提交后可在候选中检查关联变化。</p>"),
     );
   bind("upPart", () => pickNode(o.parentId));
   bind("wholePart", () => {
@@ -138,21 +185,39 @@ function component(
   for (const b of p.querySelectorAll("[data-window]"))
     b.onclick = () => pickNode(o.owner + "::" + b.dataset.window);
 }
-function object(p, s, o, { setMode }) {
-  const a = o.params,
-    vals = a.size
-      ? { "尺寸 (m)": a.size.join(" × ") }
-      : a.ring_radius_m
-        ? {
-            中心线半径: a.ring_radius_m.toFixed(2) + " m",
-            灯环外径:
-              (2 * (a.ring_radius_m + a.tube_radius_m)).toFixed(2) + " m",
-            管半径: a.tube_radius_m + " m",
-            下垂: a.drop_m + " m",
-            装饰肋: a.rib_count + " 根",
-          }
-        : {};
-  p.innerHTML += section("<b>构件参数</b>" + pairs(vals));
+function object(p, s, o, { setMode, preview }) {
+  const a = o.params;
+  const metrics = instanceMetrics(s.snap, o.id);
+  const allow = editable(o) && (!s.candidate || s.view === "candidate");
+  const inside = interiorPanel(s, o, metrics, allow, "", preview);
+  if (inside) p.innerHTML += inside;
+  const vals = {
+    ...(metrics
+      ? {
+          ...(!inside ? { "实测外廓 (m)": dimensions(metrics.sizeM) } : {}),
+          ...(o.transform.scale.some((v) => Math.abs(v - 1) > 1e-6)
+            ? { 局部缩放: dimensions(o.transform.scale) }
+            : {}),
+        }
+      : {}),
+    ...(a.ring_radius_m
+      ? {
+          中心线半径: a.ring_radius_m.toFixed(2) + " m",
+          灯环外径: (2 * (a.ring_radius_m + a.tube_radius_m)).toFixed(2) + " m",
+          管半径: a.tube_radius_m + " m",
+          下垂: a.drop_m + " m",
+          装饰肋: a.rib_count + " 根",
+        }
+      : {}),
+  };
+  if (!inside || Object.keys(vals).length)
+    p.innerHTML += section(
+      "<b>构件参数</b>" +
+        pairs(vals) +
+        (metrics
+          ? "<small>沿构件自身方向量取宽 × 深 × 高，已计入父组缩放。</small>"
+          : "<small>当前预览缺少网格，无法量取外廓。</small>"),
+    );
   p.innerHTML += section(
     "<b>局部位置 · m</b>" +
       pairs(
@@ -173,23 +238,29 @@ function object(p, s, o, { setMode }) {
   );
   const spec = s.settings?.parametric;
   const structure = o.geometry.architecture;
+  const program = structure?.landmark || spec?.landmarkPrograms?.[o.id];
+  const landmark =
+    program?.version === "Landmark-1"
+      ? landmarkMetrics(program, structure)
+      : null;
+  if (landmark) {
+    p.innerHTML += section(
+      "<b>地标建筑</b>" +
+        pairs(landmark.info) +
+        (structure?.landmarkMassing
+          ? "<small>各层外廓已扣除退台与上层中庭洞口。分区面积不含公共通道。</small>"
+          : "<small>总楼面按各层外廓估算，分区面积不含公共通道。</small>"),
+    );
+  }
   if (structure) {
     const { plan, evidence } = structure;
-    const uses = {
-      library: "图书室",
-      banquet: "宴会厅",
-      council: "议事厅",
-      bedroom: "卧室",
-      hall: "大厅",
-      empty: "空房",
-    };
     p.innerHTML += section(
       "<b>Blender 建筑</b>" +
         pairs({
           楼层:
             plan.levels + " 层 · " + (plan.rooms.length ? "含内部" : "仅外观"),
           分室: evidence.counts.rooms || 0,
-          立面:
+          立面标志:
             {
               book: "书卷",
               gear: "齿轮",
@@ -198,27 +269,15 @@ function object(p, s, o, { setMode }) {
               shield: "盾徽",
               scales: "秤",
             }[structure.strategy?.facade] || "常规",
-          窗洞: evidence.counts.window || 0,
+          窗洞:
+            structure.retained?.infill?.windowCheck?.windows ??
+            structure.retained?.infill?.windowsM?.length ??
+            evidence.counts.window ??
+            (structure.infill ? "无记录" : 0),
           梯段: evidence.counts.flights || 0,
           遮挡探测: evidence.probes + " 条 · " + evidence.blocked + " 阻挡",
           实体检查: evidence.cells + " 件 · " + evidence.overlaps + " 穿插",
-        }) +
-        (plan.rooms.length
-          ? '<div class="levels"><button data-floor="all">完整建筑</button>' +
-            plan.rooms
-              .map(
-                (r, i) =>
-                  '<button data-floor="' +
-                  (i + 1) +
-                  '">' +
-                  (i + 1) +
-                  "F · " +
-                  esc(uses[r] || r) +
-                  "</button>",
-              )
-              .join("") +
-            "</div><small>分层查看只影响预览</small>"
-          : "<small>可用文字为这栋建筑生成内部</small>"),
+        }),
     );
   }
   if (
@@ -242,7 +301,7 @@ function object(p, s, o, { setMode }) {
     }
   }
   if (structure?.interiorStudy) {
-    const { decision, sources } = structure.interiorStudy;
+    const { decision, sources, venue } = structure.interiorStudy;
     const positions = {
       any: "",
       entrance: "入口旁",
@@ -319,7 +378,8 @@ function object(p, s, o, { setMode }) {
             room.areaM2 +
             " m² · " +
             count +
-            " 组" +
+            " 组 · " +
+            placedKits(room.placed) +
             (missing ? " · 未放入 " + missing + " 组" : ""),
         );
       }),
@@ -327,6 +387,7 @@ function object(p, s, o, { setMode }) {
     p.innerHTML += section(
       "<b>室内空间分配</b>" +
         pairs({
+          ...(venue ? { 建筑用途参考: venue.use, 动线参考: venue.flow } : {}),
           生成时的设计依据: decision,
           参考: sources.map((r) => r.title).join("、") || "自行推断",
         }) +
@@ -346,27 +407,14 @@ function object(p, s, o, { setMode }) {
           : ""),
     );
   }
-  if (editable(o) && (!s.candidate || s.view === "candidate")) {
+  if (allow) {
     if (structure?.subdivision) {
       const rooms = Object.entries(structure.subdivision)
-        .map(([level, items]) =>
-          items
-            .map(
-              (r) =>
-                '<button data-room="' +
-                esc(r.id) +
-                '" data-level="' +
-                esc(level.slice(5)) +
-                '">' +
-                esc(level.slice(5) + "F · " + r.name) +
-                "</button>",
-            )
-            .join(""),
-        )
+        .map(([level, items]) => roomButtons(level.slice(5), items))
         .join("");
       if (rooms)
         p.innerHTML += section(
-          '<b>选择房间修改</b><div class="levels">' + rooms + "</div>",
+          '<b>选择房间修改</b><div class="levels roomList">' + rooms + "</div>",
         );
     }
     p.innerHTML += section(
@@ -401,30 +449,45 @@ function group(p, s, o, { sceneGroups, setMode }) {
   }
 }
 export function inspect(id, o, s, actions) {
-  const { pickNode, byId, setMode, adapter } = actions;
+  const { pickNode, byId, setMode, fill } = actions;
+  const root = o?.component ? byId.get(o.owner) : o;
+  const allow = editable(root) && (!s.candidate || s.view === "candidate");
   const p = $("props");
+  const choose = (floor, returning = false) => {
+    const key = root.id + "::level" + floor;
+    if (returning && !o.component && byId.has(key)) {
+      actions.adapter?.port.floor(root.id, null, "level" + floor);
+      markFloor(floor);
+      return;
+    }
+    if (byId.has(key)) return pickNode(key);
+    if (o.component) pickNode(root.id);
+    actions.adapter?.port.floor(root.id, floor, null, {
+      structure: root.geometry.architecture,
+    });
+    markFloor(floor);
+  };
   p.onclick = (event) => {
+    if (event.target.closest("#interiorDraft") && allow) {
+      if (o.component) pickNode(root.id);
+      prepareInterior(root, setMode, fill);
+      return;
+    }
     const room = event.target.closest("[data-room]");
     if (room) {
-      const key = id + "::" + room.dataset.room;
+      const key = root.id + "::" + room.dataset.room;
       if (byId.has(key)) pickNode(key);
       setMode("edit");
       if (!byId.has(key) && !$("text").value)
         $("text").value =
           "只把" + room.textContent + "（" + room.dataset.room + "）改为";
       $("text").focus();
-      if (!byId.has(key)) adapter?.port.floor(id, room.dataset.level);
+      if (!byId.has(key))
+        actions.adapter?.port.floor(root.id, room.dataset.level);
       return;
     }
     const floor = event.target.closest("[data-floor]")?.dataset.floor;
-    if (floor) {
-      const key = id + "::level" + floor;
-      if (byId.has(key)) return pickNode(key);
-      adapter?.port.floor(id, floor);
-      p.querySelectorAll("[data-floor]").forEach((b) =>
-        b.classList.toggle("primary", b.dataset.floor === floor),
-      );
-    }
+    if (floor) choose(floor);
   };
   p.innerHTML = section(
     `<h2>${esc(o?.name || s.objects[0]?.name || s.name)}</h2><small>${esc(o?.id || "场景概览")}</small>`,
@@ -434,4 +497,9 @@ export function inspect(id, o, s, actions) {
   else if (o?.assetRef) object(p, s, o, actions);
   else if (o?.editableGroup) group(p, s, o, actions);
   else overview(p, s);
+  previewInterior(root, s.snap, allow, choose, (owner, level) =>
+    actions.adapter?.port.game?.enterInterior(owner, level),
+  );
+  const active = /^level(\d+)(?:\/|$)/.exec(o?.component)?.[1];
+  if (active && $("interiorFloor")) $("interiorFloor").value = active;
 }

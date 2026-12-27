@@ -1,4 +1,5 @@
 import { section, pairs, detail } from "../dom";
+import { mapDetails } from "../game-plan";
 function triangleCount(s) {
   const counts = new Map(
     s.snap.meshes.map((m) => [m.meshId, m.indices.length / 3]),
@@ -36,6 +37,11 @@ export function overview(p, s) {
         }),
     );
   const city = s.settings?.parametric;
+  const map = s.snap?.gameMap || s.settings?.gameMap;
+  if (map?.version === "GameMap-1")
+    p.innerHTML += section(
+      "<b>游戏地图</b>" + pairs(mapDetails(map, city?.plan)),
+    );
   if (city?.handbook?.version === "Architecture-Guide-1") {
     const book = city.handbook;
     const guides = Object.values(book.guides);

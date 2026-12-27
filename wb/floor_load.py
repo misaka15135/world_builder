@@ -40,8 +40,12 @@ def reserve_rooms(budget, demand):
     if not demand:
         return budget
     peak = max(demand.values())
-    # Allow one straight row and the stair strip. Five rooms require two rows.
-    width = math.ceil(4.45 + 3.4 * min(peak, 4))
+    # At ground level only one bay fits on either side of the entry.
+    columns = max(
+        n if n <= 4 else max(4, n - 2 if level == 1 else math.ceil(n / 2))
+        for level, n in demand.items()
+    )
+    width = math.ceil(4.45 + 3.4 * min(columns, 8))
     depth = 14 if peak >= 5 else 10
     hint = dict(budget or {})
     hint.update(
@@ -55,18 +59,19 @@ def reserve_rooms(budget, demand):
 def check_plate(estimate, size):
     """Reject only demonstrably impossible room counts on an unconstrained plate."""
     from .interiors import space
+    from .venue_layout import budget
 
     demand = estimate["roomsByLevel"]
     levels = max(int(k) for k in demand)
     a, b, d, e = space(size, "east", levels)
     for level, n in demand.items():
-        if n > 5:
-            # Keep larger requests on the existing capacity/recovery path.
+        if n > (10 if int(level) == 1 else 12):
             continue
-        one = min(4, int((d - a + 1e-6) / (2.8 if n <= 4 else 3.4)))
-        two = 2 * min(4, int((d - a + 1e-6) / 3.4)) if e - b >= 8.6 else 0
+        limits = budget(
+            (a, b, d, e), int(level), {"technology": "modern"}, 2.8 if n <= 4 else 3.4
+        )
         require(
-            n <= max(one, two),
+            n <= limits["maxRooms"],
             f"第{level}层扣除交通后净宽{d - a:.2f}米、净深{e - b:.2f}米，无法分出{n}间。核对 floorLoad，单栋建议宽{estimate['widthM']}米、进深{estimate['depthM']}米。保留用户明确的尺寸与房间数。",
         )
 

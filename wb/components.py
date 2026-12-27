@@ -7,9 +7,11 @@ import numpy as np
 
 from .common import Invalid, canonical, require
 from .geometry import Asset
+from .venue_fixtures import NAMES as VENUE_NAMES
 
 VERSION = "Components-1"
 NAMES = dict(
+    **VENUE_NAMES,
     guideLine="引导条",
     mapFrame="导览图边框",
     mapGround="图底",
@@ -274,6 +276,12 @@ NAMES = dict(
     post="扶手立柱",
     handrail="扶手",
     shell="墙体",
+    cladding="实体遮光板",
+    column="回廊柱",
+    columnBase="柱脚",
+    gardenSeat="座面",
+    gardenBench="长椅底座",
+    gardenSoil="种植土",
     wall="墙板",
     jamb="洞口侧墙",
     mullion="窗棂",
@@ -437,13 +445,21 @@ class Index:
     def seal(self, c):
         # Windows have one owner in the facade and a navigable room association.
         for floor, rooms in c.subdivision.items():
+            mass = getattr(c, "landmark_massing", None)
+            south, north = mass["insetsM"][int(floor[5:]) - 1] if mass else (0, 0)
             for r in rooms:
                 x0, y0, x1, y1 = r["boundsM"]
                 for path, level, side, u in self.links.values():
                     if level != floor:
                         continue
                     adjacent = (
-                        (side == 2 and y1 > c.y - 0.5 and x0 <= -u < x1)
+                        (side == 2 and y1 > c.y - north - 0.5 and x0 <= -u < x1)
+                        or (
+                            mass
+                            and side == 0
+                            and y0 < -c.y + south + 2
+                            and x0 <= u < x1
+                        )
                         or (side == 1 and x1 > c.x - 0.5 and y0 <= u < y1)
                         or (side == 3 and x0 < -c.x + 0.5 and y0 <= -u < y1)
                     )
@@ -502,10 +518,15 @@ def restore(recipe):
         recipe.get("strategy", {}).get("elevation", "plain"),
         recipe.get("repeatLimits"),
         sheltered=recipe.get("sheltered", False),
+        infill=recipe.get("infill", False),
         deck_inset=inset,
         street_front=recipe.get("streetFront"),
         sky_ports=recipe.get("skyPorts"),
         entry_design=recipe.get("arrival"),
+        landmark_facade=recipe.get("landmarkFacade"),
+        landmark_daylight=recipe.get("landmarkDaylight"),
+        landmark_massing=recipe.get("landmarkMassing"),
+        fixture_stock=recipe.get("fixtureStock"),
     ).make()
     return apply_omissions(result, recipe.get("libraryOmissions", []))
 
@@ -621,13 +642,20 @@ def binding(c, mesh):
     xyz = np.reshape(mesh["positions"], (-1, 3))
     indices = np.asarray(mesh["indices"])
     spans = {}
+    # Flush panel edges and inlays use unbevelled cubes on any floor, not
+    # just landmarks. Check the declared cell before accepting a 12-face box.
+    plain_tags = {v[0] + "/" + v[2] for v in c.cells if not v[9]}
     for part in mesh["parts"]:
         if part["name"].startswith("outer/"):
             break
         start = part["first"]
         end = start + part["count"]
         while start < end:
-            for n in (132, 324, 576, 720, 1152, 60, 276):
+            for n in (
+                (36, 132, 324, 576, 720, 1152, 60, 276)
+                if part["name"] in plain_tags
+                else (132, 324, 576, 720, 1152, 60, 276)
+            ):
                 if start + n > end:
                     continue
                 v = xyz[indices[start : start + n]]
@@ -686,7 +714,14 @@ def binding(c, mesh):
                         "moduleRound": 576,
                         "dial": 576,
                         "flange": 576,
-                    }.get(profile, 324 if cell[9] > 0.016 or cell[10] < 1 else 132)
+                    }.get(
+                        profile,
+                        36
+                        if cell[9] == 0
+                        else 324
+                        if cell[9] > 0.016 or cell[10] < 1
+                        else 132,
+                    )
                     if n != expected:
                         continue
                     tolerance = cell[9] * 2.1 if cell[10] < 1 else 0.00004

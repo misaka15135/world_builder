@@ -18,7 +18,7 @@ fixture 选 desk 书桌、archive 书库、bed 床、fireplace 壁炉、altar �
 你自行判断是否继续委派重要分区给更小的 E 精细设计。canDelegate为false或只有一间时禁止继续委派。不得重复划分无关空间。"""
 
 
-def strategy(raw, plan, size, *, measured=False):
+def strategy(raw, plan, size, *, measured=False, infill=False):
     fields(
         raw, "importance facade delegate" + (" elevation" if "elevation" in raw else "")
     )
@@ -44,7 +44,7 @@ def strategy(raw, plan, size, *, measured=False):
         and (
             not levels
             or (
-                interiors.can_partition(size, plan["levels"])
+                interiors.can_partition(size, plan["levels"], infill=infill)
                 if measured
                 else size[1] >= 7
             )
@@ -198,6 +198,7 @@ def furnish(c, rooms, z):
     c.counts["rooms"] += len(rooms)
     for i, r in enumerate(rooms):
         c.index.start_room(r)
+        room_start = len(c.cells)
         if "entrySlots" in r:
             start = len(c.cells)
             interiors.furnish(c, r, z)
@@ -232,6 +233,26 @@ def furnish(c, rooms, z):
         ):
             low_edge = next((v for v in (a, d) if abs(v) == 0.9), None)
         for edge in [a, d] if r.get("firstInRow", not i) else [d]:
+            if r.get("perimeter") == "Daylight-1" and abs(edge) >= c.size[0] / 2 - 0.22:
+                # The retained facade and its lining close this room. A second
+                # floor-to-ceiling partition here would blind the side window.
+                continue
+            if edge == d and r.get("sharedAisle"):
+                # Adjacent departments share a through route and a structural
+                # beam. Remaining piers stay in the partition's clearance strip.
+                box("header", col, edge, y, h - 0.21, 0.1, e - b, 0.42)
+                for point in (b + 0.3, y, e - 0.3):
+                    box(
+                        "partition",
+                        "cream",
+                        edge,
+                        point,
+                        (h - 0.42) / 2,
+                        0.1,
+                        0.6,
+                        h - 0.42,
+                    )
+                continue
             wall_height = 0.76 if edge == low_edge else h
             box(
                 "partition", "cream", edge, y, wall_height / 2, 0.10, e - b, wall_height
@@ -254,18 +275,32 @@ def furnish(c, rooms, z):
             )
         if opening != "open":
             box("header", col, x, b + 0.05, (h + 2.1) / 2, gap, 0.10, h - 2.1)
+        elif r.get("publicBay"):
+            box("header", col, x, b + 0.05, h - 0.36, w - 0.1, 0.10, 0.72)
+            box("sign", "brass", x, b - 0.018, h - 0.66, w - 0.2, 0.036, 0.06)
         door, side = (e, -1) if reverse else (b, 1)
         c.rays.append(
             ["room", (x, door - side * 0.12, z + 1.4), (x, door + side * 0.4, z + 1.4)]
         )
         # Low rear screen leaves a maintenance gap at the facade.
-        rear = h if c.sheltered and opening != "open" else 0.76
+        daylight_edge = r.get("perimeter") == "Daylight-1" and (
+            abs(b if reverse else e) >= c.size[1] / 2 - 0.26
+        )
+        rear = h if c.sheltered and opening != "open" and not daylight_edge else 0.76
         box("wainscot", col, x, e - 0.05, rear / 2, w - 0.10, 0.1, rear)
         start = len(c.cells)
         kind = r["fixture"]
         # Keep the doorway, stairs and side passages clear even in narrow rooms.
         for edge, u in ((a, a + 0.085), (d, d - 0.085)):
-            box("skirting", "walnut", u, y + 0.05, 0.09, 0.07, e - b - 0.3, 0.18)
+            if r.get("perimeter") == "Daylight-1" and abs(edge) >= c.size[0] / 2 - 0.22:
+                continue
+            shared = (
+                r.get("sharedAisle")
+                if edge == d
+                else i > 0 and rooms[i - 1].get("sharedAisle")
+            )
+            if not shared:
+                box("skirting", "walnut", u, y + 0.05, 0.09, 0.07, e - b - 0.3, 0.18)
             if edge != low_edge:
                 box("frieze", col, u, y + 0.05, h - 0.17, 0.07, e - b - 0.3, 0.21)
         if opening != "open":
@@ -288,6 +323,10 @@ def furnish(c, rooms, z):
 
                 place(c, r, z, start)
             c.room_parts[r["id"]] = list(range(start, len(c.cells)))
+            if r.get("finishVersion"):
+                from .room_finish import furnish as finish_room
+
+                finish_room(c, r, z, room_start)
             continue
         sites = [(x, y)]
         if kind in ("archive", "desk") and e - b >= 8:

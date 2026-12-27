@@ -6,7 +6,7 @@ from copy import deepcopy
 
 import numpy as np
 
-from wb import architecture, interior_design
+from wb import architecture, interior_design, landmark, venue
 from wb.common import Invalid, canonical, digest, fields, require, uid
 from wb.finish_brief import named_finish
 from wb.geometry import validate_mesh
@@ -32,16 +32,17 @@ from . import (
     skywalk,
     upland,
 )
-from .geometry import PARTS, PRIMITIVES, TOOLS, assemble, check_ops
+from .geometry import PARTS, PRIMITIVES, TOOLS, assemble, check_ops, scenery_sizes
 from .plan import LAYOUT, VERSION, fit_layout, size_site, summary, validate
 from .site import SURFACES, WALLS, WINDOWS, add_site
 
 PALETTE = ", ".join(COLORS)
+COMPONENT_NAMES = " ".join(PARTS)
 BUILD = f"""你是专业三维建模师。为 specs 每个原型分别发明细致、可辨认的多部件构造，不照抄范例，形体贴合用户设计。本次仅设计一个原型。只返回 {{"parts":["box walnut 50 50 5 100 100 10","cylinder brass 50 50 55 60 60 90","pipe gold 10 20 50 5 5 80 x 4 25"]}} 格式。parts 是一组字符串，不要输出对象名、额外字段或解释，不要再嵌套。
 每条字符串为 "工具 材质 中心x 中心y 中心z 宽 深 高"，必须是8个空格分隔的词。局部设计框0–100（百分比，不用米），x向右、y向后、z向上，前脸y=0，底z=0，顶z=100。部件尺寸0.2到100。全部部件一起缩放到单件外廓。刻画支撑、边缘、层次、机械细节，注意不要遮住正面。必须按 features 中的每一种工具和最少份数实现关键部件，阵列每份计一次。优先用对应工具，一件组件的重复部分用阵列，严禁重复粘贴。保证各构件相连并有合理支承。每个原创原型10–14条，最多22条。精细组件已含多个实体，可独立调用，优先调用与功能相符的组件，如 reading_lamp 绿罩灯、armchair 软包座椅、colonnade 柱廊、lantern 铜灯、clock_tower 四面钟楼。
 先按原型宽深高换算实际比例。正面圆件需让宽×原型宽≈高×原型高，深度较小，放到外壳前脸。相邻齿轮错开中心。斜板高度包含整个升高量，通常取25–55，顶面不能被遮住。天线盘含支架，三个尺度都要足够大。避免共面重叠。
 重复部件请在行末另加三个词，例如 "x 4 20" 表示沿x正向共4份步距20，也支持y、z，末中心不得超过100。或 "orbit 8 0" 把偏心部件绕(50,50)竖轴环排8份。必须从第1份的位置起算。份数2–32，单原型总展开≤160部件，≤9万三角面。
-工具表 {json.dumps(PRIMITIVES, ensure_ascii=False)}。另可用多材质成品组件 {list(PARTS)}，保留其原色，仍填写材质字段。材质仅用 {PALETTE}。只使用列表内的名称，不能提交代码。"""
+工具表 {json.dumps(PRIMITIVES, ensure_ascii=False)}。多材质成品组件 {COMPONENT_NAMES}。成品保留原色，仍填写材质。成品已满足要求时只写一条，定制细节按需补充。车船前端朝−Y，*_shell 仅作外景。材质仅用 {PALETTE}。只使用列表内的名称，不能提交代码。"""
 
 
 class KeepExisting(Exception):
@@ -236,6 +237,20 @@ def _propose(
             )
             if "CONTEXT_LIMIT" in reason:
                 ctx.pop("previous", None)
+            if (
+                reply is None
+                and "模型回复格式错误" in reason
+                and "floorSite" in base
+                and "levels" in base
+                and "precedents" in base
+            ):
+                # Retain the measured constraints while reducing optional
+                # nesting after a malformed programme. Never execute fragments.
+                ctx["correction"] = (
+                    "上一版 JSON 无法解析。请省略可选的 zones 和 anchors。"
+                    "只交付 purpose、floors、study。floors 内逐层只写 name 与 theme，"
+                    "study 含 sources、decision、technology。严格闭合数组和对象，不写注释。"
+                )
 
 
 def group_check(reply, specs):
@@ -364,6 +379,7 @@ def repair_lines(run, task, item, lines):
 
 def shape_tree(run, task, owner, guide, context, specs):
     """Recursive Shape-1 partitions. Only the parent commits the composed asset."""
+    stock = scenery_sizes(next(iter(specs.values()))["features"])
 
     def node(parent, anchor, brief, ctx, limit, root=False):
         can_split = parent.depth < 6 and limit >= 6
@@ -491,6 +507,9 @@ def shape_tree(run, task, owner, guide, context, specs):
                 )
             return ops
 
+        if stock:
+            ctx = dict(ctx, scenerySizeM=stock)
+            brief += " scenerySizeM 是成品原始宽深高（米），车船长为深。"
         return propose(
             run,
             "E",
@@ -581,6 +600,7 @@ def rearrange(run, value, error, text):
 
 def environment(run, p, text):
     indoor = p["environment"] == "indoor"
+    uses = venue.site_context(p)
 
     def prepare(role):
         if role == "B":
@@ -596,7 +616,7 @@ def environment(run, p, text):
                     role,
                     "propose",
                     upland.site.GUIDE + " 本场为陆地，river=false，不选择海岸。",
-                    dict(intent=text, size=p["size"]),
+                    dict(intent=text, size=p["size"], **uses),
                     lambda reply: upland.select(reply, p, text, seed),
                     recovery_title="B · 生成陆地",
                 )
@@ -616,6 +636,7 @@ def environment(run, p, text):
                     dict(
                         intent=text,
                         size=p["size"],
+                        **uses,
                         **(
                             {"riverService": p["riverService"]}
                             if "riverService" in p
@@ -659,6 +680,7 @@ def environment(run, p, text):
                     intent=text,
                     environment=p["environment"],
                     size=p["size"],
+                    **uses,
                     **(
                         dict(regions={o["name"]: o["region"] for o in p["items"]})
                         if indoor
@@ -693,7 +715,7 @@ def environment(run, p, text):
                 if indoor
                 else "。铺地优先防滑石材 paving 或 limestone，建筑配色只作参考，避免把室内木地板用到室外街道。"
             ),
-            dict(style=p["style"], intent=text),
+            dict(style=p["style"], intent=text, **uses),
             palette,
             alternative=lambda exc: palette(
                 dict(
@@ -763,6 +785,7 @@ def generate(flow, text, p):
     p = assetlib_support.prepare(flow, text, p)
     specs = validate(p)
     initial_size = p["size"]
+    landmarks = landmark.owners(p, text, getattr(flow.run, "landmark_program", None))
     p = size_site(p, specs)
     from wb.review import review
 
@@ -797,6 +820,7 @@ def generate(flow, text, p):
     book = guidance.prepare(flow, p, text, specs)
     site, palette = environment(run, p, text)
     guide_ctx = dict(sceneGuide=book.scene, zoningGuide=book.zoning) if book else {}
+    guide_ctx.update(venue.site_context(p))
 
     if choice and ("terrain" in site or "upland" in site):
         run.warnings.append("地形场地暂不支持跨楼接口，步廊退回常规布局")
@@ -892,6 +916,11 @@ def generate(flow, text, p):
             "D",
             "propose",
             LAYOUT
+            + (
+                " buildingUses 给出每栋已确认的米制外廓与用途动线，主入口朝向可达的人行空间，为公共建筑保留集散空间，不占相邻地块。"
+                if "buildingUses" in guide_ctx
+                else ""
+            )
             + (seating.GUIDE if seated else "")
             + (
                 lounge.GUIDE
@@ -1139,6 +1168,15 @@ def generate(flow, text, p):
                 item = dict(item, **params)
             elif rooms:
                 item = dict(item, requireInterior=True, districtRooms=rooms)
+            if k in landmarks and not linked:
+                ref = landmarks[k]
+                item = dict(
+                    item,
+                    landmark=ref,
+                    requireInterior=bool(
+                        ref["interior"] or item.get("requireInterior")
+                    ),
+                )
             if interior_design.standalone(run.intent) and len(specs) == 1:
                 item = dict(item, requireInterior=True)
             if street:
