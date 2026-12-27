@@ -8,26 +8,33 @@ import numpy as np
 
 from wb import architecture, interior_design
 from wb.common import Invalid, canonical, digest, fields, require, uid
+from wb.finish_brief import named_finish
 from wb.geometry import validate_mesh
-from wb.parametric.kit import COLORS, World
+from wb.parametric.kit import COLORS, EDIT_COLORS, World
 from wb.scene import solids
 from wb.tasks import parallel
 
 from . import (
+    alignment,
     bank_walk,
     block,
     courts,
     entry_court,
+    fixtures,
     forecourt,
     landscape,
+    lounge,
+    measured,
     passage,
+    public_space,
     recovery,
+    seating,
     skywalk,
     upland,
 )
-from .geometry import PARTS, PRIMITIVES, assemble, check_ops
+from .geometry import PARTS, PRIMITIVES, TOOLS, assemble, check_ops
 from .plan import LAYOUT, VERSION, fit_layout, size_site, summary, validate
-from .site import SURFACES, WALLS, add_site
+from .site import SURFACES, WALLS, WINDOWS, add_site
 
 PALETTE = ", ".join(COLORS)
 BUILD = f"""你是专业三维建模师。为 specs 每个原型分别发明细致、可辨认的多部件构造，不照抄范例，形体贴合用户设计。本次仅设计一个原型。只返回 {{"parts":["box walnut 50 50 5 100 100 10","cylinder brass 50 50 55 60 60 90","pipe gold 10 20 50 5 5 80 x 4 25"]}} 格式。parts 是一组字符串，不要输出对象名、额外字段或解释，不要再嵌套。
@@ -316,6 +323,45 @@ SPLIT = """
 全部子项合并后仍须满足原型的特征数量与22条上限。"""
 
 
+def repair_lines(run, task, item, lines):
+    """Keep the author's valid lines and ask it to correct only malformed operations."""
+    if (
+        not isinstance(lines, list)
+        or not 1 <= len(lines) <= 22
+        or not all(isinstance(s, str) and len(s) <= 140 for s in lines)
+    ):
+        return None
+    failures = {}
+    for n, line in enumerate(lines, 1):
+        try:
+            check_ops([instruction(line)])
+        except Invalid as exc:
+            failures[str(n)] = dict(line=line, issue=str(exc)[:140])
+    if not failures:
+        return None
+    reply = run.ask(
+        "E",
+        "propose",
+        "保留已通过其余部件，仅修复 failures 中每条。返回 corrections 对象，键为出错行号字符串，值为完整修正指令字符串。每条必须有8项，工具、材质、中心X Y Z、宽深高。阵列才在末尾追加轴、数目、间距。坐标尺寸按局部框百分数。工具与材质为两个独立单词，不得省略材质。满足原型最少工具数并保持实际支承。工具可用 "
+        + " ".join(sorted(TOOLS))
+        + "。材质可用 "
+        + " ".join(sorted(COLORS)),
+        dict(primary=item, parts=lines, failures=failures),
+        task,
+    )
+    fields(reply, "corrections")
+    fixes = reply["corrections"]
+    require(
+        isinstance(fixes, dict)
+        and fixes.keys() == failures.keys()
+        and all(isinstance(v, str) for v in fixes.values()),
+        "逐项修复必须覆盖且只覆盖出错行",
+    )
+    revised = [fixes.get(str(i), v) for i, v in enumerate(lines, 1)]
+    run.log("shape_correction", task=task.id, failures=failures, corrections=fixes)
+    return revised
+
+
 def shape_tree(run, task, owner, guide, context, specs):
     """Recursive Shape-1 partitions. Only the parent commits the composed asset."""
 
@@ -388,6 +434,16 @@ def shape_tree(run, task, owner, guide, context, specs):
                     if "programs" in reply and set(reply["programs"]) != set(specs):
                         raise
                     features = next(iter(specs.values()))["features"]
+                    if attempt == 1 and getattr(run.model, "vision", False):
+                        repaired = repair_lines(
+                            run, parent, next(iter(specs.values())), raw
+                        )
+                        if repaired:
+                            result = compile_group(
+                                dict(parts=repaired), specs, run.check
+                            )
+                            run.log("shape_repaired", task=parent.id)
+                            return result
                     if (
                         len(features) == 1
                         and next(iter(features)) in PARTS
@@ -531,6 +587,7 @@ def environment(run, p, text):
             if (
                 getattr(run.model, "terrain_protocol", None) == "Site-1"
                 and "riverService" not in p
+                and "publicSpace" not in p
                 and upland.applies(p, text)
             ):
                 seed = run.site_seed
@@ -573,9 +630,16 @@ def environment(run, p, text):
                 )
 
             def site(r):
-                fields(r, "surface wall")
+                fields(
+                    r,
+                    "surface wall"
+                    + (" window" if indoor and "window" in r else "")
+                    + (" lighting" if not indoor and "lighting" in r else ""),
+                )
                 require(
                     r["surface"] in SURFACES
+                    and r.get("lighting", "day") in ("day", "dawn", "dusk", "night")
+                    and r.get("window", "none") in WINDOWS
                     and r["wall"] in (WALLS[:-1] if indoor else ("none",)),
                     "场地构造不适用",
                 )
@@ -585,8 +649,22 @@ def environment(run, p, text):
                 run,
                 role,
                 "propose",
-                f'只设计建筑外部场地或独立开敞室内的边界。返回 {{"surface":"tiles","wall":"{"panels" if indoor else "none"}"}}。surface 可取 {SURFACES}，wall 本次只可取 {WALLS[:-1] if indoor else ("none",)}。地面高程0。',
-                dict(intent=text, environment=p["environment"], size=p["size"]),
+                f'只设计建筑外部场地或独立开敞室内的边界。返回 {{"surface":"tiles","wall":"{"panels" if indoor else "none"}"}}。surface 可取 {SURFACES}，wall 本次只可取 {WALLS[:-1] if indoor else ("none",)}。地面高程0。'
+                + (
+                    "木板地面选 parquet。若要求采光、窗户或物品靠窗，另填 window 取 west、east 或 north，必须与靠窗物品所在侧一致。"
+                    if indoor
+                    else "若有时段要求另给 lighting，清晨 dawn，傍晚 dusk，夜晚 night，白天 day。"
+                ),
+                dict(
+                    intent=text,
+                    environment=p["environment"],
+                    size=p["size"],
+                    **(
+                        dict(regions={o["name"]: o["region"] for o in p["items"]})
+                        if indoor
+                        else {}
+                    ),
+                ),
                 site,
                 alternative=lambda exc: site(
                     dict(
@@ -609,7 +687,12 @@ def environment(run, p, text):
             role,
             "propose",
             '设计协调的主色、铺地、墙体和装饰色。返回 {"base":"walnut","floor":"oak","wall":"cream","trim":"brass"} 格式。室外floor为地表。仅使用 '
-            + PALETTE,
+            + PALETTE
+            + (
+                "。浅色木地板优先 ash 或 birch，墙面宜用明亮低饱和色，窗框与地板略有对比。"
+                if indoor
+                else "。铺地优先防滑石材 paving 或 limestone，建筑配色只作参考，避免把室内木地板用到室外街道。"
+            ),
             dict(style=p["style"], intent=text),
             palette,
             alternative=lambda exc: palette(
@@ -665,6 +748,8 @@ def site_choices(run, plan, specs, default, exc):
 
 
 def generate(flow, text, p):
+    from wb import assetlib_support
+
     p = {"problem": "", "fixedSite": False, **p}
     if p.get("riverService"):
         validate(p)
@@ -675,6 +760,8 @@ def generate(flow, text, p):
             flow.builder is not None or flow.run.choose,
             "请先在配置中检测 Blender，再创建高细节建筑",
         )
+    p = assetlib_support.prepare(flow, text, p)
+    specs = validate(p)
     initial_size = p["size"]
     p = size_site(p, specs)
     from wb.review import review
@@ -682,7 +769,13 @@ def generate(flow, text, p):
     choice = skywalk.decide(flow.run, p, text, specs, propose)
 
     def describe(candidate):
-        return skywalk.describe(candidate, choice, summary)
+        info = skywalk.describe(candidate, choice, summary)
+        for j, link in enumerate(assetlib_support.active(flow, candidate), 1):
+            it = link["subject"]
+            info["description"][f"承托单件 {j} · {it['name']}"] = (
+                f"1 件 · {it['size']} m · 由{link['hostName']}承托 · 待实物复核"
+            )
+        return info
 
     def check(draft):
         nonlocal choice
@@ -696,6 +789,7 @@ def generate(flow, text, p):
         return candidate
 
     p, text = review(flow, text, p, describe, check)
+    flow.support_transfers = assetlib_support.active(flow, p)
     specs = validate(p)
     run = flow.run
     from . import guidance
@@ -734,13 +828,36 @@ def generate(flow, text, p):
         book.data["regionalProposals"] = regional
 
     entries = not (street or linked) and entry_court.eligible(run, p, site, specs)
+    seated = (
+        p["environment"] == "indoor"
+        and any(seating.TABLES.intersection(s["features"]) for s in specs.values())
+        and any(seating.SEATS.intersection(s["features"]) for s in specs.values())
+    )
 
     def layout(reply):
+        if p.get("publicSpace") and "zones" in reply and "publicSpace" in reply:
+            # The accepted boundary is read-only and not part of D's output.
+            reply.pop("publicSpace")
+        pairs = seating.pairs(specs, reply.get("seating", [])) if seated else []
+        if seated and "seating" in reply:
+            reply = {k: v for k, v in reply.items() if k != "seating"}
         requested = reply.get("entryCourt") if entries else None
         zones = (
             {k: v for k, v in reply.items() if k != "entryCourt"} if entries else reply
         )
         fitted, positions = fit_layout(p, specs, zones, run.check)
+        if pairs:
+            report = seating.arrange(
+                fitted, specs, positions, pairs, site.get("window")
+            )
+            run.log("seating", assignments=report)
+            for row in report:
+                if not row["fitted"]:
+                    run.warnings.append(
+                        specs[row["seat"]]["name"]
+                        + " · 未能按桌分配全部座椅，保留分区布局"
+                    )
+            reply = dict(reply, seating=report)
         if requested is not None:
             candidate = entry_court.fit(requested, text, fitted, specs, positions)
             if candidate is None:
@@ -748,7 +865,12 @@ def generate(flow, text, p):
                 return zones, fitted, positions
             court, fitted, positions = candidate
             return dict(zones, entryCourt=court), fitted, positions
-        reply = zones
+        if p.get("publicSpace"):
+            reply = dict(
+                zones,
+                version=public_space.VERSION,
+                zones=public_space.Section(fitted).guide(specs, zones["zones"]),
+            )
         return reply, fitted, positions
 
     def layout_recovery(exc):
@@ -770,6 +892,13 @@ def generate(flow, text, p):
             "D",
             "propose",
             LAYOUT
+            + (seating.GUIDE if seated else "")
+            + (
+                lounge.GUIDE
+                if p["environment"] == "indoor" and lounge.suite(specs)
+                else ""
+            )
+            + (public_space.LAYOUT if p.get("publicSpace") else "")
             + (entry_court.GUIDE if entries else "")
             + (
                 " regionalProposals 是各区偏好，须核对场地、通道和跨区冲突。"
@@ -796,6 +925,13 @@ def generate(flow, text, p):
     if fitted["size"] != initial_size:
         run.log("site_expanded", initialM=initial_size, finalM=fitted["size"])
     p = fitted
+    for result in alignment.align(p, specs, positions, site.get("window")):
+        run.log("wall_placement", **result)
+        if not result["fitted"]:
+            names = "、".join(specs[k]["name"] for k in result["items"])
+            run.warnings.append(
+                f"{names}靠墙布置会超出区域或挤占其他物件，已保留原有可用布局。"
+            )
     grid = (
         upland.grade(p, site["upland"], specs, positions)
         if not street and "upland" in site
@@ -811,6 +947,8 @@ def generate(flow, text, p):
         p["size"],
         "室外 · 沿街台地"
         if street
+        else "室外 · 公共步行空间"
+        if p.get("publicSpace")
         else "室内 · 南面开放"
         if p["environment"] == "indoor"
         else "室外 · 随机地形"
@@ -820,6 +958,11 @@ def generate(flow, text, p):
         else "室外 · 平地",
     )
     w.namespace = "compose"
+    w.presentation = "room" if p["environment"] == "indoor" else "site"
+    w.lighting = p.get("publicSpace", {}).get(
+        "lighting",
+        "reading" if w.presentation == "room" else site.get("lighting", "day"),
+    )
     if street:
         network = courts.add(w, design, site)
     else:
@@ -859,13 +1002,52 @@ def generate(flow, text, p):
             for pos in positions[k]
         ]
     objs = {o["id"]: o for o in w.objects}
-    root = run.delegate(None, p["name"], objs, ref)
+    flow.fitted_set = measured.complete(specs, p)
+    ids = []
+    if getattr(flow, "local_catalog", None):
+        from wb.local_placement import slots
+
+        ids = slots(flow)
+    primary_ids = (
+        [
+            "ext_" + uid()
+            for _ in range(
+                12 if any("building" in s["features"] for s in specs.values()) else 3
+            )
+        ]
+        if ids
+        and not flow.fitted_set
+        and not (street or linked)
+        and (
+            not regional or (len(specs) == 1 and len(next(iter(by_key.values()))) == 1)
+        )
+        and (
+            p["environment"] == "indoor"
+            or any("building" in item["features"] for item in specs.values())
+        )
+        else []
+    )
+    root = run.delegate(None, p["name"], set(objs) | set(ids) | set(primary_ids), ref)
     if not street:
         network = landscape.build(run, root, w, p, text, propose, route_ids)
     service = passage.build(run, root, w, p, text, propose, piers)
     if service and walks:
         service["approaches"] = walks
     if run.frame:
+        # Only the preview receives placeholders. The reserved instances still
+        # need construction, validation, and an independent delivery receipt.
+        w.pending_layout = [
+            dict(
+                objectId=i,
+                name=item["name"],
+                originM=pos[:3],
+                yawRad=pos[3],
+                sizeM=item["size"],
+            )
+            for k, item in specs.items()
+            for i, pos in zip(by_key[k], positions[k], strict=True)
+            if item["mount"] == "floor"
+        ]
         site_ids = {
             i for i, (_, key, _) in w.specs.items() if not key.startswith("shape_")
         }
@@ -906,6 +1088,26 @@ def generate(flow, text, p):
         )
     )
     # A deferred street proposal still owns one completed planning scope.
+    if ids:
+        from wb.local_placement import LocalWork
+
+        # Keep the original eight-task cap and use the normal group merger below.
+        free = (
+            8
+            - max(1, min(4, len(groups)))
+            - sum(not t.virtual for t in run.tasks.values())
+        )
+        flow.local_work = LocalWork(
+            flow,
+            root,
+            ids,
+            text,
+            specs,
+            by_key,
+            free,
+            indoor_subjects=bool(primary_ids and p["environment"] == "indoor"),
+        )
+        flow.local_work.primary_ids = primary_ids
     available = 8 - sum(not t.virtual for t in run.tasks.values())
     for extra in groups[available:]:
         min(groups[:available], key=lambda g: len(g["ids"]))["ids"].extend(extra["ids"])
@@ -998,6 +1200,9 @@ def generate(flow, text, p):
                     scope,
                     propose,
                     owner=owner,
+                    review_allowed=not (street or linked or regional)
+                    and len(specs) == len(by_key[k]) == 1
+                    and not w.specs[owner][2],
                     floor_options=options
                     if item.get("streetBrief", {}).get("mode") == "home"
                     else None,
@@ -1020,6 +1225,48 @@ def generate(flow, text, p):
             if scope is not task:
                 run.deliver(scope, scope.brief(), {owner: result[1][0].id}, uid())
             return result
+        tool = next(iter(item["features"]))
+        if item["features"] == {tool: 1} and (
+            tool in fixtures.TOOLS
+            or (p.get("publicSpace") and tool in ("tree", "streetlight", "fountain"))
+            or (
+                p["environment"] == "indoor"
+                and tool == "plant"
+                and getattr(run.model, "studio_design", False)
+            )
+        ):
+
+            def finish(r):
+                fields(r, "material")
+                require(
+                    isinstance(r["material"], str) and r["material"] in EDIT_COLORS,
+                    "请从色板选择主体饰面",
+                )
+                return r["material"]
+
+            named = named_finish(item["name"]) if tool in fixtures.TOOLS else None
+            material = propose(
+                run,
+                "E",
+                "propose",
+                '为已确认的成套家具选择主材，区别主体与金属、灯光、玻璃等附件。优先采用 confirmedMaterial。米白用 ivory、浅灰用 mist、浅木用 ash 或 birch。仅返回 {"material":"oak"}，严格取自 colors。',
+                dict(
+                    intent=text,
+                    item=item,
+                    palette=palette,
+                    colors=sorted(EDIT_COLORS),
+                    confirmedMaterial=named,
+                ),
+                finish,
+                task,
+                alternative=lambda exc: "brass" if tool == "floor_lamp" else "oak",
+            )
+            if named and material != named:
+                run.log("confirmed_material", item=k, proposed=material, applied=named)
+                material = named
+            program = [[tool, material, 50, 50, 50, 100, 100, 100]]
+            programs, shapes = compile_group({"parts": program}, part, run.check)
+            return programs[k], shapes[k]
         target = ", ".join(f"{t} 至少{n}份" for t, n in item["features"].items())
         patch, shapes = shape_tree(
             run,
@@ -1093,7 +1340,11 @@ def generate(flow, text, p):
                 for k in local
                 for i in by_key[k]
             }
-            run.deliver(task, token, result, uid())
+            if primary_ids:
+                with run.lock:
+                    flow.local_work.pending.append((task, token, result))
+            else:
+                run.deliver(task, token, result, uid())
             return program, compiled
 
     programs = {}
@@ -1115,11 +1366,20 @@ def generate(flow, text, p):
         elif isinstance(recipe, dict) and recipe.get("version") != skywalk.VERSION:
             for i in by_key[k]:
                 objs[i]["geometry"]["architecture"] = individual.get(i, recipe)
-    token = root.brief()
-    run.deliver(
-        root, token, {i: objs[i]["assetRef"] for i in token["write_scope"]}, uid()
-    )
+    if ids:
+        flow.local_work.save_parent(objs)
+    else:
+        token = root.brief()
+        run.deliver(
+            root, token, {i: objs[i]["assetRef"] for i in token["write_scope"]}, uid()
+        )
     v = w.scene()
+    if p["environment"] == "indoor" and lounge.suite(specs):
+        lounge.bind(v, specs, by_key)
+    if site.get("surface") == "parquet":
+        from . import grain
+
+        grain.bind(v)
     cfg = v.data["settings"]
     recipe = dict(
         version=VERSION,
@@ -1135,6 +1395,13 @@ def generate(flow, text, p):
         substitutions=[e for e in run.events if e["event"] == "substitution"],
     )
     cfg.update(generator=VERSION, parametric=recipe, layoutRef=ref, aisleM=p["aisle"])
+    if site.get("lighting"):
+        cfg["lighting"] = w.lighting
+    if space := p.get("publicSpace"):
+        cfg.update(
+            lighting=space["lighting"],
+            limits="静态平地与直岸，时段仅影响预览，步道核验仅覆盖保留矩形的净空，不模拟通行或水流",
+        )
     if linked:
         cfg["limits"] = (
             "同排建筑的静态楼间步廊。仅检查端口和步廊中心净区，不模拟全楼通行。"

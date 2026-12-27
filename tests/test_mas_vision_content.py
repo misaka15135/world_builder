@@ -1,4 +1,4 @@
-"""VisionContent-1. Isolated WIR-C2 and synthetic ID masks, ENU m and pixels. No network."""
+"""VisionContent-2. Isolated WIR-C2 and synthetic ID masks, ENU m and pixels. No network."""
 
 from copy import deepcopy
 from types import SimpleNamespace
@@ -73,6 +73,17 @@ def test_same_instance_geometry_and_support_have_distinct_meanings():
     assert read(gap, obstruction=True)["state"] == "unclear"
     assert read(gap, existing=True)["state"] == "unclear"
     assert read(claim("gap", [1, 2], state="missing"))["state"] == "unclear"
+    mask = np.array([[1] * 5 + [2] * 5] * 5)
+    pair = [mask, mask]
+    joined = v.verify(
+        claim("gap", [1, 2], state="missing"),
+        pair,
+        [[25, 25], [25, 25]],
+        dict(parts=[dict(parent=0), dict(parent=1)]),
+        ["a", "b"],
+        {},
+    )
+    assert joined["state"] == "missing" and "接合处" in joined["basis"]
 
 
 def test_veto_needs_one_same_id_and_grounded_outline():
@@ -145,23 +156,47 @@ def test_actual_same_mesh_post_build_choice_and_anonymity(actual):
             )
         )
         calls.append(guide)
-        if guide == v.ANGLE:
-            assert data["partPx"]["opposite"][2] >= v.MIN_PX
+        if guide == v.BLIND:
+            assert digest(images[1]) == views["front"]["hash"]
+            assert data["parts"][2][1][1] == 0
+            _, projected, covered, _ = next(r for r in data["zero"][1] if r[0] == 3)
+            assert projected == covered > 0
+            return dict(
+                observed="初看",
+                unknown="后件不可见",
+                features=[
+                    claim(xy=data["parts"][1][2][0], ids=[2]),
+                    dict(
+                        kind="target",
+                        view=2,
+                        ids=[3],
+                        state="occluded",
+                        xy=None,
+                        reason="被前件遮住",
+                    ),
+                ],
+                relook=dict(view=2, xy=None, id=3, reason="遮挡"),
+            )
+        if guide == v.CHOOSE:
+            assert data["geometry"]["opposite"][0] >= v.MIN_PX
+            assert (
+                data["geometry"]["front"][0] == 0 and data["geometry"]["front"][1] > 0
+            )
+            assert "front" not in data["available"]
             return dict(view="opposite", reason="看背面")
-        assert guide == v.BLIND and len(images) == 2
+        assert guide == v.RECHECK and len(images) == 2
+        assert data["target"] == 3 and "初看" not in str(data)
         first, second, third = data["parts"]
         assert third[2][1] and third[0] == 3
         return dict(
             observed="可见块状物",
             unknown="用途",
             features=[
-                claim(xy=second[2][0], ids=[2]),
                 claim("surface", ids=[3], xy=third[2][1], view=2),
                 claim(ids=[3], xy=third[2][1], view=2),
                 claim(ids=[3], xy=second[2][1], view=2),
-                claim("gap", [2, 3], second[2][1], 2, "missing"),
-                claim(ids=[999]),
             ],
+            relook=dict(view=2, id=3, xy=None, reason="再次"),
         )
 
     run = SimpleNamespace(
@@ -174,8 +209,8 @@ def test_actual_same_mesh_post_build_choice_and_anonymity(actual):
         run, task, "secret", built, deepcopy(prior), shots, paths, log=trials.log
     )
     assert shots == frozen and proof["views"] == views
-    assert calls == [v.ANGLE, v.BLIND]
-    assert [r["stage"] for r in logs] == ["measured", "observed"]
+    assert calls == [v.BLIND, v.CHOOSE, v.RECHECK]
+    assert [r["stage"] for r in logs] == ["measured", "vision_request", "observed"]
     assert logs[1]["paths"] == paths
     assert captured["station"] == images["station"]
     assert (
@@ -183,17 +218,20 @@ def test_actual_same_mesh_post_build_choice_and_anonymity(actual):
         == proof["visionSelection"]["candidates"]["opposite"]["hash"]
     )
     report = v.describe(proof)["vision"]
-    assert report["pair"] == ["station", "opposite"] and report["discarded"] == 1
+    assert (
+        report["pair"] == ["station", "front"] and proof["blind"]["observed"] == "初看"
+    )
     assert report["eligible"] and report["direct"] == [1]
-    assert [r["state"] for r in report["features"]] == [
-        "seen",
-        "seen",
-        "unclear",
-        "unclear",
-        "missing",
-    ]
-    assert report["features"][2]["basis"] == "表面可见，未形成外缘"
-    assert report["features"][3]["hit"] == 2
+    assert report["features"][1]["state"] == "occluded"
+    assert 3 in report["presence"]["unresolvedIds"]
+    follow = report["relook"]
+    assert follow["targetFeatureBound"] and follow["repeatRejected"]
+    second = follow["vision"]
+    assert second["pair"] == ["station", "opposite"]
+    assert [r["state"] for r in second["features"]] == ["seen", "unclear", "unclear"]
+    assert second["features"][1]["basis"] == "表面可见，未形成外缘"
+    assert second["features"][2]["hit"] == 2
+    assert second["features"][2]["conflict"] == "id"
     assert (
         ev.guard(dict(kit=model, built=built, shots=shots, proof=proof), built)["views"]
         == views
@@ -227,14 +265,41 @@ def test_wrong_receipt_or_instance_rejected_before_q(actual):
         )
 
 
-def test_invalid_supplement_keeps_frozen_view(monkeypatch):
-    frame = dict(partPx=[27, 0], supportPx=30, cameraMdeg=[[0, -1, 2], [0, 0, 1], 61])
-    extra = dict(partPx=[19, 32], supportPx=27)
-    monkeypatch.setattr(ev, "project", lambda *a: (dict(cw=extra), {}, {}))
+@pytest.mark.parametrize(
+    "choice,status",
+    [
+        (dict(view="invented", reason="不可用"), "invalid"),
+        (dict(view="front", reason="旧图"), "invalid"),
+        (dict(stop="已有充分观察"), "declined"),
+    ],
+)
+def test_invalid_supplement_keeps_frozen_view(monkeypatch, choice, status):
+    frame = dict(
+        partPx=[27, 0], supportPx=30, cameraMdeg=[[0, -1, 2], [0, 0, 1], 61], hash="old"
+    )
+    extra = dict(frame, partPx=[19, 32], hash="new")
+    monkeypatch.setattr(
+        ev, "project", lambda *a, **kw: (dict(cw=extra), {}, dict(cw=np.zeros((4, 4))))
+    )
+    monkeypatch.setattr(v.vision_points, "coverage", lambda *a: [32, 32, False])
     views = dict(station=frame, front=frame)
-    run = SimpleNamespace(ask=lambda *a, **kw: dict(view="invented", reason="不可用"))
-    name, receipt = v.supplement(run, None, None, [], {}, views, dict(station=b""), {})
-    assert name == "front" and receipt["unavailable"] and "choice" not in receipt
+    run = SimpleNamespace(ask=lambda *a, **kw: choice)
+    images = dict(station=b"", front=b"")
+    name, receipt = v.supplement(
+        run,
+        None,
+        None,
+        ["a", "b"],
+        {},
+        views,
+        images,
+        {k: np.zeros((3, 3)) for k in views},
+        samples=dict(front=None, station=None, cw=None),
+        focus=dict(status="requested", target=2),
+        primary=2,
+    )
+    assert name == "front" and receipt["status"] == status
+    assert "cw" not in images and receipt["candidates"]["cw"]["hash"] == "new"
 
 
 def test_legacy_and_invalid_feature_arrays_are_distinct():

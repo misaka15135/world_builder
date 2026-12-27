@@ -1,0 +1,233 @@
+{
+  "version": "Replay-1",
+  "app": "C2.108",
+  "matches": "C2.107",
+  "units": "WIR-C2 / Preview-1 RH ENU m rad, GLB 2.0 RH Y-up m",
+  "scope": "17 bundled WIR directories against the corresponding baseline. Excludes the per-session snapshot ID, provider output and visual grading.",
+  "cases": {
+    "castleDemo": {
+      "contentHash": "65bbc2167a30f68a39744681b31eacda2d958b04a547bd1cc9aa70880a9dea4e",
+      "preview": "5284b88b64a174e733f1781a615d4d36aae7f9f5d656c5833a764d5924350ac9",
+      "glb": "b269110805441444c3c7e54a68d209cba1257c8dd7faa4ba9e24af602ca7b562",
+      "objects": 13,
+      "assets": 4
+    },
+    "cityDemo": {
+      "contentHash": "490811233437f28385f2f04c384364b0f2f13ea96dd7ce1013b17bb354ce8807",
+      "preview": "851409a857467f4a42933071c2c9657c4c4cebb49023b4d636a01659345e225b",
+      "glb": "ba5557bb5b996617c4a55d449d4fd2d9666859dbafed084f35f5817dd872c137",
+      "objects": 352,
+      "assets": 72
+    },
+    "demo": {
+      "contentHash": "4274aa77b86e9776b9b234171ef4512d5dff4080ee55ba2cae67dfef1e832e20",
+      "preview": "b7d442786573a8e641f6b98425b35e71819056cdb97b140d6f4395258c728ab1",
+      "glb": "03d613c1a5c59566f903ad24fe3cdf9a0be75f7fdca49383b5269dfc6fb9ecce",
+      "objects": 16,
+      "assets": 8
+    },
+    "denseDemo": {
+      "contentHash": "be3b88a2b949aaeae2b66826e7e61e6f83d8ed917215b24c0923c859b1fd307b",
+      "preview": "e14813f1d50f0a090f384e999b1a7269fa4878f0158309edea9e9a783617fd2a",
+      "glb": "205c5c0960f9081c14a8f117079274c6c0b1a6db973b85dcbc5941824d01a9e8",
+      "objects": 591,
+      "assets": 109
+    },
+    "hallDemo": {
+      "contentHash": "755d4222cab7f066a8967ab5c38f4e1c60283bb18638730b6ac2124420563b4d",
+      "preview": "996e2f385c482b856e73c2a464e36f9baced0d1d0ad441543f734d3812d684fc",
+      "glb": "05b5f8c70edd771b81e7ea1ffabfdad970fbf2709d2810855c02cfa2fb2c575f",
+      "objects": 206,
+      "assets": 18
+    },
+    "insideDemo": {
+      "contentHash": "63c5ccc3ad297295e67a39f51fe5bc07261a2833d07d52f8969a95560fd8b54c",
+      "preview": "04a0b4438c19d6d4fadadb6e8ea8709c3d8c79ae202b0a2115f166b89d4dbe09",
+      "glb": "385594137426789b2a7c60002208da18844e13ec1a88542b8c15339b590d4f2f",
+      "objects": 42,
+      "assets": 9
+    },
+    "landscapeDemo": {
+      "contentHash": "d8e988b6eec7d1fb4bfb0281e0636181ce70924f5c7e210ace46afea1b4be6d4",
+      "preview": "53ef6ddece256508636042196b62384404855a54a866fde8992255c19ed0f1f6",
+      "glb": "687c1892b6c1b16d902671782027c646698335cd7b4fafe3aa3969eac03e7f3a",
+      "objects": 15,
+      "assets": 8
+    },
+    "outsideDemo": {
+      "contentHash": "9b1ac0e45dc12b9a3f5b17cca5a662ec37f02f77dd64143980ad6dd37ccc346a",
+      "preview": "fffa7b2f638bd16a20ea9cb23ac18c8fce75ebcde5f8c6219f69606607167bec",
+      "glb": "709d219293de33be35a40c16b2b0839736a945466c7b89c7ce5674981065ab81",
+      "objects": 34,
+      "assets": 7
+    },
+    "partsDemo": {
+      "contentHash": "cdfe9d48e5900e27643d7b096121a52742464a64b36e625438fcd2dcf4e87d1e",
+      "preview": "ba041977d3d34737f857bbcbe085916f5ba6e224ec307c49c8de27f5956a5d6b",
+      "glb": "f42b185414c2b4b4884f6ccd0bdb299364c3097e2ecd56ee0351bfad0cdae77b",
+      "objects": 15,
+      "assets": 8
+    },
+    "ridgeCityDemo": {
+      "contentHash": "6156baa2d67cb244962e4fb8ad1b9e82e391fa0f2509f62a82d179e0bb5c5d1e",
+      "preview": "873e8a6f411cee841c7a2aae5bb2378f7da6fcf839705f4018c5b53cfe38bdb1",
+      "glb": "aae10657a223c4808bca15e57654f1ddc4d9df726038cb96d3b6b6f444f921ba",
+      "objects": 552,
+      "assets": 109
+    },
+    "ridgeDemo": {
+      "contentHash": "21b1367b95ca9f12c5ae17a9f4ad69a605df6775ebadbe651026aa9bdc91d285",
+      "preview": "3c7cf37d0f8b7b38aac43f0c2879337a37c85bfbea9d53fa5d816271f0e8bd88",
+      "glb": "9464e81e57a1a6b24930acdd6484fc2dd5fe6ecc03e6b4b730fb2c6986f4d615",
+      "objects": 410,
+      "assets": 69
+    },
+    "shellDemo": {
+      "contentHash": "45061b446361ab647ae82ecee4495a18761cf1149c3871efe6245f8fd33347d8",
+      "preview": "8ca5e454c584bf55cfa44da16f03e6c7b8bd77478c4810d6e615bc43bcccbf3a",
+      "glb": "73cac912662029701c4203f08349f4fb4c5588944fb3975e5fec85762c4d90b1",
+      "objects": 13,
+      "assets": 4
+    },
+    "slopeDemo": {
+      "contentHash": "b8fadbe0ebe50e27dad6989d84c5e6d2509f15ce7d5e42ed1697926b64f00566",
+      "preview": "6df78d0e387a05e6ffeebe08ed4afa543b27a009508c1879b0f5e01ddb39a22f",
+      "glb": "f3adfb030c015d4b6fbc725b54fda79e0c9a2f63e652d3e2743d5d30a63586cd",
+      "objects": 391,
+      "assets": 58
+    },
+    "stackDemo": {
+      "contentHash": "d701292363044f561207f33a4bd0a65abf10de869a02231452a9244cf58334ed",
+      "preview": "f46ed11d2efdd94a472c7c4c2bdc047ef052d811e1232004c66ac742dd8aeecb",
+      "glb": "3fe193a6c119c8762084771cfa9e27fe9e6044bd0d6f50f07a89ccd21660e7a2",
+      "objects": 394,
+      "assets": 92
+    },
+    "townDemo": {
+      "contentHash": "d2277837eb905cf3bb1a330cb4160a29c6150f43de9256190105e8f22c474191",
+      "preview": "2a18bd90d09b9b41b756ed30d9fbcb9ba6e17e8c48c5ec63ba8b9c0eced5855c",
+      "glb": "86581a5f7df211bb9b2451d286399bc047e2636cbfd5c8d246f3b99bb3d55707",
+      "objects": 858,
+      "assets": 24
+    },
+    "valleyDemo": {
+      "contentHash": "3e706a0585df056683c4ee77416fed306ecc1d1551422aea69751df13cecec93",
+      "preview": "482e730987b075d6227f9e27c31d0b1ac2d422317661174687852790c96926a3",
+      "glb": "e2f8ad7ea5f4832503cbc047537b317b90545789a5d3015ac7a50d72f693a3af",
+      "objects": 362,
+      "assets": 88
+    },
+    "villageDemo": {
+      "contentHash": "7cf652349ea207eb136f2b600b8f7a0cf039960e97181861d946103a2d0135a3",
+      "preview": "3ace3dd1fa5fb4eb668311498798a83760ccbb6ffb6f4363a64f62f21c061fb4",
+      "glb": "28ad79d0c52a878bd6f7e830009cfbb383183bc25aafdc31f408f8560bcb5c46",
+      "objects": 206,
+      "assets": 39
+    }
+  },
+  "validation": {
+    "castleDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "cityDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "demo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "denseDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "hallDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "insideDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "landscapeDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "outsideDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "partsDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "ridgeCityDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "ridgeDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "shellDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "slopeDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "stackDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "townDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "valleyDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    },
+    "villageDemo": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0,
+      "codes": {}
+    }
+  },
+  "validator": "2.0.0-dev.3.10"
+}

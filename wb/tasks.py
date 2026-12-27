@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from . import VERSION
 from .common import canonical, digest, require, uid
 from .library import now
+from .model import NETWORK_ERRORS
 
 
 @dataclass
@@ -231,7 +232,25 @@ class Scheduler:
             "角色动作未授权",
         )
         ctx = dict(base=self.base, run_id=self.id, **context)
-        if self.intent and role in ("A", "B", "D", "F"):
+        if (
+            getattr(self, "asset_scope", None)
+            and not self.approved_changes
+            and role in ("B", "D", "E")
+            and "primary" not in ctx
+            and "displays" not in ctx
+            and not (role == "E" and "assigned" in ctx and "reviewBudget" in ctx)
+        ):
+            ctx["assetScope"] = self.asset_scope
+            guide += " assetScope 仅供参考，不要回传此字段或其他只读上下文。"
+            if self.asset_scope.get("local"):
+                guide += (
+                    " assetScope.local 是同任务底层 E 的单件分工。selected=true 表示已有复测实例待试放。"
+                    "以 assigned.on 和 supportIds 定位预留区。建造时按 measured.sizeM 留出足够的水平实面与净空，避免用相同摆件占掉空位。"
+                    "主体、指定数量和硬要求须保留，不得把待试放当作已经交付。其余条目仍由原建造任务负责。"
+                )
+            else:
+                guide += " assetScope 是同一任务 E 提出的待查需求。仅作设计参考，不代表资产已到位，初稿须独立满足原话。"
+        if self.intent and role in ("A", "B", "D", "F") and "thisLot" not in ctx:
             if role == "F":
                 # Keep proposed connections out of the acceptance criteria.
                 ctx["spatialPlan"] = {
@@ -297,7 +316,7 @@ class Scheduler:
         except Exception as e:
             rec["error"] = str(e)
             if retry and str(e).startswith(
-                ("DeepSeek 通信失败", "模型服务异常 HTTP 5", "模型响应被截断")
+                (*NETWORK_ERRORS, "模型服务异常 HTTP 5", "模型响应被截断")
             ):
                 self.log("request_retry", role=role, reason=str(e))
                 if self.stopped.wait(0.5):
@@ -330,6 +349,7 @@ class Scheduler:
             warnings=list(self.warnings),
             run_id=self.id,
             model=self.model.model,
+            provider=getattr(self.model, "host", None),
             base=self.base,
             started=self.started,
             calls=self.calls,

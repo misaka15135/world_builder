@@ -1,0 +1,55 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+hide circle
+entity "scene.wir.json" as Doc {
+ * projectId
+ * revision
+ * commitId
+ * contentHash
+ units / axes / requiredFeatures
+}
+entity "scene.objects" as Object {
+ * id
+ parentId
+ assetRef
+ materialSlots
+ transform
+}
+entity "assets 清单" as Asset {
+ * id
+ path / bytes / mediaType
+ source / version
+}
+entity "assets 文件" as Blob
+entity "library/records.json" as Library
+entity "tasks 记录" as Run
+entity "外部静态库" as Source
+Doc "1" *-- "0..*" Object
+Doc "1" *-- "0..*" Asset
+Object "0..*" --> "0..1" Asset
+Asset "1" --> "1" Blob : 摘要校验
+Library ..> Blob : 项目副本
+Source ..> Library : 取用后独立保存
+Run ..> Doc : 记录 base
+@enduml

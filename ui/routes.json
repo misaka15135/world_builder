@@ -1,0 +1,106 @@
+{
+  "session": [
+    "GET",
+    "/api/v1/session"
+  ],
+  "state": [
+    "GET",
+    "/api/v1/scene"
+  ],
+  "status": [
+    "GET",
+    "/api/v1/jobs/current"
+  ],
+  "library": [
+    "GET",
+    "/api/v1/library"
+  ],
+  "new": [
+    "POST",
+    "/api/v1/projects"
+  ],
+  "open": [
+    "POST",
+    "/api/v1/projects/open"
+  ],
+  "example": [
+    "POST",
+    "/api/v1/projects/examples"
+  ],
+  "accept": [
+    "POST",
+    "/api/v1/candidates/accept"
+  ],
+  "reject": [
+    "POST",
+    "/api/v1/candidates/reject"
+  ],
+  "undoEdit": [
+    "POST",
+    "/api/v1/candidates/undo"
+  ],
+  "start": [
+    "POST",
+    "/api/v1/jobs"
+  ],
+  "confirm": [
+    "POST",
+    "/api/v1/jobs/confirm"
+  ],
+  "stop": [
+    "POST",
+    "/api/v1/jobs/stop"
+  ],
+  "testModel": [
+    "POST",
+    "/api/v1/settings/model"
+  ],
+  "testBlender": [
+    "POST",
+    "/api/v1/settings/blender"
+  ],
+  "chooseAssetLibrary": [
+    "POST",
+    "/api/v1/settings/assets/attach"
+  ],
+  "detachAssetLibrary": [
+    "POST",
+    "/api/v1/settings/assets/detach"
+  ],
+  "web": [
+    "POST",
+    "/api/v1/settings/web"
+  ],
+  "revoke": [
+    "POST",
+    "/api/v1/settings/revoke"
+  ],
+  "import": [
+    "POST",
+    "/api/v1/library/sources"
+  ],
+  "remove": [
+    "POST",
+    "/api/v1/library/sources/remove"
+  ],
+  "search": [
+    "POST",
+    "/api/v1/library/search"
+  ],
+  "toggle": [
+    "POST",
+    "/api/v1/library/skills/toggle"
+  ],
+  "draft": [
+    "POST",
+    "/api/v1/assets/preview"
+  ],
+  "register": [
+    "POST",
+    "/api/v1/assets"
+  ],
+  "export": [
+    "POST",
+    "/api/v1/exports"
+  ]
+}

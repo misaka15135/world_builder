@@ -6,6 +6,7 @@ import re
 import socket
 import sqlite3
 import threading
+import weakref
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlsplit
 
@@ -183,7 +184,16 @@ class Library:
                 assets={},
             )
         self.index = sqlite3.connect(":memory:", check_same_thread=False)
-        self.reindex()
+        self._release = weakref.finalize(self, self.index.close)
+        try:
+            self.reindex()
+        except Exception:
+            self.close()
+            raise
+
+    def close(self):
+        with self.lock:
+            self._release()
 
     def save(self):
         atomic(self.file, canonical(self.data))

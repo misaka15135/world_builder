@@ -123,6 +123,8 @@ def design(run, propose, parent, owner, text, item, p, study, floors, pitch):
     if not kits.intersection(
         {
             "reception",
+            "checkout",
+            "coffeeBar",
             "meeting",
             "archive",
             "reading",

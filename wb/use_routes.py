@@ -121,6 +121,11 @@ def examine(c, boxes, room, paths, surface, *, origin=None):
 
 def survey(c, boxes):
     """Group screening only. Surface identity and the trial belong to the agents."""
+    return floor_screen(c, boxes)[0]
+
+
+def floor_screen(c, boxes):
+    """Retain the same entrance grid for a read-only floor plan."""
     space = space_for(c, boxes)
     faces = access.fronts(c)
     groups = access.groups_in(boxes, faces)
@@ -138,7 +143,7 @@ def survey(c, boxes):
                 {v.rpartition("/")[0] for v in hits if not v.startswith(path + "/")}
             )[:8]
         rows[path] = info
-    return dict(groups=rows, neighbors=neighbors)
+    return dict(groups=rows, neighbors=neighbors), walk
 
 
 def reached(data):
@@ -154,3 +159,49 @@ def linked(data):
 def preserve(before, after):
     require(not (reached(before) - reached(after)), "失去原有使用面站位")
     require(not (linked(before) - linked(after)), "原有室内连通关系丢失")
+
+
+def ordered_crossings(walk, space, path, rooms):
+    """Check one continuous swept square, leaving the first room before entering the second."""
+    fronts = {v["room"]: v for v in space["plannedFronts"]}
+    portals = {v["owner"]: v for v in space["measuredPortals"]}
+    require(
+        len(rooms) == 2 and rooms[0] != rooms[1] and len(path) >= 2, "需跨室连续路径"
+    )
+    events = []
+    x, y, u, v = walk.domain
+    for a, b in zip(path, path[1:]):
+        require(a[0] == b[0] or a[1] == b[1], "路径不沿通行网格")
+        require(all(x <= i <= u and y <= j <= v for i, j in (a, b)), "路径越出楼板")
+        require(
+            not walk.hits([*np.minimum(a, b), *np.maximum(a, b)]), "拼接路径扫过障碍"
+        )
+        if a[1] == b[1]:
+            continue
+        require(all(rid in fronts for rid in rooms), "缺少端点房间前缘")
+        for rid in sorted(rooms, key=lambda key: abs(fronts[key]["yM"] - a[1])):
+            front = fronts[rid]
+            edge = front["yM"]
+            l, r = front["xM"]
+            if not (min(a[1], b[1]) <= edge < max(a[1], b[1]) and l <= a[0] <= r):
+                continue
+            portal = portals.get(rid)
+            require(portal or front["opening"] == "open", "未能复核实际门洞")
+            left, right = portal["xM"] if portal else (l, r)
+            require(left + walk.r <= a[0] <= right - walk.r, "所选宽度未穿过开口")
+            outward = (b[1] > a[1]) == (front["side"] == "north")
+            events.append(
+                dict(
+                    room=rid,
+                    direction="exit" if outward else "enter",
+                    centerM=[a[0], round(edge, 5)],
+                    openingM=[left, right],
+                    jambs=portal["jambs"] if portal else [],
+                )
+            )
+    require(
+        [(e["room"], e["direction"]) for e in events]
+        == [(rooms[0], "exit"), (rooms[1], "enter")],
+        "未按起点出室、终点入室的顺序穿过前缘",
+    )
+    return events

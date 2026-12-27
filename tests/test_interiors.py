@@ -111,6 +111,9 @@ def test_furniture_groups_and_rebuild():
         "workbench",
         "pair",
         "washroom",
+        "floorLamp",
+        "checkout",
+        "coffeeBar",
     }  # Interior-1 fixtures
     assert c.index.nodes["level1"]["name"].endswith("用途0")
     recipe["subdivision"]["level3"] = deepcopy(recipe["subdivision"]["level2"])

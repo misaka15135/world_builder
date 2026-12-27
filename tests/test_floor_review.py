@@ -231,7 +231,7 @@ def test_inspection_does_not_require_visual_permission_or_send_any_image_for_par
 
     run = Scheduler(Model(), "base")
     parent = run.delegate(None, "建造", {"building"}, "plan")
-    initial = (c, None, None, {})
+    initial = (c, SimpleNamespace(id="fixture-mesh"), None, {})
     chosen, summary = floor_review.inspect(
         SimpleNamespace(run=run),
         parent,

@@ -1,0 +1,58 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+[工作台组件] as UI
+[WorkbenchClient] as Client
+[HTTP v1] as Transport
+[Workspace] as W
+package "应用服务" {
+ [ProjectSession] as P
+ [KnowledgeService] as K
+ [AssetService] as A
+ [JobController] as J
+ [ExportService] as X
+}
+package "领域及基础设施" {
+ [Project / ProjectFile] as Store
+ [Library] as Lib
+ [CreationFlow / Scheduler] as MAS
+ [Scene / SceneCheck] as S
+ [GLB / OBJ] as Formats
+}
+UI --> Client
+Client --> Transport
+Transport --> W
+W --> P
+W --> K
+W --> A
+W --> J
+W --> X
+P --> Store
+K --> Lib
+A --> Lib
+J --> MAS
+MAS --> S
+Store --> S
+X --> Formats
+Formats --> Store : formal
+@enduml

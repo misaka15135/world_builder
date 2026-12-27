@@ -16,6 +16,76 @@ def convert(v):
     return [v[0], v[2], -v[1]]
 
 
+PBR_MAPS = {"baseColorTexture", "metallicRoughnessTexture"}
+
+
+def external_material(g, view, value, row, material):
+    pbr = row["externalPbr"]
+    for name, binding in pbr["maps"].items():
+        texture = value.assets[binding["id"]]
+        n = len(g.setdefault("images", []))
+        g["images"].append(
+            dict(bufferView=view(texture.data), mimeType=texture.record()["mediaType"])
+        )
+        s = len(g.setdefault("samplers", []))
+        g["samplers"].append(binding["sampler"])
+        g.setdefault("textures", []).append(dict(source=n, sampler=s))
+        owner = material["pbrMetallicRoughness"] if name in PBR_MAPS else material
+        owner[name] = dict(
+            index=n,
+            **{
+                k: binding[k] for k in ("texCoord", "scale", "strength") if k in binding
+            },
+        )
+    material.update(alphaMode=pbr["alphaMode"], doubleSided=pbr["doubleSided"])
+    if pbr["alphaMode"] == "MASK":
+        material["alphaCutoff"] = pbr["alphaCutoff"]
+    if pbr["extensions"]:
+        material["extensions"] = pbr["extensions"]
+        g["extensionsUsed"] = sorted(
+            set(g.get("extensionsUsed", [])) | set(pbr["extensions"])
+        )
+
+
+def check_external_material(g, view, row, material):
+    pbr = row["externalPbr"]
+    require(
+        material.get("extensions", {}) == pbr["extensions"]
+        and set(pbr["extensions"]) <= set(g.get("extensionsUsed", []))
+        and material.get("alphaMode") == pbr["alphaMode"]
+        and material.get("doubleSided") == pbr["doubleSided"]
+        and (
+            pbr["alphaMode"] != "MASK"
+            or material.get("alphaCutoff") == pbr["alphaCutoff"]
+        )
+        and material.get("emissiveFactor") == row.get("emissive"),
+        "外部材质属性不符",
+    )
+    for name in sorted(
+        PBR_MAPS | {"normalTexture", "occlusionTexture", "emissiveTexture"}
+    ):
+        owner = material["pbrMetallicRoughness"] if name in PBR_MAPS else material
+        info = pbr["maps"].get(name)
+        if not info:
+            require(name not in owner, "外部材质出现多余通道")
+            continue
+        entry = owner.get(name, {})
+        require(
+            "index" in entry
+            and {k: v for k, v in entry.items() if k != "index"}
+            == {k: info[k] for k in ("texCoord", "scale", "strength") if k in info},
+            "外部纹理坐标或系数不符",
+        )
+        tex = g["textures"][entry["index"]]
+        img = g["images"][tex["source"]]
+        require(
+            "uri" not in img
+            and digest(view(img["bufferView"])) == info["id"]
+            and g["samplers"][tex["sampler"]] == info["sampler"],
+            "外部贴图摘要或采样器不符",
+        )
+
+
 def encode(header, value):
     s = value.data
     objs = table(s["objects"])
@@ -70,7 +140,7 @@ def encode(header, value):
             metallicFactor=m["metallic"],
             roughnessFactor=m["roughness"],
         )
-        if t := m.get("baseColorTextureId"):
+        if "externalPbr" not in m and (t := m.get("baseColorTextureId")):
             a = value.assets[t]
             n = len(g.setdefault("images", []))
             g["images"].append(
@@ -85,6 +155,10 @@ def encode(header, value):
                 **({"emissiveFactor": m["emissive"]} if "emissive" in m else {}),
             )
         )
+        if "externalPbr" in m:
+            external_material(g, view, value, m, g["materials"][-1])
+        elif m["baseColor"][3] < 1:
+            g["materials"][-1]["alphaMode"] = "BLEND"
     mesh_ids = {}
     geometry_ids = {}
     for i in ids:
@@ -98,6 +172,10 @@ def encode(header, value):
             rotation=[*convert(q), q[3]],
             scale=[t["scale"][j] for j in (0, 2, 1)],
         )
+        if ext := o["geometry"].get("external"):
+            node["extras"]["external"] = dict(
+                binding=ext, source=value.assets[o["assetRef"]].record()["source"]
+            )
         children = [j for j, k in enumerate(ids) if objs[k]["parentId"] == i]
         if children:
             node["children"] = children
@@ -216,6 +294,14 @@ def verify(path, header, value):
         o = objs[k]
         require(k not in seen and o["parentId"] == parent, "层级或节点编号错误")
         seen[k] = index
+        if ext := o["geometry"].get("external"):
+            require(
+                node.get("extras", {}).get("external")
+                == dict(
+                    binding=ext, source=value.assets[o["assetRef"]].record()["source"]
+                ),
+                "外部来源与实例引用不符",
+            )
         mat = m @ matrix(
             dict(
                 translationM=node["translation"],
@@ -291,6 +377,14 @@ def verify(path, header, value):
                     == [r[f] for f in ("baseColor", "metallic", "roughness")],
                     "材质不符 " + k,
                 )
+                if "externalPbr" in r:
+                    check_external_material(g, view, r, material)
+                else:
+                    require(
+                        material.get("alphaMode", "OPAQUE")
+                        == ("BLEND" if r["baseColor"][3] < 1 else "OPAQUE"),
+                        "透明模式不符 " + k,
+                    )
                 if t := r.get("baseColorTextureId"):
                     img = g["images"][
                         g["textures"][p["baseColorTexture"]["index"]]["source"]
@@ -317,38 +411,55 @@ def signature(path):
     return (stat.st_ino, stat.st_mtime_ns, stat.st_size, digest(path.read_bytes()))
 
 
-class GlbExporter:
-    def write(self, project, path, expected=None):
-        doc, value = project.formal()
-        p = Path(path)
-        require(not p.is_symlink() and p.suffix.lower() == ".glb", "请选择 .glb 文件")
-        p = p.resolve()
-        root = project.file.root
+def write_verified(project, path, expected, suffix, scope, encode, readback):
+    doc, value = project.formal()
+    p = Path(path)
+    require(not p.is_symlink() and p.suffix.lower() == suffix, f"请选择 {suffix} 文件")
+    p = p.resolve()
+    root = project.file.root
+    require(
+        not any(p.is_relative_to(root / f) for f in ("assets", "library", "tasks"))
+        and p.parent.is_dir(),
+        "目标路径冲突",
+    )
+    require(signature(p) == expected, "目标存在或已变化，请确认覆盖")
+    report = dict(
+        source=identity(doc),
+        path=str(p),
+        differences=[],
+        scope=scope,
+    )
+
+    def check(temp):
+        report.update(readback(temp, doc, value))
         require(
-            not any(p.is_relative_to(root / f) for f in ("assets", "library", "tasks"))
-            and p.parent.is_dir(),
-            "目标路径冲突",
-        )
-        require(signature(p) == expected, "目标存在或已变化，请确认覆盖")
-        report = dict(
-            source=identity(doc),
-            path=str(p),
-            differences=[],
-            unity="未测",
-            scope="静态网格与 PBR，米，右手 Y 向上",
+            signature(p) == expected and identity(project.formal()[0]) == identity(doc),
+            "源或输出目标已变化",
         )
 
-        def check(temp):
-            report.update(
-                nodes=verify(temp, doc, value),
-                sha256=digest(temp.read_bytes()),
-                verified=True,
-            )
-            require(
-                signature(p) == expected
-                and identity(project.formal()[0]) == identity(doc),
-                "源或输出目标已变化",
-            )
+    atomic(p, encode(doc, value), check, replace=expected is not None)
+    return report
 
-        atomic(p, encode(doc, value), check, replace=expected is not None)
-        return report
+
+def _readback(path, doc, value):
+    return dict(
+        nodes=verify(path, doc, value),
+        sha256=digest(path.read_bytes()),
+        verified=True,
+        unity="未测",
+    )
+
+
+class GlbExporter:
+    suffix = ".glb"
+
+    def write(self, project, path, expected=None):
+        return write_verified(
+            project,
+            path,
+            expected,
+            self.suffix,
+            "GLB 2.0，静态网格与 PBR，米，右手 Y 向上",
+            encode,
+            _readback,
+        )

@@ -4,7 +4,7 @@ from collections import Counter
 
 import numpy as np
 
-from . import access, activity, assembly, sight
+from . import access, activity, assembly, handoff_support, sight
 from .common import Invalid, canonical, fields, require, uid
 
 VERSION = "FixtureReview-1"
@@ -13,7 +13,7 @@ SCOPE = """只核实用户指定的观察起点。只交 {"mode":"local","quote"
 PICK = """你是实物检查员，依据原话指出一个待验证物件。找最可能已经满足或被误认的那一组，优先用户点名的实物。只交 {"path":"从 groups 复制路径","tool":"pair","side":"front","quote":"有关实物的用户原文连续片段","features":"必须辨认的结构及使用面","observer":"实际使用位置与朝向"}。pair 观察正面和斜侧，face 只看一个方向，geometry 只看几何。side 可填 front（实建朝向）或 north/south/east/west 指观察者所在一侧。核实照明、周围摆设和物件本身的区别。给出 bound 时只核实该实物，不要改换活动。补证时照抄 previous.choice.quote，若 bound 为空可查同室其他组。"""
 BLIND = """现场未提供名称、需求或用途。只看匿名实物，识别最可能的物件和可操作的具体结构。parts 每行是编号、包围盒最小XYZ、最大XYZ、材料。X东Y北Z上，米，Z相对楼面。列举能辨认的部件数量、形状和疑点，不能从邻物推断。只交 {"observed":"实物形状与最可能用途，限200字","unknown":"无法辨认的属性，限120字"}。"""
 AUDIT = """对照用户原话和匿名辨认，核实这一组自身具备哪些必要结构。每行首数是零件编号。只交 {"status":"match","core":[编号],"surface":编号,"reason":"可量依据或缺失条件"}。match 必须能把原话需要的特征与真实构件逐一对应，surface 是使用者直接操作或观察的面，core 只列关键件，首项是用户要看到或使用的主要部位，不能拿主体底座或外壳代替。若当前组明确不符且同室其他组也无此物，填 missing。仅遮挡、可能另有匹配物、用途证据矛盾或无法确定时填 uncertain。后两种情况可交空 core、surface 为 0。禁止从文案或组名假设功能。支架和台面不证明其上物件。通行与入口可见性另测。"""
-CHOOSE = """你是建造代理。根据旧实物和用户原话，决定保留、补证或增补。只交 {"action":"use","source":"","reason":"依据实物比较说明"}。use 仅在 match 时沿用已建物，通行和视线按原条件继续检查。inspect 可交 Q 再测一次其他视角或同室其他实物。add 仅在明确 missing 且有真实空位时试装缺失物，禁止重复添置已有功能或把原有遮挡当作缺件。use 的 source 只填刚核实的 path，add 如复用其他已确认的项目组才填 reusable 编号。其余 source 留空。无证据时 defer，保留未证实。不要自拟新的硬要求。"""
+CHOOSE = """你是建造代理。根据旧实物和用户原话，决定保留、补证或增补。只交 {"mode":"use","source":"","reason":"依据实物比较说明"}。use 仅在 match 时沿用已建物，通行和视线按原条件继续检查。inspect 可交 Q 再测一次其他视角或同室其他实物。add 仅在明确 missing 且有真实空位时试装缺失物，禁止重复添置已有功能或把原有遮挡当作缺件。use 的 source 只填刚核实的 path，add 如复用其他已确认的项目组才填 reusable 编号。其余 source 留空。无证据时 defer，保留未证实。不要自拟新的硬要求。"""
 CHECK = """独立核对用户原话中本项实物与使用面，判断此组是否足以沿用，严禁从路径、命名、活动或辅助物推断实体。仅核对实物资格，通行和视线另行测量。只交 pass 布尔和 issues 字符串数组。"""
 REBIND = """按用户要求与匿名识别指定新增实物的主要构件。仅交 {"core":[构件编号],"surface":编号,"reason":"活动与证据","status":"match"}。编号对应 localM 从1开始。core 首项必须是活动主体，surface 必须是直接操作、使用或观察的零件，不能用基座替代。不能实证则 status 为 uncertain，core 空且 surface 为 0。"""
 
@@ -233,13 +233,68 @@ def inspect(run, task, built, room, intent, goal, bound="", previous=None):
         not getattr(run, "approved_changes", None),
         "已有确认修改会向匿名检查注入上下文，保留待核",
     )
-    blind = run.ask(
-        "Q",
-        "assess",
-        BLIND,
-        dict(parts=evidence["parts"], side=evidence["side"]),
-        images=images,
+    packet = dict(parts=evidence["parts"], side=evidence["side"])
+    guide = BLIND
+    probe = relation = None
+    if images and getattr(run.model, "fixture_review", False):
+        from . import vision_relations
+
+        views = {name: evidence["views"][name] for name in frames}
+        probe = vision_relations.Survey(
+            built,
+            choice["path"],
+            views,
+            frames,
+            asset_hash=evidence["assetHash"],
+            paths=evidence["paths"],
+        )
+        packet["relations"] = probe.packet()
+        guide += vision_relations.GUIDE + vision_relations.QUERY
+    response = run.ask(
+        "Q", "assess", guide + " parts 是输入实测表，不得回传。", packet, images=images
     )
+    require(isinstance(response, dict), "匿名回执格式无效")
+    blind = dict(response)
+    # Some providers echo the input table. It is never used as evidence.
+    if "parts" in blind:
+        blind.pop("parts")
+        log(run, task, "ignored_input", field="parts")
+    if probe is not None and "pair" in blind:
+        pair = blind.pop("pair")
+        try:
+            relation = probe.resolve(built, choice["path"], pair)
+        except Invalid as exc:
+            # A malformed optional query cannot invalidate an otherwise good observation.
+            # A stale ticket or changed mesh still invalidates the whole receipt.
+            require(
+                probe.ticket
+                == vision_relations._source(built, choice["path"], views, frames)
+                and probe.paths
+                == [
+                    built[0].index.paths[i]
+                    for i in built[0].index.members(choice["path"])
+                ]
+                and (
+                    not isinstance(pair, dict)
+                    or "ticket" not in pair
+                    or pair["ticket"] == probe.ticket
+                ),
+                "匿名关系凭证已过期",
+            )
+            relation = dict(
+                version=vision_relations.VERSION,
+                status="unverified",
+                reason=str(exc)[:160],
+            )
+        log(
+            run,
+            task,
+            "relation",
+            path=choice["path"],
+            assetHash=evidence["assetHash"],
+            request=pair,
+            result=relation,
+        )
     fields(blind, "observed unknown")
     require(all(activity.short(v) for v in blind.values()), "旧组盲辨无效")
     log(
@@ -257,8 +312,19 @@ def inspect(run, task, built, room, intent, goal, bound="", previous=None):
         parts=evidence["parts"],
         views=evidence["views"],
     )
+    if relation is not None:
+        data["relation"] = relation
     assessment = run.ask("Q", "assess", AUDIT, data, images=images)
     verdict = sample_features(built, evidence, bind(assessment, evidence["paths"]))
+    if relation and (
+        relation.get("status") == "unverified"
+        or relation.get("point", {}).get("matched") is False
+    ):
+        verdict = dict(
+            status="uncertain",
+            reason="匿名关系查询未核实或点位未命中，保留盲辨与原疑点",
+            attempted=verdict,
+        )
     if (
         previous
         and previous["verdict"]["status"] == "match"
@@ -274,12 +340,18 @@ def inspect(run, task, built, room, intent, goal, bound="", previous=None):
         parts=evidence["parts"],
         paths=evidence["paths"],
     )
+    if relation is not None:
+        proof["relation"] = relation
     log(run, task, "audit", path=choice["path"], result=verdict)
     return proof
 
 
 def compact(proof):
-    return {k: proof[k] for k in ("choice", "blind", "verdict", "assetHash")}
+    return {
+        k: proof[k]
+        for k in ("choice", "blind", "verdict", "assetHash", "relation")
+        if k in proof
+    }
 
 
 def checked_focus(built, room_key, path, verdict, spec, tool="scan"):
@@ -299,6 +371,12 @@ def checked_focus(built, room_key, path, verdict, spec, tool="scan"):
     return dict(
         spec, selection=selection, physical=physical, qualification=verdict["reason"]
     )
+
+
+def disposition(reply):
+    """Keep the model envelope's action separate from E's business decision."""
+    fields(reply, "mode source reason")
+    return dict(action=reply["mode"], source=reply["source"], reason=reply["reason"])
 
 
 def action(reply, status, sites, catalog, path):
@@ -336,8 +414,15 @@ def review(
     prior = next(r for r in summary["assessment"]["checks"] if r["id"] == key)
     goal = dict(quote=summary["query"]["quote"], activity=prior["activity"])
     question = ctx.get("layoutQuestion")
-    if question and question["group"].rpartition("/")[0] == key:
+    if question and (
+        question.get("room") == key
+        or question.get("group", "").rpartition("/")[0] == key
+        or question.get("support")
+    ):
         goal["layoutQuestion"] = question
+    support = ctx.get("supportQuestion")
+    if support:
+        goal["supportQuestion"] = support
     rooms = [room] if spec else ctx["rooms"]
 
     def pending(why):
@@ -362,17 +447,31 @@ def review(
                 compact(proof) if proof else None,
             )
             summary = dict(summary, existing=compact(proof))
+            guard = handoff_support.fixture_guard(
+                run, task, initial, ctx["intent"], support, proof
+            )
+            bound_surface = guard["protected"]
             request = dict(
                 intent=ctx["intent"],
                 room=room,
                 goal=goal,
                 existing=proof,
-                sites=sites,
-                reusable=catalog,
+                sites=[] if bound_surface else sites,
+                reusable=[] if bound_surface else catalog,
                 step=step,
             )
             require(len(canonical(request)) < 30000, "实物处置上下文超限")
-            decision = run.ask("E", "propose", CHOOSE, request, task)
+            guide = CHOOSE
+            if proof["verdict"]["status"] == "uncertain":
+                guide += " 本轮最终判定为 uncertain。attempted 只是未核实的猜测，禁止 use 和 add。"
+                guide += (
+                    " 仅能 inspect 补充其他角度或 defer 保留疑点。"
+                    if step == 1
+                    else " 已达复核上限，只能 defer。"
+                )
+            if bound_surface:
+                guide += " 原要求指定承载面。当前增补仅能落地，不能代替该位置。缺件请 defer 交还内容负责人。"
+            decision = disposition(run.ask("E", "propose", guide, request, task))
             log(
                 run,
                 task,
@@ -382,8 +481,33 @@ def review(
                 path=proof["choice"]["path"],
             )
             verdict = proof["verdict"]
+            if (
+                bound_surface
+                and isinstance(decision, dict)
+                and (
+                    decision.get("action") in ("add", "defer")
+                    or decision.get("action") == "use"
+                    and not guard["mayUse"]
+                )
+            ):
+                fields(decision, "action source reason")
+                require(activity.short(decision["reason"]), "处置理由无效")
+                log(
+                    run,
+                    task,
+                    "return_support",
+                    owner="content",
+                    source=initial[1].id,
+                    support=support,
+                    decision=decision,
+                )
+                return pending("指定承载面待内容负责人复核 · " + support["quote"])
             mode = action(
-                decision, verdict["status"], sites, catalog, proof["choice"]["path"]
+                decision,
+                verdict["status"],
+                request["sites"],
+                request["reusable"],
+                proof["choice"]["path"],
             )
             if mode != "inspect":
                 break

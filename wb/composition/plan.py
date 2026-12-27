@@ -7,7 +7,7 @@ from wb.architecture import EXAMPLE as FORTRESS
 from wb.architecture import capacity
 from wb.common import Invalid, fields, require, vector
 
-from . import landscape, passage
+from . import fixtures, landscape, passage, public_space
 from .geometry import PARTS, PRIMITIVES, TOOLS
 
 VERSION = "Compose-1"
@@ -28,6 +28,7 @@ environment 可为 indoor 或 outdoor。户外城镇、山坡、河流、跨区�
     + str(PRIMITIVES)
     + " 成品组件（按语义主动选用 lantern 八棱铜灯、reading_lamp 绿罩台灯、armchair 软包扶手椅、clock_tower 四面钟楼、colonnade 古典柱廊）："
     + str(list(PARTS))
+    + fixtures.GUIDE
     + "。\n"
 )
 
@@ -45,6 +46,8 @@ def validate(plan):
         )
     if "riverService" in plan:
         expected += " riverService"
+    if "publicSpace" in plan:
+        expected += " publicSpace"
     fields(plan, expected)
     fixed = plan.get("fixedSite", False)
     require(type(fixed) is bool, "场地尺寸策略无效")
@@ -163,6 +166,8 @@ def validate(plan):
     require(sum(i["count"] for i in specs.values()) <= 600, "独立实例上限 600")
     if "riverService" in plan:
         passage.validate(plan, specs)
+    if "publicSpace" in plan:
+        public_space.validate(plan)
     return specs
 
 
@@ -190,6 +195,13 @@ def summary(p):
         "场地尺寸": "固定" if p.get("fixedSite") else "起始尺寸，可按实际布局自动扩大",
         "通道 (m)": " × ".join(map(str, p["aisle"])),
     }
+    if space := p.get("publicSpace"):
+        labels["场地"] = "公共步行空间 · " + public_space.LIGHT[space["lighting"]]
+        labels.pop("通道 (m)")
+        labels["临水边"] = public_space.SIDES[space["water"]]
+        labels["步道"] = public_space.SIDES[space["path"]]
+        if space["path"] != "none":
+            labels["步道净宽 (m)"] = round(public_space.Section(p).width, 2)
     if service := p.get("riverService"):
         labels["内河"] = (
             "东西流" if service["axis"] == "x" else "南北流"
@@ -254,7 +266,16 @@ def fit_layout(plan, specs, layout, check):
 
 
 def sites(p, specs, layout):
-    fields(layout, "zones")
+    from . import lounge
+
+    fields(layout, "zones lounge" if "lounge" in layout else "zones")
+    if "lounge" in layout:
+        require(
+            type(layout["lounge"]) is bool
+            and p.get("environment") == "indoor"
+            and lounge.suite(specs),
+            "lounge 仅供配套客厅家具使用，取布尔值",
+        )
     zones = layout["zones"]
     require(
         isinstance(zones, dict) and zones.keys() == specs.keys(),
@@ -263,15 +284,21 @@ def sites(p, specs, layout):
     w, d, h = p["size"]
     rect = bounds(p)
     occupied = [rect] if rect else []
+    if p.get("publicSpace"):
+        section = public_space.Section(p)
+        occupied.extend(section.reserved())
+        zones = section.guide(specs, zones)
     if p.get("terrain"):
         occupied.extend(landscape.reserved(p))
-    result = {}
+    result = lounge.fit(p, specs, zones, occupied) if layout.get("lounge", True) else {}
 
     def order(k):
         item = specs[k]
         return (item["count"] != 1, -item["size"][0] * item["size"][1])
 
     for k in sorted(specs, key=order):
+        if k in result:
+            continue
         obj = specs[k]
         n = obj["count"]
         zone = zones[k]
@@ -402,6 +429,13 @@ def sites(p, specs, layout):
                 mx, my = tx + fx * (a + reach / 2), ty + fy * (b + reach / 2)
                 rx, ry = (reach / 2, b * 0.8) if fx else (a * 0.8, reach / 2)
                 occupied.append((mx - rx, my - ry, t * 0.4, mx + rx, my + ry, t * 0.9))
+            # Vary the asymmetric crown without changing its reserved footprint.
+            if n > 1 and obj.get("features") in ({"tree": 1}, {"plant": 1}):
+                yaw += (
+                    (0, 2, 1, 3, 2, 0, 3, 1)[i % 8]
+                    if abs(u - v) < 1e-9
+                    else 2 * (i % 2)
+                )
             positions.append([tx, ty, z, yaw * pi / 2])
         result[k] = positions
     return result

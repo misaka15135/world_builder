@@ -1,0 +1,52 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+actor 创作者 as U
+participant "界面" as UI
+participant "Workspace" as W
+participant "JobController" as J
+participant "CreationFlow" as F
+participant "Project" as P
+U -> UI : 选择对象，输入修改要求
+UI -> W : POST jobs
+W -> J : start
+J ->> F : 启动执行线程
+J --> UI : 任务编号
+F -> J : wait_for_choice
+UI -> W : GET jobs/current
+W -> J : status
+J --> UI : 计划、任务号和决定号
+U -> UI : 确认
+UI -> W : POST jobs/confirm
+W -> J : 比较两个编号
+alt 有效
+ J --> F : 解除等待
+ F -> P : offer
+ P --> F : 候选编号
+ F --> J : 报告与结果
+else 失效
+ J --> UI : 409，原计划不变
+end
+UI -> W : GET scene
+W --> UI : 正式或候选投影
+@enduml

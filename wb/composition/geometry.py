@@ -7,9 +7,9 @@ import numpy as np
 
 from wb.common import require, vector
 from wb.parametric import reading, town
-from wb.parametric.kit import COLORS, PI, TAU, Mesh, X, Y, Z, cos, rot, sin
+from wb.parametric.kit import EDIT_COLORS, PI, TAU, Mesh, X, Y, Z, cos, rot, sin
 
-from . import fine
+from . import botany, fine, fixtures
 
 PRIMITIVES = {
     "box": "长方体",
@@ -43,15 +43,16 @@ PRIMITIVES = {
 }
 PARTS = {
     **fine.TOOLS,
+    **fixtures.TOOLS,
     "seat": reading.chair,
     "desk": reading.desk,
-    "plant": reading.plant,
+    "plant": botany.plant,
     "clock": reading.clock,
     "pendant": reading.pendant,
     "books": reading.volume,
     "case": reading.library_case,
     "globe": reading.globe,
-    "tree": town.tree,
+    "tree": botany.tree,
     "streetlight": town.streetlight,
     "fountain": town.fountain,
     "stall": town.market,
@@ -270,11 +271,13 @@ def append_fit(dest, src, center, extent, mat=None, angle=0, origin=None):
     scale = np.asarray(extent) / (hi - lo)
     R = rot(angle)
     for color, items in src.blocks.items():
+        family, sep, part = color.partition("@")
+        finish = (mat if family == "base" and mat else family) + sep + part
         for v, f, n in items:
             points = (v - (lo + hi) / 2) * scale + center
             if origin is not None:
                 points = (points - origin) @ R.T + origin
-            dest.add(mat if color == "base" else color, points, f, (n / scale) @ R.T)
+            dest.add(finish, points, f, (n / scale) @ R.T)
 
 
 @lru_cache(maxsize=len(TOOLS))
@@ -296,7 +299,7 @@ def check_ops(ops):
         )
         tool, mat = op[:2]
         require(
-            tool in TOOLS and isinstance(mat, str) and mat in COLORS,
+            tool in TOOLS and isinstance(mat, str) and mat in EDIT_COLORS,
             "未知工具或材质 " + str(op[:2])[:100],
         )
         require(
@@ -503,7 +506,7 @@ def assemble(ops, size, features=None):
     low, high = refine(blocks, names, size)
     if features:
         inspect_components(blocks, names, features)
-    mesh = Mesh()
+    mesh = fixtures.Assembly()
     scale = np.array(size) / (high - low)
     for b in blocks:
         for color, pieces in b.blocks.items():

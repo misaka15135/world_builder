@@ -1,0 +1,67 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+hide circle
+class Workspace {
+ +execute(command, args)
+ +state(candidate)
+ +close()
+}
+class ProjectSession {
+ -current : Project
+ -library : Library
+ +switch(action, name)
+ +open(path, create)
+}
+interface FilePicker {
+ +folder()
+ +document(source)
+}
+class JobController {
+ -flow : CreationFlow
+ -plan : dict
+ +start(projects, settings, args)
+ +confirm(id, choiceId, revision, choice)
+ +stop(id)
+}
+class Settings {
+ +probe_model(...)
+ +probe_builder(path)
+ +revoke()
+}
+class LibraryPin {
+ +attach(root)
+ +refresh()
+ +detach()
+}
+class DesktopPicker
+class BrowserPicker
+Workspace *-- "1" ProjectSession
+Workspace *-- "1" JobController
+Workspace *-- "1" Settings
+Settings *-- "1" LibraryPin
+ProjectSession o-- FilePicker
+FilePicker <|.. DesktopPicker
+FilePicker <|.. BrowserPicker
+JobController ..> Settings
+@enduml

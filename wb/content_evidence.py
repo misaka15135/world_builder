@@ -118,7 +118,7 @@ def frames(built, point, shots, paths):
     return views, images
 
 
-def project(built, point, shots, paths):
+def project(built, point, shots, paths, *, samples=None):
     """Same raster as frames. IDs are -1 elsewhere, 0 on support, 1..N on paths."""
     group = point.rpartition("/")[0]
     lookup = {path: i for i, path in enumerate([point, *paths], 1)}
@@ -129,6 +129,9 @@ def project(built, point, shots, paths):
     )
     parts = sight.partition(*built[:3], group, individual=True)
     labels = np.array([0] + [lookup.get(part["id"], 0) for part, _, _ in parts])
+    if samples is not None:
+        sources = [None] + [p["id"] for p, _, _ in parts]
+        selected = {row[0]["id"]: row for row in parts if row[0]["id"] in lookup}
     require(set(lookup.values()) <= set(labels), "缺少承载面或内容的逐件网格")
     views = {}
     images = {}
@@ -138,6 +141,9 @@ def project(built, point, shots, paths):
         visible = labels[ids]
         pixels = np.bincount(visible.ravel(), minlength=len(lookup) + 1)[1:].tolist()
         masks[name] = visible - 1
+        if samples is not None:
+            # Keep the unlabelled surface under a reported point, including neighbours.
+            samples[name] = (rgb, ids, sources, selected)
         images[name] = sight.png(rgb)
         views[name] = dict(
             supportPx=pixels[0],

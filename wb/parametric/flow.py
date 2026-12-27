@@ -448,6 +448,28 @@ def compact_review(value, evidence, changes, target):
                 )
             for o in objs:
                 front = o["geometry"].get("architecture", {}).get("streetFront", {})
+                actual = (
+                    o["geometry"]
+                    .get("architecture", {})
+                    .get("evidence", {})
+                    .get("streetFront", {})
+                )
+                if actual.get("canopyPanels"):
+                    from wb.parametric.kit import COLORS
+
+                    compact.setdefault("canopies", []).append(
+                        dict(
+                            instance=o["id"],
+                            name=o["name"],
+                            shadedBays=actual["shadedBays"],
+                            panels=actual["canopyPanels"],
+                            sRGB={
+                                k: "#" + COLORS[k]
+                                for k in actual["canopyPanels"]
+                                if k in COLORS
+                            },
+                        )
+                    )
                 if front.get("fitout"):
                     compact.setdefault("streetInteriors", []).append(
                         dict(
@@ -511,10 +533,16 @@ def compact_review(value, evidence, changes, target):
             for k, ops in source["programs"].items()
             if isinstance(ops, list)
         }
+        from wb.composition import measured
+
         compact["buildings"] = {}
         for o in objs:
             recipe = o["geometry"].get("architecture")
             if recipe and (not target or o["id"] == target):
+                if recipe.get("subdivision"):
+                    actual = measured.retained_floors(value.assets[o["assetRef"]].mesh)
+                    if actual:
+                        compact.setdefault("retainedFloors", {})[o["id"]] = actual
                 compact["buildings"].setdefault(
                     o["kind"],
                     dict(
@@ -535,17 +563,7 @@ def compact_review(value, evidence, changes, target):
                         },
                     ),
                 )
-        compact["arrangement"] = {}
-        for k in source["programs"]:
-            points = [
-                o["transform"]["translationM"] for o in objs if o["kind"] == "item_" + k
-            ]
-            if points:
-                compact["arrangement"][k] = dict(
-                    count=len(points),
-                    minCenterM=[min(axis) for axis in zip(*points)],
-                    maxCenterM=[max(axis) for axis in zip(*points)],
-                )
+        compact.update(measured.facts(value, source, evidence["bounds"]))
     targets = []
     for o in objs:
         if o["id"] != target:

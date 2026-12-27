@@ -1,0 +1,50 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+|建造代理 E|
+start
+:选楼层、房间与可变组;
+:决定保留或提交两种摆法;
+|几何工具|
+:按同一基准重建楼层;
+:检查门区、承载和相邻物;
+if (存在可比较的试稿？) then (是)
+ :固定机位取得原稿与试稿;
+ |观察代理 Q|
+ :比较可见部件和使用面;
+ |建造代理 E|
+ :依据冲突与观察选择返工或提交;
+ |复核代理 F|
+ :复核原话、变化与未满足项;
+ if (准许保留新稿？) then (是)
+  |几何工具|
+  :重建并回验整栋;
+ else (否)
+  :沿用原稿;
+ endif
+else (否)
+ :保留原稿，记录缺失证据;
+endif
+:输出本室证据，继续其他房间;
+stop
+@enduml

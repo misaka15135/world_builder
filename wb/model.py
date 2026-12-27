@@ -11,6 +11,8 @@ from time import monotonic
 from .common import Invalid, decode, fields, require, uid
 
 SERVICE = "WorldBuilder.C2.DeepSeek"
+DEFAULT_HOST = "api.deepseek.com"
+NETWORK_ERRORS = ("DeepSeek 通信失败", "模型通信失败")
 DEFAULT_MODEL = "deepseek-flash"
 
 
@@ -58,7 +60,7 @@ def credential(ref=SERVICE, value=None):
             dict(
                 Type=1,
                 TargetName=ref,
-                UserName="DeepSeek",
+                UserName="DeepSeek" if ref == SERVICE else "WorldBuilder",
                 CredentialBlob=value,
                 Persist=2,
             ),
@@ -67,7 +69,7 @@ def credential(ref=SERVICE, value=None):
     try:
         return win32cred.CredRead(ref, 1)["CredentialBlob"].decode("utf-16-le")
     except Exception:
-        raise Invalid("请在本机凭据库配置 DeepSeek") from None
+        raise Invalid("请为当前模型服务配置本机凭据") from None
 
 
 def safe_text(s):
@@ -121,15 +123,30 @@ class ModelClient:
     cross_review = True
     layout_trials = True
     content_trials = True
+    art_review = True
+    lighting_review = True
+    nature_trials = True
+    residual_handoff = True
     studio_design = True
     habitat_design = True
     gallery_design = True
 
-    def __init__(self, model=DEFAULT_MODEL, ref=SERVICE, *, vision=False):
+    def __init__(
+        self, model=DEFAULT_MODEL, ref=SERVICE, *, vision=False, host=DEFAULT_HOST
+    ):
+        host = host.strip().lower()
+        require(
+            len(host) <= 253
+            and re.fullmatch(
+                r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", host
+            ),
+            "请输入 HTTPS 服务域名，不含协议、端口和路径",
+        )
+        self.host = host
         self.vision = vision
-        require(re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", model), "模型标识无效")
+        require(re.fullmatch(r"[A-Za-z0-9_./-]{1,128}", model), "模型标识无效")
         self.model = model
-        self.ref = ref
+        self.ref = ref if host == DEFAULT_HOST else "WorldBuilder.C2.Compatible." + host
         self.ready = False
 
     def request(self, role, action, guide, context, receipt, *, images=None):
@@ -172,7 +189,11 @@ class ModelClient:
                 if role == "E" and "required" in context and "specs" in context
                 else 0.1,
                 max_tokens=6200 if role in ("A", "E") else 3500,
-                thinking={"type": "disabled"},
+                **(
+                    {"thinking": {"type": "disabled"}}
+                    if self.host == DEFAULT_HOST
+                    else {}
+                ),
                 response_format={"type": "json_object"},
                 messages=[
                     dict(role="system", content=system),
@@ -180,13 +201,15 @@ class ModelClient:
                 ],
             )
         )
-        conn = http.client.HTTPSConnection("api.deepseek.com", timeout=65)
+        conn = http.client.HTTPSConnection(self.host, timeout=65)
         start = monotonic()
         try:
             key = credential(self.ref)
             conn.request(
                 "POST",
-                "/chat/completions",
+                "/chat/completions"
+                if self.host == DEFAULT_HOST
+                else "/v1/chat/completions",
                 body,
                 {"Authorization": "Bearer " + key, "Content-Type": "application/json"},
             )
@@ -230,7 +253,7 @@ class ModelClient:
             )
             return data["arguments"]
         except (socket.timeout, OSError, http.client.HTTPException):
-            raise Invalid("DeepSeek 通信失败或超时") from None
+            raise Invalid("模型通信失败或超时") from None
         except (KeyError, TypeError, json.JSONDecodeError):
             if checking:
                 raise InvalidReviewReply("F 回复无法解析为 JSON 对象") from None

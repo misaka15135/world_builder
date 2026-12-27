@@ -1,19 +1,19 @@
 # World Builder 课程版设计文档
 
-**C2.74　｜　WIR-C2　｜　Preview-1　｜　2026 年 12 月 26 日**
+**C2.108　｜　WIR-C2　｜　Preview-1　｜　HTTP v1　｜　2026 年 12 月 27 日**
 
 ## 1　四份规约
 
-本轮以 Markdown 为准。HTML 与 PDF 为历史发布副本，最终发布时再生成。
+当前四册以 Markdown 维护，HTML 提供导航和可放大图形，PDF 提供打印版。相关过程记录与证据见[工作产物索引](../process/README.md)。
 
 | 文档 | 组织方式 | 阅读与编辑 |
 |---|---|---|
-| 需求规约 | 两轮迭代、调研、外部接口、总体与子系统用例、事件流、质量与其他要求 | [PDF](../requirement_spec.pdf) · [HTML](../requirement_spec.html) · [Markdown](../requirement_spec.md) |
+| 需求规约 | 证据来源、范围、外部接口、12 个用例和 11 项质量要求 | [PDF](../requirement_spec.pdf) · [HTML](../requirement_spec.html) · [Markdown](../requirement_spec.md) |
 | 需求分析规约 | 系统范围与流程，功能、数据和行为建模，非功能指标与运行环境 | [PDF](../requirement_analysis_spec.pdf) · [HTML](../requirement_analysis_spec.html) · [Markdown](../requirement_analysis_spec.md) |
 | 概要设计规约 | 两层体系结构，系统内外接口、界面、数据实体与关系、错误处理 | [PDF](outline_design_spec.pdf) · [HTML](outline_design_spec.html) · [Markdown](outline_design_spec.md) |
-| 详细设计规约 | 软件体系结构、服务功能与接口、子系统设计类与共享领域类 | [PDF](detailed_design_spec.pdf) · [HTML](detailed_design_spec.html) · [Markdown](detailed_design_spec.md) |
+| 详细设计规约 | HTTP 契约、界面类、四个子系统、关键算法、数据字典与异常 | [PDF](detailed_design_spec.pdf) · [HTML](detailed_design_spec.html) · [Markdown](detailed_design_spec.md) |
 
-四份规约按《旅途印济》对应文件分册。保留修订历史和章节顺序，未取得的评审、批准和签字信息以横线表示。详细设计第 3 章沿用服务划分的章节位置。实际部署为单机模块化应用，模型、网页、Blender 和显示均在适配边界处理。数据库设计描述正式文件和项目库的逻辑结构，片段索引可重建。
+本版按需求、分析、概要设计、详细设计分册。附图源文件见 [v108](../image/v108/plantuml)，数据接口见 [OpenAPI](../openapi.json)。下列各代专题设计按其原版本理解，现行接口与能力边界以本版四册和可执行检查为准。
 
 ## 2　工程专题
 
@@ -102,21 +102,123 @@
 
 | 范围 | 类型 | 不变量 |
 |---|---|---|
-| S1 工作台与项目 | Workbench、Project、ProjectFile、Candidate、PreviewAdapter、PreviewPort（接口） | 正式场景只有一个提交入口。显示模块只接收快照。 |
-| S2 知识与技能 | KnowledgeBase、WebSearch、SkillLibrary、StyleSkill | 证据、规则和适用条件可以追查。停用技能不破坏旧网格。 |
-| S3 智能创作 | CreationFlow、SkillStudy、Agent、ModelClient | 任务树由本地程序维护，角色只提交职责内的建议与回执。 |
-| S4 建模与交付 | AssetLibrary、BlenderBuilder、GlbExporter | 资产内容不可变。导出不依赖生成或绘制。 |
-| 共享领域模型 | Scene、SceneObject、Asset、SceneCheck | 空间、对象身份与约束按同一正式数据解释。 |
+| S01 工作台与项目 | Workspace、ProjectSession、Project、ProjectFile、Candidate、PreviewPort | 正式场景只有一个提交入口。显示模块只接收快照。 |
+| S02 知识与技能 | KnowledgeService、Library、WebSearch、SkillStudy | 证据、规则和适用条件可以追查。停用技能不破坏旧网格。 |
+| S03 智能创作 | JobController、CreationFlow、Scheduler、Task、ModelClient | 任务树由本地程序维护，角色只提交职责内的建议与回执。 |
+| S04 建模与交付 | AssetService、BlenderBuilder、ExportService、GlbExporter、ObjExporter | 资产内容不可变。导出不依赖生成或绘制。 |
+| 共享领域模型 | Scene、Asset、SceneCheck | 空间、对象身份与约束按同一正式数据解释。 |
 
-共有 20 个类及一个预览接口。A 至 F 和 Q 共用 Agent 类型。父子任务树记录设计责任，对象树记录变换继承，引用图记录资源与跨对象关系。三者的节点数及层级可以不同。
+各角色由调度器核对动作和任务身份。父子任务树记录设计责任，对象树记录变换继承，引用图记录资源与跨对象关系。三者的节点数及层级可以不同。
 
 ## 4　从专业模块独立开始
 
 1. 图形学开发可直接加载[正式快照](fixtures/preview-formal.json)和[候选快照](fixtures/preview-candidate.json)，运行[数值检查](fixtures/check_preview.py)。不需要模型、项目目录、Blender、Unity 或真实工作台。
 2. 创作开发可先按 [E 任务书](01-mas.md#brief)模拟四个实例，验证父子写集、撤销、迟到回执与局部合并。审查不使用帧缓冲。
 3. 场景开发以真实 WIR 及其资源做重开和导出。预览样例只验证投影协议，缺少完整编辑语义，不可替代正式项目。
-4. 集成验收按需求分析第 3.5 节的 T01–T10 及第 5 章的扩展用例执行。静态资源、合成回执和真实服务结果分别记录。
+4. 集成验收按[AT01–AT12](../process/acceptance.md)执行。静态资源、合成回执和真实服务结果分别记录。
 
 ### C2.74 并行板块
 
 [空间布局与方案比较](mas-layout.md) · [物件设计与主动返工](mas-content.md) · [可编辑桥接](mas-geometry.md) · [匿名内容观察](mas-vision.md)
+
+### C2.75 复核与方案接线
+
+[77 同稿证据与分区责任](77-review-link.md)说明各入口与回退条件，包含[物件](mas-content.md)、[观察](mas-vision.md)、[跨室](mas-handoff.md)、[临街](mas-facade.md)、[光材](mas-lighting.md)、[构图](mas-art.md)和[自然](mas-nature.md)。
+
+## C2.76 跨室责任与实物重验
+
+延续第 77 节。共用入口、试建和正式接收各自保留证据。 见 [ReviewLink-2](77-review-link.md)。
+
+## C2.77 原位复议与证据回报
+
+第 77 节补充来源、回选、责任方回报和未决证据规则。 见 [ReviewLink-3](77-review-link.md)。
+
+## C2.78 当稿实物归属与缺证核查
+
+第 77 节新增首层范围、匿名回执、处置协议与地表分组量测说明。详见[设计与边界](77-review-link.md)。
+
+## C2.79 原承载任务回交与跨室复验
+
+第 77 节说明原承载任务的单次回交、匿名局部关系、试案隔离和保留稿通行复核。详见[设计与边界](77-review-link.md)。
+
+## C2.80 光材试稿撤回后的原稿复核
+
+第 77 节补充光材试稿撤回时如何清退对应的虚拟任务。详见[设计与边界](77-review-link.md)。
+
+独立资产候选 C2.76-asset.5 的新增资产写域、原稿和试放复核参见[外部实物接入 1.4](asset-integration.md)。
+
+## C2.81 底层 E 优先复用实物
+
+桌面登记、动态库存、实景预算、可放范围和薄面净空证据见[资产复用、验收与边界](asset-priority.md)。
+
+## C2.82 适配候选与成组观察
+
+[本机库](asset-priority.md)新增等比区间、组级观察及障碍合并顺序。
+
+## C2.83 支承交接与实景试放
+
+[本机资产复用与实景验收](asset-priority.md) 覆盖 LocalPlacement-5 的承托意向、版本复测、分阶段观察和重复失败处理。原有场景的写域保持不变。
+
+## C2.84 单件承托、摆姿与近景
+
+[本机资产复用与实景验收](asset-priority.md) 补充确认前承托协调、六向姿态、底层 E 的同位近景观察和试放回退。
+
+## C2.85 支承面与实物净空联查
+
+[本机资产复用与实景验收](asset-priority.md) 说明 LocalPlacement-7 的逐面净空测量、世界坐标与有效期。
+
+## C2.86 使用位置与实景证据
+
+[本机资产复用与实景验收](asset-priority.md) 记录 LocalPlacement-8 的视角选择、跨角色回执和审查范围。
+
+## C2.87 实物比例与支承复测
+
+[尺寸复测](asset-priority.md) 记录 LocalPlacement-9 的等比包络上限、同页复测和设计建议范围。
+
+## C2.88 主体实物替换
+
+[主体实物替换](primary-assets.md)记录 Primary-1 的角色、写域、证据和重开限制。
+
+## C2.89 主体派工与交付
+
+[主体实物替换](primary-assets.md)补充 Primary-2 的原位替换、独立添置和审查边界。
+
+## C2.90 实景复核与选区编辑
+
+[主体实物替换](primary-assets.md)说明三图观察、方向复核以及材质修订的事务范围。
+
+## C2.91 已放置实例对照
+
+[主体实物替换](primary-assets.md)补充从旧场景编辑时的实物对照。
+
+## C2.92 整室试摆与主体换装
+
+见[主体实物替换](primary-assets.md)。记录整室联合试摆、同类选材和保留附属件的恢复边界。
+
+## C2.93 逐项修订与移交
+
+[主体替换与布局](primary-assets.md) 增加局部修订、实测区间与附属件落点选择。
+
+## C2.94 组合朝向与分层移交
+
+[主体替换与摆放](primary-assets.md) 新增换装后的两件关系量测、可逆联动与下层接触组迁移。WIR-C2 保存设计，静态 GLB 仅供交付。
+
+## C2.95 位置决策与移交取证
+
+[PairPose-2](primary-assets.md) 细分相对布局、可放区域选择和送审。补充真实朝向关系测量、附属物两角度核对及撤销重排。
+
+## C2.96 关系复验与附着物保护
+
+[PairPose-3 与承载引用](primary-assets.md) 说明固定物占地、相对方向、房间索引同步与几何锁定的改色回执。
+
+## C2.97 至 C2.100 整室多稿试建
+
+[设计与复验边界](primary-assets.md)涵盖换装后重测、相对摆法、冲突预检、同位图像复查、主动返工、分层验收和旧 WIR 兼容。[实跑记录](../../MAS_ROOM_STUDIO.md)列出本机应用生成、固定稿诊断和离线测试的不同分母。
+
+## C2.101 使用关系核对
+
+[整室设计](primary-assets.md)补充逐件特征、用户原话与自拟关系的区分、独立随动组和异常回退。
+
+## C2.107 多层室内
+
+[房间试建与资产提交](primary-assets.md)说明分工、坐标、回滚和跨层保存。[多层实测](../../MAS_STOREY_STUDIO.md)记录原题同机位、新题及局改检查。

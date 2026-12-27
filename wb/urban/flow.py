@@ -1074,7 +1074,7 @@ def generate(flow, text):
             else "标准 · 共用设计规则，地标严重遮挡时再调整一次"
         )
         labels["渲染图"] = (
-            "发送三视图给 DeepSeek 复查"
+            "发送三视图给已授权模型复查"
             if getattr(run.model, "vision", False)
             else "仅在本地检查"
         )

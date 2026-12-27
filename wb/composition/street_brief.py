@@ -1,8 +1,39 @@
 """StreetBrief-1. Reconcile the uphill direction and assign quoted obligations by lot."""
 
+import re
+
 from wb.common import fields, number, require
 
 VERSION = "StreetBrief-1"
+EQUIPMENT = """ 本轮仅处理 thisLot 的室内设备。intent 是整条街的原文。以 building.name 和 detail 识别本户，thisLot.inside 是本户明确指定的室内要求。全街时代、共用条件和本户业态仍适用。不得移用邻店的名称、商品或设备。原文未逐户点名时按本户确认的业态判断适用性，不因未点名就要求改为街中另一家店。不要回传上下文字段。"""
+
+
+def equipment(row):
+    brief = row.get("brief", {})
+    return dict(
+        id=row["id"],
+        operation=brief.get("operation", "other"),
+        inside=brief.get("inside", []),
+    )
+
+
+def retain_exterior(row, item):
+    """Prioritize a confirmed exterior over incidental variation between shops."""
+    from wb.frontage import cloth
+
+    if (fabric := cloth(item)) and row["mode"] != "plain":
+        row.update(fabric=fabric, shade="cloth")
+    text = item["name"] + " " + item.get("detail", "")
+    if re.search(
+        r"坡屋(?:顶|面)|坡顶|斜屋顶|pitched roof", text, re.I
+    ) and not re.search(
+        r"平顶|平屋顶|平屋面|混合|不.{0,6}坡|无坡|flat roof", text, re.I
+    ):
+        row["pitched"] = True
+        if row["roof"] in ("keep", "flat", "parapet"):
+            row["roof"] = "crossGable" if row["column"] % 2 else "gable"
+
+
 GUIDE = """在完成主街朝向与地块分配后，单独核对原话中的纵坡、门外及店内要求。本步只做任务分配，不设计立面或设备。提交 {"riseM":0,"slope":"","lots":{"地块id":{"entry":"none","outside":"","inside":[],"operation":"other","product":"","character":"本户独特的屋面轮廓、材料与院落建议"}}}。
 slope 逐字摘录涉及地形起伏、坡路的连续短语，包括作为建筑位置定语的坡地。未提或只要求平面斜向则留空并令 riseM=0。明确坡地须填写非零纵坡高差。沿 axis 正方向终点减起点，向东、向北上坡为正，向东、向北下坡为负。未指定数值按街长给合理米数，限制 -8 至8。
 lots 覆盖所有地块。仅当原话要求门外有休息座位或花箱时，entry 选 bench 一张长凳、pair 两张、garden 一张长凳和花箱、planter 花箱，outside 逐字摘录相应短句。两家都要求或未限定单户的共同要求分配给每户。只指定在公共街边的休憩地、小型花园等不属于任何一户入口，不要分给门前。独立设施清单 props 已有的物件禁止重复。其余 entry=none 并令 outside 为空。门廊或单纯院子不算座位。

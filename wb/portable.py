@@ -1,11 +1,13 @@
-"""Portable-1. Assembly-2 samples on actual surfaces. Local +X right, -Y front, +Z up, metres."""
+"""Portable-1/2. Assembly-2 samples on actual surfaces. Local +X right, -Y front, +Z up, metres."""
 
 from copy import deepcopy
 
-from . import access, assembly, assembly_faces, components, shelf_stock
+from . import access, assembly, assembly_faces, components, geometry_bridge, shelf_stock
 from .common import Invalid, fields, require, vector
 
 VERSION = "Portable-1"
+BRIDGED = "Portable-2"
+CAP_TOLERANCE_M = 2e-6
 WALL = dict(south="north", north="south", west="east", east="west")
 
 
@@ -71,19 +73,25 @@ def validate_profiles(rows, round_parts):
     )
     for i, row in enumerate(rows, 1):
         if row[1] in round_parts:
-            parent = rows[row[1] - 1]
-            _, _, a, b = assembly_faces.AXES[parent[7]]
+            check_cap(rows, i)
 
-            def center(v):
-                return (*v[2:4], v[8])
 
-            require(
-                row[7] == parent[7]
-                and all(
-                    abs(center(row)[k] - center(parent)[k]) <= 2e-6 for k in (a, b)
-                ),
-                f"第{i}件只能同轴贴在第{row[1]}件的外端盖，曲面不可承托",
-            )
+def check_cap(rows, i):
+    """Check one authored attachment whose parent is a cylinder."""
+    row = rows[i - 1]
+    parent = rows[row[1] - 1]
+    _, _, a, b = assembly_faces.AXES[parent[7]]
+
+    def center(v):
+        return (*v[2:4], v[8])
+
+    require(
+        row[7] == parent[7]
+        and all(
+            abs(center(row)[k] - center(parent)[k]) <= CAP_TOLERANCE_M for k in (a, b)
+        ),
+        f"第{i}件只能同轴贴在第{row[1]}件的外端盖，曲面不可承托",
+    )
 
 
 def profile(row, wall):
@@ -93,15 +101,12 @@ def profile(row, wall):
     return "moduleRoundSide" if nx else "moduleRound"
 
 
-def package(parts, source, placements, round_parts=None):
-    require(
-        3 <= len(parts) <= 12 and sum(row[1] == 0 for row in parts) == 1,
-        "样件需3至12件及唯一底件",
-    )
+def package(parts, source, placements, round_parts=None, *, support_bridge=None):
+    require(3 <= len(parts) <= 12, "样件需3至12件")
     parts, size = centered(parts)
     round_parts = [] if round_parts is None else round_parts
     validate_profiles(parts, round_parts)
-    return dict(
+    kit = dict(
         version=VERSION,
         sourcePaths=source,
         parts=parts,
@@ -109,15 +114,34 @@ def package(parts, source, placements, round_parts=None):
         sizeM=size,
         placements=placements,
     )
+    geometry_bridge.check_roots(
+        parts,
+        round_parts,
+        support_bridge,
+        assembly.positions(parts, size, assembly.VERSION),
+    )
+    if support_bridge is not None:
+        kit.update(version=BRIDGED, supportBridge=list(support_bridge))
+    return kit
+
+
+def support_origin(box):
+    return [(box[0] + box[3]) / 2, (box[1] + box[4]) / 2, box[5]]
 
 
 def anchor(point, front, center, box):
-    cx, cy = [(box[k] + box[k + 3]) / 2 for k in (0, 1)]
+    cx, cy, _ = support_origin(box)
     return dict(
         support=point,
         front=front,
         offsetM=[round(center[0] - cx, 6), round(center[1] - cy, 6)],
     )
+
+
+def origin(place, box):
+    """Invert anchor. offsetM is building XY even for rotated samples."""
+    x, y, z = support_origin(box)
+    return [x + place["offsetM"][0], y + place["offsetM"][1], z]
 
 
 def addresses(kit):
@@ -136,29 +160,47 @@ def addresses(kit):
         yield root, item, [f"{root}/module{i}" for i in range(1, len(kit["parts"]) + 1)]
 
 
+def _binding(kit):
+    """Do not downgrade a two-foot source or infer a joint from touching boxes."""
+    binding = kit.get("supportBridge")
+    require(
+        (kit["version"] == VERSION and "supportBridge" not in kit)
+        or (kit["version"] == BRIDGED and binding is not None),
+        "便携装配版本与零号桥接引用不符",
+    )
+    return binding
+
+
+def _check_sources(kit, count):
+    paths = kit.get("sourcePaths")
+    require(
+        3 <= count <= 12
+        and isinstance(paths, list)
+        and len(paths) == count
+        and all(isinstance(p, str) and p.startswith("level1/") for p in paths)
+        and len(set(paths)) == count,
+        "样件来源或根件无效",
+    )
+
+
 def build(c, room):
     kit = room["portableKit"]
-    fields(kit, "version sourcePaths parts sizeM placements roundParts")
+    dual = isinstance(kit, dict) and kit.get("version") == BRIDGED
+    fields(
+        kit,
+        "version sourcePaths parts sizeM placements roundParts"
+        + (" supportBridge" if dual else ""),
+    )
     require(
-        kit["version"] == VERSION
-        and vector(kit["sizeM"], 3, 0.012, 1.7)
+        vector(kit["sizeM"], 3, 0.012, 1.7)
         and isinstance(kit["placements"], list)
         and 1 <= len(kit["placements"]) <= 16,
         "便携装配范围无效",
     )
     cells = assembly.positions(kit["parts"], kit["sizeM"], assembly.VERSION)
-    require(
-        3 <= len(cells) <= 12
-        and isinstance(kit["sourcePaths"], list)
-        and len(kit["sourcePaths"]) == len(cells)
-        and all(
-            isinstance(p, str) and p.startswith("level1/") for p in kit["sourcePaths"]
-        )
-        and len(set(kit["sourcePaths"])) == len(cells)
-        and sum(r[1] == 0 for r in kit["parts"]) == 1,
-        "样件来源或根件无效",
-    )
+    _check_sources(kit, len(cells))
     validate_profiles(kit["parts"], kit["roundParts"])
+    geometry_bridge.check_roots(kit["parts"], kit["roundParts"], _binding(kit), cells)
     index = c.index
     index.start_room(room)
     first = len(c.cells)
@@ -200,8 +242,25 @@ def build(c, room):
 
 def measure(kit, place, paths, boxes, colors=None):
     """Validate every transformed child and its support, including collisions with other groups."""
+    require(
+        place in kit["placements"]
+        and place["support"] in boxes
+        and len(paths) == len(kit["parts"])
+        and (
+            (
+                len(kit["placements"]) == 1
+                and paths == kit["sourcePaths"]
+                and all(
+                    components.within(p, place["support"].rpartition("/")[0])
+                    for p in paths
+                )
+            )
+            or any(p == place and ids == paths for _, p, ids in addresses(kit))
+        ),
+        "样件须绑定完整的同一实例和承托面",
+    )
     base = boxes[place["support"]]
-    origin = [(base[k] + base[k + 3]) / 2 + place["offsetM"][k] for k in (0, 1)]
+    center = origin(place, base)
     wall = WALL[place["front"]]
     local = []
     for path, row in zip(paths, kit["parts"]):
@@ -210,7 +269,7 @@ def measure(kit, place, paths, boxes, colors=None):
         cell = [(b[i] + b[i + 3]) / 2 for i in range(3)] + [
             b[i + 3] - b[i] for i in range(3)
         ]
-        dims = assembly_faces.local_cell(cell, dict(centerM=origin, wall=wall), base[5])
+        dims = assembly_faces.local_cell(cell, dict(centerM=center, wall=wall), base[5])
         actual = [*row[2:4], row[8], *row[4:7]]
         require(
             max(abs(a - v) for a, v in zip(dims, actual)) < 3e-5,
@@ -233,7 +292,34 @@ def measure(kit, place, paths, boxes, colors=None):
                 for i in range(3)
             ):
                 raise Invalid(f"样件与实物相交 {path} / {k}")
-    return [[round(v, 5) for v in row] for row in local]
+    joint = geometry_bridge.check_roots(
+        kit["parts"], kit["roundParts"], _binding(kit), local
+    )
+    if joint:
+        # Check the physical aperture against neighbours outside the kit too.
+        void = joint["voidBoundsM"]
+        corners = [assembly_faces.turn(wall, *pair) for pair in (void[:2], void[3:5])]
+        lower = [center[k] + min(p[k] for p in corners) for k in (0, 1)] + [
+            base[5] + void[2]
+        ]
+        upper = [center[k] + max(p[k] for p in corners) for k in (0, 1)] + [
+            base[5] + void[5]
+        ]
+        for path, b in boxes.items():
+            if path not in paths and all(
+                min(b[k + 3], upper[k]) - max(b[k], lower[k]) > 2e-5 for k in range(3)
+            ):
+                raise Invalid(f"外部桥接孔隙被占用 {path}")
+    # A centre between two micrometre mesh planes can fall on a half step.
+    # Rounding each centre and extent to 10 µm can break a verified 3 µm joint.
+    return [[round(v, 7) for v in row] for row in local]
+
+
+def _same_source(model, kit):
+    """Match the stored design, leaving per-leaf overrides to the instance."""
+    return _binding(model) == _binding(kit) and all(
+        kit[k] == model[k] for k in ("sourcePaths", "parts", "sizeM", "roundParts")
+    )
 
 
 def verify(c):
@@ -249,6 +335,18 @@ def verify(c):
         kit = room["portableKit"]
         stock = room.get("shelfStock", {})
         if stock:
+            if kit["version"] == BRIDGED:
+                # A matching shelf order identifies only the first foot. Verify
+                # the complete ordered source independently of the copy recipe.
+                require(
+                    sum(
+                        _same_source(r["portableKit"], kit)
+                        for r in rooms
+                        if not r.get("shelfStock")
+                    )
+                    == 1,
+                    "外部桥接副本缺少唯一完整的主样件或其双端引用已变",
+                )
             require(
                 all(v["version"] == shelf_stock.GROUP for v in stock.values())
                 and all(k in frames for k in stock),
@@ -280,6 +378,14 @@ def verify(c):
 
 
 def copies(model, stock, frames):
+    if model.get("version") == BRIDGED:
+        _check_sources(model, len(model["parts"]))
+        geometry_bridge.check_roots(
+            model["parts"],
+            model["roundParts"],
+            _binding(model),
+            assembly.positions(model["parts"], model["sizeM"], assembly.VERSION),
+        )
     places = []
     for group, recipe in stock.items():
         recipe["version"] = shelf_stock.GROUP
@@ -303,18 +409,36 @@ def copies(model, stock, frames):
                 total += len(model["parts"])
         require(total <= shelf_stock.MAX_UNITS, "单柜组合构件超出预算")
     require(1 <= len(places) <= 16, "副本实例总数超限")
-    return dict(model, placements=places)
+    return dict(deepcopy(model), placements=places)
 
 
 def clusters(built, point, front, boxes):
-    """Existing groups with one root on the support and unambiguous contact links."""
+    """Keep recorded external bridges whole. Infer only unambiguous single roots."""
     c = built[0]
     base = boxes[point]
     group = point.rpartition("/")[0]
     spans = components.binding(c, built[1].mesh)["spans"]
+    result = {}
+    reserved = set()
+    for room in c.subdivision.get("level1", []):
+        model = room.get("portableKit", {})
+        if model.get("version") != BRIDGED:
+            continue
+        for _, place, paths in addresses(model):
+            if place["support"] != point:
+                continue
+            reserved.update(paths)
+            if len(model["placements"]) != 1 or paths != model["sourcePaths"]:
+                continue
+            require(place["front"] == front, "已存桥接样件正面不符")
+            measure(model, place, paths, boxes)
+            silhouettes(built, model, paths, place)
+            result[str(len(result) + 1)] = deepcopy(model)
     candidates = []
     for i in c.index.members(group):
         key = c.index.paths[i]
+        if key in reserved:
+            continue
         b = boxes[key]
         if (
             b[2] < base[5] - 1e-6
@@ -347,7 +471,6 @@ def clusters(built, point, front, boxes):
         if len(links) == 1:
             branch, k = links[0]
             branch.append((path, cell, k, "top"))
-    result = {}
     for branch in groups:
         if not 3 <= len(branch) <= 12:
             continue
@@ -403,6 +526,15 @@ def silhouettes(built, kit, paths, place):
 
     c, asset = built[:2]
     spans = components.binding(c, asset.mesh)["spans"]
+    if "components" in asset.mesh:
+        stored = asset.mesh["components"]["spans"]
+        require(
+            all(
+                p in spans and stored.get(p) == spans[p]
+                for p in [place["support"], *paths]
+            ),
+            "支承面或样件的已存网格绑定与实物不符",
+        )
     xyz = np.asarray(asset.mesh["positions"]).reshape(-1, 3)
     result = []
     for i, path in enumerate(paths, 1):
@@ -433,12 +565,7 @@ def verify_pair(built, model, kit, pickup):
     boxes = access.geometry(c, asset)
     colors = {p: t[2] for p, t in zip(c.index.paths, c.cells)}
     frames = access.fronts(c)
-    require(
-        all(
-            kit[k] == model[k] for k in ("sourcePaths", "parts", "sizeM", "roundParts")
-        ),
-        "来源和副本装配不一致",
-    )
+    require(_same_source(model, kit), "来源和副本装配不一致")
     point = model["placements"][0]
     require(
         frames.get(point["support"].rpartition("/")[0]) == point["front"],

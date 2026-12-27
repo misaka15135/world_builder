@@ -1,0 +1,60 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+|创作者|
+start
+:打开项目或建立空项目;
+if (需要创作？) then (是)
+ :检测服务并选择外发范围;
+ :说明场景或选定修改对象;
+ |创作控制|
+ :生成计划，说明范围;
+ |创作者|
+ while (还需调整？) is (是)
+ :修订或要求重拟;
+ |创作控制|
+ :重新核实范围;
+ |创作者|
+ endwhile (否)
+ :确认当前方案;
+ |创作控制|
+ :分工建造、核验和独立复核;
+ if (具备可审阅的结果？) then (是)
+  |创作者|
+  :对比候选与正式稿;
+  if (接受？) then (是)
+   |项目|
+   :重查基准，提交并读回;
+  else (否)
+   |创作者|
+   :放弃或保留候选待改;
+  endif
+ else (否)
+  |创作控制|
+  :保留原稿并报告原因;
+ endif
+endif
+|项目|
+:按需重开或导出已有正式稿;
+stop
+@enduml

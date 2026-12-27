@@ -73,6 +73,8 @@ def validate(r, cap):
 
 
 def review(run, row, item, text, f):
+    from .composition import street_brief
+
     if f["use"] == "craft":
         kit = dict(
             stations=[PROCESSES[s] for s in f["steps"]],
@@ -83,7 +85,15 @@ def review(run, row, item, text, f):
     else:
         kit = dict(equipment=KITS[f["use"]], units=f["line"], terminal=f["pickup"])
     response = run.ask(
-        "F", "check", CHECK, dict(intent=text, building=item, proposed=kit)
+        "F",
+        "check",
+        CHECK + street_brief.EQUIPMENT,
+        dict(
+            intent=text,
+            thisLot=street_brief.equipment(row),
+            building=item,
+            proposed=kit,
+        ),
     )
     passed = response["pass"] and not response["issues"]
     run.log(

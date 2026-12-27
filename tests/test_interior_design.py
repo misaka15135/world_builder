@@ -91,7 +91,10 @@ def test_furniture_groups(kind, reverse):
         south=[entry(kind if reverse else "stage")],
     )
     study = dict(
-        SOURCE, technology="modern" if kind in ("screen", "fitness") else "traditional"
+        SOURCE,
+        technology="modern"
+        if kind in ("screen", "fitness", "checkout", "coffeeBar")
+        else "traditional",
     )
     rooms = interiors.divide(2, "活动区", spec, interiors.space(size, "east"), study)
     recipe = dict(

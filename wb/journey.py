@@ -23,7 +23,7 @@ def validate(plan, text):
         "空间条目无效",
     )
     names = set()
-    for z in zones:
+    for index, z in enumerate(zones):
         fields(z, "name quote sides")
         name = z["name"]
         sides = z["sides"]
@@ -37,7 +37,7 @@ def validate(plan, text):
             and isinstance(sides, list)
             and all(v in ("north", "south", "east", "west") for v in sides)
             and (sides or name == plan["destination"]),
-            "区域名称、方位或原文依据无效",
+            f"zones[{index}] 名称、方位或原文依据无效。只列首层，非行程终点须有明确方位。核对所有行并保留有效内容。",
         )
         names.add(name)
     quote = plan["routeQuote"]

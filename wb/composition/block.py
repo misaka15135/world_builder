@@ -236,7 +236,7 @@ def plan(run, p, site, specs, text, propose):
         STREET
         + (PATH_GUIDE if getattr(run.model, "trade_floor", False) else "")
         + (street_grade.GUIDE if getattr(run.model, "street_design", False) else ""),
-        dict(intent=text, site=site, plan=p),
+        dict(intent=text, site=site, plan=p, requiredSideKeys=list(specs)),
         lambda r: distribute(r, specs, text),
         alternative=lambda exc: None,
     )
@@ -320,6 +320,7 @@ def plan(run, p, site, specs, text, propose):
             "E",
             "propose",
             ROW
+            + " 低层坡屋顶优先 gable、crossGable、hip，避免不必要的浅坡。明确要求布篷或遮阳篷时选 cloth，按原文指定色选择门窗色，不能套用到相邻地块。"
             + (street_edge.GUIDE if modern else "")
             + (
                 (doorstep.ASSIGNED if "brief" in rows[0] else doorstep.GUIDE)
@@ -361,6 +362,9 @@ def plan(run, p, site, specs, text, propose):
             task,
             alternative=retain_base,
         )
+        if modern:
+            for lot in result:
+                street_brief.retain_exterior(lot, specs[lot["key"]])
         if getattr(run.model, "street_life", False):
             for row in result:
                 street_life.select(run, task, row, specs[row["key"]], text, propose)
@@ -686,6 +690,7 @@ def variant(recipe, row, item):
             ),
             color=row["color"],
             shade=row["shade"],
+            **({"fabric": row["fabric"]} if row.get("fabric") else {}),
             staging="tiered",
             quote=item["name"][:96],
         )
@@ -757,6 +762,18 @@ def install(flow, w, rows, ids, item, recipe, pair, individual):
             flow.run.warnings.append(
                 row["id"] + " · 专用店内设备未落地，请复核层数、分室和开间"
             )
+        canopy = actual["evidence"].get("streetFront", {}).get("canopyPanels", {})
+        if row.get("fabric") and row["fabric"]["color"] not in canopy:
+            flow.run.warnings.append(
+                row["id"] + " · 未核实遮篷的指定颜色，请对照立面检查"
+            )
+        if row.get("pitched") and actual["plan"]["roof"] not in (
+            "gable",
+            "hip",
+            "crossGable",
+            "lowHip",
+        ):
+            flow.run.warnings.append(row["id"] + " · 坡屋顶未落实，保留原有屋面")
         individual[ident] = actual
         name = "shape_lot_" + ident
         obj, _, colors = w.specs[ident]
@@ -769,6 +786,7 @@ def install(flow, w, rows, ids, item, recipe, pair, individual):
             bays=actual["plan"]["bays"],
             levels=actual["plan"]["levels"],
             front=actual.get("streetFront", {}).get("mode", "plain"),
+            **({"canopyPanels": canopy} if canopy else {}),
             rearDoor=bool(actual.get("streetFront", {}).get("rearDoor")),
         )
         flow.run.log(

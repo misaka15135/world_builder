@@ -145,6 +145,7 @@ NAMES = dict(
     ticket="面单",
     pickup="交接柜",
     terminal="收银终端",
+    keyboard="键盘",
     workTable="操作台",
     repairBench="维修台",
     settee="排座",
@@ -167,6 +168,7 @@ NAMES = dict(
     stallriser="窗下墙",
     inlay="嵌板",
     transom="亮窗横梃",
+    glazing="橱窗玻璃",
     shutter="窗板",
     canopy="雨篷",
     valance="篷沿",
@@ -225,6 +227,10 @@ NAMES = dict(
     pointer="指针",
     hanger="悬挂杆",
     reception="接待台",
+    checkout="收银台",
+    coffeeBar="咖啡吧台",
+    espresso="咖啡机",
+    floorLamp="落地灯",
     screen="显示终端",
     garden="室内花园",
     fitness="健身器材",
@@ -457,6 +463,21 @@ def within(path, root):
     return path == root or path.startswith(root + "/")
 
 
+def _compact(c, keep):
+    """Preserve construction to room ownership when a stored substitution drops cells."""
+    lookup = {old: new for new, old in enumerate(keep)}
+    require(
+        len(lookup) == len(keep) and all(0 <= i < len(c.cells) for i in keep),
+        "构件保留索引无效",
+    )
+    c.room_parts = {
+        key: [lookup[i] for i in indices if i in lookup]
+        for key, indices in c.room_parts.items()
+    }
+    c.cells = [c.cells[i] for i in keep]
+    c.index.paths = [c.index.paths[i] for i in keep]
+
+
 def restore(recipe):
     from .architecture import Construction
 
@@ -470,7 +491,7 @@ def restore(recipe):
             and min(r["boundsM"][0] for r in rooms) + recipe["sizeM"][0] / 2 > 0.55
         ):
             inset = 0.58
-    return Construction(
+    result = Construction(
         recipe["plan"],
         recipe["sizeM"],
         recipe.get("clearanceM", 0),
@@ -486,6 +507,41 @@ def restore(recipe):
         sky_ports=recipe.get("skyPorts"),
         entry_design=recipe.get("arrival"),
     ).make()
+    return apply_omissions(result, recipe.get("libraryOmissions", []))
+
+
+def apply_omissions(result, omissions):
+    """Replay replacements before measuring or packing a rebuilt floor."""
+    for omission in omissions:
+        path = omission["path"]
+        index = result.index
+        require(
+            path in index.nodes
+            and index.nodes[index.nodes[path]["parentId"]]["kind"] == "room"
+            and index.nodes[path]["kind"] != "fittings",
+            "替换范围不在房间陈设中",
+        )
+        retained = omission.get("retained", {})
+        require(
+            set(retained) <= {p for p in index.paths if within(p, path)},
+            "保留件已不在原范围",
+        )
+        keep = [
+            i for i, p in enumerate(index.paths) if not within(p, path) or p in retained
+        ]
+        for i in keep:
+            if index.paths[i] in retained:
+                cell = list(result.cells[i])
+                for j, delta in enumerate(retained[index.paths[i]]):
+                    cell[3 + j] += delta
+                result.cells[i] = cell
+        _compact(result, keep)
+        index.nodes = {
+            k: v
+            for k, v in index.nodes.items()
+            if not within(k, path) or any(within(p, k) for p in retained)
+        }
+    return result
 
 
 def apply_overrides(c):
@@ -668,6 +724,14 @@ def exterior(tree, mesh):
 def attach(c, asset):
     m = dict(asset.mesh, components=binding(c, asset.mesh))
     validate(m["components"], len(m["indices"]))
+    if any(
+        p["name"].split("/")[1] in ("brick", "marble", "black_marble")
+        for p in m["parts"]
+        if "/" in p["name"]
+    ):
+        from .composition.surfaces import project_uv
+
+        m["uv0"] = project_uv(m)
     return Asset(m, asset.tool, asset.parameters, asset.version)
 
 
@@ -724,7 +788,9 @@ def mesh_tree(mesh):
         key = f"part{i + 1}"
         kind = part["name"].rstrip("0123456789")
         counter[kind] += 1
-        label = names.get(kind, kind + " 分区")
+        label = names.get(
+            kind, kind if any(ord(c) > 127 for c in kind) else kind + " 分区"
+        )
         nodes.append(
             dict(
                 id=key, name=label + " " + str(counter[kind]), kind=kind, parentId=None

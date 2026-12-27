@@ -157,6 +157,9 @@ SIZES = {
     "desk": (1.88, 1.48),
     "screen": (1.88, 1.48),
     "reception": (1.88, 1.48),
+    "checkout": (1.80, 0.80),
+    "coffeeBar": (2.10, 0.88),
+    "floorLamp": (0.48, 0.48),
     "lab": (1.88, 0.88),
     "workbench": (2.16, 1.04),
     "meeting": (1.90, 2.08),
@@ -171,6 +174,7 @@ SIZES = {
     "garden": (1.98, 1.16),
 }
 BACK = ("archive", "locker", "washroom", "kitchen", "bed", "stage")
+COUNTERS = ("reception", "checkout", "coffeeBar")
 
 
 def accessible(width, depth, footprints):
@@ -187,7 +191,7 @@ def accessible(width, depth, footprints):
             "locker",
             "washroom",
             "kitchen",
-            "reception",
+            *COUNTERS,
             "stage",
             "workbench",
         ):
@@ -470,7 +474,7 @@ def fit_service(room):
             sx, sy = (depth, width) if turn else (width, depth)
             xs = [0.2 + sx / 2, w - 0.2 - sx / 2, w / 2]
             ys = [h - 0.22 - sy / 2, 0.19 + sy / 2]
-            if k == "reception":
+            if k in COUNTERS:
                 ys.reverse()
             for (l, f, r, t), _, _ in footprints:
                 xs.extend((r + 0.25 + sx / 2, l - 0.25 - sx / 2))
@@ -746,11 +750,7 @@ def _place(
             rear = kind in BACK
             side = (rear or kind in ("desk", "lab")) and mode == "perimeter"
             anchor = (
-                high
-                if rear
-                else low + 1.36
-                if kind == "reception"
-                else (low + high) / 2
+                high if rear else low + 1.36 if kind in COUNTERS else (low + high) / 2
             )
             xs = [left, right, mid]
             ys = [high, low, (low + high) / 2, anchor]

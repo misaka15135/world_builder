@@ -204,7 +204,8 @@ def architecture():
     vertices = []
     faces = []
     instances = []
-    for _, tool, _, x, y, z, w, d, h, r, taper in job["cells"]:
+    panes = set()
+    for _, tool, color, x, y, z, w, d, h, r, taper in job["cells"]:
         profile = (
             tool
             if tool in UPRIGHT
@@ -272,12 +273,26 @@ def architecture():
         instances.append(ident)
         start = len(vertices)
         vertices.extend((x + a, y + b, z + c) for a, b, c in verts)
+        if tool == "glazing" and color == "display_glass":
+            panes.update(range(len(faces), len(faces) + len(tris)))
         faces.extend((start + a, start + b, start + c) for a, b, c in tris)
     tree = BVHTree.FromPolygons(vertices, faces, all_triangles=True)
+    # Only window sight lines see through display glass. A physical clearance
+    # probe (door, stair, etc.) always checks the complete, solid geometry.
+    window_tree = (
+        BVHTree.FromPolygons(
+            vertices,
+            [f for i, f in enumerate(faces) if i not in panes],
+            all_triangles=True,
+        )
+        if panes
+        else tree
+    )
     hits = []
     for kind, start, end in job["rays"]:
         delta = Vector(end) - Vector(start)
-        point, _, _, distance = tree.ray_cast(
+        probe = window_tree if kind == "window" else tree
+        point, _, _, distance = probe.ray_cast(
             Vector(start), delta.normalized(), delta.length
         )
         if point is not None:

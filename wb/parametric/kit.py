@@ -29,6 +29,8 @@ COLORS = {
     "mahogany": "421e19",
     "oak": "b87d49",
     "maple": "d29b60",
+    "ash": "d8bd94",
+    "birch": "e4cda8",
     "ebony": "251c1b",
     "ink": "182832",
     "bronze": "956039",
@@ -37,6 +39,8 @@ COLORS = {
     "iron": "303939",
     "zinc": "71878b",
     "limestone": "ead6b7",
+    "marble": "e6e5df",
+    "black_marble": "27282b",
     "ivory": "fff1d1",
     "opal": "fff3ce",
     "work_light": "fff2da",
@@ -98,6 +102,7 @@ COLORS = {
     "white": "f1eee4",
     "black": "16171b",
     "gray": "828792",
+    "mist": "c7c8c5",
     "blue": "284c99",
     "copper": "b1663c",
     "silver": "bdc6ce",
@@ -121,6 +126,8 @@ FINISH_NAMES = dict(
     oak="橡木",
     ebony="乌木",
     maple="枫木",
+    ash="白蜡木",
+    birch="桦木",
     cherry="樱桃木",
     mahogany="桃花心木",
     bronze="青铜",
@@ -132,11 +139,17 @@ FINISH_NAMES = dict(
     gold="黄金",
     silver="银",
     limestone="石灰岩",
+    marble="大理石",
+    black_marble="黑色大理石",
     stone="石材",
     slate="板岩",
     brick="砖",
     clay="陶土",
     linen="亚麻",
+    pine="墨绿",
+    navy="深蓝",
+    ivory="米白",
+    mist="浅灰",
 )
 EDIT_COLORS = set(COLORS) | {
     shade + "_" + name for name in FINISH_NAMES for shade in ("light", "dark")
@@ -144,6 +157,21 @@ EDIT_COLORS = set(COLORS) | {
 
 
 def surface(key):
+    if key.startswith("boards_"):
+        return dict(surface(key.removeprefix("boards_")), id=key)
+    if key == "display_glass":
+        # Reserved for actual panes. Do not offer as an opaque body material.
+        return dict(
+            id=key, baseColor=[0.29, 0.58, 0.71, 0.24], metallic=0.06, roughness=0.15
+        )
+    if key == "daylight_glass":
+        return dict(
+            id=key,
+            baseColor=[0.45, 0.69, 0.78, 0.36],
+            emissive=[0.33, 0.52, 0.64],
+            metallic=0.03,
+            roughness=0.20,
+        )
     shade, _, family = key.partition("_")
     toned = key in EDIT_COLORS and key not in COLORS
     base = family if toned else key
@@ -161,7 +189,7 @@ def surface(key):
         "silver",
         "copper",
     }
-    shine = key in {"water", "glass", "green_glass", "opal"}
+    shine = base in {"water", "glass", "green_glass", "opal", "marble", "black_marble"}
     return dict(
         id=key,
         baseColor=[*np.round(rgb, 6).tolist(), 1],
@@ -376,6 +404,13 @@ class Mesh:
                         name=color,
                     )
                 )
+        if namespace == "compose" and (
+            tag.startswith("shape_")
+            or tag in ("walls", "roof", "ground", "walkway", "plaza", "bank", "water")
+        ):
+            from wb.composition.surfaces import project_uv
+
+            data["uv0"] = project_uv(data)
         xyz = np.reshape(data["positions"], (-1, 3))
         asset = Asset(
             data,

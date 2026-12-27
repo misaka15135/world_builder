@@ -24,16 +24,19 @@ def bounds(boxes, paths):
     ]
 
 
-def measured(boxes, paths, shelf, peers, front):
+def measured(boxes, paths, shelf, peers, front, *, support=None):
     """Distances are between actual AABBs. No interpretation of purpose."""
     b = bounds(boxes, paths)
     s = boxes[shelf]
+    base = boxes[support or shelf]
     axis = 0 if front in ("south", "north") else 1
     depth = 1 - axis
     require(
-        abs(b[2] - s[5]) < 3e-5
-        and all(s[i] - 3e-5 <= b[i] and b[i + 3] <= s[i + 3] + 3e-5 for i in (0, 1)),
-        "取用副本未贴合指定层板",
+        abs(b[2] - base[5]) < 3e-5
+        and all(
+            base[i] - 3e-5 <= b[i] and b[i + 3] <= base[i + 3] + 3e-5 for i in (0, 1)
+        ),
+        "取用副本未贴合直接承托面",
     )
     gaps = []
     for other in peers:
@@ -44,8 +47,8 @@ def measured(boxes, paths, shelf, peers, front):
     low = front in ("south", "west")
     return dict(
         boxM=b,
-        supportM=s,
-        contactDeltaM=round(b[2] - s[5], 6),
+        supportM=base,
+        contactDeltaM=round(b[2] - base[5], 6),
         sideGapsM=[round(b[axis] - s[axis], 6), round(s[axis + 3] - b[axis + 3], 6)],
         nearestPeerM=min(gaps, default=None),
         frontInsetM=round(
@@ -142,13 +145,61 @@ def targets(kit, pickup, selected, stock):
         peers and [p for column in peers for p in column] == selected,
         "取用实例与实测目录不符",
     )
-    # For raw stock, inspect the bottom physical piece of the first column.
-    return peers[0] if kit else peers[0][:1], peers if kit else [
-        row[:1] for row in peers
-    ]
+    # Each stack is built bottom up. Only its exposed top is the pickup.
+    if not kit:
+        peers = [column[-1:] for column in peers]
+    return peers[0], peers
 
 
-def inspection(run, task, built, stock, kit, selected, facts, prior=None):
+def reference(run, task, built, transfer, stations, *, stage="reference"):
+    """Inspect the bound main-room part, independently of the landing forecast."""
+    path = transfer["reference"]
+    stand = stations.get(path.rpartition("/")[0])
+    if not stand:
+        return dict(unavailable="主区参照无独立站位")
+    box = transfer["referenceBoxM"]
+    aim = [(box[i] + box[i + 3]) / 2 for i in range(3)]
+
+    def probe(height):
+        pose = [[*stand, height], aim, 78]
+        return (*raster(built, path, [path], pose), pose)
+
+    stats, rgb, mask, pose = probe(aim[2] + 0.08)
+    if stats["visiblePx"][0] <= 12:
+        stats, rgb, mask, pose = probe(1.62)
+    stats.pop("supportPx")
+    record = dict(
+        assetHash=built[1].id, path=path, cameraMdeg=pose, imageCount=0, **stats
+    )
+    if stats["visiblePx"][0] > 12:
+        isolated = np.full_like(rgb, 128)
+        isolated[mask] = rgb[mask]
+        frames = dict(context=sight.png(rgb), mask=sight.png(isolated))
+        if hasattr(run, "capture"):
+            run.capture(f"cross-{task.id}-{stage}", frames)
+        images = list(frames.values()) if getattr(run.model, "vision", False) else None
+        record.update(
+            frameHash=digest(frames["context"]),
+            maskHash=digest(frames["mask"]),
+            imageCount=len(images or []),
+        )
+        color = built[0].cells[built[0].index.paths.index(path)][2]
+        info = dict(
+            parts=[[1, *box, color]],
+            visiblePx=stats["visiblePx"],
+            pixelBounds=stats["pixelBounds"],
+            blockersPx=[n for n, _ in stats["blockersPx"]],
+        )
+        record["blind"] = sample_review.read_blind(
+            run, task, BLIND, info, images, "reference"
+        )
+    log(run, task, "reference", **record)
+    return record
+
+
+def inspection(
+    run, task, built, stock, kit, selected, facts, prior=None, *, stage="initial"
+):
     route = facts["route"]
     asset = built[1].id
     require(
@@ -161,9 +212,18 @@ def inspection(run, task, built, stock, kit, selected, facts, prior=None):
     pickup = leg["surface"]
     paths, peers = targets(kit, pickup, selected, stock)
     boxes = access.geometry(*built[:2])
-    dims = measured(boxes, paths, pickup, peers, leg["front"])
+    support = pickup
+    if not kit and paths[0] != selected[0]:
+        support = selected[selected.index(paths[0]) - 1]
+    dims = measured(boxes, paths, pickup, peers, leg["front"], support=support)
     opts = poses(leg, dims["boxM"], boxes)
-    binding = dict(assetHash=built[1].id, shelf=pickup, paths=paths, measurements=dims)
+    binding = dict(
+        assetHash=built[1].id,
+        shelf=pickup,
+        support=support,
+        paths=paths,
+        measurements=dims,
+    )
     if prior:
         prev = prior["inspection"]
         require(
@@ -221,13 +281,13 @@ def inspection(run, task, built, stock, kit, selected, facts, prior=None):
         require(result["targetChangedPx"] > 0, "同一实物在原机位没有像素变化，停止复问")
     if hasattr(run, "capture"):
         run.capture(
-            f"cross-{task.id}-" + ("revised" if prior else "initial"),
+            f"cross-{task.id}-" + ("revised" if prior else stage),
             {tool: frame, "mask": masked},
         )
     colors = {p: row[2] for p, row in zip(built[0].index.paths, built[0].cells)}
     info = dict(
         parts=[[i, *boxes[p], colors[p]] for i, p in enumerate(paths, 1)],
-        support=boxes[pickup],
+        support=boxes[support],
         visiblePx=stats["visiblePx"],
         pixelBounds=stats["pixelBounds"],
         measurements=dims,
@@ -328,6 +388,8 @@ def revise(run, task, stock, order, facts, verdict, text, direction=None):
         agreement=facts["agreement"],
         verdict=verdict,
     )
+    if "portableSource" in facts:
+        data.update(portableSource=facts["portableSource"], features=facts["features"])
     reply = run.ask("E", "propose", REVISE, data, task)
     log(run, task, "proposal", request=data, reply=reply)
     if isinstance(reply, dict) and set(reply) == {"reject"}:

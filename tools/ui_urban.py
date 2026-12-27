@@ -5,17 +5,18 @@ from tempfile import TemporaryDirectory
 
 from playwright.sync_api import sync_playwright
 
-from wb.app import Workbench, html
+from wb.app import ROOT, Workbench, serve
 
 
 def check(page, app):
+    with serve(app, ROOT / "ui") as url:
+        exercise(page, app, url)
+
+
+def exercise(page, app, url):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.expose_function("dispatch", app.dispatch)
-    page.set_content(html())
-    page.evaluate(
-        "window.pywebview={api:{dispatch:window.dispatch}};window.dispatchEvent(new Event('pywebviewready'))"
-    )
+    page.goto(url)
     page.set_default_timeout(150000)
     page.wait_for_selector("#viewport canvas")
     Path(".lab").mkdir(exist_ok=True)
@@ -33,6 +34,7 @@ def check(page, app):
             assert "空间合理性" in props and "画面美感" in props and "跨河线路" in props
         page.get_by_text("街道视角", exact=True).wait_for()
         page.wait_for_function("document.getElementById('empty').hidden")
+        page.click("#templates")
         page.click("#urban")
         assert "街区" in page.input_value("#text")
         page.fill("#text", "")

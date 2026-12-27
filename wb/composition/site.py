@@ -4,49 +4,152 @@ from math import ceil
 
 from wb.parametric.kit import Mesh
 
-from . import landscape
+from . import grain, landscape
+from .fixtures import Assembly
 from .plan import bounds
 
 SURFACES = ("tiles", "parquet", "checker", "sand", "grass", "concrete", "slabs")
 WALLS = ("panels", "arcade", "industrial", "plain", "none")
+WINDOWS = ("none", "west", "east", "north")
 
 
 def ground(size, style, colors):
     w, d, _ = size
-    m = Mesh()
-    m.box(colors["base"], (w / 2, d / 2, -0.103), (w, d, 0.14))
+    m = grain.Parquet() if style == "parquet" else Assembly()
+    m.box(colors["base"] + "@垫层", (w / 2, d / 2, -0.103), (w, d, 0.14))
     if style in ("grass", "sand", "concrete"):
-        m.box(colors["floor"], (w / 2, d / 2, -0.0165), (w, d, 0.033))
+        m.box(colors["floor"] + "@地表", (w / 2, d / 2, -0.0165), (w, d, 0.033))
         return m
-    pitch = {"tiles": 1.1, "checker": 1.25, "slabs": 3.2, "parquet": 0.65}[style]
+    if style == "parquet":
+        rows = min(72, ceil(d / 0.20))
+        length = w / min(18, max(1, round(w / 1.72)))
+        floor = grain.boards(colors["floor"]) + "@木地板"
+        for j in range(rows):
+            x = 0
+            i = 0
+            while w - x > 0.004:
+                width = min(w - x, length * (1 - j % 3 / 3) if not i else length)
+                m.box(
+                    floor,
+                    (x + width / 2, (j + 0.5) * d / rows, -0.0165),
+                    (width - 0.002, d / rows - 0.002, 0.033),
+                )
+                x += width
+                i += 1
+        return m
+    pitch = {"tiles": 1.1, "checker": 1.25, "slabs": 3.2}[style]
     nx = min(30, ceil(w / pitch))
     ny = min(36, ceil(d / pitch))
     a, b = w / nx, d / ny
     for i in range(nx):
         for j in range(ny):
             x, y = (i + 0.5) * a, (j + 0.5) * b
-            if style == "parquet":
-                for q in range(3):
-                    u, v = (q - 1) * a / 3, 0
-                    dx, dy = a / 3, b
-                    if (i + j) % 2:
-                        u, v, dx, dy = 0, (q - 1) * b / 3, a, b / 3
-                    m.box(
-                        colors["floor"] if (i + 3 * j + q) % 4 else colors["base"],
-                        (x + u, y + v, -0.017),
-                        (dx - 0.003, dy - 0.003, 0.034),
-                    )
-            else:
-                accent = (i + j) % 2 if style == "checker" else False
-                m.box(
-                    colors["base" if accent else "floor"],
-                    (x, y, -0.017),
-                    (a - 0.012, b - 0.012, 0.034),
-                )
+            accent = (i + j) % 2 if style == "checker" else False
+            m.box(
+                colors["base" if accent else "floor"]
+                + ("@间色砖" if accent else "@地砖"),
+                (x, y, -0.0165),
+                (a - 0.012, b - 0.012, 0.033),
+            )
     return m
 
 
-def boundary(size, style, colors):
+def glazed(size, colors, window, style="plain"):
+    """Apertures, translucent-look infill, trim and sill outside clear space."""
+    w, d, h = size
+    m = Assembly()
+    base, wall = colors["base"], colors["wall"]
+    wall += "@墙面"
+    base += "@窗框"
+    for side, length in [("west", d), ("east", d), ("north", w)]:
+
+        def panel(color, x, z, width, height, offset=0.13, depth=0.18, side=side):
+            if side == "north":
+                m.box(color, (x, d + offset, z), (width, depth, height))
+            else:
+                m.box(
+                    color,
+                    (-offset if side == "west" else w + offset, x, z),
+                    (depth, width, height),
+                )
+
+        if side == "north":
+            for x in (-0.11, w + 0.11):
+                panel(wall, x, h / 2, 0.22, h, 0.11, 0.22)
+        if side != window:
+            panel(wall, length / 2, h / 2, length, h)
+        else:
+            sill, top = min(0.72, h * 0.24), min(h - 0.24, h * 0.846)
+            height = top - sill
+            mid = (top + sill) / 2
+            panel(wall, length / 2, sill / 2, length, sill)
+            panel(wall, length / 2, (h + top) / 2, length, h - top)
+            n = min(20, max(2, round(length / 1.67)))
+            width = length / n
+            for i in range(n):
+                x = (i + 0.5) * width
+                panel(
+                    "daylight_glass@窗玻璃", x, mid, width - 0.11, height, 0.15, 0.028
+                )
+                panel(base, x, mid, 0.038, height, 0.094, 0.072)
+                panel(base, x, top - 0.22 * height, width - 0.11, 0.043, 0.099, 0.073)
+                if i:
+                    panel(base, i * width, mid, 0.11, height, 0.106, 0.126)
+            for x in (0.0275, length - 0.0275):
+                panel(base, x, mid, 0.055, height, 0.106, 0.126)
+            panel(
+                colors["floor"] + "@窗台",
+                length / 2,
+                sill - 0.032,
+                length,
+                0.064,
+                0.096,
+                0.19,
+            )
+            panel(base, length / 2, top + 0.033, length, 0.066, 0.076, 0.13)
+        if style in ("panels", "industrial", "arcade"):
+            # Keep mouldings outside the clear room and below the sill.
+            rail = min(0.615, h * 0.194) if side == window else min(1.01, h * 0.28)
+            width = length / min(22, max(2, round(length / 0.9)))
+            tint = colors["base"] if style != "industrial" else colors["trim"]
+            panel(
+                tint + "@护墙板",
+                length / 2,
+                (0.124 + rail) / 2,
+                length,
+                rail - 0.124,
+                0.032,
+                0.014,
+            )
+            for i in range(round(length / width) + 1):
+                u = max(0.021, min(length - 0.021, width * i))
+                panel(
+                    tint + "@竖梃",
+                    u,
+                    (0.124 + rail) / 2,
+                    0.042,
+                    rail - 0.124,
+                    0.014,
+                    0.021,
+                )
+            panel(tint + "@腰线", length / 2, rail + 0.022, length, 0.044, 0.021, 0.038)
+            panel(
+                colors["trim"] + "@嵌条",
+                length / 2,
+                rail + 0.05,
+                length,
+                0.012,
+                0.012,
+                0.019,
+            )
+        for z, t, name in ((0.062, 0.124, "踢脚板"), (h - 0.075, 0.087, "顶线")):
+            panel(colors["base"] + "@" + name, length / 2, z, length, t, 0.02, 0.038)
+    return m
+
+
+def boundary(size, style, colors, window="none"):
+    if window != "none":
+        return glazed(size, colors, window, style)
     w, d, h = size
     m = Mesh()
     base, trim, wall = colors["base"], colors["trim"], colors["wall"]
@@ -123,7 +226,11 @@ def ceiling(size, colors):
 def add_site(world, plan, design, palette, grid=None):
     world.group("site", "场地与围护")
     size = plan["size"]
-    if grid is not None:
+    if plan.get("publicSpace"):
+        from .public_space import Section
+
+        Section(plan).add(world, design, palette)
+    elif grid is not None:
         from .upland import mesh
 
         color = design["surface"]
@@ -136,9 +243,20 @@ def add_site(world, plan, design, palette, grid=None):
         landscape.ground(world, plan, palette)
     else:
         world.define("ground", lambda: ground(size, design["surface"], palette))
-        world.put("ground", (0, 0, 0), "site", kind="floor", name="场地铺装")
+        world.put(
+            "ground",
+            (0, 0, 0),
+            "site",
+            kind="floor",
+            name="室内地板" if plan["environment"] == "indoor" else "场地铺装",
+        )
     if plan["environment"] == "indoor":
-        world.define("walls", lambda: boundary(size, design["wall"], palette))
+        world.define(
+            "walls",
+            lambda: boundary(
+                size, design["wall"], palette, design.get("window", "none")
+            ),
+        )
         world.put("walls", (0, 0, 0), "site", kind="wall", name="围护与墙饰")
         world.define("roof", lambda: ceiling(size, palette))
         world.put("roof", (0, 0, 0), "site", kind="ceiling", name="顶棚")

@@ -1,0 +1,157 @@
+{
+  "app": "C2.108",
+  "metric": "statement",
+  "scope": "tests/unit tests/system tests/acceptance",
+  "totals": {
+    "covered_lines": 672,
+    "num_statements": 704,
+    "percent_covered": 95.45454545454545,
+    "percent_covered_display": "95",
+    "missing_lines": 32,
+    "excluded_lines": 8,
+    "percent_statements_covered": 95.45454545454545,
+    "percent_statements_covered_display": "95"
+  },
+  "modules": {
+    "wb/application/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "wb/application/assets.py": {
+      "covered_lines": 61,
+      "num_statements": 72,
+      "percent_covered": 84.72222222222223,
+      "percent_covered_display": "85",
+      "missing_lines": 11,
+      "excluded_lines": 0,
+      "percent_statements_covered": 84.72222222222223,
+      "percent_statements_covered_display": "85"
+    },
+    "wb/application/delivery.py": {
+      "covered_lines": 37,
+      "num_statements": 38,
+      "percent_covered": 97.36842105263158,
+      "percent_covered_display": "97",
+      "missing_lines": 1,
+      "excluded_lines": 4,
+      "percent_statements_covered": 97.36842105263158,
+      "percent_statements_covered_display": "97"
+    },
+    "wb/application/jobs.py": {
+      "covered_lines": 87,
+      "num_statements": 95,
+      "percent_covered": 91.57894736842105,
+      "percent_covered_display": "92",
+      "missing_lines": 8,
+      "excluded_lines": 0,
+      "percent_statements_covered": 91.57894736842105,
+      "percent_statements_covered_display": "92"
+    },
+    "wb/application/knowledge.py": {
+      "covered_lines": 30,
+      "num_statements": 34,
+      "percent_covered": 88.23529411764706,
+      "percent_covered_display": "88",
+      "missing_lines": 4,
+      "excluded_lines": 0,
+      "percent_statements_covered": 88.23529411764706,
+      "percent_statements_covered_display": "88"
+    },
+    "wb/application/projects.py": {
+      "covered_lines": 56,
+      "num_statements": 56,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 4,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "wb/application/settings.py": {
+      "covered_lines": 43,
+      "num_statements": 43,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "wb/application/view.py": {
+      "covered_lines": 29,
+      "num_statements": 29,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "wb/application/workbench.py": {
+      "covered_lines": 77,
+      "num_statements": 80,
+      "percent_covered": 96.25,
+      "percent_covered_display": "96",
+      "missing_lines": 3,
+      "excluded_lines": 0,
+      "percent_statements_covered": 96.25,
+      "percent_statements_covered_display": "96"
+    },
+    "wb/http/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "wb/http/api.py": {
+      "covered_lines": 105,
+      "num_statements": 109,
+      "percent_covered": 96.3302752293578,
+      "percent_covered_display": "96",
+      "missing_lines": 4,
+      "excluded_lines": 0,
+      "percent_statements_covered": 96.3302752293578,
+      "percent_statements_covered_display": "96"
+    },
+    "wb/http/contracts.py": {
+      "covered_lines": 75,
+      "num_statements": 75,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "wb/http/server.py": {
+      "covered_lines": 28,
+      "num_statements": 29,
+      "percent_covered": 96.55172413793103,
+      "percent_covered_display": "97",
+      "missing_lines": 1,
+      "excluded_lines": 0,
+      "percent_statements_covered": 96.55172413793103,
+      "percent_statements_covered_display": "97"
+    },
+    "wb/obj.py": {
+      "covered_lines": 44,
+      "num_statements": 44,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    }
+  }
+}

@@ -2,9 +2,10 @@
 
 from math import atan2, radians
 
-from . import finish_brief
+from . import finish_brief, part_finish
 from .common import Invalid, fields, number, require, uid, vector
 from .composition import flow as composition
+from .composition import grain, revision
 from .parametric.kit import EDIT_COLORS, surface
 from .scene import Scene, table, trs
 
@@ -15,6 +16,8 @@ def edit(flow, text, data, o, a):
     run = flow.run
     target = o["id"]
     movable = o["kind"] not in (
+        "floor",
+        "wall",
         "ceiling",
         "river",
         "hillside",
@@ -55,7 +58,23 @@ def edit(flow, text, data, o, a):
         exterior_guide += ' 这是有专用内部的建筑，禁止替换内部。改变每侧畜栏、料斗或旅店客房开间数时返回 {"exterior":["bays"]}，与该房间配套的隔栏、床或饲槽同步调整。保留门口、主体大小和侧向。只支持 bays、main、trim、roof 及已有窗玻璃的 window。'
     key = o["kind"].removeprefix("item_")
     ops = o["geometry"].get("program", source.get("programs", {}).get(key))
+    parts = (
+        part_finish.menu([o], {o["assetRef"]: a})
+        if not form and o.get("assetRef")
+        else {}
+    )
+    if parts and revision.independent(data, o) and revision.part_removal(text, parts):
+        raise composition.KeepExisting(
+            "已保留完整物件。当前家具可单独改部件材质，暂不支持拆除部件。"
+        )
+    if o["geometry"].get("partColors"):
+        ops = None
     tr = o["transform"]
+    spatial_guide, spatial = (
+        revision.nearby(data, flow.assets, o, text)
+        if revision.spatial_request(data, o, text)
+        else ("", {})
+    )
     base = dict(
         tool=a.tool,
         parameters=a.parameters,
@@ -70,6 +89,31 @@ def edit(flow, text, data, o, a):
     )
 
     def check(p):
+        if spatial and ("place" in p or "copy" in p or "remove" in p):
+            answer = {k: v for k, v in p.items() if k != "problem" or v}
+            require(len(answer) == 1, "增减实例或按参照物移动须单独执行")
+            action, request = next(iter(answer.items()))
+            require(
+                action == "place" or action in spatial["allowedMembership"],
+                "未明确要求增减实例",
+            )
+            if action == "remove":
+                require(
+                    isinstance(request, str)
+                    and request in text
+                    and revision.requested(request, revision._REMOVE),
+                    "请摘录明确移除所选整件的用户原文",
+                )
+                return revision.Change.propose(data, o, action)
+            position, relation = revision.Layout(data, flow.assets, o).solve(
+                request, action == "copy"
+            )
+            if action == "copy":
+                return revision.Change.propose(data, o, action, position, relation)
+            require(position != base["position"], "所选物件已在这一位置")
+            return dict(base, position=position, relation=relation)
+        if parts and "finishes" in p:
+            return part_finish.check(text, p, parts)
         if can_fit and set(p) == {"fitInterior"}:
             quote = p["fitInterior"]
             require(
@@ -98,8 +142,8 @@ def edit(flow, text, data, o, a):
             and isinstance(p["secondary"], list)
             and len(p["secondary"]) == len(base["secondary"])
             and all(
-                isinstance(c, str) and c in EDIT_COLORS
-                for c in [p["color"], *p["secondary"]]
+                isinstance(c, str) and (c in EDIT_COLORS or c == old)
+                for c, old in zip([p["color"], *p["secondary"]], o["materialSlots"])
             )
             and (
                 movable
@@ -111,7 +155,9 @@ def edit(flow, text, data, o, a):
                 or isinstance(ops, list)
                 and all(p[k] == base[k] for k in p if k != "remodel")
             ),
-            "参数越界，公共路线只允许换材质，重建构造须单独执行",
+            f"保持原工具、参数与高度，secondary 必须恰有 {len(base['secondary'])} 项。仅改单个部位请用 finishes。"
+            if parts
+            else "参数越界，公共路线只允许换材质，重建构造须单独执行",
         )
         finish_brief.check(
             text,
@@ -121,6 +167,8 @@ def edit(flow, text, data, o, a):
                 if c != old
             ],
         )
+        if p == base:
+            finish_brief.unchanged(text, o["materialSlots"])
         require(p != base, "无实际变化")
         return p
 
@@ -128,26 +176,57 @@ def edit(flow, text, data, o, a):
         run,
         "A",
         "propose",
-        GUIDE + exterior_guide + interior_guide + finish_brief.GUIDE,
+        GUIDE
+        + spatial_guide
+        + exterior_guide
+        + interior_guide
+        + finish_brief.GUIDE
+        + (part_finish.GUIDE if parts else "")
+        + (
+            " 本项为固定场地，只调整对应色槽。按 surfaces 列出的实际部位和材料定位。地板只改表层，保留下面的基层；水体只改水面，保留波纹；墙面注意保留窗格与装饰线。"
+            if not movable
+            else ""
+        ),
         dict(
             intent=text,
             target=target,
             current=base,
+            **spatial,
             exteriorForm=form,
             **finish_brief.context(text, o["materialSlots"]),
             name=o["name"],
             canMove=movable,
             canRemodel=isinstance(ops, list),
+            **({"parts": parts} if parts else {}),
+            surfaces=[
+                dict(
+                    slot=i,
+                    finish=c,
+                    parts=list(
+                        dict.fromkeys(
+                            p["name"]
+                            for p in getattr(a, "mesh", {}).get("parts", [])
+                            if p["slot"] == i
+                        )
+                    )[:18],
+                )
+                for i, c in enumerate(o["materialSlots"])
+            ][:32],
             transform=tr,
             sizeM=data["settings"]["sizeM"],
         ),
         check,
         recovery_title="A · 修改所选对象",
     )
+    if isinstance(plan, revision.Change):
+        return plan.execute(flow, data, o)
+    if "finishes" in plan:
+        return part_finish.apply(flow, data, o, [o], parts, plan["finishes"])
     if "fitInterior" in plan:
         return upgrade(flow, text, data, o, a)
     if "kinds" in plan:
         return group_edit.edit(flow, text, data, o, {o["kind"]: [o]}, plan["kinds"])
+    relation = plan.pop("relation", None)
     dirty = [k for k in base if plan[k] != base[k]]
     require(
         flow.confirm(
@@ -157,6 +236,7 @@ def edit(flow, text, data, o, a):
                 before={k: base[k] for k in dirty},
                 after={k: plan[k] for k in dirty},
                 scope="仅修改当前实例，保留同源实例",
+                **({"relation": relation} if relation else {}),
             )
         ),
         "修改已取消",
@@ -198,7 +278,19 @@ def edit(flow, text, data, o, a):
             "目标或参数越界",
         )
         slots = [plan["color"], *plan["secondary"]]
+        if o["kind"] == "floor" and "uv0" in a.mesh:
+            for part in a.mesh["parts"]:
+                if part["name"] == "木地板":
+                    slot = part["slot"]
+                    slots[slot] = grain.boards(slots[slot])
         tr["translationM"] = plan["position"]
+        if relation:
+            flow.component_evidence = dict(
+                relation=relation,
+                previousPositionM=base["position"],
+                positionM=plan["position"],
+                onlyPositionChanged=True,
+            )
         if plan["turnDeg"]:
             yaw = 2 * atan2(*tr["rotationXyzw"][2:]) + radians(plan["turnDeg"])
             tr["rotationXyzw"] = trs(plan["position"], yaw)["rotationXyzw"]
@@ -207,7 +299,7 @@ def edit(flow, text, data, o, a):
     known = table(data["materials"])
     data["materials"].extend(surface(c) for c in sorted(set(slots) - known.keys()))
     run.deliver(task, task.brief(), {target: o["assetRef"]}, uid())
-    return Scene(data, flow.assets), True
+    return grain.bind(Scene(data, flow.assets)), True
 
 
 def group(flow, text, data, obj):
@@ -229,10 +321,13 @@ def group(flow, text, data, obj):
     )
     tr = obj["transform"]
     groups = group_edit.families(children)
+    parts = part_finish.menu(children, flow.assets)
     centre = np.mean([c["transform"]["translationM"] for c in children], axis=0)
     centre[2] = 0
 
     def check(r):
+        if parts and "finishes" in r:
+            return part_finish.check(text, r, parts)
         if "kinds" in r:
             return group_edit.group_scope(r, groups, text)
         fields(r, "moveM turnDeg problem")
@@ -249,12 +344,13 @@ def group(flow, text, data, obj):
         run,
         "A",
         "propose",
-        group_edit.SCOPE,
+        group_edit.SCOPE + (part_finish.GUIDE if parts else ""),
         dict(
             intent=text,
             target=target,
             name=obj["name"],
             count=len(children),
+            **(dict(parts=parts, **finish_brief.context(text)) if parts else {}),
             families={
                 k: dict(
                     count=len(rows),
@@ -268,6 +364,8 @@ def group(flow, text, data, obj):
         check,
         recovery_title="A · 选择需要修改的组内成员",
     )
+    if "finishes" in plan:
+        return part_finish.apply(flow, data, obj, children, parts, plan["finishes"])
     if "kinds" in plan:
         return group_edit.edit(flow, text, data, obj, groups, plan["kinds"])
     task = run.delegate(
@@ -333,6 +431,9 @@ def finish_part(flow, text, data, obj, asset, path):
             "此类网格部件支持独立修改材质",
         )
         finish_brief.check(text, [r["color"]])
+        finish_brief.unchanged(
+            text, [k.removeprefix("boards_") for k in current.values()]
+        )
         require(any(k != r["color"] for k in current.values()), "材质没有变化")
         return r["color"]
 
@@ -361,14 +462,20 @@ def finish_part(flow, text, data, obj, asset, path):
         ),
         "修改已取消",
     )
-    colors.update(dict.fromkeys(spans, color))
-    if color not in table(data["materials"]):
-        data["materials"].append(surface(color))
+    if grain.set_board(data, obj, asset.mesh, spans, color):
+        for key in spans:
+            colors.pop(key, None)
+        if not colors:
+            obj["geometry"].pop("partColors")
+    else:
+        colors.update(dict.fromkeys(spans, color))
+        if color not in table(data["materials"]):
+            data["materials"].append(surface(color))
     flow.component_evidence = dict(
         path=path, material=color, spans=len(spans), geometryUnchanged=True
     )
     flow.run.deliver(task, task.brief(), {target: asset.id}, uid())
-    return Scene(data, flow.assets), True
+    return grain.bind(Scene(data, flow.assets)), True
 
 
 def upgrade(flow, text, data, obj, asset):

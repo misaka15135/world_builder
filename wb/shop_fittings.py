@@ -311,6 +311,8 @@ def fascia(panel, f, u, high, step, col):
     w = max(layer[2] for layer in layers)
     z = high + 0.05
     panel("signboard", "ink", u, 0.134, high + 0.17, 0.58, 0.028, 0.28)
+    # The inner edge must clear the 0.58 m plaque on narrow bays too.
+    band = min(step * 0.26, 2 * (step * 0.31 - 0.305))
     for side in (-1, 1):
         for j in (-1, 1):
             panel(
@@ -319,7 +321,7 @@ def fascia(panel, f, u, high, step, col):
                 u + side * step * 0.31,
                 0.136,
                 high + 0.17 + 0.029 * j,
-                step * 0.26,
+                band,
                 0.032,
                 0.026,
             )

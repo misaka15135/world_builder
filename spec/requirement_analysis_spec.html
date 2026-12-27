@@ -97,8 +97,6 @@ p.history{font:700 23px/1.7 var(--kai);margin:.8em 0 .65em;text-indent:0}
 p.history strong{color:var(--paper)}
 [data-doc="req"] p.history{font:400 18px/1.72 var(--song)}
 [data-doc="req"] p.history strong{font-weight:400}
-[data-doc="detailed"] h1{font-family:var(--kai)}
-[data-doc="detailed"] h3{font-family:"Times New Roman",var(--kai)}
 :is([data-doc="detailed"],[data-doc="outline"]) :is(h4,h5,h6){font-family:var(--latin)}
 .sheet>p:has(>a[id]:only-child){line-height:0}
 p.lead{break-after:avoid}
@@ -122,1038 +120,549 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 @media screen and (max-width:850px){
  article{font-size:17px}article table{min-width:510px}article .revision table{min-width:680px}h2{font-size:22px}h3{font-size:20px}
 }
+.toc-print{display:none}
 @media print{
- html,body{margin:0;padding:0;scroll-padding-top:0;background:white}
- body{font:12pt/19.45pt var(--latin);color:#000}
+ html,body{margin:0;padding:0;background:white;scroll-padding-top:0}
  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
- aside,dialog,#menu,.flag,.screen,.source{display:none!important}
- main,article{max-width:none;width:auto;padding:0;margin:0}
- article{font:inherit;color:inherit;padding:0 6pt}
- .sheet{display:flow-root;--figure-height:158mm}
+ aside,#menu,dialog,.screen,.source,.flag{display:none!important}
+ main,article{padding:0;margin:0;width:auto;max-width:none}
+ article{font:11.5pt/1.72 'Microsoft YaHei',sans-serif;color:#213445}
+ .sheet{display:flow-root;--figure-height:149mm}
  .sheet+.sheet{break-before:page}
- .sheet>:first-child,.sheet>:is(a[id],.screen):first-child+*{margin-top:0}
+ .sheet:has(figure~figure){--figure-height:94mm}
+ article :is(h1,h2,h3,h4,h5,h6){font-family:'Microsoft YaHei',sans-serif;line-height:1.42;color:#144468;text-align:left;break-after:avoid}
+ article h1{font-size:25pt;border-top:4pt solid #154d71;padding-top:14pt;margin:0 0 6pt}
+ article h1+p{font-size:14pt;margin:0 0 12pt;color:#476783}
+ article h2{font-size:18pt;border-bottom:1.2pt solid #297595;padding:0 0 6pt;margin:14pt 0 12pt}
+ article h3{font-size:14pt;margin:14pt 0 7pt}
+ article h4,article h5{font-size:12pt;margin:11pt 0 5pt;color:#0c6870}
+ article h6{font-size:11pt;margin:7pt 0 3pt}
+ .sheet>:first-child{margin-top:0}
  .sheet>:last-child{margin-bottom:0}
- h1,h2,h3,h4,h5,h6,.history,figcaption,.flag{break-after:avoid}
- article h1{font-size:18pt;line-height:30pt;text-align:center;margin:0 0 14pt}
- [data-doc="outline"] article h1{display:none}
- [data-doc="detailed"] article h1{font-size:16pt;line-height:29pt;margin-bottom:8pt}
- article :is(h2,h3,h4,h5,h6){text-indent:0;border:0;color:#000}
- article h2{font-size:16pt;line-height:29pt;margin:14pt 0 10pt}
- article h3{font-size:14pt;line-height:28pt;margin:13pt 0 10pt}
- article h4{font-size:12pt;line-height:24pt;margin:12pt 0 10pt}
- article :is(h5,h6){font-size:12pt;line-height:19.45pt;margin:7pt 0 2pt}
- article h6{text-indent:2em}
- :is([data-doc="detailed"],[data-doc="outline"]) article h3{font-size:14pt;line-height:21pt;margin:2pt 0 0}
- :is([data-doc="detailed"],[data-doc="outline"]) article h4{line-height:19.45pt;margin:4pt 0 0}
- :is([data-doc="detailed"],[data-doc="outline"]) article :is(h5,h6){margin:3pt 0 0}
- [data-doc="outline"] article h1+p.history{margin-top:0}
- article p{font-size:12pt;line-height:19.45pt;margin:0;text-align:justify;widows:2;orphans:2}
- article p.byline{font-size:11pt;line-height:18pt;text-align:center;margin-bottom:4pt}
- article p.history{font-size:16pt;line-height:28pt;margin:0 0 18pt}
- [data-doc="req"] article p.history{font-size:12pt;line-height:20pt;margin-bottom:11pt}
- [data-doc="detailed"] article p.history{line-height:25pt;margin-bottom:11pt}
- article ol,article ul{margin:0;padding:0 0 0 36pt}
- article li{margin:0;line-height:19.45pt;orphans:2;widows:2}
- article li::marker{font-family:var(--latin)}
- article li :is(ol,ul){padding-left:23pt}
- article :is(ol,ul) li :is(ol,ul){margin-top:0}
- blockquote{margin:2pt 0 2pt 24pt;padding:0;background:none;border:0}
- article pre{font-size:12pt;line-height:17.25pt;margin:0 0 0 24pt;padding:0;widows:2;orphans:2;white-space:pre-wrap;overflow-wrap:anywhere;break-inside:auto}
- article pre,article code{font-family:var(--latin);color:#000}
- article .table{overflow:visible;margin:6pt -5.4pt;width:calc(100% + 10.8pt)}
- article .table.revision{margin-top:0;margin-bottom:19pt;break-inside:avoid}
- [data-doc="req"] article .table.revision{margin-bottom:40pt}
- [data-doc="detailed"] article .table.revision{margin-bottom:29pt}
- article table{font:11pt/15.6pt var(--latin);min-width:0}
- article :is(th,td){padding:1.45pt 4pt;border:.5pt solid #000;color:#000;white-space:normal}
- article .revision table{font:11pt/15.6pt var(--history)}
- article .revision :is(td,th){padding:0 4.8pt;vertical-align:top}
- article .revision th{font:400 11pt/18pt var(--kai)}
- article .revision td{font:inherit}
- [data-doc="outline"] article .revision td{font-size:10pt;line-height:12.6pt;padding:0 3pt}
- [data-doc="req"] article .revision :is(th,td){font:400 12pt/15.6pt var(--song)}
- [data-doc="detailed"] article .revision th{font:400 12pt/17.6pt var(--kai);padding:4pt 4.8pt}
- [data-doc="detailed"] article .revision td{padding:1pt 3pt;line-height:13pt}
- [data-doc="detailed"] article .revision .date{line-height:12.6pt}
- [data-doc="analysis"] article .revision td,[data-doc="detailed"] article .revision td{font-size:10pt;line-height:12pt;padding:0 3pt}
- [data-doc="detailed"] article .table.revision{margin-bottom:14pt}
- [data-doc="req"] article .revision td{font-size:10.5pt;line-height:13pt}
- [data-doc="outline"] article .revision td{font-size:9.8pt;line-height:11.6pt}
- article .sheet:has(.revision) :is(p:not(.history),li){font-size:10.5pt;line-height:14pt;margin-top:1pt;margin-bottom:1pt}
- article .sheet:has(.revision) .table.revision{margin-bottom:8pt}
- article .sheet:has(.revision) .table.revision td{font-size:8.8pt;line-height:9.4pt;padding:0 1pt}
- article .sheet:has(.revision) .revision td.date{font-size:8.5pt;white-space:nowrap}
- [data-doc="analysis"] article .revision td,[data-doc="detailed"] article .revision td{line-height:11.2pt}
- article .sheet:has(.revision) .table.revision td:first-child{font-size:7.8pt;white-space:nowrap;letter-spacing:-.3pt}
- article .sheet:has(.revision) :is(h2,h3,h4){margin-top:5pt;margin-bottom:2pt}
- tr,img,figure{break-inside:avoid}
- thead{display:table-header-group}
- figure{margin:4pt 0;text-align:center}
- figure img{display:block;width:100%;max-width:none;max-height:min(var(--custom-height,210mm),var(--figure-height,158mm));height:auto;object-fit:contain}
- figure[style]{--figure-height:210mm}
- figure.sidebyside{display:flex;align-items:center;justify-content:center;gap:2mm}
- figure.sidebyside .plate{flex:1 1 0;min-width:0}
- figcaption{font-size:10.5pt;line-height:15.6pt;margin-top:2pt;color:#000;break-after:auto}
- a{color:#000!important}
- .sheet.compact :is(h2,h3,h4,h5){margin-top:6pt;margin-bottom:2pt}
- .sheet.compact :is(h2,h3,h4,h5):first-child{margin-top:0}
- .sheet.compact .table:not(.revision){margin-top:3pt;margin-bottom:3pt}
+ article p{margin:5pt 0;text-align:left;text-indent:0}
+ article p.lead{font-size:10.3pt;color:#0e607a;letter-spacing:.35pt;margin-bottom:13pt}
+ article :is(ul,ol){margin:6pt 0;padding-left:1.6em}
+ article li{margin:2pt 0}
+ article strong{color:#144468}
+ article code{font-size:95%;font-family:Consolas,'Microsoft YaHei',sans-serif;color:#195570;overflow-wrap:anywhere}
+ article pre{font-size:10pt;padding:7pt 10pt;background:#f2f7f9;white-space:pre-wrap}
+ article .table{margin:8pt 0 11pt;overflow:visible}
+ article table{font:10.4pt/1.52 'Microsoft YaHei',sans-serif;width:100%;border-collapse:collapse}
+ article :is(th,td){border:0.55pt solid #adc2d0;padding:5pt 6pt;overflow-wrap:anywhere;word-break:normal;color:#203747}
+ article th{background:#e2eef5;color:#17476a;font-weight:bold}
+ article :is(td,th):first-child{min-width:5.2em}
+ article tr:nth-child(even) td{background:#f5f9fb}
+ article tr,figure{break-inside:avoid}
+ figure{margin:7pt 0 12pt;text-align:center}
+ figure .plate{display:block;border:0;padding:0}
+ figure img{display:block;width:100%;height:auto;object-fit:contain;max-width:100%;max-height:min(var(--custom-height,200mm),var(--figure-height))}
+ figcaption{font:10pt/1.54 'Microsoft YaHei',sans-serif;color:#456377;text-align:center;margin-top:6pt}
+ .toc-print{display:block;margin-top:16pt}
+ .toc-print a{display:flex;align-items:baseline;gap:9pt;margin:3pt 0;color:#254862;font-size:11pt}
+ .toc-print a:after{content:"";flex:1;border-bottom:1px dotted #aac1ca}
+ .toc-print b{order:1;font-size:10pt;color:#1b6780}
+ .sheet.compact :is(h2,h3,h4,h5){margin-top:6pt;margin-bottom:3pt}
+ .sheet.compact>:first-child{margin-top:0}
+ .sheet.compact .table{margin:5pt 0}
+ .sheet.compact :is(th,td){padding:3.6pt 5pt}
+ .sheet.compact{font-size:11pt;line-height:1.62}
 }
 </style></head>
 <body data-doc="analysis"><button id="menu" aria-controls="sidebar" aria-expanded="false">目录</button>
 <aside id="sidebar"><header><a href="#">World Builder</a><small>需求分析规约</small>
-<input type="search" placeholder="筛选目录或用例号" aria-label="筛选目录"></header><nav><a class="l2" href="#wbh1">1 引言</a><a class="l3" href="#wbh2">1.1 背景</a><a class="l3" href="#wbh3">1.2 参考资料</a><a class="l4" href="#wbh4">1.2.1 项目需求与调研</a><a class="l4" href="#wbh5">1.2.2 协作、源数据与交付设计</a><a class="l3" href="#wbh6">1.3 假定和约束</a><a class="l3" href="#wbh7">1.4 用户的特点</a><a class="l2" href="#wbh8">2 功能需求</a><a class="l3" href="#wbh9">2.1 系统范围</a><a class="l3" href="#wbh10">2.2 系统总体流程</a><a class="l3" href="#wbh11">2.3 需求分析建模</a><a class="l4" href="#wbh12">2.3.1 功能建模</a><a class="l5" href="#wbh13">工作台与项目子系统　·　UC01 配置与检测</a><a class="l5" href="#wbh14">工作台与项目子系统　·　UC02 新建与打开项目</a><a class="l5" href="#wbh15">工作台与项目子系统　·　UC03 预览与选择对象</a><a class="l5" href="#wbh16">工作台与项目子系统　·　UC04 接受或放弃候选</a><a class="l5" href="#wbh17">知识与技能子系统　·　UC05 管理与检索资料</a><a class="l5" href="#wbh18">知识与技能子系统　·　UC06 获取与验证技能</a><a class="l5" href="#wbh19">智能创作子系统　·　UC07 生成场景</a><a class="l5" href="#wbh20">智能创作子系统　·　UC08 修改单个对象</a><a class="l5" href="#wbh21">建模与交付子系统　·　UC09 创建与复用资产</a><a class="l5" href="#wbh22">建模与交付子系统　·　UC10 导出 Unity GLB</a><a class="l4" href="#wbh23">2.3.2 数据建模</a><a class="l5" href="#wbh24">工作台与项目子系统</a><a class="l5" href="#wbh25">Workbench 交互控制类</a><a class="l5" href="#wbh26">Project 项目实体类</a><a class="l5" href="#wbh27">ProjectFile 文件访问类</a><a class="l5" href="#wbh28">Candidate 候选实体类</a><a class="l5" href="#wbh29">PreviewAdapter 预览适配类</a><a class="l5" href="#wbh30">PreviewPort 预览接口</a><a class="l5" href="#wbh31">知识与技能子系统</a><a class="l5" href="#wbh32">KnowledgeBase 知识管理类</a><a class="l5" href="#wbh33">WebSearch 检索适配类</a><a class="l5" href="#wbh34">SkillLibrary 技能管理类</a><a class="l5" href="#wbh35">StyleSkill 技能实体类</a><a class="l5" href="#wbh36">智能创作子系统</a><a class="l5" href="#wbh37">CreationFlow 创作控制类</a><a class="l5" href="#wbh38">SkillStudy 技能学习控制类</a><a class="l5" href="#wbh39">Agent 角色实例类</a><a class="l5" href="#wbh40">ModelClient 模型适配类</a><a class="l5" href="#wbh41">建模与交付子系统</a><a class="l5" href="#wbh42">AssetLibrary 资产管理类</a><a class="l5" href="#wbh43">BlenderBuilder 建模适配类</a><a class="l5" href="#wbh44">GlbExporter 交付适配类</a><a class="l5" href="#wbh45">WIR 领域模型</a><a class="l5" href="#wbh46">Scene 场景实体类</a><a class="l5" href="#wbh47">SceneObject 对象实体类</a><a class="l5" href="#wbh48">Asset 资源实体类</a><a class="l5" href="#wbh49">SceneCheck 领域校验类</a><a class="l5" href="#wbh50">同一技能与多个实例</a><a class="l4" href="#wbh51">2.3.3 行为建模</a><a class="l5" href="#wbh52">状态图</a><a class="l5" href="#wbh53">时序图</a><a class="l2" href="#wbh54">3 非功能需求</a><a class="l3" href="#wbh55">3.1 性能要求</a><a class="l4" href="#wbh56">3.1.1 精度</a><a class="l4" href="#wbh57">3.1.2 时间特性要求</a><a class="l4" href="#wbh58">3.1.3 输入输出要求</a><a class="l3" href="#wbh59">3.2 数据管理能力要求</a><a class="l3" href="#wbh60">3.3 安全及保密性要求</a><a class="l3" href="#wbh61">3.4 灵活性要求</a><a class="l3" href="#wbh62">3.5 其他专门要求</a><a class="l5" href="#wbh63">用例与验收对照</a><a class="l2" href="#wbh64">4 运行环境规定</a><a class="l3" href="#wbh65">4.1 设备</a><a class="l3" href="#wbh66">4.2 支持软件</a><a class="l3" href="#wbh67">4.3 接口</a><a class="l2" href="#wbh68">5 参数化场景的验收分析</a><a class="l3" href="#wbh69">5.1 约束及证据</a><a class="l3" href="#wbh70">5.2 T07 扩展用例</a><a class="l3" href="#wbh71">5.3 自主建模的验收</a><a class="l3" href="#wbh72">5.4 建筑建模及修改的验收</a><a class="l3" href="#wbh73">5.5 递归协作和候选续改的验收</a><a class="l3" href="#wbh74">5.6 分层选择与责任审核的验收</a><a class="l3" href="#wbh75">5.7 自主修复和增量显示验收</a><a class="l3" href="#wbh76">5.8 城镇分区、渲染反馈及择优验收</a><a class="l3" href="#wbh77">5.9 地形约束与三视图反馈验收</a><a class="l3" href="#wbh78">5.10 依山场景和质量反馈验收</a><a class="l3" href="#wbh79">5.11 自主室内的验收分析</a><a class="l3" href="#wbh80">5.12 高密城镇验收分析</a><a class="l3" href="#wbh81">5.13 静态建筑转换验收</a><a class="l2" href="#wbh82">整场方案编辑与复核（C2.13）</a><a class="l2" href="#wbh83">Site-1 城市场地生成（C2.13）</a><a class="l2" href="#wbh84">户外组合场地（C2.13）</a><a class="l2" href="#wbh85">城市建筑技能与分区委派（C2.13）</a><a class="l2" href="#wbh86">组合建筑分区与复查（C2.13）</a><a class="l2" href="#wbh87">C2.13 家具表面追加物品 Surface-1</a><a class="l2" href="#wbh88">C2.13 组与街区的分级修改 GroupEdit-1</a><a class="l2" href="#wbh89">C2.13 传统聚落与跨区设施 Settlement-1</a><a class="l2" href="#wbh90">C2.14 建筑参数预检</a><a class="l2" href="#wbh91">C2.15 组合方案与分室绑定</a></nav></aside>
+<input type="search" placeholder="筛选目录或用例号" aria-label="筛选目录"></header><nav><a class="l3" href="#wbh1">修订依据</a><a class="l2" href="#wbh2">1 引言</a><a class="l3" href="#wbh3">1.1 业务问题</a><a class="l3" href="#wbh4">1.2 系统范围与假定</a><a class="l3" href="#wbh5">1.3 需求澄清结果</a><a class="l2" href="#wbh6">2 功能建模</a><a class="l3" href="#wbh7">2.1 总体活动与责任分配</a><a class="l3" href="#wbh8">2.2 环境、项目与选择</a><a class="l3" href="#wbh9">2.3 候选决定与异常流</a><a class="l3" href="#wbh10">2.4 资料、技能与试样</a><a class="l3" href="#wbh11">2.5 整场生成与局部修改</a><a class="l3" href="#wbh12">2.6 资产、派生交付和共享库</a><a class="l3" href="#wbh13">2.7 多层建筑的房间试建</a><a class="l2" href="#wbh14">3 数据与类建模</a><a class="l3" href="#wbh15">3.1 领域关系</a><a class="l3" href="#wbh16">3.2 分析类的责任与协作</a><a class="l3" href="#wbh17">3.3 信息字典和对象实例</a><a class="l2" href="#wbh18">4 行为建模</a><a class="l3" href="#wbh19">4.1 任务状态</a><a class="l3" href="#wbh20">4.2 候选状态和时序</a><a class="l3" href="#wbh21">4.3 智能创作中的交互</a><a class="l2" href="#wbh22">5 内容、交互与导航模型</a><a class="l3" href="#wbh23">5.1 页面内容对象</a><a class="l3" href="#wbh24">5.2 配置条件</a><a class="l3" href="#wbh25">5.3 导航、返回和恢复</a><a class="l2" href="#wbh26">6 非功能分析与验证分配</a><a class="l3" href="#wbh27">6.1 运行条件与分析结论</a></nav></aside>
 <main><article><section class="sheet"><h1>World Builder 需求分析规约</h1>
-<p class="history"><strong>修订历史:</strong></p>
-<div class="table revision" data-cols="9"><table>
-<thead>
-<tr>
-<th>修改或初始编写日期</th>
-<th>SEPG</th>
-<th>版本</th>
-<th>说明</th>
-<th>作者</th>
-<th>评审时间</th>
-<th>评审参与人员</th>
-<th>评审后修改批准日期</th>
-<th>确认签字人员</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="date">2026-<wbr>12-18</td>
-<td>—</td>
-<td>C1</td>
-<td>确定分析边界</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-19</td>
-<td>—</td>
-<td>C2</td>
-<td>补充行为和数据建模</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-19</td>
-<td>—</td>
-<td>C2.1</td>
-<td>增加参数化验收场景</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-19</td>
-<td>—</td>
-<td>C2.2</td>
-<td>组合建模验收</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-19</td>
-<td>—</td>
-<td>C2.3</td>
-<td>建筑分层验收</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-19</td>
-<td>—</td>
-<td>C2.4</td>
-<td>递归设计与跨区协作</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-19</td>
-<td>—</td>
-<td>C2.5</td>
-<td>构件层级与审核</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-20</td>
-<td>—</td>
-<td>C2.6</td>
-<td>自主修复与预览</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-20</td>
-<td>—</td>
-<td>C2.7</td>
-<td>城镇与渲染复查</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-20</td>
-<td>—</td>
-<td>C2.8</td>
-<td>地形与画面评价</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-21</td>
-<td>—</td>
-<td>C2.9</td>
-<td>连续地形与立交</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-21</td>
-<td>—</td>
-<td>C2.10</td>
-<td>室内逐层规划</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-21</td>
-<td>—</td>
-<td>C2.11</td>
-<td>山地城市增密</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-21</td>
-<td>—</td>
-<td>C2.12</td>
-<td>静态建筑原位重建</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-22</td>
-<td>—</td>
-<td>C2.13</td>
-<td>方案编辑、地形与分区、风格继承、分级修改和传统聚落</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-22</td>
-<td>—</td>
-<td>C2.14</td>
-<td>建筑参数预检与局部反馈</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-<tr>
-<td class="date">2026-<wbr>12-22</td>
-<td>—</td>
-<td>C2.15</td>
-<td>组合方案可行性与分室绑定</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-<td>—</td>
-</tr>
-</tbody>
-</table></div>
-<h2 id="wbh1">1 引言</h2>
-<h3 id="wbh2">1.1 背景</h3>
-<p>创作者要在一个已有的研究室内更换一盏吊灯。灯具位于通道上方，三盏同规格的灯共用几何，书架与墙体已有确定位置。如果直接改写共享网格，其他两盏灯也会改变。如果仅凭预览判断通行性，视角和遮挡又可能掩盖净空不足。系统需要同时识别一个对象的归属、形状、安装位置及其对周边空间的影响。</p>
-<p>本规约由用户目标推导活动、职责和对象状态。以研究室中的灯具为连续样例，分别说明一次生成怎样拆成局部任务，样件为何能成为技能，用户看到的差异怎样转化为可核对的正式结果。</p>
-<p>课程验收关注室内外自主建模、专用场景回归、可检验的细节、来源可查的新技能、单对象修改和单一静态交付。系统设计与类方法分别见<a href="design/outline_design_spec.html">概要设计规约</a>和<a href="design/detailed_design_spec.html">详细设计规约</a>。</p>
-</section><section class="sheet"><h3 id="wbh3">1.2 参考资料</h3>
-<h4 id="wbh4">1.2.1 项目需求与调研</h4>
-<p><a href="requirement_spec.html">World Builder 需求规约</a>第 3 章的问卷示例用于解释范围取舍。第 4 至 7 章定义 IF01–IF05、UC01–UC10 和 N01–N09，构成本规约的追踪基准。</p>
-<h4 id="wbh5">1.2.2 协作、源数据与交付设计</h4>
-<p>完整版的 MAS 任务分配、WIR 世界表达作为建模依据。课程版保留 A 至 F、E 分层委派、资料试做与对象约束，缩小并发和交付范围。<a href="design/01-mas.md">协作设计</a>、<a href="design/02-wir.md">世界源文件</a>和<a href="design/05-preview.md">预览接口</a>规定字段与示例。版本基线见<a href="tool_list.md">工具清单</a>。</p>
-<h3 id="wbh6">1.3 假定和约束</h3>
-<p>一个本地项目只维护当前正式场景，初次接受前可为空。用户级创作串行处理，项目最多持有一个未决候选。单次请求内可以展开多个角色实例。用户可以从工作台独立管理资料、技能及资产。新登记技能不随场景候选的放弃而丢失。</p>
-<p>模型和公开检索是两个独立的联网边界。已有可读资源时，浏览与交付无需调用模型、检索服务或建模进程。可编辑的源是 WIR，图形快照与静态模型均由确定的场景派生。</p>
-<h3 id="wbh7">1.4 用户的特点</h3>
-<p>主要用户能描述空间、物件和风格，能够在画面或树中辨认目标，无需了解模型角色和网格数据结构。课程开发人员需要用离线夹具验证渲染、拾取和材质。验收人员需要通过对象编号追查测量、资料位置和版本。</p>
-</section><section class="sheet"><h2 id="wbh8">2 功能需求</h2>
-<h3 id="wbh9">2.1 系统范围</h3>
-<p>S1 工作台与项目负责配置、打开项目、显示与用户确认。S2 知识与技能向创作提供依据和已验证规则。S3 智能创作决定任务分解及执行顺序。S4 建模与交付提供几何和静态文件。WIR 是共享领域模型，不单设对用户开放的管理子系统。</p>
-<p>用户提交“8 m × 6 m 的研究室，室内净高 5 m，南门到工作区的通道上方保留 2.5 m 净高，设置三盏黄铜环灯”。场地条件和通道属必须满足项。灯具的细肋密度可以在工具能力内调整。当装饰要求与净空冲突时，必须明确冲突对象、实测值和可调整项。</p>
-<h3 id="wbh10">2.2 系统总体流程</h3>
-<p>创作者建立项目或离线重开场景。整场生成从用户要求开始，局部修改还需取得选中对象及正式版本。工作台显示确认范围，创作流程按需准备资料与资产。</p>
-<p>B、C 可在无数据依赖时分别处理地形和内容。D 必须等到场地条件与空间需求齐备。E 拿到布局后选择直接复用、参数生成或委派子任务。局部回执逐层核验，整场通过检查和 F 复核后才产生候选。</p>
-<p>创作者对比差异，接受后正式保存，放弃则维持原状。导出只使用已保存的场景。图中的失败分支表示允许的纠正机会已用尽，或者缺乏合法的纠正办法。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:209mm"><a class="plate" href="./image/analysis/AD01.svg"><img src="./image/analysis/AD01.svg" alt="图 AD01　系统总体流程" width="554" height="1349" loading="lazy"></a><figcaption>图 AD01　系统总体流程<span class="source">　<a href="./image/analysis/plantuml/AD01.puml">图源</a></span></figcaption></figure>
-<p>知识库和资产库也可由用户直接进入。独立入库不创建场景对象。保存失败不改变原正式值，恢复时按提交标识确认实际状态。</p>
-</section><section class="sheet"><h3 id="wbh11">2.3 需求分析建模</h3>
-<h4 id="wbh12">2.3.1 功能建模</h4>
-<p>每个用例先以活动图描述决策，再以泳道图分派责任。泳道中的下层操作展开本次用例的关键路径。</p>
-<h5 id="wbh13">工作台与项目子系统　·　UC01 配置与检测</h5>
-<figure class="uml" style="--custom-height:69mm"><a class="plate" href="./image/analysis/AF01.svg"><img src="./image/analysis/AF01.svg" alt="图 AF01　UC01 配置与检测活动图" width="365" height="368" loading="lazy"></a><figcaption>图 AF01　UC01 配置与检测活动图<span class="source">　<a href="./image/analysis/plantuml/AF01.puml">图源</a></span></figcaption></figure>
-<figure class="uml" style="--custom-height:92mm"><a class="plate" href="./image/analysis/SW01.svg"><img src="./image/analysis/SW01.svg" alt="图 SW01　UC01 配置与检测泳道图" width="726" height="632" loading="lazy"></a><figcaption>图 SW01　UC01 配置与检测泳道图<span class="source">　<a href="./image/analysis/plantuml/SW01.puml">图源</a></span></figcaption></figure>
-<p>检测可以分别重试。即使联网检索已启用，密钥失效也不能发起模型任务。</p>
-</section><section class="sheet"><h5 id="wbh14">工作台与项目子系统　·　UC02 新建与打开项目</h5>
-<figure class="uml" style="--custom-height:87mm"><a class="plate" href="./image/analysis/AF02.svg"><img src="./image/analysis/AF02.svg" alt="图 AF02　UC02 新建与打开项目活动图" width="332" height="457" loading="lazy"></a><figcaption>图 AF02　UC02 新建与打开项目活动图<span class="source">　<a href="./image/analysis/plantuml/AF02.puml">图源</a></span></figcaption></figure>
-<figure class="uml" style="--custom-height:106mm"><a class="plate" href="./image/analysis/SW02.svg"><img src="./image/analysis/SW02.svg" alt="图 SW02　UC02 新建与打开项目泳道图" width="838" height="498" loading="lazy"></a><figcaption>图 SW02　UC02 新建与打开项目泳道图<span class="source">　<a href="./image/analysis/plantuml/SW02.puml">图源</a></span></figcaption></figure>
-<p>重开只读取已提交的数据。知识索引失效可重建，缺少必要网格须指出对象编号和缺件。</p>
-</section><section class="sheet"><h5 id="wbh15">工作台与项目子系统　·　UC03 预览与选择对象</h5>
-<figure class="uml" style="--custom-height:87mm"><a class="plate" href="./image/analysis/AF03.svg"><img src="./image/analysis/AF03.svg" alt="图 AF03　UC03 预览与选择对象活动图" width="313" height="461" loading="lazy"></a><figcaption>图 AF03　UC03 预览与选择对象活动图<span class="source">　<a href="./image/analysis/plantuml/AF03.puml">图源</a></span></figcaption></figure>
-<figure class="uml" style="--custom-height:106mm"><a class="plate" href="./image/analysis/SW03.svg"><img src="./image/analysis/SW03.svg" alt="图 SW03　UC03 预览与选择对象泳道图" width="889" height="580" loading="lazy"></a><figcaption>图 SW03　UC03 预览与选择对象泳道图<span class="source">　<a href="./image/analysis/plantuml/SW03.puml">图源</a></span></figcaption></figure>
-<p>画面与对象树按稳定编号同步。切换场景后到达的旧帧拾取事件无效，关闭图形模块不改变正式场景。</p>
-</section><section class="sheet"><h5 id="wbh16">工作台与项目子系统　·　UC04 接受或放弃候选</h5>
-<figure class="uml" style="--custom-height:87mm"><a class="plate" href="./image/analysis/AF04.svg"><img src="./image/analysis/AF04.svg" alt="图 AF04　UC04 接受或放弃候选活动图" width="407" height="461" loading="lazy"></a><figcaption>图 AF04　UC04 接受或放弃候选活动图<span class="source">　<a href="./image/analysis/plantuml/AF04.puml">图源</a></span></figcaption></figure>
-<figure class="uml" style="--custom-height:106mm"><a class="plate" href="./image/analysis/SW04.svg"><img src="./image/analysis/SW04.svg" alt="图 SW04　UC04 接受或放弃候选泳道图" width="905" height="586" loading="lazy"></a><figcaption>图 SW04　UC04 接受或放弃候选泳道图<span class="source">　<a href="./image/analysis/plantuml/SW04.puml">图源</a></span></figcaption></figure>
-<p>候选始终绑定原基准。若写入后回执丢失，先重读提交标识，禁止重复增加版本。</p>
-</section><section class="sheet"><h5 id="wbh17">知识与技能子系统　·　UC05 管理与检索资料</h5>
-<figure class="uml" style="--custom-height:87mm"><a class="plate" href="./image/analysis/AF05.svg"><img src="./image/analysis/AF05.svg" alt="图 AF05　UC05 管理与检索资料活动图" width="365" height="564" loading="lazy"></a><figcaption>图 AF05　UC05 管理与检索资料活动图<span class="source">　<a href="./image/analysis/plantuml/AF05.puml">图源</a></span></figcaption></figure>
-<figure class="uml" style="--custom-height:106mm"><a class="plate" href="./image/analysis/SW05.svg"><img src="./image/analysis/SW05.svg" alt="图 SW05　UC05 管理与检索资料泳道图" width="663" height="742" loading="lazy"></a><figcaption>图 SW05　UC05 管理与检索资料泳道图<span class="source">　<a href="./image/analysis/plantuml/SW05.puml">图源</a></span></figcaption></figure>
-<p>一次搜索由整个请求共享。禁用后即使资料不足也不发送查询，来源冲突须保留差异。</p>
-</section><section class="sheet"><h5 id="wbh18">知识与技能子系统　·　UC06 获取与验证技能</h5>
-<figure class="uml" style="--custom-height:87mm"><a class="plate" href="./image/analysis/AF06.svg"><img src="./image/analysis/AF06.svg" alt="图 AF06　UC06 获取与验证技能活动图" width="426" height="532" loading="lazy"></a><figcaption>图 AF06　UC06 获取与验证技能活动图<span class="source">　<a href="./image/analysis/plantuml/AF06.puml">图源</a></span></figcaption></figure>
-<figure class="uml" style="--custom-height:106mm"><a class="plate" href="./image/analysis/SW06.svg"><img src="./image/analysis/SW06.svg" alt="图 SW06　UC06 获取与验证技能泳道图" width="994" height="724" loading="lazy"></a><figcaption>图 SW06　UC06 获取与验证技能泳道图<span class="source">　<a href="./image/analysis/plantuml/SW06.puml">图源</a></span></figcaption></figure>
-<p>泳道展开证据充分且工具合法的未命中路径。样件允许纠正一次。只有实际通过的参数组合才可直接复用。</p>
-</section><section class="sheet"><h5 id="wbh19">智能创作子系统　·　UC07 生成场景</h5>
-<figure class="uml" style="--custom-height:87mm"><a class="plate" href="./image/analysis/AF07.svg"><img src="./image/analysis/AF07.svg" alt="图 AF07　UC07 生成场景活动图" width="490" height="516" loading="lazy"></a><figcaption>图 AF07　UC07 生成场景活动图<span class="source">　<a href="./image/analysis/plantuml/AF07.puml">图源</a></span></figcaption></figure>
-<figure class="uml" style="--custom-height:106mm"><a class="plate" href="./image/analysis/SW07.svg"><img src="./image/analysis/SW07.svg" alt="图 SW07　UC07 生成场景泳道图" width="752" height="692" loading="lazy"></a><figcaption>图 SW07　UC07 生成场景泳道图<span class="source">　<a href="./image/analysis/plantuml/SW07.puml">图源</a></span></figcaption></figure>
-<p>室内已有边界时可跳过 B，D 必须取得等价输入。父任务对子任务验收并汇合，F 依据局部摘要及整场实测值复核。</p>
-</section><section class="sheet"><h5 id="wbh20">智能创作子系统　·　UC08 修改单个对象</h5>
-<figure class="uml" style="--custom-height:87mm"><a class="plate" href="./image/analysis/AF08.svg"><img src="./image/analysis/AF08.svg" alt="图 AF08　UC08 修改单个对象活动图" width="483" height="409" loading="lazy"></a><figcaption>图 AF08　UC08 修改单个对象活动图<span class="source">　<a href="./image/analysis/plantuml/AF08.puml">图源</a></span></figcaption></figure>
-<figure class="uml" style="--custom-height:106mm"><a class="plate" href="./image/analysis/SW08.svg"><img src="./image/analysis/SW08.svg" alt="图 SW08　UC08 修改单个对象泳道图" width="1047" height="580" loading="lazy"></a><figcaption>图 SW08　UC08 修改单个对象泳道图<span class="source">　<a href="./image/analysis/plantuml/SW08.puml">图源</a></span></figcaption></figure>
-<p>对象同名时仍按编号隔离。移动父节点导致其余对象的世界位置变化也算越界。无实际差异时不建立候选。</p>
-</section><section class="sheet"><h5 id="wbh21">建模与交付子系统　·　UC09 创建与复用资产</h5>
-<figure class="uml" style="--custom-height:87mm"><a class="plate" href="./image/analysis/AF09.svg"><img src="./image/analysis/AF09.svg" alt="图 AF09　UC09 创建与复用资产活动图" width="307" height="564" loading="lazy"></a><figcaption>图 AF09　UC09 创建与复用资产活动图<span class="source">　<a href="./image/analysis/plantuml/AF09.puml">图源</a></span></figcaption></figure>
-<figure class="uml" style="--custom-height:106mm"><a class="plate" href="./image/analysis/SW09.svg"><img src="./image/analysis/SW09.svg" alt="图 SW09　UC09 创建与复用资产泳道图" width="802" height="580" loading="lazy"></a><figcaption>图 SW09　UC09 创建与复用资产泳道图<span class="source">　<a href="./image/analysis/plantuml/SW09.puml">图源</a></span></figcaption></figure>
-<p>独立制作由用户命名入库。随场景生成的资源在接受后可供复用，验证区的样件不能自动进入资产库。</p>
-</section><section class="sheet"><h5 id="wbh22">建模与交付子系统　·　UC10 导出 Unity GLB</h5>
-<figure class="uml" style="--custom-height:87mm"><a class="plate" href="./image/analysis/AF10.svg"><img src="./image/analysis/AF10.svg" alt="图 AF10　UC10 导出 Unity GLB活动图" width="311" height="528" loading="lazy"></a><figcaption>图 AF10　UC10 导出 Unity GLB活动图<span class="source">　<a href="./image/analysis/plantuml/AF10.puml">图源</a></span></figcaption></figure>
-<figure class="uml" style="--custom-height:106mm"><a class="plate" href="./image/analysis/SW10.svg"><img src="./image/analysis/SW10.svg" alt="图 SW10　UC10 导出 Unity GLB泳道图" width="820" height="580" loading="lazy"></a><figcaption>图 SW10　UC10 导出 Unity GLB泳道图<span class="source">　<a href="./image/analysis/plantuml/SW10.puml">图源</a></span></figcaption></figure>
-<p>静态文件可离线生成。Unity 工程中的材质、方向和重开检查有单独记录，缺少平台证据时标为未测。</p>
-</section><section class="sheet"><h4 id="wbh23">2.3.2 数据建模</h4>
-<p><strong>Iteration1</strong>　从核心用户目标提取项目、场景、对象与资产。图中只列参与主路径的代表属性和操作。一个项目在第一次接受前尚无正式场景，场景形成后有一个根节点，每个可见对象均可追溯至局部几何。</p>
-<figure class="uml" style="--custom-height:156mm"><a class="plate" href="./image/analysis/CD0A.svg"><img src="./image/analysis/CD0A.svg" alt="图 CD0A　核心类及关联（Iteration1）" width="312" height="719" loading="lazy"></a><figcaption>图 CD0A　核心类及关联（Iteration1）<span class="source">　<a href="./image/analysis/plantuml/CD0A.puml">图源</a></span></figcaption></figure>
-<p>创作任务由 CreationFlow 组织。其结果通过只读值送回工作台，由 Project 决定是否登记候选。模型回复、工具回执和状态通知均不能直接修改项目文件。</p>
-</section><section class="sheet"><p><strong>Iteration2</strong>　为新增技能、独立显示和多实例协作细化职责。新增的 PreviewAdapter 把对象树和可解析资源投影到只读端口。SkillStudy 独立组织检索、试做和登记。角色数量增加时复用同一 Agent 类型。</p>
-<figure class="uml" style="--custom-height:148mm"><a class="plate" href="./image/analysis/CD0B.svg"><img src="./image/analysis/CD0B.svg" alt="图 CD0B　核心类及关联（Iteration2）" width="547" height="719" loading="lazy"></a><figcaption>图 CD0B　核心类及关联（Iteration2）<span class="source">　<a href="./image/analysis/plantuml/CD0B.puml">图源</a></span></figcaption></figure>
-<p><strong>划分原则</strong>　业务对象维护自身不变量。外部依赖由适配类隔离。S2 不知道场景如何保存，S4 不知道渲染设备。下列五个视图共涉及 20 个类和一个端口接口。黑菱形表示组合，空菱形表示聚合，虚线表示使用依赖。</p>
-</section><section class="sheet"><h5 id="wbh24">工作台与项目子系统</h5>
-<figure class="uml" style="--custom-height:144mm"><a class="plate" href="./image/analysis/CD01.svg"><img src="./image/analysis/CD01.svg" alt="图 CD01　工作台与项目分析类图" width="638" height="655" loading="lazy"></a><figcaption>图 CD01　工作台与项目分析类图<span class="source">　<a href="./image/analysis/plantuml/CD01.puml">图源</a></span></figcaption></figure>
-<p>Project 控制正式状态，ProjectFile 管理文件替换。预览实现只接收值副本，渲染线程不能获得项目写入引用。候选交付值 SceneResult 由 S3 创建，只有 S1 能将其登记为 Candidate。</p>
-</section><section class="sheet"><h5 id="wbh25">Workbench 交互控制类</h5>
-<p><strong>属性</strong>　selection 表示当前选中对象的稳定编号，viewMode 表示正式、候选或对象树。</p>
-<p><strong>方法</strong>　select() 同步树、画面和属性。submit() 取得当前项目及基准后发起请求。</p>
-<p><strong>关系</strong>　经 Project 取得场景，交 PreviewAdapter 显示。选中失效时清除高亮。只有明确的接受操作才进入提交流程。</p>
-<h5 id="wbh26">Project 项目实体类</h5>
-<p><strong>属性</strong>　projectId 表示本地项目唯一标识，revision 表示最近一次确认的正式修订号，candidate 表示待处理的唯一候选。</p>
-<p><strong>方法</strong>　offer() 依据任务身份登记可接受的候选。accept() 复核基准后提交一次。reject() 仅释放候选及其独占资源。</p>
-<p><strong>关系</strong>　组合至多一个 Candidate，以 ProjectFile 持久化。同一项目的保存操作串行化。回执未知时检查磁盘提交标识，再决定是否重试。</p>
-<h5 id="wbh27">ProjectFile 文件访问类</h5>
-<p><strong>属性</strong>　root 表示当前项目的受控根目录，format 表示支持的 WIR 格式。</p>
-<p><strong>方法</strong>　open() 校验清单、必需能力和资源。commit() 固化资源后比对基准，原子替换正式值。</p>
-<p><strong>关系</strong>　读取 Scene 并调用 SceneCheck，禁止启动模型。在同一文件系统中写临时文件。替换前不得删除仍被正式版本引用的内容。</p>
-</section><section class="sheet"><h5 id="wbh28">Candidate 候选实体类</h5>
-<p><strong>属性</strong>　candidateId 表示本次待确认结果，baseRevision 表示生成时的正式版本，targetId 表示单对象目标，整场为空。</p>
-<p><strong>方法</strong>　diff() 比较身份、引用和世界变换。matches() 确认项目、基准及候选身份。</p>
-<p><strong>关系</strong>　引用一份拟议 Scene，生命周期由 Project 控制。切换项目或基准前移后拒绝旧结果。只有同一基准的值可用于前后比较。</p>
-<h5 id="wbh29">PreviewAdapter 预览适配类</h5>
-<p><strong>属性</strong>　snapshotId 表示当前有效快照，mapping 表示拾取标识到对象编号的映射。</p>
-<p><strong>方法</strong>　project() 展平变换并去重资源。handle() 屏蔽过期回执，转交合法选择或诊断。</p>
-<p><strong>关系</strong>　从只读 WIR 投影，通过 PreviewPort 通信。注销旧快照后才切换显示。缺面、设备失效只导致预览降级，不写回正式文件。</p>
-<h5 id="wbh30">PreviewPort 预览接口</h5>
-<p><strong>属性</strong>　format 表示支持的协议标识 Preview-1。</p>
-<p><strong>方法</strong>　show() 呈现完整快照。highlight() 更新选择显示。dispose() 释放本次呈现的资源。</p>
-<p><strong>关系</strong>　由 PreviewAdapter 调用，回送 Picked 或 Diagnostic。可由图形学课程实现或记录调用的测试替身实现。事件接收方独立于绘制循环。</p>
-</section><section class="sheet"><h5 id="wbh31">知识与技能子系统</h5>
-<figure class="uml" style="--custom-height:144mm"><a class="plate" href="./image/analysis/CD02.svg"><img src="./image/analysis/CD02.svg" alt="图 CD02　知识与技能分析类图" width="445" height="656" loading="lazy"></a><figcaption>图 CD02　知识与技能分析类图<span class="source">　<a href="./image/analysis/plantuml/CD02.puml">图源</a></span></figcaption></figure>
-<p>片段索引可以重建，技能需要单独的适用条件和验证记录。网页描述黄铜这一材质，用户指定 0.30 m 半径，两者应分别记为来源事实和用户输入。删除索引不删除已经制作的网格。</p>
-</section><section class="sheet"><h5 id="wbh32">KnowledgeBase 知识管理类</h5>
-<p><strong>属性</strong>　sources 表示可用资料与内容版本，index 表示可重建的片段索引。</p>
-<p><strong>方法</strong>　importText() 校验编码、分段并去重。retrieve() 匹配本地材料并按授权补充。remove() 撤出新检索且标记旧引用状态。</p>
-<p><strong>关系</strong>　仅通过 WebSearch 获取公开资料，向 SkillStudy 返回依据。段落应可按来源、内容版本和位置回查。没有正文的链接不能支撑特征。</p>
-<h5 id="wbh33">WebSearch 检索适配类</h5>
-<p><strong>属性</strong>　quota 表示请求级剩余次数与页数，timeout 表示单次访问限时。</p>
-<p><strong>方法</strong>　search() 提交脱敏公开关键词。read() 提取正文、标题、网址和获取时间。</p>
-<p><strong>关系</strong>　对 KnowledgeBase 隐藏网络和页面解析细节。每次访问重新核对许可及目标。结果为空或网页正文相互矛盾时保留缺口。</p>
-<h5 id="wbh34">SkillLibrary 技能管理类</h5>
-<p><strong>属性</strong>　entries 表示项目内已登记版本，evidence 表示样件及来源记录。</p>
-<p><strong>方法</strong>　match() 核对类型、特征和已验证组合。register() 保存不可变规则与有效证据。disable() 停止新任务匹配。</p>
-<p><strong>关系</strong>　管理 StyleSkill，接收 SkillStudy 交付的通过记录。同一参数组合重复提交时复用已有证据。规则本身变化产生新版本。</p>
-<h5 id="wbh35">StyleSkill 技能实体类</h5>
-<p><strong>属性</strong>　skillId 表示风格技能的稳定编号，version 表示规则版本，recipe 表示允许的工具及参数，citations 表示规则与证据的对应关系。</p>
-<p><strong>方法</strong>　appliesTo() 检查启用状态、版本和适用域。bind() 将受限参数绑定到构建请求。</p>
-<p><strong>关系</strong>　引用证据及配方，不持有任何场景实例。跨出已验证组合必须先重新试做。网页事实、用户指定值与创作选择分别标识。</p>
-</section><section class="sheet"><h5 id="wbh36">智能创作子系统</h5>
-<figure class="uml" style="--custom-height:144mm"><a class="plate" href="./image/analysis/CD03.svg"><img src="./image/analysis/CD03.svg" alt="图 CD03　智能创作分析类图" width="404" height="679" loading="lazy"></a><figcaption>图 CD03　智能创作分析类图<span class="source">　<a href="./image/analysis/plantuml/CD03.puml">图源</a></span></figcaption></figure>
-<p>A、B、C、D、E、F 均为角色标识。一个角色可以有多个互相隔离的实例，主控提出需求判断，调度器执行限额和所有权规则。模型不直接创建任务，也不直接决定是否保存。</p>
-</section><section class="sheet"><h5 id="wbh37">CreationFlow 创作控制类</h5>
-<p><strong>属性</strong>　requestId 表示根请求编号，tasks 表示父子关系、范围和执行状态，调用记录覆盖整个任务树。</p>
-<p><strong>方法</strong>　start() 依赖满足后安排角色。delegate() 校验范围、深度与实例数。merge() 按稳定顺序验收局部结果。cancel() 撤销派发并隔离迟到回执。</p>
-<p><strong>关系</strong>　组织多个 Agent，必要时委托 SkillStudy。新任务写集不得与活动兄弟相交。父任务等待子项时释放执行槽，并继续保留范围限制。</p>
-<h5 id="wbh38">SkillStudy 技能学习控制类</h5>
-<p><strong>属性</strong>　need 表示未满足的特征，attempt 表示当前试做序号。</p>
-<p><strong>方法</strong>　acquire() 从查库、检索组织到登记。verify() 对照引用、参数和实测数据。</p>
-<p><strong>关系</strong>　使用 S2 的资料与技能，委托 S4 试做，协调 C、E、F。首次失败后仅可修正一次。未通过不得登记，超限时保留失败原因。</p>
-<h5 id="wbh39">Agent 角色实例类</h5>
-<p><strong>属性</strong>　instanceId 表示请求内的唯一实例，role 表示A 至 F 的职责，brief 表示局部任务书和只读引用。</p>
-<p><strong>方法</strong>　propose() 在允许的动作中给出建议。summarize() 提交摘要、证据和待处理事项。</p>
-<p><strong>关系</strong>　复用同一 ModelClient。父子 E 由任务编号关联。E 可以提出分解申请，不能自行开进程。不同实例隔离上下文，只有本地调度器能转移写入责任。</p>
-<h5 id="wbh40">ModelClient 模型适配类</h5>
-<p><strong>属性</strong>　credentialRef 表示本机凭据引用，model 表示已检测的模型标识。</p>
-<p><strong>方法</strong>　probe() 检测一次短结构化回复。request() 发送最小上下文并校验返回字段。</p>
-<p><strong>关系</strong>　为所有角色提供统一的模型请求入口。失败和重试仍计次。用量缺失记为未知。回执中不得输出认证字段。</p>
-</section><section class="sheet"><h5 id="wbh41">建模与交付子系统</h5>
-<figure class="uml" style="--custom-height:144mm"><a class="plate" href="./image/analysis/CD04.svg"><img src="./image/analysis/CD04.svg" alt="图 CD04　建模与交付分析类图" width="386" height="404" loading="lazy"></a><figcaption>图 CD04　建模与交付分析类图<span class="source">　<a href="./image/analysis/plantuml/CD04.puml">图源</a></span></figcaption></figure>
-<p>从相同参数生成的构件可按不可变内容共享。构建与导出各自解释本阶段的输入，建模过程可以启动 Blender，导出器只解析已保存结果。图中资产库只提供读取和内容解析能力。</p>
-</section><section class="sheet"><h5 id="wbh42">AssetLibrary 资产管理类</h5>
-<p><strong>属性</strong>　catalog 表示已登记的内容摘要及用途，staging 表示受控临时资源目录。</p>
-<p><strong>方法</strong>　create() 匹配或制作构件。resolve() 按摘要读取并复核资源。register() 将已授权的临时资源登记入库。</p>
-<p><strong>关系</strong>　管理 Asset，按精度需求选择内置基础构件或 BlenderBuilder。几何改变先建立新引用。候选拒绝时只清理未被其他记录引用的临时文件。</p>
-<h5 id="wbh43">BlenderBuilder 建模适配类</h5>
-<p><strong>属性</strong>　toolVersion 表示受信工具及版本，allowed 表示内置构件和参数白名单。</p>
-<p><strong>方法</strong>　build() 在隔离目录执行指定工具。measure() 核对包围范围、材质槽和几何有效性。</p>
-<p><strong>关系</strong>　向 AssetLibrary 交付局部几何及测量记录。未登记工具、非有限数值和越界路径均在进程启动前拒绝。失败输出不得入库。</p>
-<h5 id="wbh44">GlbExporter 交付适配类</h5>
-<p><strong>属性</strong>　sourceRevision 表示已确认的导出基准，destination 表示与源数据隔离的输出位置。</p>
-<p><strong>方法</strong>　write() 转换坐标并写自包含临时文件。verify() 读回核对节点、材质及标尺。</p>
-<p><strong>关系</strong>　只读 Scene 和 Asset，不调用预览或建模工具。验证成功且允许替换才发布。缺失资源时列出关联对象，保留原文件。</p>
-</section><section class="sheet"><h5 id="wbh45">WIR 领域模型</h5>
-<figure class="uml" style="--custom-height:144mm"><a class="plate" href="./image/analysis/CD05.svg"><img src="./image/analysis/CD05.svg" alt="图 CD05　WIR 领域分析类图" width="429" height="507" loading="lazy"></a><figcaption>图 CD05　WIR 领域分析类图<span class="source">　<a href="./image/analysis/plantuml/CD05.puml">图源</a></span></figcaption></figure>
-<p>对象树决定变换继承，空间索引定位可能相交的对象，关系图表示安装和连接。三者通过同一个对象编号联系。任务树随一次创作结束，不应成为世界文件的父子结构。</p>
-</section><section class="sheet"><h5 id="wbh46">Scene 场景实体类</h5>
-<p><strong>属性</strong>　rootId 表示唯一根节点，objects 表示稳定编号到对象的映射，relations 表示安装、连接与支撑关系，constraints 表示计数和保留空间约束。</p>
-<p><strong>方法</strong>　world() 沿父链合成世界变换。resolveStyle() 合并继承项及局部覆盖。</p>
-<p><strong>关系</strong>　组合 SceneObject，由 SceneCheck 校验。父链必须终止于同一根。关系边不参与坐标累计，重复安装记录不得导致二次位移。</p>
-<h5 id="wbh47">SceneObject 对象实体类</h5>
-<p><strong>属性</strong>　id 表示修改前后保持稳定，parentId 表示根对象为空，transform 表示相对父节点的局部变换，geometry 表示形状种类及权威引用，assetRef 表示本次可见的几何结果。</p>
-<p><strong>方法</strong>　localMatrix() 计算局部变换。bounds() 读取局部几何界限。</p>
-<p><strong>关系</strong>　关联父对象和可选 Asset。复用资产的对象独立维护位姿。局部修改不允许通过共享材质间接改动其余实例。</p>
-<h5 id="wbh48">Asset 资源实体类</h5>
-<p><strong>属性</strong>　contentHash 表示不可变内容摘要，bounds 表示局部范围，单位为米，materials 表示对应材质槽。</p>
-<p><strong>方法</strong>　verify() 复核内容、索引、几何和材质引用。</p>
-<p><strong>关系</strong>　可由多个 SceneObject 引用。显示代理允许重建，必要高精几何缺失须返回错误。改变内容后不可沿用旧摘要。</p>
-<h5 id="wbh49">SceneCheck 领域校验类</h5>
-<p><strong>属性</strong>　tolerance 表示指定检查的数值容差。</p>
-<p><strong>方法</strong>　validate() 检查完整性、数量、碰撞和净高。compare() 核对未授权变化和依赖影响。</p>
-<p><strong>关系</strong>　仅依赖确定的场景和资源，无界面、模型或文件写入依赖。逐项返回要求、对象、阈值、实测和结论。无法核实硬性条件时不得判定通过。</p>
-</section><section class="sheet"><h5 id="wbh50">同一技能与多个实例</h5>
-<figure class="uml" style="--custom-height:109mm"><a class="plate" href="./image/analysis/OD01.svg"><img src="./image/analysis/OD01.svg" alt="图 OD01　同一技能生成不同资产，同一资产供多个实例引用" width="664" height="643" loading="lazy"></a><figcaption>图 OD01　同一技能生成不同资产，同一资产供多个实例引用<span class="source">　<a href="./image/analysis/plantuml/OD01.puml">图源</a></span></figcaption></figure>
+<p>场景、信息和事件模型</p>
+<p class="lead"><strong>WB-RAM　C2.108　2026 年 12 月 27 日　提交评审稿</strong></p>
+<p>本册从十二个用户用例确定系统责任、数据归属和状态变化。贯穿场景为研究室单灯修改与多层工作室试建。所有数值均采用 WIR-C2 的米、弧度、右手东-北-上坐标，观察相机另标视角单位。</p>
+<h3 id="wbh1">修订依据</h3>
 <div class="table" data-cols="2"><table>
 <thead>
 <tr>
-<th>观察</th>
-<th>判断依据</th>
+<th>基线</th>
+<th>分析范围</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>技能复用</td>
-<td>三个对象都可以引用 brass_ring 的同一版本。使用新半径前已完成新增参数组合的样件复验。</td>
+<td>C2.74</td>
+<td>选区、知识与试样、候选、正式提交和预览</td>
 </tr>
 <tr>
-<td>资产复用</td>
-<td>第二和第三盏灯引用同一 H30，位置分别计算。只新增实例无需重复生成相同网格。</td>
+<td>C2.107</td>
+<td>共享库原件、实例、分室证据和房门保护区</td>
 </tr>
 <tr>
-<td>局部重建</td>
-<td>第一盏保留编号并引用 H40。原 H30 对应内容及其他两盏灯的世界变换保持不变。</td>
+<td>C2.108</td>
+<td>远近端责任、浏览器刷新、兼容服务和派生格式的差异</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>几何反例。</strong> 房间内净尺寸为 8 m × 6 m × 5 m。以西南地面角为原点。通道范围为 X 从 3 到 5 m、Y 从 0 到 4 m，要求离地 2.5 m 以内留空。第一盏灯挂点为 (4.5, 3.5, 5)。若最低点下垂 2.7 m，则离地 2.3 m，侵入 0.2 m。改为下垂 1.8 m 后离地 3.2 m，余量 0.7 m。还应复核环径变化引起的侧向碰撞。</p>
-</section><section class="sheet"><h4 id="wbh51">2.3.3 行为建模</h4>
-<h5 id="wbh52">状态图</h5>
-<p>状态按对象划分。一次创作可以结束而其候选仍待确认，任务取消也不撤销已经独立登记的技能。状态图中实心圆为起点，双圆为终点，连线注记表示触发事件或条件。</p>
-<figure class="uml" style="--custom-height:75mm"><a class="plate" href="./image/analysis/ST01.svg"><img src="./image/analysis/ST01.svg" alt="图 ST01　项目 Project 状态图" width="790" height="112" loading="lazy"></a><figcaption>图 ST01　项目 Project 状态图<span class="source">　<a href="./image/analysis/plantuml/ST01.puml">图源</a></span></figcaption></figure>
-<p>打开失败保持原项目。空项目可以开始创作，只有至少一次成功提交后才能导出。</p>
-<figure class="uml" style="--custom-height:75mm"><a class="plate" href="./image/analysis/ST02.svg"><img src="./image/analysis/ST02.svg" alt="图 ST02　候选 Candidate 状态图" width="891" height="182" loading="lazy"></a><figcaption>图 ST02　候选 Candidate 状态图<span class="source">　<a href="./image/analysis/plantuml/ST02.puml">图源</a></span></figcaption></figure>
-<p>放弃与失效都终止本次提交。确认持久化成功后清除候选，重试须沿用同一提交标识。</p>
-<figure class="uml" style="--custom-height:75mm"><a class="plate" href="./image/analysis/ST03.svg"><img src="./image/analysis/ST03.svg" alt="图 ST03　预览适配器 PreviewAdapter 状态图" width="687" height="162" loading="lazy"></a><figcaption>图 ST03　预览适配器 PreviewAdapter 状态图<span class="source">　<a href="./image/analysis/plantuml/ST03.puml">图源</a></span></figcaption></figure>
-<p>重新装载先注销旧快照。降级时工作台仍可通过对象树显示属性，项目的保存与导出不受影响。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:75mm"><a class="plate" href="./image/analysis/ST04.svg"><img src="./image/analysis/ST04.svg" alt="图 ST04　资料 KnowledgeBase 状态图" width="733" height="132" loading="lazy"></a><figcaption>图 ST04　资料 KnowledgeBase 状态图<span class="source">　<a href="./image/analysis/plantuml/ST04.puml">图源</a></span></figcaption></figure>
-<p>状态对应一份资料。更新产生新的内容标识，旧引用保留当时的摘录和可用性。</p>
-<figure class="uml" style="--custom-height:75mm"><a class="plate" href="./image/analysis/ST05.svg"><img src="./image/analysis/ST05.svg" alt="图 ST05　技能 StyleSkill 状态图" width="843" height="132" loading="lazy"></a><figcaption>图 ST05　技能 StyleSkill 状态图<span class="source">　<a href="./image/analysis/plantuml/ST05.puml">图源</a></span></figcaption></figure>
-<p>停用只影响新的匹配。现有对象的几何与来源记录保留，扩展验证范围须追加证据。</p>
-<figure class="uml" style="--custom-height:75mm"><a class="plate" href="./image/analysis/ST06.svg"><img src="./image/analysis/ST06.svg" alt="图 ST06　创作 CreationFlow 状态图" width="909" height="146" loading="lazy"></a><figcaption>图 ST06　创作 CreationFlow 状态图<span class="source">　<a href="./image/analysis/plantuml/ST06.puml">图源</a></span></figcaption></figure>
-<p>任务完成仅交付场景建议。外部等待期间收到停止事件，应立刻禁止新派发并丢弃迟到结果。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:61mm"><a class="plate" href="./image/analysis/ST07.svg"><img src="./image/analysis/ST07.svg" alt="图 ST07　子任务 Agent（E） 状态图" width="854" height="203" loading="lazy"></a><figcaption>图 ST07　子任务 Agent（E） 状态图<span class="source">　<a href="./image/analysis/plantuml/ST07.puml">图源</a></span></figcaption></figure>
-<p>等待期间父任务不持有执行槽。交回后变更仍须由直接父任务核对，超出权限时提交调整请求。</p>
-<figure class="uml" style="--custom-height:61mm"><a class="plate" href="./image/analysis/ST08.svg"><img src="./image/analysis/ST08.svg" alt="图 ST08　资产 Asset 状态图" width="733" height="166" loading="lazy"></a><figcaption>图 ST08　资产 Asset 状态图<span class="source">　<a href="./image/analysis/plantuml/ST08.puml">图源</a></span></figcaption></figure>
-<p>同一内容只入库一次。改动已共享的几何必须创建新内容，不能覆盖原文件。</p>
-<figure class="uml" style="--custom-height:61mm"><a class="plate" href="./image/analysis/ST09.svg"><img src="./image/analysis/ST09.svg" alt="图 ST09　文件 GlbExporter 状态图" width="818" height="146" loading="lazy"></a><figcaption>图 ST09　文件 GlbExporter 状态图<span class="source">　<a href="./image/analysis/plantuml/ST09.puml">图源</a></span></figcaption></figure>
-<p>发布前失败只清理临时输出。发布后的平台导入仍需单独验证。</p>
-</section><section class="sheet"><h5 id="wbh53">时序图</h5>
-<p>实线表示请求，虚线表示返回，激活条表示正在处理。条件、并行和重复片段分别说明选择、依赖及次数限制。</p>
-<figure class="uml" style="--custom-height:170mm"><a class="plate" href="./image/analysis/SD01.svg"><img src="./image/analysis/SD01.svg" alt="图 SD01　UC01 分项检测与受限模式" width="654" height="494" loading="lazy"></a><figcaption>图 SD01　UC01 分项检测与受限模式<span class="source">　<a href="./image/analysis/plantuml/SD01.puml">图源</a></span></figcaption></figure>
-<p>模型测试与工具探测返回独立结果。更换模型或 Blender 路径后必须使对应的旧状态失效。检索授权只能由当前项目设置决定。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD02.svg"><img src="./image/analysis/SD02.svg" alt="图 SD02　UC02 离线重开与失败保护" width="756" height="574" loading="lazy"></a><figcaption>图 SD02　UC02 离线重开与失败保护<span class="source">　<a href="./image/analysis/plantuml/SD02.puml">图源</a></span></figcaption></figure>
-<p>重开操作不需要其他服务参与。校验失败发生在接管内存状态之前。空项目和有正式记录但缺件的项目必须区分。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD03.svg"><img src="./image/analysis/SD03.svg" alt="图 SD03　UC03 独立预览与过期拾取" width="729" height="826" loading="lazy"></a><figcaption>图 SD03　UC03 独立预览与过期拾取<span class="source">　<a href="./image/analysis/plantuml/SD03.puml">图源</a></span></figcaption></figure>
-<p>图中端口表示调用边界，由右侧图形模块实现。只有项目、修订号、候选、快照和对象编号都匹配才更新选择。渲染失败可重试，正式项目数据不变。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD04.svg"><img src="./image/analysis/SD04.svg" alt="图 SD04　UC04 接受、放弃与提交恢复" width="751" height="845" loading="lazy"></a><figcaption>图 SD04　UC04 接受、放弃与提交恢复<span class="source">　<a href="./image/analysis/plantuml/SD04.puml">图源</a></span></figcaption></figure>
-<p>成功替换后若用户端未收到确认，读回正式提交标识。原提交已经生效时只恢复显示，禁止把同一候选再保存一次。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD05.svg"><img src="./image/analysis/SD05.svg" alt="图 SD05　UC05 本地检索与自动补充" width="657" height="712" loading="lazy"></a><figcaption>图 SD05　UC05 本地检索与自动补充<span class="source">　<a href="./image/analysis/plantuml/SD05.puml">图源</a></span></figcaption></figure>
-<p>仅当确有缺证且已授权时执行公开检索。搜索词不得包含完整私有文档。正文引用应附实际访问时间及段落位置。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD06.svg"><img src="./image/analysis/SD06.svg" alt="图 SD06　UC06 技能未命中后的试做与登记" width="705" height="861" loading="lazy"></a><figcaption>图 SD06　UC06 技能未命中后的试做与登记<span class="source">　<a href="./image/analysis/plantuml/SD06.puml">图源</a></span></figcaption></figure>
-<p>未命中时先核对资料，C 提炼规则，E 选用受限工具，F 对照实测。登记成功后，在另一个对象上查到相同技能版本才证明可复用。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD07.svg"><img src="./image/analysis/SD07.svg" alt="图 SD07　UC07 主控、并行准备与整场审查" width="726" height="983" loading="lazy"></a><figcaption>图 SD07　UC07 主控、并行准备与整场审查<span class="source">　<a href="./image/analysis/plantuml/SD07.puml">图源</a></span></figcaption></figure>
-<p>并行片段内的地形设计可用已知室内基准替代。D 不能跳过输入验证。E 的执行细节在 SD11 展开。F 的结论不覆盖本地几何判定。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD08.svg"><img src="./image/analysis/SD08.svg" alt="图 SD08　UC08 单对象修改与范围复核" width="708" height="816" loading="lazy"></a><figcaption>图 SD08　UC08 单对象修改与范围复核<span class="source">　<a href="./image/analysis/plantuml/SD08.puml">图源</a></span></figcaption></figure>
-<p>候选目标保持 lamp_01 的稳定身份。半径从 0.30 m 增至 0.40 m 后必须逐一比较其余对象的世界变换、几何和材质，变更集合恰为目标才通过。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD09.svg"><img src="./image/analysis/SD09.svg" alt="图 SD09　UC09 制作资产与复用实例" width="671" height="748" loading="lazy"></a><figcaption>图 SD09　UC09 制作资产与复用实例<span class="source">　<a href="./image/analysis/plantuml/SD09.puml">图源</a></span></figcaption></figure>
-<p>图中展开高细节路径。基础工具生成的几何也使用同一尺寸和摘要检查。库中命中时无需重新启动 Blender。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD10.svg"><img src="./image/analysis/SD10.svg" alt="图 SD10　UC10 静态交付及平台核验" width="645" height="805" loading="lazy"></a><figcaption>图 SD10　UC10 静态交付及平台核验<span class="source">　<a href="./image/analysis/plantuml/SD10.puml">图源</a></span></figcaption></figure>
-<p>工作台发布文件后，验收人员独立执行平台导入。缺少 Unity 不影响文件级验证，禁止据此宣称两项均通过。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD11.svg"><img src="./image/analysis/SD11.svg" alt="图 SD11　父子 E 的任务转交、返工与逐级验收" width="731" height="908" loading="lazy"></a><figcaption>图 SD11　父子 E 的任务转交、返工与逐级验收<span class="source">　<a href="./image/analysis/plantuml/SD11.puml">图源</a></span></figcaption></figure>
-<p>父 E 把灯组交给子 E 后，只能读取已转交的范围。孙任务返回的灯具最低点离地 2.3 m，低于 2.5 m 的要求。局部修正后先复验，再交回灯组与研究室。无法缩短时返回冲突，不得挪动挂点。</p>
-</section><section class="sheet"><figure class="uml" style="--custom-height:188mm"><a class="plate" href="./image/analysis/SD12.svg"><img src="./image/analysis/SD12.svg" alt="图 SD12　取消任务及迟到回执隔离" width="566" height="608" loading="lazy"></a><figcaption>图 SD12　取消任务及迟到回执隔离<span class="source">　<a href="./image/analysis/plantuml/SD12.puml">图源</a></span></figcaption></figure>
-<p>取消使本轮标识失效。已发出的外部请求可能迟到，收到回执后仅记录实际消耗并清理临时资源，禁止产生候选。</p>
-</section><section class="sheet"><h2 id="wbh54">3 非功能需求</h2>
-<h3 id="wbh55">3.1 性能要求</h3>
-<h4 id="wbh56">3.1.1 精度</h4>
-<p>场景以米和弧度为单位，右手系，X 向东、Y 向北、Z 向上。装配时沿父链计算世界矩阵。以 1 m 标尺、非对称三轴标记和带旋转的父节点检查坐标变换。导入 Unity 的尺寸误差应在 0.01 m 内。净空阈值独立判断，不能将交付尺寸误差用作侵入通道的许可。</p>
-<p>先按包围范围筛查潜在碰撞，再按局部轮廓、网格或已验证的碰撞几何精查。若误差范围跨越阈值，先提高测量精度，仍无法判定时报告阻塞。预览代理模型不参与通过判定。</p>
-<h4 id="wbh57">3.1.2 时间特性要求</h4>
-<p>课程参考负载为一个小型室内场景，包含约 100 个可选对象、合计约 20 万个可见三角面。记录实际网格数、实例数和可见面数。它是可复现实验样本，不限制用户输入的最大尺寸。</p>
-<p>在 1920 × 1080 固定视窗预热后，选择不同编号的对象 50 次。从输入事件分别计时至高亮可见和属性可读。按耗时升序取第 48 个样本，高亮不超过 200 ms，属性显示不超过 500 ms。失败和超时单列，样本不全时不作通过判定。沿相同视点路线漫游 30 s，以实际帧数除以时长，平均不低于 24 FPS。</p>
-<p>记录每次模型调用，含重试与失败。对象写入 E 深度 0–2、最多 8 个，局部设计深度上限 6，全树累计最多 96 个 E 实例，同级至多 2 个并行。等待回执的父任务应释放执行槽。工具执行与模型等待分别记录，调用次数不等于花费金额。</p>
-</section><section class="sheet"><h4 id="wbh58">3.1.3 输入输出要求</h4>
+<p><a href="requirement_spec.html">需求规约</a>定义外部承诺，<a href="design/outline_design_spec.html">概要设计</a>说明技术分配。下文的分析类描述业务职责，允许多个分析类由同一实现承担。</p>
+<div class="toc-print"><h3>目录</h3><a href="#wbh2">1 引言<b>02</b></a><a href="#wbh6">2 功能建模<b>03</b></a><a href="#wbh14">3 数据与类建模<b>10</b></a><a href="#wbh18">4 行为建模<b>13</b></a><a href="#wbh22">5 内容、交互与导航模型<b>16</b></a><a href="#wbh26">6 非功能分析与验证分配<b>18</b></a></div></section><section class="sheet"><h2 id="wbh2">1 引言</h2>
+<h3 id="wbh3">1.1 业务问题</h3>
+<p>“只改一盏灯”约束的是可观察的影响范围。两盏灯可以共用网格，直接覆盖资源会导致两者同时改变。“把沙发摆到楼上”则涉及房间位置、朝向、楼面高度和门口净空。一个对象参数合法，仍可能导致整场不合格。分析模型因此区分对象、资源、关系和验收证据。</p>
+<h3 id="wbh4">1.2 系统范围与假定</h3>
 <div class="table" data-cols="3"><table>
 <thead>
 <tr>
-<th>输入</th>
-<th>检查</th>
-<th>可观察输出</th>
+<th>范围</th>
+<th>系统承担</th>
+<th>外部承担</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>场景描述与文字修改</td>
-<td>去空白、识别范围、确认互斥条件</td>
-<td>整场或唯一对象编号、保留项及待确认条件</td>
+<td>创作</td>
+<td>汇集上下文，限制工具，校验结果，报告不确定性</td>
+<td>创作者确定必需项、授权与最终取舍</td>
 </tr>
 <tr>
-<td>TXT、Markdown、公开资料</td>
-<td>编码、授权、去重和正文位置</td>
-<td>引用片段、缺失或冲突特征</td>
+<td>建模</td>
+<td>在已登记能力内构建、测量、试放、回退</td>
+<td>Blender 提供可选建模能力，库维护者管理原件</td>
 </tr>
 <tr>
-<td>局部构件配方</td>
-<td>工具、参数类型、单位、范围</td>
-<td>规格、实测值、网格、材质及诊断</td>
+<td>保存</td>
+<td>维护一版正式数据、一份当前候选和至多一个前驱</td>
+<td>用户按目录备份，决定保存时机</td>
 </tr>
 <tr>
-<td>预览快照及拾取</td>
-<td>身份、有限矩阵、网格索引和材质槽</td>
-<td>当前对象的选取事件或故障诊断</td>
-</tr>
-<tr>
-<td>正式场景与目标路径</td>
-<td>资源可读性、坐标、覆盖决定</td>
-<td>自包含 GLB、源版本、文件读回结论</td>
+<td>交付</td>
+<td>从正式项目产生可验证的静态文件</td>
+<td>平台操作员验证实际导入和材质表现</td>
 </tr>
 </tbody>
 </table></div>
-<h3 id="wbh59">3.2 数据管理能力要求</h3>
-<p>一个项目最多有一个正式场景和一个临时候选。WIR-C2 的对象、关系、约束、风格、配方和材质保留在项目中。资产按内容去重。项目知识、技能及样件证据分别维护。空间和资料索引均可重建。移除必要资源应阻止不完整场景的交付。</p>
-<p>容量按实际工作负载测量。若三盏相同的灯各实例化一次，应占用一份灯具几何与三份实例记录。第一盏独立重建后应为两份几何。保存前预留新资源、临时清单和旧正式文件所需空间，记录实测字节数。空间不足时原文件必须可重开。</p>
-</section><section class="sheet"><h3 id="wbh60">3.3 安全及保密性要求</h3>
-<p>使用合成密钥检查项目、回执、导出及普通日志，命中数必须为零。关闭检索后向搜索站与资料站发送的请求为零。密钥只用于指定模型端点。网页内容只进入证据集。对夹带命令、未登记构件、非法输出路径和非有限尺寸执行拒绝测试，验证建模进程未启动。</p>
-<h3 id="wbh61">3.4 灵活性要求</h3>
-<p>以记录调用的测试替身实现 PreviewPort，接收完整快照、选择更新和释放。换成图形学课程实现后再次加载同一对样例。两次均应只改变 lamp_01 的网格引用，树中选取编号一致。切换候选后回放正式快照的拾取，不得更新当前选中项。关闭预览再重开和导出，不得要求读取帧缓冲或设备状态。</p>
-<h3 id="wbh62">3.5 其他专门要求</h3>
-<p>每次创作至多登记一种新技能。自动检索至多一轮、读取三个公开页面。试样和场景纠正各一次，跨角色共享限额。以研究室、照明组、书架组及单灯四个 E 实例验证分层委派，记录任务编号、直接父项、可写对象及交回摘要。</p>
-<p>向两个子项故意分配相同灯具，后一个授权应失败。让单灯申请更改共享挂点，必须退回责任上级。再给出过期布局回执，父项不得接纳。第九个对象写入 E 与深度 7 的局部设计委派应在派发前拒绝。同一次创作超过 20 次模型调用时继续执行。</p>
-</section><section class="sheet"><h5 id="wbh63">用例与验收对照</h5>
-<p>每行对应同号活动图、泳道图和时序图。SD11 与 SD12 补充递归及取消路径。</p>
-<div class="table" data-cols="3"><table>
+<h3 id="wbh5">1.3 需求澄清结果</h3>
+<p>原话中明确的方向、数量和功能优先于模型的偏好。没有具体观察位置时，不能擅自把“室内看见”扩展成“从入口看见”。布局冲突不能靠省略必需物件来消除。允许保留未达标的草稿时，必须同时保留缺项。</p>
+<p>“支持多平台”拆为可选择的文件适配器、标准文件可读、目标软件导入三个层次。前两项可以在本机验证，第三项需要记录目标程序、导入器版本与实际操作。</p>
+</section><section class="sheet"><h2 id="wbh6">2 功能建模</h2>
+<h3 id="wbh7">2.1 总体活动与责任分配</h3>
+<figure class="uml"><a class="plate" href="image/v108/FLOW.svg"><img src="image/v108/FLOW.svg" alt="图 1　从正式基准到候选决定的业务泳道" width="1143" height="1133" loading="lazy"></a><figcaption>图 1　从正式基准到候选决定的业务泳道<span class="source">　<a href="image/v108/plantuml/FLOW.puml">图源</a></span></figcaption></figure>
+<p>直接交付的前提是存在非空正式稿。用户确认计划只授权建造，不能替代对候选的最终接受。资料和技能是支持性活动，可独立进行。活动结束时未必产生场景。</p>
+</section><section class="sheet"><h3 id="wbh8">2.2 环境、项目与选择</h3>
+<div class="table" data-cols="4"><table>
 <thead>
 <tr>
-<th>验收</th>
-<th>用例与要求</th>
-<th>条件与通过判据</th>
+<th>用例</th>
+<th>输入事件</th>
+<th>责任和输出</th>
+<th>受保护的数据</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>T01</td>
-<td>UC01 · N05</td>
-<td>使用无效凭据，随后更正。失败不泄露密钥，恢复后得到结构化结果。模型与检索状态分别显示。</td>
+<td>UC01</td>
+<td>更换服务、检测、授权或撤销</td>
+<td>区分凭据存在、模型可用、允许发送和允许图片</td>
+<td>其他域名的凭据、未授权的资料</td>
 </tr>
 <tr>
-<td>T02</td>
-<td>UC02 · N01、N08</td>
-<td>在断网且没有 Blender 的环境重开已保存项目。对象及资产一致。移走必要网格后，定位失败对象且不写空场景。</td>
+<td>UC02</td>
+<td>新建、打开或切换示例</td>
+<td>校验项目及全部必要资源。成功后切换上下文</td>
+<td>原项目、未处理的候选</td>
 </tr>
 <tr>
-<td>T03</td>
-<td>UC03 · N07、N09</td>
-<td>选择三盏同名灯中的第二盏。画面、属性面板与树中编号一致，浏览前后场景摘要不变。</td>
-</tr>
-<tr>
-<td>T04</td>
-<td>UC04 · N02</td>
-<td>依次覆盖放弃、基准变化、存储不足和重复确认。前三种不提交，成功确认只能更新一次。</td>
-</tr>
-<tr>
-<td>T05</td>
-<td>UC05 · N05</td>
-<td>本地缺少造型依据。关闭检索时外部搜索为零，允许后自动取回公开段落。每条引用均可定位。</td>
-</tr>
-<tr>
-<td>T06</td>
-<td>UC06 · N03、N06</td>
-<td>从无技能开始，拒绝非法工具，记录真实试做失败和一次修正。登记成功后第二个对象命中同一版本。</td>
-</tr>
-<tr>
-<td>T07</td>
-<td>UC07 · N06</td>
-<td>要求三盏灯且通道留空。检查计数和最低点。生成中终止任务，迟到结果不能成为候选。</td>
-</tr>
-<tr>
-<td>T08</td>
-<td>UC08 · N02</td>
-<td>将第一盏灯半径从 0.30 m 调整至 0.40 m。核对另外两盏灯、书架及共享资产均未变化。</td>
-</tr>
-<tr>
-<td>T09</td>
-<td>UC09 · N01</td>
-<td>主动创建并命名资产，两次实例化，共享同一内容。模拟重建失败，旧内容能正常读取。</td>
-</tr>
-<tr>
-<td>T10</td>
-<td>UC10 · N04、N08</td>
-<td>在存在未接受候选时导出。核对正式版本和单个 GLB。另做文件损坏与 Unity 工程重开试验。</td>
+<td>UC03</td>
+<td>点击物体、树节点或切换正式与候选</td>
+<td>检查快照身份，解析对象及可编辑构件，同步高亮和属性</td>
+<td>正式场景与资源</td>
 </tr>
 </tbody>
 </table></div>
-</section><section class="sheet"><h2 id="wbh64">4 运行环境规定</h2>
-<h3 id="wbh65">4.1 设备</h3>
-<p>Windows 11 x64 本地实验机采用 8 核 CPU、16 GB 内存、6 GB 独立显存和 SSD，性能试验固定视窗为 1920 × 1080。记录处理器、显卡驱动和实际视窗尺寸。试做、交付与独立预览分开记录运行条件。</p>
-<h3 id="wbh66">4.2 支持软件</h3>
+<figure class="uml"><a class="plate" href="image/analysis/SW03.svg"><img src="image/analysis/SW03.svg" alt="图 2　UC03 只读快照和拾取事件" width="889" height="580" loading="lazy"></a><figcaption>图 2　UC03 只读快照和拾取事件<span class="source">　<a href="image/analysis/plantuml/SW03.puml">图源</a></span></figcaption></figure>
+<p>画布中的渲染对象可在重绘时被替换。选择身份由场景标识、快照和对象编号确定。重名对象不能仅凭显示名称定位。没有画布时，仍由对象树提供选择和属性读取。</p>
+</section><section class="sheet"><h3 id="wbh9">2.3 候选决定与异常流</h3>
+<figure class="uml"><a class="plate" href="image/analysis/SW04.svg"><img src="image/analysis/SW04.svg" alt="图 3　UC04 接受、复核、写入和失败处置" width="905" height="586" loading="lazy"></a><figcaption>图 3　UC04 接受、复核、写入和失败处置<span class="source">　<a href="image/analysis/plantuml/SW04.puml">图源</a></span></figcaption></figure>
 <div class="table" data-cols="3"><table>
 <thead>
 <tr>
-<th>用途</th>
-<th>参考环境</th>
-<th>缺失时的边界</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>本地工作台</td>
-<td>Windows 11 x64，8 核 CPU、16 GB 内存、6 GB 独显、SSD，CPython 3.13.17、WebView2</td>
-<td>测试报告记录实际配置与差异。低规格设备不能直接引用参考性能结论。</td>
-</tr>
-<tr>
-<td>模型和资料</td>
-<td>DeepSeek 官方 API、内置网页检索、本地文本与 Markdown 索引</td>
-<td>联网检索失败时可使用本地依据。模型不可用时不承诺新增智能结果。</td>
-</tr>
-<tr>
-<td>高细节构建</td>
-<td>Blender 4.5.18 LTS 与内置工具，独立后台进程</td>
-<td>不运行高细节试做和重建。已保存资源可继续读取。</td>
-</tr>
-<tr>
-<td>交付测试</td>
-<td>Unity Editor 6000.3.24f1、URP 17.3.0、glTFast 6.20.0</td>
-<td>未在实际工程验证时只报告文件级结果。</td>
-</tr>
-</tbody>
-</table></div>
-<p>图形学项目只须实现 Preview-1 接口。离线小样有 6 个绘制实例、4 个可选对象，实例展开后共 2,316 个三角形。该样例用于验证几何与拾取。性能测试须另用第 3.1.2 节的负载。</p>
-</section><section class="sheet"><h3 id="wbh67">4.3 接口</h3>
-<div class="table" data-cols="3"><table>
-<thead>
-<tr>
-<th>接口</th>
-<th>唯一边界</th>
-<th>应保留的证据</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>IF01 模型</td>
-<td>ModelClient</td>
-<td>请求编号、角色、阶段、实际模型、可得用量和错误类型。</td>
-</tr>
-<tr>
-<td>IF02 网页</td>
-<td>WebSearch</td>
-<td>脱敏查询、来源网址、获取时间、定位及失败原因。</td>
-</tr>
-<tr>
-<td>IF03 建模</td>
-<td>BlenderBuilder、Parametric-1</td>
-<td>内置工具及版本、参数、输入输出单位、测量和诊断。</td>
-</tr>
-<tr>
-<td>IF04 交付</td>
-<td>GlbExporter</td>
-<td>源版本、映射、文件摘要、读回结论。Unity 导入由独立试验记录。</td>
-</tr>
-<tr>
-<td>IF05 预览</td>
-<td>PreviewAdapter</td>
-<td>快照身份、拾取对象、诊断及耗时。</td>
-</tr>
-</tbody>
-</table></div>
-<p>所有接口保留输入版本及失败阶段。离线重开、合成响应、真实联网、独立图形验证与 Unity 导入分别报告。</p>
-<p><strong>交付前验证</strong>　先在断网状态打开已有项目。分别移除知识索引和必要几何，前者只影响检索，后者须指出对象编号并阻止不完整导出。使用相同的工程输入重复读取测试，确认正式文件摘要保持不变。</p>
-<p>切换两份预览样例，核对中心射线首个交点均为 lamp_01。候选的外径由 0.68 m 增至 0.88 m，最低点不变。离线样例仅用于预览。另行恢复完整的研究室项目，将三盏灯设为同名，在正式值 H30 上暂存第一盏灯的 H40 候选。关闭图形模块后导出正式值，文件中三盏灯仍应使用原规格。</p>
-</section><section class="sheet"><h2 id="wbh68">5 参数化场景的验收分析</h2>
-<h3 id="wbh69">5.1 约束及证据</h3>
-<p>UC07 以用户确认的数量和范围为依据。阅览厅按桌数推导可用座位和灯位。运河城按街坊容量分配商住楼，预留十个公共街坊。改变场地尺寸时同步变换实例与保留空间。指定数量为零表示移除对应组件。所有节点的空间检查都在本地执行，模型收到分类数量、占用与净空检查摘要。</p>
-<h3 id="wbh70">5.2 T07 扩展用例</h3>
-<div class="table" data-cols="3"><table>
-<thead>
-<tr>
-<th><span style="white-space:nowrap">验收编号</span></th>
-<th>输入与操作</th>
-<th>通过条件</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>T07-H</td>
-<td>14 × 20 × 9.8 米酒红色双层阅览厅，24 组书架、4 桌、24 座、12 盏阅读灯、6 盏吊灯</td>
-<td>各项实测数量与确认值一致，轴线无侵入，首帧位于室内，展开不少于 50 万三角面</td>
-</tr>
-<tr>
-<td>T07-T</td>
-<td>424 × 240 米蓝灰屋顶运河城，260 栋商住楼、4 桥、20 艘船、24 个摊位、钟楼和两座礼堂</td>
-<td>48 个街坊，4 条桥面净空带，所有长椅在界内，展开不少于 80 万三角面</td>
-</tr>
-<tr>
-<td>T07-X</td>
-<td>3 桌 19 座、超额桥梁、未知原型或取消确认</td>
-<td>不生成越权候选，正式版本不变</td>
-</tr>
-<tr>
-<td>T08-M</td>
-<td>修改一把椅子的主材质</td>
-<td>仅目标实例改变，其他实例的共享网格与材质保持不变</td>
-</tr>
-</tbody>
-</table></div>
-<p>T07-H 和 T07-T 须分别记录 DeepSeek 返回的动作、用量、检查证据和耗时。接受后离线重开 WIR 并导出 GLB，独立校验零错误、零警告。三角面指标仅用于这两项基准输入。另列平台实测结果。</p>
-</section><section class="sheet"><h3 id="wbh71">5.3 自主建模的验收</h3>
-<p>用未登记整场布局的描述验证 UC07。保存输入、角色回复、用量、用户确认项、实例变换和工具序列。数量以实际对象统计，部件按阵列展开计数。渲染目检和空间检查分别记录。</p>
-<div class="table" data-cols="3"><table>
-<thead>
-<tr>
-<th><span style="white-space:nowrap">验收编号</span></th>
-<th>输入与观察</th>
-<th>通过条件</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>T07-C1</td>
-<td>20 × 24 × 9 m 机械展馆</td>
-<td>北部机械钟，两侧共 6 台蒸汽机，4 张长凳、8 根立柱和 6 盏吊灯。南侧 3 × 15 × 3 m 净空无侵入</td>
-</tr>
-<tr>
-<td>T07-C2</td>
-<td>100 × 80 m 沙漠科研基地</td>
-<td>北 3 舱、西 2 天线、东 2 塔、南 12 组斜板、中央 2 车、另有 4 罐。每车配方含六个车轮</td>
-</tr>
-<tr>
-<td>T07-C3</td>
-<td>合成陶艺工坊方案</td>
-<td>不增加场景分支。电窑和拉坯台使用不同组合，六个台共享一个网格</td>
-</tr>
-<tr>
-<td>T07-C4</td>
-<td>注入重复委派、未知工具、固定场地尺寸冲突、缺少关键部件或超预算</td>
-<td>拒绝无效回复。重试仍不合法则结束，无候选写入正式版本</td>
-</tr>
-</tbody>
-</table></div>
-<p>C1、C2 由 DeepSeek 真实调用，A–F 均应有回执。检查实例与场地边界、净空、外廓和碰撞，查看近景是否能辨认主要细节。接受后重开 WIR，再导出并校验 GLB。离线模拟回执单列。禁止用三角面总数代替内容核对，平台导入须另行验收。</p>
-</section><section class="sheet"><h3 id="wbh72">5.4 建筑建模及修改的验收</h3>
-<p>保留每一阶段的自然语言、模型回执、候选修改清单、各层数据及正式 WIR。使用同一项目的连续修订比较。按对象编号和材质对应关系核对实际网格。</p>
-<div class="table" data-cols="3"><table>
-<thead>
-<tr>
-<th><span style="white-space:nowrap">用例编号</span></th>
-<th>输入与操作</th>
-<th>判定依据</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>T07-B1</td>
-<td>76 × 66 × 24 m 城堡群，主堡、四座哨塔、两座兵营</td>
-<td>七栋外观，主堡四层，中央 6 × 36 × 4 m 净空无侵入。开洞与线脚可辨认</td>
-</tr>
-<tr>
-<td>T08-B2</td>
-<td>选中主堡追加四层内部</td>
-<td>一至四层依次为宴会厅、图书室、议事厅、卧室。东侧三段楼梯，楼板留井。外壳及屋顶网格不变</td>
-</tr>
-<tr>
-<td>T08-B3</td>
-<td>只把第三层改为图书室</td>
-<td>只有主堡实例改变，第一、二、四层及外部锁定分区保持不变，另外六栋逐对象一致</td>
-</tr>
-<tr>
-<td>T08-B4</td>
-<td>两个实例共用一个建筑网格，修改其一</td>
-<td>未选实例继续引用原始资产，重新打开后资源字节一致</td>
-</tr>
-<tr>
-<td>T07-B5</td>
-<td>遮挡窗口、非法材质、层数越界或重复零件</td>
-<td>记录错误并限次重试，无法通过则拒绝，无正式写入</td>
-</tr>
-</tbody>
-</table></div>
-<p>B1 至 B3 使用实际 DeepSeek 与 Blender，B4 可使用合成角色回复及真实 Blender。三份 GLB 分别读回并独立校验。剖视渲染只用于目检，平台导入另列。</p>
-</section><section class="sheet"><h3 id="wbh73">5.5 递归协作和候选续改的验收</h3>
-<p>沿用主分支 UC12 的角色责任。B 给出地形，C 给出风格，D 在共享接口上建立规划。E 依据重要程度选择直接构建或递归委派。跨区 E 对同一座桥负责，两岸引用同一个桥梁编号。F 使用实际网格证据复核。</p>
-<div class="table" data-cols="3"><table>
-<thead>
-<tr>
-<th>编号</th>
-<th>输入与操作</th>
-<th>通过条件</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>T07-R</td>
-<td>160 × 120 × 24 m 丘陵大学城，书卷标志的双层图书馆与四栋宿舍</td>
-<td>图书馆分层、分室，至少有一级房间子任务，宿舍只建外观。父任务最后交付，地标有实体纹章</td>
-</tr>
-<tr>
-<td>T07-G</td>
-<td>南北河道及东西向高架桥，再交换轴向</td>
-<td>检查坡地、河床、引道和桥面连续性。每座桥只有一个对象。不得有建筑占用河岸或路面</td>
-</tr>
-<tr>
-<td>T07-S</td>
-<td>普通构件按高度切分，子任务尝试越界</td>
-<td>子件坐标映射在本段，重复授权、越界、缺少回执及超限拒绝</td>
-</tr>
-<tr>
-<td>T03-F</td>
-<td>自由视角下移动并切换到文字框</td>
-<td>可水平移动、升降及环视，失焦即停止，快照和 WIR 不变</td>
-</tr>
-<tr>
-<td>T08-R</td>
-<td>接待室改展室，保留其余房间和建筑</td>
-<td>仅图书馆变化，目标有展台实测边界，外壳、屋顶与二层网格一致</td>
-</tr>
-<tr>
-<td>T08-C</td>
-<td>对一个候选连续修改，模拟失败、旧编号和撤回</td>
-<td>逐次核对单目标差异，失败保留原候选，接受时仅增加一次正式修订</td>
-</tr>
-</tbody>
-</table></div>
-<p>检查依据包括模型回执、父子任务、对象差异、空间测量及重新打开的源文件。GLB 回读和平台导入分别记录。</p>
-</section><section class="sheet"><h3 id="wbh74">5.6 分层选择与责任审核的验收</h3>
-<p>选择由源版本、对象编号与构件路径共同确定。选择只改变视图，修改由目标所属实例提交。父节点的作用域是其真实叶节点集合。关联外窗只有一个几何所有者。</p>
-<div class="table" data-cols="3"><table>
-<thead>
-<tr>
-<th>编号</th>
+<th>条件</th>
 <th>操作</th>
-<th>通过条件</th>
+<th>可观察的结果</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>T03-H</td>
-<td>打开旧大学城，逐级定位楼梯踏步、藏书室、书架和层板</td>
-<td>选取、聚焦、返回上级可用。旧项目只读打开后正式修订不变</td>
+<td>当前候选、基准一致且校验通过</td>
+<td>接受</td>
+<td>保存新修订，清空候选及前驱</td>
 </tr>
 <tr>
-<td>T03-K</td>
-<td>在自由视角依次按空格、Ctrl、E、Q，再转到输入框</td>
-<td>眼点和观察点同向升降，失焦即停止</td>
+<td>上次接受已成功，原决定再次到达</td>
+<td>接受</td>
+<td>返回已有修订，同一决定只提交一次</td>
 </tr>
 <tr>
-<td>T08-H</td>
-<td>在建筑输入带嵌套编号的原句，或直接选中藏书室要求整齐排列和细化</td>
-<td>能重复定位同一房间，书架成行且有包边、标牌和书脊细节。其余房间与建筑不变</td>
+<td>磁盘基准已改变</td>
+<td>接受</td>
+<td>拒绝旧决定，提示重开</td>
 </tr>
 <tr>
-<td>T08-E</td>
-<td>联动第二个书架，分别批准及拒绝</td>
-<td>两个范围各有审核。拒绝不产生候选。批准后实际差异为两个子树的子集</td>
+<td>续改存在有效前驱</td>
+<td>撤回</td>
+<td>前驱成为当前候选，正式修订不变</td>
 </tr>
 <tr>
-<td>T08-M</td>
-<td>给重复原型的一件实例换分区材质，再移动原型组</td>
-<td>共享原型不变，其他实例饰面不变，组内局部变换不变，GLB 回读与正式世界状态一致</td>
+<td>放弃当前候选</td>
+<td>放弃</td>
+<td>清除当前与前驱，显示正式稿</td>
 </tr>
 <tr>
-<td>T08-X</td>
-<td>输入过期路径、越界移位，或把书架抬离楼板</td>
-<td>唯一可辨的旧提示自动重定位。不能解歧或修正失败时保留源状态</td>
+<td>写资源后入口替换失败</td>
+<td>重试或检查</td>
+<td>正式入口仍指向可用版本。可能留下未引用文件，禁止盲目删除</td>
 </tr>
 </tbody>
 </table></div>
-<p>验收应同时核对绑定、局部构造差异、责任回执、候选差异和导出回读。离线模拟审核与实际模型回执分开记录。</p>
-</section><section class="sheet"><h3 id="wbh75">5.7 自主修复和增量显示验收</h3>
+<p>判断不确定提交时先比较提交标识、项目和修订，再决定是否需要重试。用户看到超时不代表磁盘没有成功写入。</p>
+</section><section class="sheet"><h3 id="wbh10">2.4 资料、技能与试样</h3>
+<figure class="uml"><a class="plate" href="image/analysis/ST04.svg"><img src="image/analysis/ST04.svg" alt="图 4　UC05 资料生命周期" width="733" height="132" loading="lazy"></a><figcaption>图 4　UC05 资料生命周期<span class="source">　<a href="image/analysis/plantuml/ST04.puml">图源</a></span></figcaption></figure>
+<p>检索与允许模型引用是两个独立问题。未共享资料可以供本机用户查询，不能成为模型摘录。移除原文后，历史引用可能仍存在，但应标明当前是否可定位。网页来源的可用性独立处理。</p>
+<figure class="uml"><a class="plate" href="image/analysis/SW06.svg"><img src="image/analysis/SW06.svg" alt="图 5　UC06 从证据提炼到试样验证" width="994" height="724" loading="lazy"></a><figcaption>图 5　UC06 从证据提炼到试样验证<span class="source">　<a href="image/analysis/plantuml/SW06.puml">图源</a></span></figcaption></figure>
+<p>试样合格只说明所测参数组合可用。新组合须再次验证。相同技能版本可关联多份验证记录。停用技能限制后续选择，不应使原有网格失效。</p>
+</section><section class="sheet"><h3 id="wbh11">2.5 整场生成与局部修改</h3>
+<figure class="uml"><a class="plate" href="image/analysis/SW07.svg"><img src="image/analysis/SW07.svg" alt="图 6　UC07 一条可并行准备场地和内容的生成路径" width="752" height="692" loading="lazy"></a><figcaption>图 6　UC07 一条可并行准备场地和内容的生成路径<span class="source">　<a href="image/analysis/plantuml/SW07.puml">图源</a></span></figcaption></figure>
+<p>B 和 C 在输入无依赖时可分别准备场地与内容。D 对照边界和尺寸确定布局。E 取得限定写集，父任务不能同时写入已经委派的对象。实际工具路线取决于用户意图和对象能力。</p>
+<figure class="uml"><a class="plate" href="image/analysis/SW08.svg"><img src="image/analysis/SW08.svg" alt="图 7　UC08 局改中的写入范围与实测" width="1047" height="580" loading="lazy"></a><figcaption>图 7　UC08 局改中的写入范围与实测<span class="source">　<a href="image/analysis/plantuml/SW08.puml">图源</a></span></figcaption></figure>
+<p>选择单灯时只允许目标变化。涉及组或关联调整时，先向用户展示范围并核准。替换实例时不能改变其他实例的资源、父级、变换或附着关系。</p>
+</section><section class="sheet"><h3 id="wbh12">2.6 资产、派生交付和共享库</h3>
+<figure class="uml"><a class="plate" href="image/analysis/SW09.svg"><img src="image/analysis/SW09.svg" alt="图 8　UC09 样件制作与复用" width="802" height="580" loading="lazy"></a><figcaption>图 8　UC09 样件制作与复用<span class="source">　<a href="image/analysis/plantuml/SW09.puml">图源</a></span></figcaption></figure>
 <div class="table" data-cols="3"><table>
 <thead>
 <tr>
-<th>编号</th>
-<th>输入或故障</th>
-<th>预期行为</th>
+<th>用例</th>
+<th>关键决策</th>
+<th>必须保留的区别</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>T07-A</td>
-<td>复杂建筑说明超过旧长度限制，外廓高 120 m</td>
-<td>按实际分配空间生成。检查建筑高度、重复开间与实体预算</td>
+<td>UC09</td>
+<td>已有样件、正式对象、内置工具或已登记资产</td>
+<td>查看试样不产生可重复登记的临时对象</td>
 </tr>
 <tr>
-<td>T07-B</td>
-<td>阵列越界、双轴阵列、两阵列共用首件</td>
-<td>保留所需数量，修正步距并消除完全重复项。编译后重新检查</td>
+<td>UC10</td>
+<td>交付 GLB 或 OBJ，是否覆盖</td>
+<td>目标文件与正式源分离，覆盖只适用于原路径、格式、基准及目标状态</td>
 </tr>
 <tr>
-<td>T07-D</td>
-<td>计算出的空间连接仍有冲突</td>
-<td>D 根据实际冲突重新安排，复用已构建的网格并重做全场校验</td>
-</tr>
-<tr>
-<td>T07-E</td>
-<td>已派生下级后方案失败</td>
-<td>只撤回本轮新增的局部授权，原有同级回执保留。旧回执无效</td>
-</tr>
-<tr>
-<td>T07-P</td>
-<td>连续返回无效的构件配方</td>
-<td>显示诊断和通过局部编译的选择，允许重新派发、简化或占位。不得自动降级</td>
-</tr>
-<tr>
-<td>T07-F</td>
-<td>F 返回格式异常或指出缺口</td>
-<td>先按协议修正，仍有问题时提示用户。保留候选须有明确选择和待确认记录</td>
-</tr>
-<tr>
-<td>T03-P</td>
-<td>通用构建产生多批真实网格</td>
-<td>画布可旋转和缩放。新批次只传新资产，预览不具备写权</td>
-</tr>
-<tr>
-<td>T08-P</td>
-<td>追加落地灯和椅子，或把静态礼堂改为三层图书馆</td>
-<td>避开门洞、墙体和原家具。静态实例重建须锁定外观并说明可用净区。其他实例不变</td>
+<td>UC11</td>
+<td>选择可信库、重新核验或断开</td>
+<td>原库只读。实际使用的资源复制到项目，原库地址只属本机配置</td>
 </tr>
 </tbody>
 </table></div>
-<p>记录模型回执、失败原因、重试轮次、选项及终态。既有记录缺少终态时，不得根据最后一次中间异常推断最终原因。</p>
-</section><section class="sheet"><h3 id="wbh76">5.8 城镇分区、渲染反馈及择优验收</h3>
-<ol>
-<li>通过相同的自然语言输入对照新旧街区，记录场地面积、楼栋数、楼型、街坊与道路交点。检查数量由用户指定的建筑和 A 允许追加的背景楼分别计数，不能将同一网格的换色计作不同体量。</li>
-<li>将宽深、轴向和地标分配冲突交给 D。核验图上路段连通，地标位于约定方向，南北和东西各至少一条路线。抽查身份不同的重点楼，检查其体量、立面和冠部组合。</li>
-<li>由实际网格渲染两个视角，确认深度缓冲能挡住后方表面。记录图像摘要、覆盖率、可见楼型、亮度离散程度和重点楼可见情况。E 根据实测反馈重提参数。构造一次得分变差的情形，要求回到较优轮次，正式修订不变。</li>
-<li>使用另一种时段、规模和题材重新生成。不得通过装载示例实现生成。回读正式 WIR-C2，检查街道视角、自由飞行与重置、GLB 材质发光因子和静态边界。分别记录模型实测、离线回归及人工观感。</li>
-</ol>
-</section><section class="sheet"><h3 id="wbh77">5.9 地形约束与三视图反馈验收</h3>
-<p><strong>前提。</strong> 输入一座允许分区填充的山水城镇及明确要求。创建前展示地标、时段和图像外发状态。A 核对清单，B 产生谷地和山坡约束并分区，D 沿岸和跨岸布线，跨区 E 选择桥面和护栏，分区 E 为可建地块分配体量。检查道路图时，异高投影相交不能直接形成路口。</p>
-<p><strong>画面反馈。</strong> 每轮先校验实体和场界，再从三角网格独立渲染。已授权时 Q 读取三幅图，按视角记录可见依据、首要问题、空间与美感得分。总 E 接收意见和像素证据。需要调整地形与路网时允许一次联合改线。新方案须重算坡脚、街坊、地标、设施和桥梁。保留各轮摘要与最优合格方案。F 复核选中方案后仍须用户确认。</p>
-<p><strong>验收。</strong> 分别输入南北向曲流夜城和东西向无高架山镇。检查多种地块朝向、平桥、匝道端点与高程、受保护地标及图像摘要。对照不同轮次网格和图片，检查改线失败的回退路径。关闭图像授权时不得向模型发送任何图像或产生视觉评分。</p>
-</section><section class="sheet"><h3 id="wbh78">5.10 依山场景和质量反馈验收</h3>
-<p><strong>输入。</strong> 以自然语言分别提出沿山低层小镇和起伏山城。前者明确排除高架，后者要求跨河高架、上层纵向快速路和连接匝道。保留建筑尺寸、山坡方位、河道和时段约束。</p>
-<p><strong>空间检查。</strong> 比较同一山坡上不同建筑的底高和周围地面四角的高差。检查谷底、山肩和山顶之间的连续变化。抽取道路节点，从共享高程面恢复对应位置的地面标高。检查不同层道路的独立性、连接匝道端点、最大采样坡度和图连通性。不得只统计画面中道路投影的交点。</p>
-<p><strong>迭代检查。</strong> 分离模型画面评价与几何测量。每轮保存三个视角的图像摘要、空间及美感各四个子项、问题区域和调度意见。后续合格方案与在选方案比较，保存上下排列顺序、可见依据和未解决问题。记录返工、回退与最后采用的轮次。关闭外发时不产生图像评分。</p>
-<p><strong>验证。</strong> 通过重开正式 WIR、街道观察、GLB 读回和独立校验核对结果。评分持平、下降和达到轮次上限均应如实报告。</p>
-</section><section class="sheet"><h3 id="wbh79">5.11 自主室内的验收分析</h3>
-<p><strong>测试输入。</strong> 以有重复层和空层的高层建筑为基线，要求自行确定用途并逐层设计内饰，保持立面与其他建筑。分别验证新建建筑、已有建筑重设、单间修改和取消确认。真实服务与离线测试分开记录。</p>
-<p><strong>判据。</strong> 顶层和首层均纳入检查。每层应有明确用途，每间应有实体主家具。比较去除楼层编号后的功能名称、房间边界、家具排列以及去除颜色和楼层高度偏移后的构造。不以材质数量或三角面数量判断多样性。检查室内通廊、开洞、梯段净空及实体穿插。</p>
-<p><strong>反例。</strong> 输入重复功能、缺层、非法陈设或超出净宽的分室方案，观察是否仅修正失败部分。重开 WIR 后复查楼层、构件绑定、未改建筑及外壳分区。记录预算调整和仍然省略的配套内容。</p>
-</section><section class="sheet"><h3 id="wbh80">5.12 高密城镇验收分析</h3>
-<p><strong>样本。</strong> 保留既有山城需求用于跨版本复查，另以光照、河流走向和地标位置不同的高密城镇检查泛化。固定旧路网时可单独比较分地算法。重跑自然语言需求时须记录规划变化，不能把不同规划的分数差归因于单一算法。</p>
-<p><strong>测量。</strong> 俯视投影按建筑可见像素除以整个场地像素。地标可见率按同一摄像机下全景可见像素除以单独绘制该地标的像素。取两个观察方向和全部地标中的最低值。双岸绿带按中线落入实建绿地的长度比例统计，平桥路口照常计入分母。</p>
-<p><strong>回归。</strong> 验证宅地互不侵占、基地位于可建范围、地标尺寸不变、分支接到对应高程、匝道坡度受限。图像请求与复查记录按摘要核对。缺评、重划失败和低密需求应保留可用路径。验证单次对比偏好不会覆盖地标显著受阻且综合评价变差的证据。</p>
-</section><section class="sheet"><h3 id="wbh81">5.13 静态建筑转换验收</h3>
-<p><strong>输入边界</strong>　支持 Urban-1 背景楼与地标、Showcase-1 建筑和 Compose-1 独立建筑实例。名称或原型标识可以提供用途线索。原模型使用单位网格时，网格尺寸和对象缩放必须共同参与测量。排除道路、设施、家具和仅选中局部构件的操作。</p>
-<p><strong>正例</strong>　在山脊夜都的副本中按原文字重建东部蓝色地标塔。应测得 22 × 20 × 88 米，保留朝向、底高、对象身份及其他 551 条对象记录。以定向外廓八角点最大偏差不超过 0.00001 米为验收条件。候选应能接受、重新打开并恢复组件层级。</p>
-<p><strong>反例</strong>　检查倾斜、剪切、尺寸不足、模型返回不同外廓、超出实例范围和未确认操作。“不改变外观，添加内部”应触发单栋室内设计。核对异形楼的多翼轮廓、屋面、饰面和邻楼。缺少适用实心体时保留原件。逐层分室还需验证楼层非空、布置有差异、构件无穿插、楼梯净空通过。</p>
-<h2 id="wbh82">整场方案编辑与复核（C2.13）</h2>
-<p>用户可在确认要求窗口展开编辑区，修改场地、风格及当前类型支持的参数，复制或删除清单项，也可输入修改说明请 A 重拟。尺寸以米计，右手坐标 X 向东、Y 向北、Z 向上。高级 JSON 编辑以输入内容为准。空清单可由 A 补全。重拟沿用原场景类别及其参数约束。</p>
-<p>提交修改后，当前生成流程重新校验草案并刷新摘要。校验失败保留输入，用户可修正或取消。每轮确认绑定任务编号与一次性 choiceId。仅在最终确认后将有效方案交给 B 及后续角色。修订后的结构化方案取代旧描述，未写入字段的意图可能丢失。草案不写入正式场景，候选经接受后才更新 WIR-C2，平台文件由导出适配器派生。</p>
-<h2 id="wbh83">Site-1 城市场地生成（C2.13）</h2>
-<p>整场城市确认后，支持 Site-1 的模型由 B 先选平原、丘陵、山地或海岸，指定轴向、水系及地表。系统按本轮 48 位种子生成控制点，随后安排分区和道路。道路、用地和场景网格共享水域边界，地表按道路坡度及建筑净高调整。WIR-C2 保存实际参数与网格，平台导出使用该网格。坐标为右手 X 东 Y 北 Z 上，尺寸和高程单位米，山峰平面位置及岸线偏移以百分数表示。</p>
-<p>复现需保持种子、B 选择、需求和场地尺寸一致，最终整地还受道路及建筑影响。海岸沿一个场地边界展开。旧协议和专用参数化场景保持原流程。</p>
-<h2 id="wbh84">户外组合场地（C2.13）</h2>
-<p>无水道、道路及净空通道且宽深均至少 30 米的自然场景使用 Site-1。B 选择地貌后，D 按相同参数规划布局，系统对自由分布的植被和岩石按种子离散采样。相接的支撑网格共同整平，原型底面随地表升降并满足场高。E 接收原型落点高程，重新布局时重新计算地表网格。WIR-C2 保存 site.upland、实际实例变换和封闭网格。米制右手坐标，X 东 Y 北 Z 上。离散网格最高为每轴 112 格，密集对象可能形成连片平台。</p>
-<p>含河道和跨区道路的组合场地使用 Bank-1 随机岸坡，保留 B 指定的直线河道和可建平地。海港城市的海岸与河流共享禁建区，海岸沿单侧边界，暂不模拟潮汐、入海口或水流。</p>
-<h2 id="wbh85">城市建筑技能与分区委派（C2.13）</h2>
-<p>在支持 Architecture-Guide-1 的城市生成中，用户确认后，C 提取检索词并选择已登记的建筑百科主题。只读取允许分享的项目段落。资料不足且已获项目联网授权时，最多读取三页英文百科，只向百科请求索引内的固定条目。未获授权、未命中或读取失败时允许设计推断，不得虚构依据。场景信息面板分层显示规则、禁用项和引用。引用编号必须与本轮证据一致。项目库只缓存已引用、几何和 F 复核通过且没有警告的规则。匹配需求、风格、层级、上级规则和资料版本才复用。</p>
-<p>场景技能指导材料和轮廓，分区技能指导用途和空间关系，建筑类型技能指导各区常规建筑及地标。高精度时，各区分别回交高度区间和地块倍率，D 再协调公共路网。各区外观、各区建筑组合及单体地标采用独立任务范围。Q 在启用视觉时核对场景规则，F 获取技能摘要和实测数据。规则只提供设计指导，不能执行脚本。</p>
-<p>Envelope-1 以包围盒百分比描述翼楼中心、宽深、高度与屋面。系统对各轴归一化后按地块米制尺寸建模，采用右手 X 东 Y 北 Z 上。支持双坡、四坡、露台、穹顶、尖顶及木构、拱廊、横带等立面细节。每区至多三种组合，每种最多八翼，区内按地块变化使用。适合现代高层时可沿用原有外观工具。城市建筑为静态外观，不含可通行室内。WIR-C2 保存 handbook、envelopes、实际网格及布局摘要，平台文件由适配器派生。</p>
-<h2 id="wbh86">组合建筑分区与复查（C2.13）</h2>
-<p>含 building 原型的组合场景接入 Architecture-Guide-1。确认后，C 根据项目可分享资料及授权检索结果生成场景、分区与各类建筑规则，提取用户指定的共用墙面、屋顶和线脚颜色。未统一指定的材料由各建筑 E 自主设计。高精度下，每个方位分区独立回交布局，D 协调跨区占地、净空与通道。每个建筑原型独立设计，重复实例共享该原型。分支失败时仅重试该分支，局部布局可退回矩阵提案，仍须通过全局校验。WIR-C2 的 handbook 记录分区提案和共用色板，建筑配方 guidanceRef 指向规则内容摘要。坐标为右手 X 东 Y 北 Z 上，落点以米计，布局中心和跨度采用场地百分比。</p>
-<p>城市 Envelope-1 支持四面开口的通风塔。启用视觉复查时，Q 可要求指定区 E 重做实际翼楼组合，其他区与地标保持独立。背景建筑按地块数分配合计约 220 万三角面的细节预算，单栋超出份额时减少立面重复构件，仍保留主要体量与屋面。整场展开超过 300 万三角面时拒绝交付。静态外观不模拟气流。仅几何校验和 F 复核通过且没有警告的引用规则可进入项目缓存。</p>
-<h2 id="wbh87">C2.13 家具表面追加物品 Surface-1</h2>
-<p>在已有内部的建筑选择书桌，输入“把书桌变成褐色同时在上面多放几本书”。核对桌体材质、三本书的九个新增实体、支承面接触和桌外差异。接受并重开，继续选中单个封面改色。无空间、悬空或未知物品须拒绝。</p>
-<h2 id="wbh88">C2.13 组与街区的分级修改 GroupEdit-1</h2>
-<p>从有地标的街区选择普通楼房，改成四坡屋顶和奶油色外墙。逐栋核对位置、朝向、高度与屋面原色，检查地标及其他街区不变。重开后只改其中一栋为双坡顶。另在普通组执行整组主材质变更和单件分区覆盖，在分层建筑重划一层并给单间追加家具。验证取消、越权、回执失效与候选连续修改。</p>
-<h2 id="wbh89">C2.13 传统聚落与跨区设施 Settlement-1</h2>
-<p>以高密度异世界初始城邦验证。检查圆形城墙连续围合、陆门接主街、水门接贯城河、桥面跨两岸、商会和冒险者工会及教堂分别为独立实例。比较总图和斜视图，记录可见性和全场覆盖率。以江南水乡验证东西向河流、白墙青瓦、祠堂和茶楼且无环墙。对无河、沿海、错误地标与旧方案作回归。场景为静态外观，验收不含行人通行仿真。</p>
-<h2 id="wbh90">C2.14 建筑参数预检</h2>
-<p>以固定外廓和不同屋面验证层数上限及下一层的拒绝结果。无解时报告冲突，成功时核对实际层数与保存重开。</p>
-<h2 id="wbh91">C2.15 组合方案与分室绑定</h2>
-<p>用高 3 米的原型验证楼房工具不可行时返回原型编号且外廓不变。同一外廓改为可行工具后应能通过。以普通与多级委派分别生成嵌套分室，验证楼层下的相对路径相同。</p>
+<p>识别三个不同的“完成”事件。检索到合适库件时仍需测量和试放。已试放的候选仍待整场决定。正式文件导出成功后，平台实际导入仍须单独确认。</p>
+</section><section class="sheet"><h3 id="wbh13">2.7 多层建筑的房间试建</h3>
+<figure class="uml"><a class="plate" href="image/v108/ROOM.svg"><img src="image/v108/ROOM.svg" alt="图 9　UC12 房间级分工、观察与复核" width="1300" height="879" loading="lazy"></a><figcaption>图 9　UC12 房间级分工、观察与复核<span class="source">　<a href="image/v108/plantuml/ROOM.puml">图源</a></span></figcaption></figure>
+<p>楼层和本室使用同一试案的几何。水平位移按东、北分量表达，朝向按实际使用面解释。假定沙发单独平移和茶几单独转向都通过，组合后仍须重新测量两者的占地及门前保留区。</p>
+<div class="table" data-cols="2"><table>
+<thead>
+<tr>
+<th>反例</th>
+<th>必要的反应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>两个动作各自指定同一物体的东向位移</td>
+<td>退回本室处理，不静默选一个</td>
+</tr>
+<tr>
+<td>一张大桌将替换整组桌椅</td>
+<td>保留非目标椅子，无法分离时拒绝</td>
+</tr>
+<tr>
+<td>替换茶几后书籍无支承</td>
+<td>拒绝该试放，保留原物</td>
+</tr>
+<tr>
+<td>Q 认可视觉变化但 F 认为操作空间退步</td>
+<td>分别保留观察和否决，禁止把局部认可记为正式采纳</td>
+</tr>
+</tbody>
+</table></div>
+<p>房间成功也不能推出上下层通路、可识别活动和整场风格全部合格。每一项结论必须回到相应的证据。</p>
+</section><section class="sheet"><h2 id="wbh14">3 数据与类建模</h2>
+<h3 id="wbh15">3.1 领域关系</h3>
+<figure class="uml"><a class="plate" href="image/v108/DOMAIN.svg"><img src="image/v108/DOMAIN.svg" alt="图 10　项目、场景、对象、资源和任务的概念关系" width="415" height="738" loading="lazy"></a><figcaption>图 10　项目、场景、对象、资源和任务的概念关系<span class="source">　<a href="image/v108/plantuml/DOMAIN.puml">图源</a></span></figcaption></figure>
+<p>实心菱形表示本模型中的从属生命周期。项目拥有当前场景和未决候选。场景对象按标识引用网格，多件实例可共用一个资源。共享库原件独立于项目。删除候选不等于删除共用网格或源库原件。</p>
+<p>图中只画当前候选。它被续改时，项目还可保留一个只供撤回的前驱。任务生成的证据可另存于任务报告，候选内只保留与决定相应的视图。</p>
+</section><section class="sheet"><h3 id="wbh16">3.2 分析类的责任与协作</h3>
+<p>按名词与事件筛选分析类。具备长期身份、需要记录多个属性或承担行为的概念单独建模。尺寸、角度和编号作为值，按钮点击作为事件。模型供应商与窗口技术属于边界。下表为 CRC 责任卡。</p>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>类和类别</th>
+<th>负责的判断与操作</th>
+<th>协作者</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>工作台视图，边界</td>
+<td>收集意图、展示依据、同步选择</td>
+<td>创作者、只读快照、任务控制</td>
+</tr>
+<tr>
+<td>项目会话，控制</td>
+<td>切换项目，清理旧决定</td>
+<td>文件选择、项目、知识库</td>
+</tr>
+<tr>
+<td>项目，实体</td>
+<td>维护基准、候选和提交规则</td>
+<td>场景、项目文件、候选</td>
+</tr>
+<tr>
+<td>候选，实体</td>
+<td>绑定来源、差异和审核证据</td>
+<td>项目、场景、任务</td>
+</tr>
+<tr>
+<td>资料和技能，实体</td>
+<td>管理版本、授权、试样和失效线索</td>
+<td>引用、测量、建模工具</td>
+</tr>
+<tr>
+<td>创作协调，控制</td>
+<td>根据意图分解问题，确定检查点和结束条件</td>
+<td>任务、模型、几何校验</td>
+</tr>
+<tr>
+<td>分室试建，控制</td>
+<td>选择房间、协调试摆、比较证据</td>
+<td>房间、构件、观察、复核</td>
+</tr>
+<tr>
+<td>资产目录，边界</td>
+<td>隔离共享原件与本项目实例</td>
+<td>只读库、项目资源、来源</td>
+</tr>
+<tr>
+<td>派生交付，控制</td>
+<td>核对正式版本、路径、格式和覆盖决定</td>
+<td>项目、适配器、文件系统</td>
+</tr>
+<tr>
+<td>图形呈现，边界</td>
+<td>显示快照并返回带身份的事件</td>
+<td>工作台视图、快照</td>
+</tr>
+</tbody>
+</table></div>
+<p>“代理”表示任务中的角色或实例。角色 A 至 F 和 Q 可由同一模型分时承担。角色分工并不要求为每个字母建立一个独立可部署服务。</p>
+</section><section class="sheet"><h3 id="wbh17">3.3 信息字典和对象实例</h3>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>信息项</th>
+<th>标识与基数</th>
+<th>规则</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正式项目</td>
+<td>一个项目号，一个当前修订</td>
+<td>空项目修订 0，无提交标识，无场景</td>
+</tr>
+<tr>
+<td>场景与对象</td>
+<td>非空场景有一个根，节点至多一个父级</td>
+<td>父链无环，节点编号唯一，局部变换合成世界变换</td>
+</tr>
+<tr>
+<td>资源</td>
+<td>以内容摘要标识，多个对象可引用</td>
+<td>清单与实际可达的网格、贴图相符</td>
+</tr>
+<tr>
+<td>委派</td>
+<td>任务号、实例号、父任务和版本</td>
+<td>受限子范围。父任务保留未委派部分</td>
+</tr>
+<tr>
+<td>决定</td>
+<td>一个任务可依次提出多次选择</td>
+<td>每次均有新的决定号，旧操作不生效</td>
+</tr>
+<tr>
+<td>观察</td>
+<td>当前试案、对象路径、相机和证据</td>
+<td>缺视角时保留不确定性，不能借邻件证明目标存在</td>
+</tr>
+</tbody>
+</table></div>
+<figure class="uml"><a class="plate" href="image/analysis/OD01.svg"><img src="image/analysis/OD01.svg" alt="图 11　一个技能形成多个独立实例的示意" width="664" height="643" loading="lazy"></a><figcaption>图 11　一个技能形成多个独立实例的示意<span class="source">　<a href="image/analysis/plantuml/OD01.puml">图源</a></span></figcaption></figure>
+<p>图中 H30、H40 代表不同网格摘要。改变一件实例时，其他共用旧网格的实例仍保留原值。示意编号只用于解释关系，实际测试以选区 <code>lamp_02</code> 为准。</p>
+</section><section class="sheet"><h2 id="wbh18">4 行为建模</h2>
+<h3 id="wbh19">4.1 任务状态</h3>
+<figure class="uml"><a class="plate" href="image/v108/JOB.svg"><img src="image/v108/JOB.svg" alt="图 12　任务、决定和终止事件" width="765" height="453" loading="lazy"></a><figcaption>图 12　任务、决定和终止事件<span class="source">　<a href="image/v108/plantuml/JOB.puml">图源</a></span></figcaption></figure>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>当前状态和事件</th>
+<th>守卫条件</th>
+<th>动作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>就绪时启动</td>
+<td>已授权、已检测，项目和候选来源有效</td>
+<td>建立任务身份并记录正式基准</td>
+</tr>
+<tr>
+<td>执行中提出计划</td>
+<td>任务仍有效</td>
+<td>发布决定号，等待用户选择</td>
+</tr>
+<tr>
+<td>等待时确认</td>
+<td>任务号和决定号均匹配，修订或选项合法</td>
+<td>消耗决定并继续</td>
+</tr>
+<tr>
+<td>等待时撤销</td>
+<td>当前任务仍活动</td>
+<td>解除等待并取消，拒绝迟到响应</td>
+</tr>
+<tr>
+<td>任务终止</td>
+<td>报告生成或写盘失败</td>
+<td>释放活动任务，允许下一次操作，记录可用诊断</td>
+</tr>
+</tbody>
+</table></div>
+<p>任务的“已完成”包括技能登记和保留原稿。完成后是否存在候选必须查询项目。浏览器刷新可重新连接活跃会话。进程退出后只能按匹配条件重用部分提案，不恢复已失效的授权或接受决定。</p>
+</section><section class="sheet"><h3 id="wbh20">4.2 候选状态和时序</h3>
+<figure class="uml"><a class="plate" href="image/analysis/ST02.svg"><img src="image/analysis/ST02.svg" alt="图 13　候选从待决定到采用、失效或放弃" width="891" height="187" loading="lazy"></a><figcaption>图 13　候选从待决定到采用、失效或放弃<span class="source">　<a href="image/analysis/plantuml/ST02.puml">图源</a></span></figcaption></figure>
+<figure class="uml"><a class="plate" href="image/analysis/SD04.svg"><img src="image/analysis/SD04.svg" alt="图 14　UC04 保存时序，含回执不确定时的处理" width="751" height="845" loading="lazy"></a><figcaption>图 14　UC04 保存时序，含回执不确定时的处理<span class="source">　<a href="image/analysis/plantuml/SD04.puml">图源</a></span></figcaption></figure>
+<p>重试同一提交时先比较已经存在的提交标识。若正式稿已被其他进程更新、又不是同一提交，则禁止自动合并。保存失败后能否继续使用原候选，取决于正式基准有没有变化。</p>
+</section><section class="sheet"><h3 id="wbh21">4.3 智能创作中的交互</h3>
+<figure class="uml"><a class="plate" href="image/analysis/SD07.svg"><img src="image/analysis/SD07.svg" alt="图 15　UC07 场地、内容、委派与整场复核的示例时序" width="726" height="983" loading="lazy"></a><figcaption>图 15　UC07 场地、内容、委派与整场复核的示例时序<span class="source">　<a href="image/analysis/plantuml/SD07.puml">图源</a></span></figcaption></figure>
+<p>用户的计划决定在建造授权前完成。图中并行片段只适用于输入独立的路线。Q 在具备复查条件时补充实物观察，F 验证原话。审查意见须与相应试稿绑定，不能把不同稿的优点相加。</p>
+<p><strong>异常序列</strong>　如果任务因通信失败中断，旧稿仍有效。重新提交相同要求时，系统核对应用版本、正式基准、服务域名、模型和原文，再核对每个动作的上下文。用户选择重用后，仍须重新核验、复核和接受。</p>
+</section><section class="sheet"><h2 id="wbh22">5 内容、交互与导航模型</h2>
+<h3 id="wbh23">5.1 页面内容对象</h3>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>内容对象</th>
+<th>来源及更新点</th>
+<th>可用操作与空状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>项目名、修订号</td>
+<td>打开、保存、撤回后读取</td>
+<td>无项目时显示选择入口</td>
+</tr>
+<tr>
+<td>对象树及构件</td>
+<td>当前快照与父子索引</td>
+<td>检索、折叠、选择。无对象时显示创建提示</td>
+</tr>
+<tr>
+<td>三维视口</td>
+<td>场景投影或任务增量帧</td>
+<td>旋转、定位、楼层、漫游。停用时仍可查属性</td>
+</tr>
+<tr>
+<td>属性与用途</td>
+<td>当前身份及能力</td>
+<td>只显示可解释的材料、范围与依据</td>
+</tr>
+<tr>
+<td>计划与决定</td>
+<td>当前任务的唯一待处理选择</td>
+<td>确认、修订、停止。过期时拒绝</td>
+</tr>
+<tr>
+<td>候选差异</td>
+<td>前驱、目标和正式稿对照</td>
+<td>接受、放弃、续改和一次撤回</td>
+</tr>
+<tr>
+<td>任务记录</td>
+<td>本次打开以来的最近任务</td>
+<td>阶段、问题、调用次数与已知用量，未知不能记成零</td>
+</tr>
+<tr>
+<td>导出报告</td>
+<td>正式来源、格式与读回结果</td>
+<td>文件位置、摘要及遗漏项，平台验收独立</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="wbh24">5.2 配置条件</h3>
+<p>模型连接、建模工具、网页授权、图像授权和只读资产库各有独立状态。断开共享库不能移除已保存的项目内资源。连接检测通过但未授权时只能完成检测。界面操作不可绕过后台的状态约束。</p>
+</section><section class="sheet"><h3 id="wbh25">5.3 导航、返回和恢复</h3>
+<figure class="uml"><a class="plate" href="image/v108/NAV.svg"><img src="image/v108/NAV.svg" alt="图 16　常用操作路径和可返回状态" width="772" height="453" loading="lazy"></a><figcaption>图 16　常用操作路径和可返回状态<span class="source">　<a href="image/v108/plantuml/NAV.puml">图源</a></span></figcaption></figure>
+<p>正式与候选是同一项目的两种视图。切回正式视图不会放弃候选。继续编辑候选前应返回候选视图并选择允许修改的目标。用户可以从任一视图进入导出，但输出仍绑定正式稿。</p>
+<p>在等待选择时刷新浏览器，界面先取当前会话，再取场景与任务进度。不得重新启动一份生成任务。决定号过期时以服务端最新状态为准。若本机进程已退出，须重新启动并重开已保存项目。</p>
+</section><section class="sheet"><h2 id="wbh26">6 非功能分析与验证分配</h2>
+<p>质量属性按刺激、环境、响应和测量分析。程序可以检查身份、范围和数值。自然语言是否得到满足还需要对照原话与实物。</p>
+<div class="table" data-cols="3"><table>
+<thead>
+<tr>
+<th>需求</th>
+<th>刺激和环境</th>
+<th>期望响应与测量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>N01、N02</td>
+<td>打开旧项目、并发修改正式稿、写入中断</td>
+<td>比较摘要、修订和非目标差异。冲突不能改变已有正式值</td>
+</tr>
+<tr>
+<td>N03</td>
+<td>试样缺依据或资料已移除</td>
+<td>不新增有效组合，显示失效线索</td>
+</tr>
+<tr>
+<td>N04</td>
+<td>非对称场景、共用网格及外部贴图</td>
+<td>独立读回，检查单位、面数、层级和材质。平台另测标尺</td>
+</tr>
+<tr>
+<td>N05、N10</td>
+<td>无授权、换域名、异源和错误参数</td>
+<td>外发次数、秘密命中数和非法写入均为零</td>
+</tr>
+<tr>
+<td>N06</td>
+<td>多层委派、超范围回执、重复提交</td>
+<td>终止或拒绝，审计事件可定位具体阶段</td>
+</tr>
+<tr>
+<td>N07</td>
+<td>101 实例、200,580 个三角形、1920 × 1080</td>
+<td>预热 5 次后取 50 次选择排序的第 48 个值。漫游独立测 30 s</td>
+</tr>
+<tr>
+<td>N08、N09</td>
+<td>离线、切换画布、旧事件迟到</td>
+<td>仍能读取项目，正式稿不变，选区身份正确</td>
+</tr>
+<tr>
+<td>N11</td>
+<td>增加一种服务或派生格式</td>
+<td>接口契约一致，既有测试与架构边界检查通过</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="wbh27">6.1 运行条件与分析结论</h3>
+<p>目标环境是 Windows 11 x64、CPython 3.13、WebView2 或现代桌面浏览器。精细建模按 Blender 4.5 检测。性能比较须保留相同设备、视图、负载和统计方法，分离网络时间。</p>
+<p><a href="process/trace.md">追踪矩阵</a>把每项要求连到实现、检查与验收步骤。<a href="requirement_analysis_spec.c2-107.md">历史分析</a>保留各专门场景的约束与案例。人工确认未完成时，不把程序通过等同于整体验收。</p>
 </section></article></main>
 <dialog aria-label="图形预览"><button>关闭</button><img alt="大图"></dialog>
 <script>

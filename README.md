@@ -1,8 +1,22 @@
 # World Builder
 
-**本机 C2.107 多层分室设计**　[启动更新版](.lab/mas_design/e-library-priority/Start.cmd) · [实测和验收记录](.lab/mas_design/e-library-priority/MAS_STOREY_STUDIO.md) · [W1 固定机位](.lab/assetlib/e-priority-107/w1/fixed.png) · [休息室](.lab/assetlib/e-priority-107/preview/w1-room/w1/level2-room2.png) · [等候室](.lab/assetlib/e-priority-107/preview/unseen-room/unseen/level1-room2.png) · [前次记录](.lab/mas_design/e-library-priority/MAS_ROOM_STUDIO.md)。本机集成候选使用 540 件共享库，根目录的 Start.cmd 保留课程版。
+World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前版本 **C2.110** 支持直接描述修改目标、逐级点选、对照上一步和连续撤回。
 
-World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言说明要建造的空间，工作台生成可检查、可继续修改的场景。当前课程分支为 `simplification4class`，应用版本 **C2.74**。
+[工程档案](spec/process/index.html) · [四册规约与工作产品](spec/process/README.md) · [接口契约](spec/openapi.json) · [验证报告](spec/process/verification.md) · [验收手册](spec/process/acceptance.md) · [交付与维护](spec/process/delivery.md)
+
+本机前端和后端通过 HTTP v1 交互。桌面窗口和独立浏览器连接到同一套应用服务。正式提交由项目领域对象控制，三维画面只消费预览快照。
+
+[C2.110 里程碑说明](spec/process/milestone-c2-110.md) · [离线示例与快捷键](spec/process/index.html#milestone-c2-110)
+
+![C2.110 主卧离线示例](spec/image/v110/bedroom.png)
+
+[自然语言建模与连续修改实测](spec/process/experience-c2-109.md)记录了本机 7 类场景、88 次真实提交、画面和分层改动。可在[离线工程档案](spec/process/index.html#experience-c2-109)查看。书店收银区、街道方位和商店陈设仍需复核。9 组派生文件经 Blender 读回，其他引擎待验。工作树中 .lab 下的原始记录不随包分发。
+
+多层建筑新增分室试建功能。E 可比较两种摆法、复查整层和入口、返工并向本机库查询合适的实物。详见[多层实测记录](MAS_STOREY_STUDIO.md)。
+
+整室设计支持由 E 选择主要使用关系、提出两个布局、实测与实建、根据 Q 的同机位观察主动返工，并由 F 独立验收。详见[整室设计](spec/design/primary-assets.md)和[实测与同机位图](MAS_ROOM_STUDIO.md)。
+
+在「本机配置」中选择含 `library/assetlib-v1` 的可信库根目录。Compose-1 的底层 E 优先检索可用实物，比较后按实际支承试放。支持断开和重新登记。共享库不随应用分发。C2.96 支持[主体实物替换](spec/design/primary-assets.md)。E 可先观察室内布局、联合试摆和转向，按结构和使用方向比较同类实物，并在可分离的陈设上迁移台面物件，也可按选区替换独立旧物。E 可直接选择库件、测量整页实物净空和等比尺寸上限、决定摆姿、对照近景及选择使用位置观察试放稿。详见[整场实测与对照图](MAS_ROOM_ASSETS.md)、[资产复用、验收与边界](spec/design/asset-priority.md)、[C2.91 试换实测](MAS_PRIMARY_ASSETS.md)及[早期实测](MAS_E_LIBRARY.md)。
 
 [快速启动](#快速启动) · [使用指南](#使用指南) · [文件树](#文件树) · [版本更新手册](#版本更新手册) · [待解决问题](#待解决问题) · [历史版本与使用示例](HISTORY.md)
 
@@ -10,7 +24,7 @@ World Builder 是面向 Windows 的多代理三维场景工作台。用户用自
 
 A 整理需求并提交方案供用户确认。B、C、D 负责场地、设计规则与空间规划，E 按区域或对象执行建造。支持视觉复查的流程由 Q 比较画面，F 根据证据复核交付。各生成流程启用的角色和工具有所不同。
 
-项目源文件为 **WIR-C2**。坐标采用右手系，X 东、Y 北、Z 上，长度用米，角度用弧度。GLB 2.0 是导出适配器生成的静态派生文件，采用米制、右手 Y 向上。编辑和重开请保留 WIR 项目。当前主要生成静态空间、网格、材质和部分可编辑室内，不提供交通、水流或人物行为模拟。
+项目源文件为 **WIR-C2**。坐标采用右手系，X 东、Y 北、Z 上，长度用米，角度用弧度。GLB 2.0 为静态派生文件，采用米制、右手 Y 向上，包含支持的材质和层级。OBJ-1 保留米制和右手 Z 向上，只含烘焙世界坐标的静态三角几何。编辑和重开请保留 WIR 项目。当前主要生成静态空间、网格、材质和部分可编辑室内，不提供交通、水流或人物行为模拟。
 
 ## 快速启动
 
@@ -21,39 +35,39 @@ A 整理需求并提交方案供用户确认。B、C、D 负责场地、设计�
 
 ```powershell
 python -m venv .venv
-& .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+& .\.venv\Scripts\python.exe -m pip install -c constraints-windows.txt -r requirements-dev.txt
 npm.cmd ci
 npm.cmd run build
 & .\.venv\Scripts\python.exe .\launcher.py
 ```
 
-已有环境可直接执行最后一行。切换分支或拉取更新后重新安装变更的依赖，前端变更后务必运行 `npm.cmd run build`。检查窗口标题与 [版本常量](wb/__init__.py) 一致。初次启动会复制研究室示例到本机应用数据目录。
+独立浏览器入口为 `Start.cmd --browser` 或 `.venv/Scripts/python -X utf8 -m wb --browser`。浏览器启动终端按 Ctrl+C 停止本机服务。已有环境可直接执行最后一行。切换分支或拉取更新后重新安装变更的依赖，前端变更后务必运行 `npm.cmd run build`。检查窗口标题与 [版本常量](wb/__init__.py) 一致。首次选择示例会复制到本机应用数据目录。
 
 ## 使用指南
 
-以下截图来自同一次研究室项目操作。
+以下步骤保留早期研究室操作截图。C2.110 的配置和导出选项见[操作手册](spec/process/delivery.md)。
 
 1. **打开或新建项目**　单击左上角项目名。可先离线打开 [研究室](examples/lab/scene.wir.json)，或浏览 [离线 3D 展示](showcases/Explore.html)。测试时使用项目副本。复制、归档和交接请保留整个目录，尤其是 `scene.wir.json`、`assets` 和 `library`。
 
    ![项目菜单中的打开 WIR、研究室离线示例和新建项目入口](examples/evidence/guide/01-project.png)
 
-2. **配置创作环境**　在“配置”中填写 DeepSeek 模型与密钥，确认允许发送后保存并检测。密钥存于 Windows 凭据管理器。重启后重新检测。精细建筑需另装 Blender 4.5，选择 `blender.exe` 并检测 1 m 标尺。模型调用可能计费，视觉复查可能发送场景图。只授权可外发的内容，按需启用资料引用与公开检索。
+2. **配置创作环境**　在“配置”中填写可信 HTTPS 域名、模型和该域名的密钥。默认 DeepSeek，其他兼容服务需支持 `/v1/chat/completions` 与结构化输出。确认允许发送后保存并检测。密钥存于 Windows 凭据管理器。重启后重新检测。精细建筑需另装 Blender 4.5，选择 `blender.exe` 并检测 1 m 标尺。模型调用可能计费，视觉复查可能发送场景图。只授权可外发的内容，按需启用资料引用与公开检索。
 
    ![本机配置中的 DeepSeek 连接和 Blender 标尺检测入口](examples/evidence/guide/02-config.png)
 
-3. **生成整场**　在底部输入需求，也可以点击“研究室”填入示例。核对 A 提交的尺寸、数量、方位和建造范围。可以直接修改或用自然语言要求重拟，复核后确认。城市默认使用标准模式。同款建筑在一行填写数量，需要不同造型时分行命名。需要多轮画面对比时，展开“编辑方案或请 A 重拟”，勾选“精细复查”，提交修改后确认。若提示工具无法容纳尺寸，先核对对象用途与工具，再确定是否调整方案。
+3. **生成整场**　在底部输入需求，或点“场景示例”选择可改写的描述。选择项目菜单中的图片会打开一份可编辑的离线 WIR。核对 A 提交的尺寸、数量、方位和建造范围。可以直接修改或用自然语言要求重拟，复核后确认。城市默认使用标准模式。同款建筑在一行填写数量，需要不同造型时分行命名。需要多轮画面对比时，展开“编辑方案或请 A 重拟”，勾选“精细复查”，提交修改后确认。若提示工具无法容纳尺寸，先核对对象用途与工具，再确定是否调整方案。
 
    ![生成研究室之前的确认要求窗口](examples/evidence/guide/03-generate.png)
 
-4. **检查与保存**　在“任务记录”查看阶段、失败原因和用量。对比“正式”和“候选”，检查地形、道路、建筑、遮挡与缺件。只有“接受并保存”才更新正式项目。中断时先检查现有候选，按界面提供的选项局部重试或放弃。
+4. **检查与保存**　在“任务记录”查看阶段、失败原因和用量。对比“正式”和“候选”，检查地形、道路、建筑、遮挡与缺件。可以直接在候选上连续修改，必要时对照上一步或点“撤回上次修改”。只有“接受并保存”才更新正式项目。中断时先核实已有任务与候选。
 
    ![研究室候选预览及接受并保存按钮](examples/evidence/guide/04-review.png)
 
-5. **局部修改**　在对象树或画面选择对象，切换到“修改选中对象”。例如选择黄铜环灯后输入“只把环形吊灯的中心线半径改为 0.34 米”。核对涉及的对象再接受。可修改范围取决于原型和构件绑定，普通网格不一定支持逐层编辑。
+5. **局部修改**　选“按描述修改”，输入“把二楼阅读区的落地灯灯罩改成墨绿色，灯杆别动”。若存在多个匹配项，可根据画面标记确认或补充方位。也可在对象树或画面中选择对象，使用“修改选中对象”。例如选择黄铜环灯后输入“只把环形吊灯的中心线半径改为 0.34 米”。核对涉及的对象再接受。可修改范围取决于原型和构件绑定，普通网格不一定支持逐层编辑。
 
    ![选中黄铜环灯并输入半径修改指令](examples/evidence/guide/05-edit.png)
 
-6. **导出与验收**　保存后重开项目，再导出 GLB。检查导出报告、单位、朝向和材质。平台文件不包含完整代理任务与编辑信息。参见 [验收记录](ACCEPTANCE.md)。
+6. **导出与验收**　保存后重开项目，再选择导出 GLB 或 OBJ。检查导出报告、单位、朝向和材质。平台文件不包含完整代理任务与编辑信息。参见 [验收记录](ACCEPTANCE.md)。
 
    ![GLB 导出后的文件读回通过报告](examples/evidence/guide/06-export.png)
 
@@ -64,14 +78,17 @@ npm.cmd run build
 world_builder/
 ├── launcher.py / Start.cmd    桌面入口与首次启动
 ├── wb/                        Python 后端
-│   ├── app.py / tasks.py      工作台接口、任务调度和报告
+│   ├── app.py / pickers.py    启动与本机文件对话框
+│   ├── http/                  显式请求类型、会话校验、同源 API
+│   ├── application/           项目、设置、任务、样件、知识、视图和交付服务
+│   ├── tasks.py               任务调度、写集与报告
 │   ├── creation.py            生成入口与方案核对
 │   ├── composition/           组合场景、布局、任务恢复
 │   ├── urban/ / parametric/   城镇与参数化建造
 │   ├── architecture.py        建筑外廓、层高和开间
 │   ├── components.py          构件树与网格绑定
-│   └── project.py / export.py WIR 项目和平台导出
-├── ui/                        工作台界面与三维预览
+│   └── project.py / export.py / obj.py    WIR 项目和双格式导出
+├── ui/                        工作台组件、HTTP 客户端、场景索引与三维预览
 ├── tests/                     自动回归测试
 ├── examples/ / showcases/     验收场景、项目资产和离线展示
 ├── spec/                      需求规约、分析、设计与文档生成工具
@@ -81,42 +98,23 @@ world_builder/
 
 ## 版本更新手册
 
-1. **确定范围**　从远端课程分支 `origin/simplification4class` 新建工作分支。先读 [工程约定](AGENTS.md) 和 [设计索引](spec/design/README.md)。记录复现条件、预期、实测和不支持的边界，避免以提示词匹配替代能力修复。
-
-   以下以 `codex/improve-export` 为例。请换成能说明自己任务的分支名。
-
-   ```powershell
-   git fetch origin
-   git switch -c codex/improve-export origin/simplification4class
-   ```
-2. **统一版本**　应用版本只在 [wb/__init__.py](wb/__init__.py) 的 `VERSION` 定义。下一次增量从 C2.74 开始。窗口标题、任务报告和打包脚本共用该值。同步更新本页当前版本、启动文件名、设计索引和四份规约修订表，历史记录保留原号。只有数据契约变化才调整 WIR、工具或适配器版本并补迁移测试。
-3. **验证代码**　更新依赖并构建前端。执行下列检查，核对失败用例。对生成逻辑另用已配置的 DeepSeek 实测至少一个历史失败案例和一个未见题材，记录原文、工具路线、失败阶段、实际渲染与重开结果。把“生成成功”和“题材达标”分开记录。
+1. **建立基线**　保留当前工作和用户数据。阅读 [AGENTS.md](AGENTS.md)、[设计索引](spec/design/README.md)与[维护手册](spec/process/maintenance.md)，登记变更动机、影响需求、复现输入、风险及回退点。
+2. **更新实现与规约**　版本常量在 [wb/__init__.py](wb/__init__.py)。数据格式变化另标协议版本、单位、轴向、限制和迁移办法。修改 HTTP 契约后运行 `.venv/Scripts/python -m tools.api_contract`，核对 `ui/routes.json` 和 `spec/openapi.json`。
+3. **执行验证**　首次运行按快速启动安装开发依赖。快速检查含新边界测试，全量检查还需本机 Chrome 与 Blender。报告写入独立的 .lab/quality-* 目录。
 
 ```powershell
-& .\.venv\Scripts\ruff.exe check wb tests
-& .\.venv\Scripts\python.exe -m pytest -q
-npm.cmd run build
+& ./tools/quality.ps1 -Quick
+& ./tools/quality.ps1 -Workers 8 -UI -Blender -Docs
 ```
 
-4. **发布文档**　先编辑两份 [需求规约](spec/requirement_spec.md) 与 [需求分析](spec/requirement_analysis_spec.md)，以及 [概要设计](spec/design/outline_design_spec.md) 与 [详细设计](spec/design/detailed_design_spec.md)。同步受影响的专题设计和 [工具清单](spec/tool_list.md)。迭代阶段只更新 Markdown，以下生成步骤留到最终发布。安装文档依赖，按本机 Chrome 位置调整路径。确认四份 HTML 和 PDF 更新，输出的 overflows 为空。
+4. **交付**　构建后核对窗口检查、独立导入、离线工作台与平台差异。重复构建时将 Folder 指向脚本实际输出目录。
 
 ```powershell
-& .\.venv\Scripts\python.exe -m pip install markdown-it-py Pillow
-npm.cmd install --no-save --package-lock=false playwright-core
-$env:CHROME = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
-& .\.venv\Scripts\python.exe spec/tools/docs/publish.py
-node spec/tools/docs/print.cjs
+& ./tools/package.ps1
+& ./tools/deliver.ps1 -Folder ./dist/WorldBuilder-C2.110
 ```
 
-5. **打包并复测**　执行下列命令。脚本生成可运行目录并启动窗口冒烟检查。查看该目录的 `smoke.log`，从完整目录生成 ZIP，解压到空目录再次启动，检查离线示例、版本、保存重开与导出。需要随包分发文档和外部示例时，在压缩前补入副本。记录 ZIP 的 SHA256。
-
-```powershell
-& .\tools\package.ps1
-# 将下面的目录名替换为本次实际构建名，重复打包时包括时间戳
-$name = 'WorldBuilder-C2.74'
-Compress-Archive -LiteralPath ".\dist\$name" -DestinationPath ".\dist\$name-win64.zip"
-Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
-```
+5. **交接和版本管理**　比对 [需求追踪](spec/process/trace.md) 与 [验收表](spec/process/acceptance.md)。未取得授权时不运行计费模型。审批与分发由项目负责人决定。以下为历史协作流程，分支名仅作示例。
 
 6. **推送、提 PR 与交接**　用 `git status --short` 和 `git diff --cached --stat` 核对提交范围。提交源码、测试、必要示例和文档。密钥、本机配置、个人项目、临时日志和便携包留在仓库外。提交后首次推送工作分支。
 
@@ -134,6 +132,10 @@ Get-FileHash ".\dist\$name-win64.zip" -Algorithm SHA256
    如果只有原仓库的读权限，先 Fork 并克隆自己的 Fork。将原仓库添加为 `upstream`，用 `git fetch upstream` 获取最新分支，从 `upstream/simplification4class` 创建工作分支，再推送到自己的 Fork（`origin`）。创建 PR 时选择 **compare across forks**，`base` 仍选原仓库的 `simplification4class`，`compare` 选自己 Fork 的工作分支。
 
    在 PR 中写明版本、改动范围、验收结果、已知问题和便携包位置（如有）。评审后继续向同一工作分支推送，GitHub 会更新原 PR。
+
+## C2.75 分区设计与同稿复核
+
+本版接入临街构造、场景构图、局部光材和自然试建。物件设计允许补正原文引证，首层复核区分承载面和跨室需求。图片权限仍只属于 Q。工具、限制与历史兼容见[设计说明](spec/design/77-review-link.md)，逐线实测见[开发记录](MAS_DESIGN_DEVELOPMENT.md)。
 
 ## C2.74 并行集成验证
 
@@ -469,3 +471,23 @@ C2.13 用 20 条提示词各生成一次。9 个场景能保存并重开，2 个
 **原因与修复方向**　最终复核漏掉了时代和产业特征。应把用户明确提出的要求与代理自行补充的细节分开，逐项核对画面和模型。这个案例要检查道路、店铺和采矿设施是否符合年代，并指出具体冲突及位置。
 
 修复后请用原提示词和一个未见过的新题材分别复测，记录能否保存重开、画面是否符合需求，以及失败发生在哪一步。更多版本记录见 [通用建造记录](MAS_GENERAL.md) 和 [前六项记录](MAS_TASKS.md)。
+
+## C2.76 跨室责任与实物重验
+
+首层的指定承载面、跨室观察和匿名异议随实物复核。光材改案先做首层复验，失败回到原稿。 见 [ReviewLink-2](spec/design/77-review-link.md)。
+
+## C2.77 原位复议与证据回报
+
+既有物未获证实时，作者可回到同一支承叶，从仍有效的空区自主选位试建。入口附属区只读。场地步道量测单列未决项。 见 [ReviewLink-3](spec/design/77-review-link.md)。
+
+## C2.78 当稿实物归属与缺证核查
+
+初建复核从实际构件追溯所属家具。首层提取失败或所查房间仍有疑点时，原候选保留提示。自然场地分别报告路间距、岸距及净空抽样。详见[设计与边界](spec/design/77-review-link.md)。
+
+## C2.79 原承载任务回交与跨室复验
+
+负责初建的代理可以在同一承载面上继续试装，保留已有实物。首层复核分别检查空手步行与两端取放。原稿未解决的问题随候选保留。详见[设计与边界](spec/design/77-review-link.md)。
+
+## C2.80 光材试稿撤回后的原稿复核
+
+光材试稿未获保留时，原稿仍可在原授权内按当前实物复核。已有结果、拒绝和告警均保留。详见[设计与边界](spec/design/77-review-link.md)。

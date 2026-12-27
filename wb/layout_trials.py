@@ -1,4 +1,4 @@
-"""LayoutTrials-4. Rehearse one room on independent first-floor cell models, ENU m."""
+"""LayoutTrials-8. Rehearse one room on independent first-floor cell models, ENU m."""
 
 from collections import Counter
 from copy import deepcopy
@@ -11,7 +11,11 @@ from . import (
     activity_space,
     components,
     interior_design,
+    layout_coverage,
     layout_metrics,
+    layout_scope,
+    layout_space,
+    layout_targets,
     projection,
     sight,
     stations,
@@ -25,42 +29,32 @@ from .room_relations import clear, footprint
 from .scene import candidate_pairs
 from .urban.observer import png
 
-VERSION = "LayoutTrials-4"
+VERSION = "LayoutTrials-8"
 WIDTH = 420
 FACES = ("south", "east", "north", "west")
-FOCUS = """你是空间设计负责人。正式建模前，从用户原话与场地找出最影响全室体验、尚不确定的一处活动组织问题。各模式共同字段为 {"mode":"repair或layout或refer","surface":"使用面叶件名","room":"房间id","kit":"可调整的一种家具键","index":1,"quote":"连续用户原文","activity":"使用者的动作","question":"需要实物对照的空间问题或拒绝理由"}。index 为这种家具从1起的观察对象序号，两稿查同一件。仅从 movable 选择。硬约束、已确认细节、显式方位和通行不可牺牲。没有合适试验时 room、kit、quote、activity 为空，index 为0。"""
+FOCUS = """你是空间设计负责人。正式建模前，从用户原话与场地找出最影响全室体验、尚不确定的一处活动组织问题。试排时只交 {"mode":"repair或layout","surface":"使用面叶件名","room":"房间id","kit":"可调整的一种家具键","index":1,"quote":"连续用户原文","activity":"使用者的动作","question":"需要实物对照的空间问题或拒绝理由"}。index 为这种家具从1起的观察对象序号，两稿查同一件。仅从 movable 选择。硬约束、已确认细节、显式方位和通行不可牺牲。"""
 DRAFT = """你是全室布置设计师。针对负责人问题，自行设计两种能回答问题的结构方案并调用试建工具。返回 {"trials":[{"idea":"空间组织假设与预计观察差异","moves":[[[1,2],"shift",0,0,"north"]]}]}。trials 按 requested 顺序各一项。两稿都独立从同一 originalM 出发，不能在另一稿上叠加。允许一稿用空 moves 明确保留原组织作对照。不得仅互换序号、改名或微移。两稿间至少两组的朝向或位置明显不同，移动至少0.6米，注意对称实物转半圈可能完全相同。
 每条 moves 是 [序号数组,操作,x,y,操作面]，未列序号不变，一件仅一次。shift 在原位加位移，place 为单件绝对中心，mirrorX 或 mirrorY 按房间中心左右或前后翻转中心和操作面再加位移。操作面 keep 随操作，或指定 south/north/east/west（人所在一侧，覆盖操作）。房间西南角为零，单位米，x东y北。originalM 每项为 [序号,x,y,操作面]。sizeM 是房间宽深，unitM 是向南时家具宽深，朝东西时对调。fixedM 是不可动外框。外缘离墙0.20米，距家具和门内禁区0.17米，正面另留0.86米操作空间。遵守中央净带、原话和确认的要求。尽量利用可行的轴向，狭窄时可在原位转向。不要移动其他家具、增减或更换工序。"""
 OBSERVE = """独立观察一稿建筑构件包络投影。按图序分别写入口第一眼、去顶全室的活动组织、指定实物前方可达位置所见与局限。缺使用位图或未供图时仅据匿名测量，不能猜用途或声称看见。只交 {"entry":"", "room":"", "use":"", "risk":""}，每项限100字。简化投影不表示真实光照、细节或动态操作。"""
 DECIDE = """你是设计负责人。结合原话、确认要求、两稿的实际位置、可见像素、通行和独立观察作选择。只交 {"choice":"A或B或base","advantage":"依据本稿观察和数据，说明胜处","cost":"另一稿的优势、代价或未解决问题"}。不得以试案数量、面积利用或可见像素单项替代判断。不能牺牲原要求和通行，证据不足可选base拒绝两案。入口与顶视固定，use从同件正面站位跟随。禁止将包络投影视作最终实景验收。"""
 
 
-FOCUS += """ quote 只能逐字摘录 intent，不能摘录 confirmedDetail 或自行转述。先找人与之直接接触的使用面，挡路物只列作可能原因，不能代替活动目标。screen 是按实物朝向与入口步行网格抽查整组正面，false 表示需调查，不代表使用面已验证。先逐组核对原话所需的活动，尤其检查有未达正面的真实瓶颈。mode 选 repair 时，index 为受阻对象，从 surfaces[room][kit] 逐字选一个同类共有的实际使用面叶件名写入 surface。将实测所有同类叶件及室内连通，比较原位与一处动作对其他使用者的影响。勿选装饰、内容物或把组名当叶件。mode 选 layout 时也要选定同类使用面，比较整室至少两组的协作、朝向或通行。若受保护、需上级改变隔墙或无法保证硬约束，mode 选 refer，room 为空并在 question 说明。位置为建筑局部 ENU 米。"""
-FOCUS += layout_metrics.BRIEF
+FOCUS += """ quote 只能逐字摘录 intent，不能摘录 confirmedDetail 或自行转述。先找人与之直接接触的使用面，挡路物只列作可能原因，不能代替活动目标。screen 是按实物朝向与入口步行网格抽查整组正面，false 表示需调查，不代表使用面已验证。先逐组核对原话所需的活动，尤其检查有未达正面的真实瓶颈。mode 选 repair 时，index 为受阻对象，从 surfaces[room][kit] 逐字选一个同类共有的实际使用面叶件名写入 surface。将实测所有同类叶件及室内连通，比较原位与一处动作对其他使用者的影响。勿选装饰、内容物或把组名当叶件。mode 选 layout 时也要选定同类使用面，比较整室至少两组的协作、朝向或通行。若受保护、需上级改变隔墙或无法保证硬约束，按下文另交 refer。位置为建筑局部 ENU 米。"""
+FOCUS += layout_metrics.BRIEF + layout_coverage.GUIDE + layout_space.GUIDE
+FOCUS += layout_targets.GUIDE
+FOCUS += " 引用原话时保留实际覆盖范围与可见、取用等限定。goal 是待试的设计改善，用户要求将另行绑定到实物。"
 DECIDE += " 仅决定是否保留本次局部改变。通行端点、核心物件、完整活动须分别判断。局部站位有净改善且无损时可以保留有待办的稿，列明尚缺实物和未达使用面，不能宣称整室通过。若其他代价更大或本处有疑点可拒绝。每稿的 actualChange 是实测变更，eastM 正东负西、northM 正北负南。只按真实位移说明，不猜列名和预期。空表表示原位。"
 DRAFT += """ focus.index 仅是复查视点对应的物件，设计对象是整组。每个非空方案都要实际改变至少两件，单件动作不能代表全室方案。尽量让两个不同组织都有实测依据。freedom 列出每种单步 shift 在其余物件固定时逐件测得的自由度。每行是 [可用序号集合,"shift",dx,dy,操作面]。按设计意图自行选择序号子集与动作，可混合多行，组合后仍需复测。优先从可用自由度中组织整排或多组方案，不能把同一序号写入两行。如前次发生冲突，需改换动作或范围，已通过的稿在 accepted 中。"""
 
 
 def choices(room, *, minimum=2):
-    if "suite" not in room or room.get("extras"):
-        return {}
-    # Capacity limits counts. They can only be rehearsed if they impose no line or wall.
-    if room.get("placement") != "Interior-2" or any(
-        k in room for k in ("entrySlots", "lineSlots", "serviceSlots", "compactBench")
-    ):
-        return {}
-    locked = {k for k, side in room.get("anchors", []) if side != "any"}
-    locked.update(interior_design.line_kinds(room))
-    for a, _, b, quote in room.get("relations", []):
-        if quote:
-            locked.update((a, b))
-    if room.get("workroom") and not room.get("stations"):
+    if layout_targets.restriction(room):
         return {}
     counts = Counter(s[0] for s in interior_design.placements(room, 16))
     return {
         k: n
         for k, n in counts.items()
-        if n >= minimum and k not in locked and k in interior_design.SIZES
+        if n >= minimum and not layout_targets.restriction(room, k)
     }
 
 
@@ -329,8 +323,8 @@ def difference(left, right):
     return changed
 
 
-def project(c, paths, target, route, groups):
-    """Project actual construction envelopes, omitting the roof and high fixtures overhead."""
+def envelopes(c):
+    """Share the exact same construction geometry with scoped observations."""
     cube = Mesh()
     cube.box("unit", [0, 0, 0], [1, 1, 1])
     v, f, _ = cube.blocks["unit"][0]
@@ -344,6 +338,12 @@ def project(c, paths, target, route, groups):
     shaded = projection.shade(triangles.reshape(-1, 3, 3), colors).reshape(
         len(c.cells), len(f), 3
     )
+    return xyz, dims, triangles, shaded
+
+
+def project(c, paths, target, route, groups):
+    """Project actual construction envelopes, omitting the roof and high fixtures overhead."""
+    xyz, dims, triangles, shaded = envelopes(c)
     ids = {p: i for i, p in enumerate(paths, 1)}
     labels = np.array([ids.get(p.rpartition("/")[0], 0) for p in c.index.paths])
     leaf_id = len(paths) + 1
@@ -481,12 +481,13 @@ def words(row, keys):
     )
 
 
-def check_focus(reply, offers, text):
+def check_focus(reply, offers, text, *, targets=None, require_ref=False):
     require(isinstance(reply, dict), "立题格式无效")
     fields(
         reply,
         "room kit index quote activity question"
         + (" mode surface" if "mode" in reply else "")
+        + (" groupRef" if targets and "groupRef" in reply else "")
         + (" goal" if reply.get("mode") == "layout" and "goal" in reply else ""),
     )
     require(
@@ -495,14 +496,19 @@ def check_focus(reply, offers, text):
     words(reply, "question")
     if reply["room"] == "" or reply.get("mode") == "refer":
         return None
+    words(reply, "room kit activity")
+    layout_targets.check_quote(reply, text)
+    if targets:
+        layout_targets.validate(reply, targets, require_ref=require_ref)
+        reply = {k: v for k, v in reply.items() if k != "groupRef"}
     if "mode" in reply:
         words(reply, "surface")
-    words(reply, "room kit quote activity")
+    require(reply["room"] in offers, "房间不在当稿首层")
+    require(reply["kit"] in offers[reply["room"]], "该室此类家具不在可试排范围")
     require(
-        reply["quote"] in text
-        and type(reply["index"]) is int
-        and 1 <= reply["index"] <= offers.get(reply["room"], {}).get(reply["kit"], 0),
-        "逐字引用原话，并从 movable 选房间、家具和实有序号",
+        type(reply["index"]) is int
+        and 1 <= reply["index"] <= offers[reply["room"]][reply["kit"]],
+        "index 不属于当稿该室的实有序号",
     )
     if "goal" in reply:
         layout_metrics.validate(reply, offers[reply["room"]][reply["kit"]])
@@ -764,8 +770,26 @@ def local_tools(room, initial):
     return tools
 
 
-def local_change(base, c, initial, report, tool):
-    """A single changed solid group is only a trial when a measured restriction changes."""
+def single_move(room, changed, tool):
+    """Apply one room tool on an isolated branch and check its actual displacement."""
+    kind = tool["kit"]
+    moves = [[[tool["index"]], "shift", tool["eastM"], tool["northM"], tool["face"]]]
+    arrange(changed, kind, moves)
+    actual = delta(brief(room, kind)["originalM"], brief(changed, kind)["originalM"])
+    require(
+        len(actual) == 1
+        and actual[0]["index"] == tool["index"]
+        and (
+            hypot(actual[0]["eastM"], actual[0]["northM"]) >= 0.6
+            or actual[0]["oldFace"] != actual[0]["newFace"]
+        ),
+        "微移不能算单因素改案",
+    )
+    return moves, actual
+
+
+def preserve_local(base, c, initial, report, tool):
+    """Shared single-group write boundary and before/after station protections."""
     p = tool["group"]
     changes = components.difference(base, c)
     require(
@@ -783,6 +807,11 @@ def local_change(base, c, initial, report, tool):
     ]
     require(not lost, "原可达邻组受损 " + str(lost[:4]))
     use_routes.preserve(initial["useRoutes"], report["useRoutes"])
+
+
+def local_change(base, c, initial, report, tool):
+    """A single changed solid group is only a trial when a measured restriction changes."""
+    preserve_local(base, c, initial, report, tool)
     require(
         initial["route"]["status"] == "blocked"
         and report["route"]["status"] == "reached",
@@ -856,25 +885,10 @@ def repair(
                 return
             require(action in tools, "选择尚未尝试的动作，或申请上级处理")
             tool = tools.pop(action)
-            kind = tool["kit"]
-            moves = [
-                [[tool["index"]], "shift", tool["eastM"], tool["northM"], tool["face"]]
-            ]
             branch = deepcopy(floors)
             changed = branch["level1"][index]
+            moves, actual = single_move(room, changed, tool)
             log("apply", key="B", attempt=attempt, group=tool["group"], moves=moves)
-            arrange(changed, kind, moves)
-            actual = delta(
-                brief(room, kind)["originalM"], brief(changed, kind)["originalM"]
-            )
-            require(
-                len(actual) == 1
-                and (
-                    hypot(actual[0]["eastM"], actual[0]["northM"]) >= 0.6
-                    or actual[0]["oldFace"] != actual[0]["newFace"]
-                ),
-                "微移不能算单因素改案",
-            )
             c = compile_rooms(branch)
             report, frames = measure(c, changed, design["focus"])
             p = tool["group"]
@@ -1022,11 +1036,11 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
     rows = floors["level1"]
     offers = {r["id"]: choices(r) for r in rows}
     if not any(offers.values()):
-        log("skip", reason="无可独立重排的重复组")
+        log("skip", reason="无可独立重排的重复组", applicable=False)
         return
     base = compile_rooms(deepcopy(floors))
     boxes = use_routes.construction(base)
-    screen = use_routes.survey(base, boxes)
+    screen, walk = use_routes.floor_screen(base, boxes)
     surfaces = {}
     for r in rows:
         rid = r["id"]
@@ -1060,18 +1074,109 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
             for r in rows
         ],
     )
+    live = getattr(getattr(run, "model", None), "layout_trials", False)
+    targets = None
+    if live:
+        coverage = layout_coverage.survey(run, task, base, screen["groups"])
+        context["coverage"] = coverage
+        context["plan"] = layout_space.plan(base, walk, screen["groups"])
+        fixed = set().union(*(fixed_content(r) for r in rows))
+        targets = layout_targets.catalog(
+            rows,
+            base,
+            offers,
+            surfaces,
+            coverage["inventory"],
+            fixed,
+        )
+        layout_targets.anchor_review(targets, rows, boxes, fixed)
+        context["targets"] = deepcopy(targets)
+        log("coverage", coverage=coverage, plan=context["plan"], targets=targets)
+        if audit is None:
+            audit = {}
+        audit["coverage"] = coverage
+        if not targets["eligible"]:
+            log("skip", reason="没有可选的当稿实物组", applicable=False)
+            return
     if audit and audit.get("content"):
-        context["contentReview"] = audit["content"]
+        context["contentReview"] = (
+            layout_coverage.observation(audit["content"]) if live else audit["content"]
+        )
     request = context
-    for attempt in (1, 2):
-        choice = run.ask("D", "propose", FOCUS, request)
-        log("focus", choice=choice, offers=offers, attempt=attempt)
+    require_ref = False
+    invalid = None
+    attempt = 1
+    guide = FOCUS
+    if targets and "anchorReview" in targets:
+        guide += layout_targets.ANCHOR_GUIDE
+    while True:
+        choice = run.ask("D", "propose", guide, request)
+        log(
+            "focus",
+            choice=choice,
+            offers=offers,
+            attempt=attempt,
+            **(
+                {"ref": context["inspection"]["ref"]} if "inspection" in context else {}
+            ),
+        )
+        if live:
+            require(
+                layout_targets.source(floors["level1"], base) == targets["sourceRef"],
+                "立题后原稿已变，需重新核对写域",
+            )
+            require(
+                invalid is None or canonical(choice) != invalid,
+                "重复上次无效立题，保留原稿",
+            )
+        mode = choice.get("mode") if live and isinstance(choice, dict) else None
         try:
-            focus = check_focus(choice, offers, text)
+            if mode == "inspect":
+                require(
+                    "inspection" not in context and not require_ref,
+                    "请直接更正试排对象或保留原稿",
+                )
+                inspection = layout_space.inspect(
+                    choice, context, base, boxes, screen, walk
+                )
+                diagram = None
+                if hasattr(run, "capture"):
+                    frame, diagram = layout_space.diagram(
+                        base, walk, screen, inspection
+                    )
+                    run.capture(
+                        f"layout-{task.id}-{inspection['ref']}-space", {"plan": frame}
+                    )
+                log("space_inspection", inspection=inspection, diagram=diagram)
+                audit["inspection"] = inspection
+                context = dict(context, inspection=inspection)
+                request = context
+                continue
+            if mode == "stop":
+                layout_targets.stop(choice, targets, text)
+                log(
+                    "keep",
+                    sourceRef=targets["sourceRef"],
+                    reason=choice["reason"],
+                    quote=choice["quote"],
+                    activityVerified=False,
+                )
+                return
+            if mode in ("keep", "refer"):
+                record = layout_coverage.check(
+                    choice, text, coverage, context.get("inspection"), targets=targets
+                )
+                return layout_coverage.finish(run, log, audit, record)
+            focus = check_focus(
+                choice, offers, text, targets=targets, require_ref=require_ref
+            )
             # Older standalone callers used a model with no layout protocol.
             # A live model cannot omit mode to bypass the measured decision.
-            if focus and getattr(getattr(run, "model", None), "layout_trials", False):
-                require("mode" in focus, "请指定 mode 和同类公共使用面")
+            if live:
+                require(
+                    focus and "mode" in focus,
+                    "请选择活动和使用面，或逐室核对后 keep / refer",
+                )
             if focus and focus.get("mode") == "layout":
                 require("goal" in focus, layout_metrics.BRIEF)
             if focus and focus.get("surface"):
@@ -1083,12 +1188,22 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
         except Invalid as exc:
             if attempt == 2:
                 raise
-            log("invalid_focus", reason=str(exc)[:180])
+            attempt = 2
+            invalid = canonical(choice) if live else None
+            require_ref = mode in ("layout", "repair")
+            correction = dict(
+                quoteStatus=layout_targets.quote_status(choice, text),
+                requireGroupRef=require_ref,
+            )
+            log("invalid_focus", reason=str(exc)[:180], correction=correction)
             request = dict(
                 **context,
-                invalid=choice,
+                invalid=deepcopy(choice),
                 error=str(exc)[:180],
-                instruction="重新立题，只逐字引用 intent。选择人需要到达的使用对象，不能以障碍物替代。",
+                correction=correction,
+                instruction="仅剩一次更正。matched 表示原引文已命中。试排只可回指 targets.eligible 的当前 groupRef 和对应使用面，勿重复原答。没有相关的可改组可直接 stop 保留原稿。"
+                if live
+                else "仅更正有误字段，勿重复原答。",
             )
     if not focus:
         if choice.get("mode") == "refer":
@@ -1116,6 +1231,8 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
     design = dict(
         **context, focus=focus, **brief(rows[index], kind), baseline=evidence(initial)
     )
+    design.pop("plan", None)  # The full-floor chart belongs to D's initial inquiry.
+    design.pop("targets", None)
     if focus.get("mode") == "repair":
         return repair(
             run,
@@ -1130,8 +1247,17 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
             log,
         )
     goal = focus.get("goal")
+    scope = None
     if goal:
         design["basePair"] = initial["pair"]
+        if getattr(run.model, "layout_trials", False):
+            scope = layout_scope.establish(run, log, design, initial, boxes, audit)
+            if not scope:
+                return
+            design["scope"] = scope
+            initial = dict(
+                initial, scopeRecord=layout_scope.record(scope, initial, boxes)
+            )
     measured = freedom(rows[index], kind)
     log("freedom", baseHash=base_hash, actions=measured)
     trials = {}
@@ -1166,6 +1292,10 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
         guide = GROUP if single else RECOMPOSE if tools else DRAFT
         if goal:
             guide += layout_metrics.DESIGN
+        if scope:
+            guide += (
+                " 先保护 scope.quote 所及各组的实际使用条件。自拟收益不能代替原话要求。"
+            )
         guide += f" 本次仅交 {count} 项，按 {requested} 顺序。不要重交已通过的稿。"
         reply = run.ask("E", "delegate", guide, req, task)
         log(
@@ -1214,6 +1344,10 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
                     require(changed >= 2, "只能提交整组方案，非空方案至少实际改变两件")
                 c = compile_rooms(branch)
                 report, frames = measure(c, room, focus)
+                if scope:
+                    report["scopeRecord"] = layout_scope.record(
+                        scope, report, set(c.index.paths)
+                    )
                 if goal:
                     report["comparison"] = layout_metrics.compare(
                         initial["pair"],
@@ -1289,6 +1423,8 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
         reviews[key]["edgeGapsM"] = spacing(initial, report)
         if goal:
             reviews[key]["pair"] = report["pair"]
+            if scope:
+                reviews[key]["scopeRecord"] = report["scopeRecord"]
             reviews[key]["comparison"] = report.get(
                 "comparison"
             ) or layout_metrics.compare(initial["pair"], report["pair"], goal["metric"])
@@ -1303,11 +1439,25 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
             for k, r in reviews.items()
         }
         log("comparison", baseHash=base_hash, goal=goal, trials=comparisons)
-        decision = layout_metrics.decide(
-            run,
-            log,
-            dict(intent=text, confirmedDetail=detail, focus=focus, trials=reviews),
-        )
+        ctx = dict(intent=text, confirmedDetail=detail, focus=focus, trials=reviews)
+        if scope:
+
+            def inspect_all(records, view):
+                layout_scope.inspect(
+                    run,
+                    log,
+                    task,
+                    scope,
+                    observed,
+                    records,
+                    view,
+                    compile_rooms,
+                    envelopes,
+                )
+
+            decision = layout_scope.decide(run, log, ctx, scope, inspect_all, audit)
+        else:
+            decision = layout_metrics.decide(run, log, ctx)
     else:
         decision = run.ask(
             "D",
@@ -1333,6 +1483,8 @@ def compare(run, task, text, detail, floors, compile_rooms, audit=None):
         require(reviews[key]["stationConfirmed"], "Q 未确认改案使用站位")
         if goal:
             report = dict(report, basePair=initial["pair"])
+        if scope:
+            report = dict(report, scope=scope, constraint=reviews[key]["constraint"])
         return trials[key][0], report
 
 
@@ -1354,6 +1506,8 @@ def verify(run, task, report, c, asset):
         measured["useRoutes"] = check
         if "basePair" in report:
             measured.update(layout_metrics.recheck(c, boxes, check, report))
+        if "scope" in report:
+            measured.update(layout_scope.verify(c, asset, report, measured, boxes))
     lost = [
         p
         for p, reached in report["neighbors"].items()

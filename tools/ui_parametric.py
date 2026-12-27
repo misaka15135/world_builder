@@ -7,17 +7,18 @@ from playwright.sync_api import sync_playwright
 
 from tests.test_composition import Synthetic
 from tests.test_parametric import Simulation
-from wb.app import Workbench, html
+from wb.app import ROOT, Workbench, serve
 
 
 def check(page, app):
+    with serve(app, ROOT / "ui") as url:
+        exercise(page, app, url)
+
+
+def exercise(page, app, url):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.expose_function("dispatch", app.dispatch)
-    page.set_content(html())
-    page.evaluate(
-        "window.pywebview={api:{dispatch:window.dispatch}};window.dispatchEvent(new Event('pywebviewready'))"
-    )
+    page.goto(url)
     page.wait_for_selector("#viewport canvas")
     Path(".lab").mkdir(exist_ok=True)
     for kind, key in [
@@ -30,6 +31,7 @@ def check(page, app):
         page.click("#formal")
         page.get_by_text("DeepSeek 已连接", exact=True).wait_for()
         page.select_option("#mode", "generate")
+        page.click("#templates")
         page.click("#" + kind)
         page.click("#submit")
         page.wait_for_selector("#okPlan", timeout=7000)

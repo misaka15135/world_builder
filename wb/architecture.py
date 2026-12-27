@@ -974,7 +974,9 @@ def realize(c, builder, active):
     proto = {}
     for i, v, f in result["prototypes"]:
         m = Mesh()
-        m.add("template", np.array(v), f)
+        # BMesh can enumerate identical oriented triangles in different orders.
+        # Stabilize the prototype before packing, hashing and binding components.
+        m.add("template", np.array(v), sorted(f, key=tuple))
         proto[i] = m.blocks["template"][0]
     full = Mesh()
     boxes = {}
@@ -1133,6 +1135,7 @@ def design(
     programme=None,
     guidance=None,
     floor_options=None,
+    review_allowed=False,
 ):
     run = flow.run
     size = item["size"]
@@ -1141,6 +1144,7 @@ def design(
     whole_interior = item.get("requireInterior") and interiors.can_partition(size, 1)
 
     def build(reply, *, basic=False):
+        receipts = []
         require(isinstance(reply, dict), "建筑提案须为对象")
         p = dict(reply)
         if guidance:
@@ -1228,7 +1232,15 @@ def design(
                 and len(run.tasks) < 95
             ):
                 street = frontage.design(
-                    run, propose, task, owner or item["id"], text, item, p, pitch
+                    run,
+                    propose,
+                    task,
+                    owner or item["id"],
+                    text,
+                    item,
+                    p,
+                    pitch,
+                    on_decision=receipts.append,
                 )
             program = interiors.programme(
                 run, propose, task, text, item, p, pitch, street_front=street
@@ -1316,6 +1328,7 @@ def design(
             )
             and not getattr(run, "edit_target", None)
         )
+        journey_error = None
         journey_enabled = first_floor and getattr(run.model, "journey_review", False)
         if journey_enabled:
             from . import journey
@@ -1326,6 +1339,7 @@ def design(
                 run.check()
                 if str(exc).startswith(("拒绝", "动作未获授权", "鉴权", "访问被拒")):
                     raise
+                journey_error = str(exc)[:150]
                 run.warnings.append(
                     item["name"] + " · 首层空间关系提取未完成 · " + str(exc)[:150]
                 )
@@ -1473,7 +1487,7 @@ def design(
                 adjustable.add(key)
 
         def compile_floor(layout, gap=0, caps=None):
-            return Construction(
+            result = Construction(
                 p,
                 size,
                 gap,
@@ -1488,6 +1502,9 @@ def design(
                 sky_ports=ports,
                 entry_design=entry_design,
             ).make()
+            return components.apply_omissions(
+                result, (prior or {}).get("libraryOmissions", [])
+            )
 
         selected = None
         layout_audit = None
@@ -1638,6 +1655,8 @@ def design(
                         ),
                         "楼层实测布局重复或家具缺失，请重新分配房间比例和主家具",
                     )
+                if program and review_allowed and getattr(run, "frame", None):
+                    run.frame.prototype(owner, asset, slots, item["name"])
                 break
             except Invalid as exc:
                 if selected:
@@ -1686,7 +1705,47 @@ def design(
             )
             c, asset, slots, evidence = checked
             floors, entry_design = c.subdivision, c.arrival
-        review = None
+        if (
+            not prior
+            and not basic
+            and not retained
+            and not ports
+            and not sheltered
+            and p["levels"] > 1
+            and program
+            and floors
+            and item["count"] == 1
+            and not getattr(run, "edit_target", None)
+            and not run.approved_changes
+            and getattr(run.model, "layout_trials", False)
+            and getattr(run.model, "vision", False)
+        ):
+            from . import storey_studio
+            from .assetlib_primary import checked
+
+            try:
+                draft = storey_studio.improve(
+                    run,
+                    task,
+                    owner or item["id"],
+                    text,
+                    c,
+                    lambda branch: compile_floor(branch, gap, limits),
+                )
+                if draft is not c:
+                    realized = realize(draft, flow.builder, run.active)
+                    require(realized[2]["triangles"] <= 2400000, "整栋实建超预算")
+                    c, asset, slots, evidence = draft, *realized
+                    floors, entry_design = c.subdivision, c.arrival
+                run.log(
+                    "storey_realized",
+                    assetHash=asset.id,
+                    cellsHash=digest(canonical(c.cells)),
+                    version=storey_studio.VERSION,
+                )
+            except (Invalid, OSError, CellBudgetExceeded) as exc:
+                run.log("storey_rollback", reason=checked(run)(exc))
+        review = light = walk = None
         if (
             not prior
             and program
@@ -1703,29 +1762,152 @@ def design(
             and not getattr(run, "edit_target", None)
             and getattr(run.model, "floor_review", False)
         ):
-            from . import floor_review
+            from . import art_review, design_review, floor_review
 
             try:
                 question = content_audit.get("handoff")
-                if selected and "handoff" in layout_audit:
-                    question = layout_audit["handoff"]
-                proposed, review = floor_review.inspect(
+                study = dict(program.get("study", {}))
+                if question:
+                    study["supportQuestion"] = question
+                if layout_audit and "handoff" in layout_audit:
+                    study["layoutQuestion"] = layout_audit["handoff"]
+                review_input = (c, asset, slots, evidence)
+                protected = set(checkpoint["groups"] if selected else ())
+                if "supportQuestion" in study:
+                    protected.add(study["supportQuestion"]["group"])
+                if content:
+                    protected.add(content["proof"]["support"].rpartition("/")[0])
+                    protected.update(content["kit"]["sourcePaths"])
+                if (
+                    review_allowed
+                    and first_floor
+                    and not selected
+                    and not content
+                    and not question
+                    and not basic
+                    and p["levels"] == 1
+                    and not study.get("layoutQuestion")
+                    and layout_audit is not None
+                    and "room" not in layout_audit
+                ):
+
+                    def build_walk(branch):
+                        revised = compile_floor(branch, gap, limits)
+                        return revised, *realize(revised, flow.builder, run.active)
+
+                    review_input, walk = design_review.circulation(
+                        run,
+                        task,
+                        owner or item["id"],
+                        text,
+                        review_input,
+                        program["study"],
+                        build_walk,
+                    )
+                    if walk and walk["proof"].get("walkingVerified"):
+                        protected.update(walk["protected"])
+                        walk_checkpoint = review_input
+                        c, asset, slots, evidence = walk_checkpoint
+                        floors, entry_design = c.subdivision, c.arrival
+                if (
+                    first_floor
+                    and not content
+                    and design_review.allowed(
+                        run, task, owner or item["id"], "art_review", images=True
+                    )
+                ):
+                    from . import review_signals, support_review
+
+                    audit = {}
+                    start = len(run.events)
+                    art_draft = art_review.inspect(
+                        flow,
+                        task,
+                        text,
+                        program["study"],
+                        review_input,
+                        protected=sorted(protected),
+                        audit=audit,
+                        selection=selection if selected else None,
+                        checkpoint=checkpoint if selected else None,
+                    )
+                    require(
+                        design_review.owns(run, task, owner or item["id"]),
+                        "构图试验后写域已变",
+                    )
+
+                    review_input = support_review.keep_origin(
+                        run, task, question, review_input, art_draft
+                    )
+                    review_signals.art(
+                        run, task, owner or item["id"], text, review_input, start, audit
+                    )
+
+                def inspect_floor(draft):
+                    from . import support_review
+
+                    current = study
+                    if draft is not review_input:
+                        current = support_review.provisional(
+                            run, task, text, study, review_input, draft
+                        )
+                    result, note = floor_review.inspect(
+                        flow,
+                        task,
+                        owner or item["id"],
+                        text,
+                        item,
+                        current,
+                        draft,
+                    )
+                    require(
+                        design_review.owns(run, task, owner or item["id"]),
+                        "首层复核后原任务不再持有写权",
+                    )
+                    if walk and walk["proof"].get("walkingVerified"):
+                        proof = walk["proof"]
+                        from . import layout_transfer
+
+                        updated = layout_transfer.measure(
+                            text,
+                            result,
+                            dict(
+                                proof["request"],
+                                sourceRef=layout_transfer.source(text, result),
+                            ),
+                        )
+                        if not updated["walkingVerified"]:
+                            run.log(
+                                "transfer_rollback",
+                                task=task.id,
+                                reason="后续改案失去已核实通行",
+                                source=proof["assetHash"],
+                            )
+                            return walk_checkpoint, dict(
+                                assessment=dict(
+                                    decision="uncertain",
+                                    reason="保留通行改案，其他活动未证",
+                                )
+                            )
+                    if selected:
+                        result, note = layout_followup.retain_review(
+                            run, task, checkpoint, checked, result, note
+                        )
+                    if content and result[1].id != asset.id:
+                        content_trials.protect(run, task, content, result)
+                    return result, note
+
+                proposed, review, light = design_review.floor(
                     flow,
                     task,
                     owner or item["id"],
                     text,
-                    item,
-                    dict(program.get("study", {}), layoutQuestion=question)
-                    if question
-                    else program.get("study", {}),
-                    (c, asset, slots, evidence),
+                    study,
+                    review_input,
+                    inspect_floor,
+                    enabled=review_allowed and first_floor,
+                    locked=protected,
                 )
-                if selected:
-                    proposed, review = layout_followup.retain_review(
-                        run, task, checkpoint, checked, proposed, review
-                    )
-                if content and proposed[1].id != asset.id:
-                    content_trials.protect(run, task, content, proposed)
                 c, asset, slots, evidence = proposed
                 floors, entry_design = c.subdivision, c.arrival
             except Invalid as exc:
@@ -1749,6 +1931,9 @@ def design(
             )
         if journey_enabled:
             review = journey.finish(run, task, program["study"], c, asset, review)
+            if journey_error:
+                # Record a failed check even when it produced no usable plan.
+                review = dict(review or {}, journeyIncomplete=journey_error)
         if layout_audit is not None:
             layout_trials.final_check(run, task, c, asset, layout_audit)
         if selected:
@@ -1791,6 +1976,8 @@ def design(
         )
         if entry_design:
             recipe["arrival"] = entry_design
+        if prior and prior.get("libraryOmissions"):
+            recipe["libraryOmissions"] = prior["libraryOmissions"]
         if ports:
             recipe["skyPorts"] = ports
         if street:
@@ -1871,6 +2058,46 @@ def design(
         furniture_brief.report(c, recipe, run)
         run.stage = f"E · {item['name']} · 绑定构件与楼层"
         asset = components.attach(c, asset)
+        if light:
+            require(light["trialAsset"] == asset.id, "光材复核后正式稿已变")
+            run.log(
+                "lighting_retention",
+                task=task.id,
+                owner=owner or item["id"],
+                version=design_review.VERSION,
+                trial=light["trialAsset"],
+                retained=asset.id,
+            )
+        if receipts and receipts[-1]["status"] in ("pending", "requested"):
+            from . import design_review, facade_review
+
+            facade_review.review(
+                run,
+                propose,
+                task,
+                text,
+                (c, asset, slots),
+                complete=bool(first_floor and floors.get("level1") and not basic),
+                owner=owner or item["id"],
+                authorized=review_allowed
+                and design_review.allowed(
+                    run, task, owner or item["id"], "frontage_design"
+                ),
+                decision=receipts[-1],
+                allow_layout=False,
+            )
+        if review_allowed and first_floor and floors.get("level1") and not basic:
+            from . import design_review
+
+            review = design_review.transfer(
+                run,
+                task,
+                owner or item["id"],
+                text,
+                (c, asset, slots),
+                review,
+                previous=walk,
+            )
         if review:
             run.log(
                 "floor_evidence",
@@ -2257,6 +2484,14 @@ def edit(flow, text, data, obj):
         return Scene(data, flow.assets), True
     require(flow.builder is not None, "请先检测 Blender")
     dirty = [k for k in after if after[k] != current[k]]
+    attached = any(x["parentId"] == target for x in data["objects"])
+    if attached:
+        require(
+            dirty
+            and set(dirty) <= {"wall", "accent", "roofColor", "floor"}
+            and not (room or facade or elevation or replan or program),
+            "建筑已有附着实物。可在整栋调整饰面，或选中房间追加陈设。",
+        )
     before = {k: current[k] for k in dirty}
     if room:
         before = next(
@@ -2314,6 +2549,21 @@ def edit(flow, text, data, obj):
     from .inherited import carry
 
     asset, slots = carry(obj, flow.assets[obj["assetRef"]], recipe, asset, slots)
+    refresh = None
+    if attached:
+        from .component_edit import refresh_support
+
+        asset, rebound = refresh_support(
+            data,
+            obj,
+            flow.assets[obj["assetRef"]],
+            asset,
+            components.restore(prior),
+            components.restore(recipe),
+            {k: {"color": after[k]} for k in dirty},
+        )
+        if rebound:
+            refresh = dict(host=target, before=digest(canonical(obj)))
     require(
         asset.id != obj["assetRef"] or slots != obj["materialSlots"],
         "配方没有产生几何或材质变化",
@@ -2324,7 +2574,17 @@ def edit(flow, text, data, obj):
         geometry=dict(type="instance", architecture=recipe),
     )
     flow.assets[asset.id] = asset
+    if refresh:
+        refresh["after"] = digest(canonical(obj))
+        flow.component_evidence = dict(
+            operations=proposed,
+            supportRefresh=dict(
+                host=target,
+                geometry="original vertices",
+                childChange="support.assetRef only",
+            ),
+        )
     existing = table(data["materials"])
     data["materials"].extend(surface(c) for c in slots if c not in existing)
     run.deliver(task, task.brief(), {target: asset.id}, uid())
-    return Scene(data, flow.assets), True
+    return Scene(data, flow.assets, support_refresh=refresh), True

@@ -1,0 +1,313 @@
+{
+  "io": {
+    "old1": {
+      "read": 21.23,
+      "read_again": 20.52,
+      "validate": 6.24,
+      "offer": 17.46,
+      "accept": 46.12
+    },
+    "new1": {
+      "read": 7.91,
+      "read_again": 1.85,
+      "validate": 1.86,
+      "verify_identity": 0.14,
+      "offer": 6.05,
+      "accept": 7.32
+    },
+    "new2": {
+      "read": 7.52,
+      "read_again": 1.51,
+      "validate": 1.78,
+      "verify_identity": 0.15,
+      "offer": 6.1,
+      "accept": 7.39
+    },
+    "old2": {
+      "read": 21.24,
+      "read_again": 20.95,
+      "validate": 6.01,
+      "offer": 17.71,
+      "accept": 50.58
+    }
+  },
+  "switch": {
+    "switch0": [
+      {
+        "view": "formal",
+        "responseSeconds": 3.106,
+        "twoFramesSeconds": 3.587,
+        "bytes": 52408751
+      },
+      {
+        "view": "candidate",
+        "responseSeconds": 2.884,
+        "twoFramesSeconds": 3.279,
+        "bytes": 52408790
+      },
+      {
+        "view": "formal",
+        "responseSeconds": 3.019,
+        "twoFramesSeconds": 3.418,
+        "bytes": 52408751
+      },
+      {
+        "view": "candidate",
+        "responseSeconds": 2.925,
+        "twoFramesSeconds": 3.313,
+        "bytes": 52408790
+      },
+      {
+        "view": "formal",
+        "responseSeconds": 3.043,
+        "twoFramesSeconds": 3.46,
+        "bytes": 52408751
+      },
+      {
+        "view": "candidate",
+        "responseSeconds": 2.947,
+        "twoFramesSeconds": 3.338,
+        "bytes": 52408790
+      }
+    ],
+    "switch1": [
+      {
+        "view": "formal",
+        "responseSeconds": 0.392,
+        "twoFramesSeconds": 0.655,
+        "bytes": 991146
+      },
+      {
+        "view": "candidate",
+        "responseSeconds": 0.309,
+        "twoFramesSeconds": 0.527,
+        "bytes": 991185
+      },
+      {
+        "view": "formal",
+        "responseSeconds": 0.336,
+        "twoFramesSeconds": 0.538,
+        "bytes": 991146
+      },
+      {
+        "view": "candidate",
+        "responseSeconds": 0.377,
+        "twoFramesSeconds": 0.597,
+        "bytes": 991185
+      },
+      {
+        "view": "formal",
+        "responseSeconds": 0.347,
+        "twoFramesSeconds": 0.554,
+        "bytes": 991146
+      },
+      {
+        "view": "candidate",
+        "responseSeconds": 0.346,
+        "twoFramesSeconds": 0.534,
+        "bytes": 991185
+      }
+    ]
+  },
+  "version": "WorkbenchBench-109.1",
+  "limits": "秒与字节。本地隔离运行。io 为同一份 WIR-C2 的工程读写，switch 为另一份 WIR-C2 的正式和候选切换，记录点击到响应完成和切换后两个动画帧。两项样本不相加。",
+  "validator": [
+    {
+      "file": "01-cafe.glb",
+      "validator": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "info": 41
+    },
+    {
+      "file": "02-studio.glb",
+      "validator": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "info": 24
+    },
+    {
+      "file": "03-park.glb",
+      "validator": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "info": 17
+    },
+    {
+      "file": "04-living.glb",
+      "validator": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "info": 27
+    },
+    {
+      "file": "05-bedroom.glb",
+      "validator": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "info": 23
+    },
+    {
+      "file": "06-bedroom-edited.glb",
+      "validator": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "info": 32
+    },
+    {
+      "file": "07-shop.glb",
+      "validator": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "info": 43
+    },
+    {
+      "file": "08-shop-edited.glb",
+      "validator": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "info": 44
+    },
+    {
+      "file": "09-street.glb",
+      "validator": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "info": 0
+    }
+  ],
+  "blenderImport": {
+    "blender": "4.5.18 LTS",
+    "version": "SceneRoundTrip-1",
+    "units": "m",
+    "axes": "RH ENU",
+    "scenes": {
+      "01-cafe": {
+        "glb": {
+          "meshes": 14,
+          "triangles": 27060,
+          "maxVertexBoundsErrorM": 4.2e-07,
+          "withMaterials": 14
+        },
+        "obj": {
+          "meshes": 14,
+          "triangles": 27060,
+          "maxVertexBoundsErrorM": 2.67e-07,
+          "withMaterials": 0
+        }
+      },
+      "02-studio": {
+        "glb": {
+          "meshes": 8,
+          "triangles": 8900,
+          "maxVertexBoundsErrorM": 2.66e-07,
+          "withMaterials": 8
+        },
+        "obj": {
+          "meshes": 8,
+          "triangles": 8900,
+          "maxVertexBoundsErrorM": 2.29e-07,
+          "withMaterials": 0
+        }
+      },
+      "03-park": {
+        "glb": {
+          "meshes": 17,
+          "triangles": 25664,
+          "maxVertexBoundsErrorM": 9.39e-07,
+          "withMaterials": 17
+        },
+        "obj": {
+          "meshes": 17,
+          "triangles": 25664,
+          "maxVertexBoundsErrorM": 8.85e-07,
+          "withMaterials": 0
+        }
+      },
+      "04-living": {
+        "glb": {
+          "meshes": 8,
+          "triangles": 12764,
+          "maxVertexBoundsErrorM": 1.91e-07,
+          "withMaterials": 8
+        },
+        "obj": {
+          "meshes": 8,
+          "triangles": 12764,
+          "maxVertexBoundsErrorM": 2.29e-07,
+          "withMaterials": 0
+        }
+      },
+      "05-bedroom": {
+        "glb": {
+          "meshes": 8,
+          "triangles": 12328,
+          "maxVertexBoundsErrorM": 2.1e-07,
+          "withMaterials": 8
+        },
+        "obj": {
+          "meshes": 8,
+          "triangles": 12328,
+          "maxVertexBoundsErrorM": 2.29e-07,
+          "withMaterials": 0
+        }
+      },
+      "06-bedroom-edited": {
+        "glb": {
+          "meshes": 9,
+          "triangles": 15204,
+          "maxVertexBoundsErrorM": 2.1e-07,
+          "withMaterials": 9
+        },
+        "obj": {
+          "meshes": 9,
+          "triangles": 15204,
+          "maxVertexBoundsErrorM": 2.29e-07,
+          "withMaterials": 0
+        }
+      },
+      "07-shop": {
+        "glb": {
+          "meshes": 2,
+          "triangles": 43696,
+          "maxVertexBoundsErrorM": 9.5e-08,
+          "withMaterials": 2
+        },
+        "obj": {
+          "meshes": 2,
+          "triangles": 43696,
+          "maxVertexBoundsErrorM": 9.5e-08,
+          "withMaterials": 0
+        }
+      },
+      "08-shop-edited": {
+        "glb": {
+          "meshes": 2,
+          "triangles": 43696,
+          "maxVertexBoundsErrorM": 9.5e-08,
+          "withMaterials": 2
+        },
+        "obj": {
+          "meshes": 2,
+          "triangles": 43696,
+          "maxVertexBoundsErrorM": 9.5e-08,
+          "withMaterials": 0
+        }
+      },
+      "09-street": {
+        "glb": {
+          "meshes": 30,
+          "triangles": 464760,
+          "maxVertexBoundsErrorM": 2.752e-06,
+          "withMaterials": 30
+        },
+        "obj": {
+          "meshes": 30,
+          "triangles": 464760,
+          "maxVertexBoundsErrorM": 2.747e-06,
+          "withMaterials": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "app": "C2.108",
+  "validator": "2.0.0-dev.3.10",
+  "scope": "WIR-C2 to GLB 2.0, m RH Y-up, static geometry and PBR",
+  "cases": {
+    "100_w1": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "104_unseen": {
+      "errors": 0,
+      "warnings": 12,
+      "infos": 0
+    },
+    "106_edits_unseen": {
+      "errors": 0,
+      "warnings": 3,
+      "infos": 1
+    },
+    "106_edits_w1": {
+      "errors": 0,
+      "warnings": 12,
+      "infos": 3
+    },
+    "106_unseen": {
+      "errors": 0,
+      "warnings": 3,
+      "infos": 0
+    },
+    "106_w1": {
+      "errors": 0,
+      "warnings": 12,
+      "infos": 0
+    },
+    "107_edits_unseen": {
+      "errors": 0,
+      "warnings": 1,
+      "infos": 1
+    },
+    "107_edits_w1": {
+      "errors": 0,
+      "warnings": 1,
+      "infos": 1
+    },
+    "107_unseen": {
+      "errors": 0,
+      "warnings": 1,
+      "infos": 0
+    },
+    "107_w1": {
+      "errors": 0,
+      "warnings": 1,
+      "infos": 0
+    },
+    "castle": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "hall": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "inside": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "lab": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "parts": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    },
+    "town": {
+      "errors": 0,
+      "warnings": 0,
+      "infos": 0
+    }
+  },
+  "reportedCodes": {
+    "1-MESH_PRIMITIVE_GENERATED_TANGENT_SPACE": 46,
+    "2-UNUSED_OBJECT": 6
+  }
+}

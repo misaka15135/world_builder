@@ -203,6 +203,12 @@ def join(asset, slots, recipe, meta, layers):
         mesh["normals"].extend(normals)
         mesh["indices"].extend(base + j for j in indices)
     mesh["components"] = exterior(asset.mesh["components"], mesh)
+    if "uv0" in asset.mesh or any(
+        key in ("brick", "marble", "black_marble") for key in slots
+    ):
+        from .composition.surfaces import project_uv
+
+        mesh["uv0"] = project_uv(mesh)
     recipe["retained"] = meta
     return Asset(mesh, asset.tool, asset.parameters, asset.version), slots
 

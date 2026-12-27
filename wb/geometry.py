@@ -1,5 +1,7 @@
+import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -12,6 +14,7 @@ import numpy as np
 from .common import (
     AXES,
     UNITS,
+    Invalid,
     canonical,
     decode,
     digest,
@@ -173,6 +176,21 @@ def basic(tool, p):
     return mesh
 
 
+def _numbers(values):
+    """Keep the scalar contract, including rejection of booleans and non-finite values."""
+    require(
+        type(values) is list and set(map(type, values)) <= {int, float}, "非法网格数值"
+    )
+    try:
+        result = np.asarray(values, dtype=np.float64)
+    except OverflowError as exc:
+        raise Invalid("非法网格数值") from exc
+    require(
+        result.size and result.min() >= -1e6 and result.max() <= 1e6, "非法网格数值"
+    )
+    return result
+
+
 def validate_mesh(m, slots):
     pos, idx, norm = m["positions"], m["indices"], m["normals"]
     require(
@@ -182,15 +200,19 @@ def validate_mesh(m, slots):
         and len(pos) == len(norm),
         "顶点或法线缺失",
     )
-    require(all(type(i) is int and 0 <= i < len(pos) // 3 for i in idx), "索引越界")
-    require(all(number(x) for x in pos + norm), "非法网格数值")
-    if "uv0" in m:
-        require(vector(m["uv0"], len(pos) // 3 * 2), "纹理坐标错误")
     require(
-        np.allclose(np.linalg.norm(np.reshape(norm, (-1, 3)), axis=1), 1, atol=1e-5),
+        set(map(type, idx)) == {int} and min(idx) >= 0 and max(idx) < len(pos) // 3,
+        "索引越界",
+    )
+    xyz = _numbers(pos).reshape(-1, 3)
+    normals = _numbers(norm).reshape(-1, 3)
+    if "uv0" in m:
+        require(len(m["uv0"]) == len(pos) // 3 * 2, "纹理坐标错误")
+        _numbers(m["uv0"])
+    require(
+        np.allclose(np.linalg.norm(normals, axis=1), 1, atol=1e-5),
         "法线非单位",
     )
-    xyz = np.reshape(pos, (-1, 3))
     a, b, c = xyz[np.reshape(idx, (-1, 3))].transpose(1, 0, 2)
     require(
         (np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-13).all(), "零面积三角面"
@@ -216,6 +238,51 @@ def validate_mesh(m, slots):
     return xyz
 
 
+def mesh_bytes(mesh):
+    """Mesh-1 JCS bytes. Batch the long, flat numeric buffers only.
+
+    CPython's JSON encoder and rfc8785 use the same shortest float repr.
+    Delegate exponent spelling and exceptional values to the reference code.
+    Metadata, including component names, is always encoded by rfc8785.
+    """
+    if not isinstance(mesh, dict) or not all(type(k) is str for k in mesh):
+        return canonical(mesh)
+
+    def encode(key, values):
+        if (
+            key not in ("positions", "indices", "normals", "uv0")
+            or type(values) is not list
+            or len(values) < 1024
+        ):
+            return canonical(values)
+        types = set(map(type, values))
+        if not types <= {float, int} or not (
+            -(2**53) < min(values) and max(values) < 2**53
+        ):
+            return canonical(values)
+        raw = json.dumps(values, separators=(",", ":"), allow_nan=False).encode("ascii")
+        if types == {int}:
+            return raw
+        if b"e" in raw:
+            raw = re.sub(
+                rb"(?<=[,\[])-?\d(?:\.\d+)?e[+-]\d+",
+                lambda match: canonical(float(match[0])),
+                raw,
+            )
+        for end in (b",", b"]"):
+            raw = raw.replace(b"-0.0" + end, b"0" + end).replace(b".0" + end, end)
+        return raw
+
+    return (
+        b"{"
+        + b",".join(
+            canonical(k) + b":" + encode(k, mesh[k])
+            for k in sorted(mesh, key=lambda key: key.encode("utf-16be"))
+        )
+        + b"}"
+    )
+
+
 @dataclass
 class Asset:
     mesh: dict
@@ -224,8 +291,38 @@ class Asset:
     version: str = "1.0"
 
     def __post_init__(self):
-        self.data = canonical(self.mesh)
+        self.data = mesh_bytes(self.mesh)
         self.id = digest(self.data)
+
+    @classmethod
+    def _reopen(cls, key, data, verified, tool, parameters, version="1.0"):
+        """Parse fresh Mesh-1 data after verifying its content digest.
+
+        On first read, require exact JCS bytes. This rejects duplicate fields,
+        non-finite numbers, BOMs and noncanonical forms without a Python
+        callback per coordinate. A previously checked payload is still parsed
+        afresh to isolate mutable geometry between readers.
+        """
+        try:
+            mesh = json.loads(data.decode("utf-8"))
+            require(
+                isinstance(mesh, dict) and "externalRef" not in mesh,
+                "外部网格不可作为自产配方重开",
+            )
+            if not verified:
+                require(
+                    mesh_bytes(mesh) == data, "资源缺失或损坏 assets/" + key + ".json"
+                )
+        except Invalid:
+            raise
+        except (ValueError, OverflowError) as exc:
+            raise Invalid("非法 Mesh-1 数据 " + key) from exc
+        asset = cls.__new__(cls)
+        asset.id = key
+        asset.data = data
+        asset.mesh = mesh
+        asset.tool, asset.parameters, asset.version = tool, parameters, version
+        return asset
 
     def record(self):
         return dict(

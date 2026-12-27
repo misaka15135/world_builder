@@ -256,7 +256,7 @@ def existing_faces(room, boxes):
     """Actual door-facing furniture before any new storage or seating is placed."""
     from collections import Counter
 
-    from .interior_design import placements
+    from .interior_design import COUNTERS, placements
 
     seen = Counter()
     index = {}
@@ -264,7 +264,7 @@ def existing_faces(room, boxes):
     opposite = "north" if room["northDoor"] else "south"
     for kind, _, _, turn in placements(room, 16):
         seen[kind] += 1
-        if kind in ("workbench", "archive", "locker", "kitchen", "reception", "lab"):
+        if kind in ("workbench", "archive", "locker", "kitchen", *COUNTERS, "lab"):
             index[kind + str(seen[kind])] = {
                 0: back,
                 2: opposite,

@@ -2,6 +2,7 @@
 
 import shutil
 import threading
+from collections import deque
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,10 +10,11 @@ from pathlib import Path
 from filelock import FileLock
 
 from .common import AXES, UNITS, atomic, canonical, decode, digest, inside, require, uid
-from .geometry import Asset
-from .scene import COLLECTIONS, Scene, SceneCheck, table
+from .geometry import Asset, mesh_bytes
+from .scene import COLLECTIONS, Scene, SceneCheck, material_images, table
 
 FEATURES = ["mesh-1", "trs", "anchors", "keep_clear", "pbr"]
+EXTERNAL = "ExternalMesh-1"
 BASE = ("projectId", "revision", "contentHash", "commitId")
 
 
@@ -44,6 +46,21 @@ class ProjectFile:
         self.root = Path(path).resolve()
         self.path = inside(self.root, "scene.wir.json")
         self.lock = FileLock(str(inside(self.root, ".wir.lock")), timeout=4)
+        # Keep fingerprints only. A commit verifies the temporary file and the
+        # prior revision before reopening the promoted file.
+        self._verified = deque(maxlen=2)
+        self._canonical_meshes = deque(maxlen=2)
+
+    def _remember_meshes(self, assets):
+        # Only called after byte-for-byte canonical validation. Never cache
+        # mutable buffers, geometry checks or external licence decisions here.
+        self._canonical_meshes.append(
+            frozenset(
+                k
+                for k, a in assets.items()
+                if type(a) is Asset and "externalRef" not in a.mesh
+            )
+        )
 
     def create(self):
         self.root.mkdir(parents=True, exist_ok=True)
@@ -67,12 +84,22 @@ class ProjectFile:
             atomic(self.path, canonical(doc), self.read, replace=False)
 
     def read(self, path=None):
-        d = decode((path or inside(self.root, "scene.wir.json")).read_bytes())
+        return self._load(path, False)
+
+    def current(self):
+        """Check the on-disk header and every referenced asset, without retaining meshes."""
+        return identity(self._load(None, True)[0])
+
+    def _load(self, path, header_only):
+        raw = (path or inside(self.root, "scene.wir.json")).read_bytes()
+        fingerprint = digest(raw)
+        verified = fingerprint in tuple(self._verified)
+        d = decode(raw)
         require(
             d["format"] == "WIR-C2" and d["units"] == UNITS and d["axes"] == AXES,
             "格式、单位或坐标不兼容",
         )
-        unknown = set(d["requiredFeatures"]) - set(FEATURES)
+        unknown = set(d["requiredFeatures"]) - set(FEATURES) - {EXTERNAL}
         require(not unknown, f"未知必需能力 {unknown}，影响全场")
         require(
             type(d["revision"]) is int and d["revision"] >= 0 and d["projectId"],
@@ -106,7 +133,7 @@ class ProjectFile:
                 for o in d["scene"]["objects"]
                 if o["assetRef"] == k
                 or any(
-                    t["id"] in o["materialSlots"] and t.get("baseColorTextureId") == k
+                    t["id"] in o["materialSlots"] and k in material_images(t)
                     for t in d["scene"]["materials"]
                 )
             ]
@@ -114,6 +141,8 @@ class ProjectFile:
             require(p.is_file() and p.stat().st_size == m["bytes"], error)
             data = p.read_bytes()
             require(digest(data) == k, error)
+            if verified and header_only:
+                continue
             if ref.endswith(".json"):
                 require(
                     m["version"] == "Mesh-1"
@@ -121,13 +150,32 @@ class ProjectFile:
                     and m["axes"] == AXES,
                     error,
                 )
-                assets[k] = Asset(decode(data), **m["source"])
+                if m["source"]["tool"] == "external.gltf":
+                    from .assetlib_bridge import restore_asset
+
+                    assets[k] = restore_asset(decode(data), m)
+                else:
+                    known = verified or any(
+                        k in keys for keys in tuple(self._canonical_meshes)
+                    )
+                    assets[k] = Asset._reopen(k, data, known, **m["source"])
                 require(assets[k].id == k, error)
             else:
                 assets[k] = Texture(data, m)
+        if verified and header_only:
+            return d, None
+        require(
+            (EXTERNAL in d["requiredFeatures"])
+            == any(o["geometry"].get("external") for o in d["scene"]["objects"]),
+            "外部实例的必需能力声明不符",
+        )
         value = Scene(d["scene"], assets)
-        SceneCheck().run(value)
+        if not verified:
+            SceneCheck().run(value)
         require(value.subset().keys() == assets.keys(), "清单含孤立资源")
+        if not verified:
+            self._verified.append(fingerprint)
+            self._remember_meshes(assets)
         return d, value
 
     def write(self, doc, value, base):
@@ -148,7 +196,7 @@ class ProjectFile:
 
         def verify(temp):
             self.read(temp)
-            require(identity(self.read()[0]) == base, "保存基准已变")
+            require(self.current() == base, "保存基准已变")
 
         atomic(self.path, data, verify)
 
@@ -166,6 +214,12 @@ class Candidate:
     changes: list
     evidence: dict
     hash: str
+    # The cumulative write restriction above is independent of the most recent
+    # selection. These fields are session-only and never enter a WIR file.
+    edit_target: str | None = None
+    component: str | None = None
+    recent: tuple[str, ...] = ()
+    previous_warnings: tuple[str, ...] = ()
 
 
 def proposal(base, value, cid):
@@ -174,7 +228,12 @@ def proposal(base, value, cid):
         format="WIR-C2",
         units=UNITS,
         axes=AXES,
-        requiredFeatures=FEATURES,
+        requiredFeatures=FEATURES
+        + (
+            [EXTERNAL]
+            if any(o["geometry"].get("external") for o in value.data["objects"])
+            else []
+        ),
         revision=base["revision"] + 1,
         commitId=cid,
         scene=value.data,
@@ -185,12 +244,16 @@ def proposal(base, value, cid):
 
 
 class Project:
+    MAX_UNDO = 12
+    HISTORY_BYTES = 96 * 1024 * 1024
+
     def __init__(self, path, create=False):
         self.file = ProjectFile(path)
         if create:
             self.file.create()
         self.doc, self.value = self.file.read()
-        self.candidate = self.previous = None
+        self.candidate = None
+        self._history: list[Candidate] = []
         self.guard = threading.RLock()
         self.running = None
 
@@ -198,25 +261,60 @@ class Project:
     def base(self):
         return identity(self.doc)
 
-    def offer(self, base, value, target=None, run=None, source=None):
+    @property
+    def previous(self):
+        return self._history[-1] if self._history else None
+
+    @property
+    def undo_depth(self):
+        return len(self._history)
+
+    def _remember(self, old):
+        self._history.append(old)
+        del self._history[: -self.MAX_UNDO]
+        # Assets are content-addressed and usually shared. Count superseded
+        # payloads once. Always keep the most recent predecessor for comparison.
+        kept = set(self.candidate.value.assets)
+        size = 0
+        for i in range(len(self._history) - 1, -1, -1):
+            for key, asset in self._history[i].value.assets.items():
+                if key not in kept:
+                    size += len(asset.data)
+                    kept.add(key)
+            if size > self.HISTORY_BYTES:
+                del self._history[: min(i + 1, len(self._history) - 1)]
+                break
+
+    def _discard(self):
+        self.candidate = None
+        self._history.clear()
+
+    def offer(self, base, value, target=None, run=None, source=None, *, component=None):
         with self.guard:
             require(
                 (self.candidate.id if self.candidate else None) == source
                 and run == self.running
-                and base == self.base == identity(self.file.read()[0]),
+                and base == self.base == self.file.current(),
                 "已存在候选或任务、版本过期",
             )
             value = Scene(
-                deepcopy(value.data), value.subset(), deepcopy(value.group_writes)
+                deepcopy(value.data),
+                value.subset(),
+                deepcopy(value.group_writes),
+                deepcopy(value.support_refresh),
+                deepcopy(value.membership),
             )
             for k, a in value.assets.items():
                 require(
                     digest(a.data) == k
-                    and (not isinstance(a, Asset) or canonical(a.mesh) == a.data),
+                    and (not isinstance(a, Asset) or mesh_bytes(a.mesh) == a.data),
                     "资产摘要变化",
                 )
             evidence = SceneCheck().run(value)
+            self.file._remember_meshes(value.assets)
             old = self.candidate
+            edit_target = target
+            previous_warnings = ()
             if old:
                 require(
                     target
@@ -224,10 +322,23 @@ class Project:
                     == proposal(self.doc, old.value, old.id)["contentHash"],
                     "原候选已变化",
                 )
-                value.diff(old.value.data, target)
+                recent = value.diff(old.value.data, target)
+                previous_warnings = tuple(
+                    dict.fromkeys(
+                        (*old.previous_warnings, *old.evidence.get("warnings", ()))
+                    )
+                )
                 # A chained group proposal has already checked its latest write set
                 # against the sealed predecessor. Cumulative changes may include a pose.
-                if old.target != target or old.value.group_writes or value.group_writes:
+                if (
+                    old.target != target
+                    or old.value.group_writes
+                    or value.group_writes
+                    or old.value.support_refresh
+                    or value.support_refresh
+                    or old.value.membership
+                    or value.membership
+                ):
                     target = None
             changes = value.diff(self.doc["scene"], target)
             cid = uid()
@@ -239,8 +350,13 @@ class Project:
                 changes,
                 evidence,
                 proposal(base, value, cid)["contentHash"],
+                edit_target,
+                component,
+                tuple(recent if old else changes),
+                previous_warnings,
             )
-            self.previous = old
+            if old:
+                self._remember(old)
             return cid
 
     def undo_edit(self, cid):
@@ -253,7 +369,7 @@ class Project:
                 and self.previous.base == self.base,
                 "没有可撤回的候选修改",
             )
-            self.candidate, self.previous = self.previous, None
+            self.candidate = self._history.pop()
 
     def reject(self, cid):
         with self.guard:
@@ -261,7 +377,7 @@ class Project:
                 not self.running and self.candidate and self.candidate.id == cid,
                 "候选已失效",
             )
-            self.candidate = self.previous = None
+            self._discard()
 
     def accept(self, cid, base):
         with self.guard, self.file.lock:
@@ -275,7 +391,7 @@ class Project:
             ):
                 self.doc, self.value = actual, old
                 if self.candidate and self.candidate.id == cid:
-                    self.candidate = self.previous = None
+                    self._discard()
                 return self.base
             c = self.candidate
             require(
@@ -291,7 +407,7 @@ class Project:
             SceneCheck().run(c.value)
             self.file.write(d, c.value, base)
             self.doc, self.value = self.file.read()
-            self.candidate = self.previous = None
+            self._discard()
             return self.base
 
     def formal(self):

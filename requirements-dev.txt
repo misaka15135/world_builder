@@ -3,4 +3,6 @@ pytest>=8.4,<10
 ruff>=0.14
 playwright>=1.55,<2
 pyinstaller>=6.16,<7
-
+markdown-it-py>=3,<5
+pytest-cov>=6,<8
+pytest-xdist>=3.8,<4

@@ -1,0 +1,121 @@
+{
+  "version": "Replay-1",
+  "app": "C2.108",
+  "cases": {
+    "lab": {
+      "contentHash": "4274aa77b86e9776b9b234171ef4512d5dff4080ee55ba2cae67dfef1e832e20",
+      "preview": "b7d442786573a8e641f6b98425b35e71819056cdb97b140d6f4395258c728ab1",
+      "glb": "03d613c1a5c59566f903ad24fe3cdf9a0be75f7fdca49383b5269dfc6fb9ecce",
+      "objects": 16,
+      "assets": 8
+    },
+    "hall": {
+      "contentHash": "755d4222cab7f066a8967ab5c38f4e1c60283bb18638730b6ac2124420563b4d",
+      "preview": "996e2f385c482b856e73c2a464e36f9baced0d1d0ad441543f734d3812d684fc",
+      "glb": "05b5f8c70edd771b81e7ea1ffabfdad970fbf2709d2810855c02cfa2fb2c575f",
+      "objects": 206,
+      "assets": 18
+    },
+    "inside": {
+      "contentHash": "63c5ccc3ad297295e67a39f51fe5bc07261a2833d07d52f8969a95560fd8b54c",
+      "preview": "04a0b4438c19d6d4fadadb6e8ea8709c3d8c79ae202b0a2115f166b89d4dbe09",
+      "glb": "385594137426789b2a7c60002208da18844e13ec1a88542b8c15339b590d4f2f",
+      "objects": 42,
+      "assets": 9
+    },
+    "parts": {
+      "contentHash": "cdfe9d48e5900e27643d7b096121a52742464a64b36e625438fcd2dcf4e87d1e",
+      "preview": "ba041977d3d34737f857bbcbe085916f5ba6e224ec307c49c8de27f5956a5d6b",
+      "glb": "f42b185414c2b4b4884f6ccd0bdb299364c3097e2ecd56ee0351bfad0cdae77b",
+      "objects": 15,
+      "assets": 8
+    },
+    "town": {
+      "contentHash": "7cf652349ea207eb136f2b600b8f7a0cf039960e97181861d946103a2d0135a3",
+      "preview": "3ace3dd1fa5fb4eb668311498798a83760ccbb6ffb6f4363a64f62f21c061fb4",
+      "glb": "28ad79d0c52a878bd6f7e830009cfbb383183bc25aafdc31f408f8560bcb5c46",
+      "objects": 206,
+      "assets": 39
+    },
+    "castle": {
+      "contentHash": "65bbc2167a30f68a39744681b31eacda2d958b04a547bd1cc9aa70880a9dea4e",
+      "preview": "5284b88b64a174e733f1781a615d4d36aae7f9f5d656c5833a764d5924350ac9",
+      "glb": "b269110805441444c3c7e54a68d209cba1257c8dd7faa4ba9e24af602ca7b562",
+      "objects": 13,
+      "assets": 4
+    },
+    "100_w1": {
+      "contentHash": "116bdedea131ace8c70fdce52834efbb020f3a8eb992484552a3c7e7728e6eae",
+      "preview": "ac630892535c8a68e1e802bcfd941d9d432b67851e3bc4a93bb20425e4aa23a8",
+      "glb": "8cbcf9aee3b51eb91990e935e14943e7546c515d7a544da7d3ccd57f1bc097b9",
+      "objects": 5,
+      "assets": 2
+    },
+    "104_unseen": {
+      "contentHash": "481819e01e5b1e544f2d387f3d03bcd7545d602a8a3c17a64efb853cdf0f655f",
+      "preview": "98b4eac240078bb39dfd616f279b07b56026f1bad7baf07528b2bb69cdd8803a",
+      "glb": "0344079e251050e7731dcc520c3c8933f2d3157572164ab267335b371d3c6047",
+      "objects": 6,
+      "assets": 10
+    },
+    "106_w1": {
+      "contentHash": "b20a87214c9b37c1c3ba6e2641dd25493dc922e850d89427bb4347eadbe2ff02",
+      "preview": "b8a1bf09fc1d7ca6c29b6edb3d6e91885dabec6f0bcd2f9662976f0f3812bfb3",
+      "glb": "c6028d086e40d5a17e33d38a1d1a1cf7e9843da329c9cf39156068d739b15392",
+      "objects": 6,
+      "assets": 10
+    },
+    "106_unseen": {
+      "contentHash": "0da950794b36a6eb5453e6c617651734dcf3bae4b227fcc8a2611c2e9bcf213a",
+      "preview": "fb3cf81b7f4e6f35d43247d0705bf42c293d8e6d458296821ac465a31f17e8c3",
+      "glb": "c7f451566a32d3f9ef1c3e1c7559ecd91a42b66368b60eedce7c8f74a6a75444",
+      "objects": 8,
+      "assets": 14
+    },
+    "106_edits_w1": {
+      "contentHash": "c1e1a0104e4040556ee9fad6bc2d7325718639832e35373b0778feeba42004af",
+      "preview": "08a2c928d94d17134d607f5f2e904c4d3644a044a82b425bafe293459c337c41",
+      "glb": "cfe569899b35a6d0a6267d09effad11434dda8e8b53b2f08d9f7beaf8ed282ee",
+      "objects": 6,
+      "assets": 10
+    },
+    "106_edits_unseen": {
+      "contentHash": "a6fb0e3935599e376f7f4710ebe08b8bfc1b128a61e2e4e7b8297b71b141e401",
+      "preview": "cc2f628f17733e0ee9489b465f6b14517fbe8a1445a2af60cafe2b34966e8f79",
+      "glb": "6943481267377200c797fa9e98f28b769097751ef1de767bbb287cacf554df8e",
+      "objects": 8,
+      "assets": 14
+    },
+    "107_w1": {
+      "contentHash": "c7594bc6a8f3087b01b2433d66d5f26fe1f8ef99381a45daf993432dda0b9c68",
+      "preview": "5b265dd4e815557ecd0121f68a876e32d7c29ae27e6cebbec6200c31ea653e9c",
+      "glb": "86019af1e1b66c0a1c28cbf4e9f70ad6e522a6e4b351a79951380d7974636797",
+      "objects": 6,
+      "assets": 6
+    },
+    "107_unseen": {
+      "contentHash": "0183a46eae7dd8a0a7308a60ae62cb02eb0da10b745654e5105bab14d134dab2",
+      "preview": "de14700d75ad4b634a825c33db74c426a7e496cac7c45e31e6a1c086bd702536",
+      "glb": "de2af15920f167231cdd4eaa1ebf098f9930cf806081559482a3a45930d9e7db",
+      "objects": 6,
+      "assets": 6
+    },
+    "107_edits_w1": {
+      "contentHash": "81306c76e773bacd9a320a59b82e0151eb274adfbc8ee7014aaf321083f55d26",
+      "preview": "f22ad615d32349602f7a3b32b8623f9383ae26dcc894de1067b92c09eebed467",
+      "glb": "00168e98513155f2a128f3d0d75dcefde20a09b34b9b7c8fe311761b93eac4ef",
+      "objects": 6,
+      "assets": 6
+    },
+    "107_edits_unseen": {
+      "contentHash": "b85cbb786572f2d10329d6b2af43bc9b81f69ab00455539125df07e16782e61d",
+      "preview": "2a443013211151e900cb5869c6ab029ad029ccd8a509de99b5e7387aa30a7aac",
+      "glb": "d98ca06dd2765d92f422a342379913a4c114a507be080b2d55123151d1ebf57e",
+      "objects": 6,
+      "assets": 6
+    }
+  },
+  "units": "WIR-C2 / Preview-1 RH ENU m rad, GLB 2.0 RH Y-up m",
+  "scope": "Saved scenes only. Excludes snapshotId, provider calls and visual grading.",
+  "matches": "C2.107"
+}

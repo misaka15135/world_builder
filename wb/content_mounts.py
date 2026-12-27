@@ -26,7 +26,7 @@ def signature(state, rows, radial):
 
 
 def inspect(mounts, limit, *, exclude=()):
-    rows, radial = sample_tools.expand(mounts)
+    rows, radial = sample_tools.expand(mounts, limit=limit)
     state, parts, _ = assembly_draft.inspect(
         rows, dict(limitM=limit), assembly.MATERIALS
     )

@@ -157,7 +157,7 @@ def test_unbound_can_reach_builder_without_borrowing_old_target(built, monkeypat
             choice(tool="geometry"),
             dict(observed="一张桌", unknown="显示内容"),
             answer(status="missing", core=[], surface=0),
-            dict(action="add", source="", reason="确认缺口"),
+            dict(mode="add", source="", reason="确认缺口"),
         ]
     )
     task = SimpleNamespace(id="new", brief=lambda: {}, scope={"group"})
@@ -357,11 +357,11 @@ def test_inspect_then_f_veto_retains_source_and_never_starts_movement(built):
             choice(tool="geometry"),
             dict(observed="桌面", unknown="朝向"),
             answer(status="uncertain", core=[], surface=0),
-            dict(action="inspect", source="", reason="复查方向"),
+            dict(mode="inspect", source="", reason="复查方向"),
             choice(),
             dict(observed="桌面", unknown="用途"),
             answer(),
-            dict(action="use", source=PATH, reason="保留"),
+            dict(mode="use", source=PATH, reason="保留"),
             {"pass": False, "issues": ["关键结构不清楚"]},
         ]
     )

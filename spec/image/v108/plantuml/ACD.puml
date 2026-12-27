@@ -1,0 +1,41 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+actor "创作者" as Author
+rectangle "World Builder\n本地单用户" as System
+database "WIR 源项目\n项目库与任务记录" as Data
+rectangle "模型服务\nHTTPS" as Service
+rectangle "本机 Blender" as Builder
+rectangle "只读共享资产库" as Assets
+rectangle "网页资料源" as Knowledge
+artifact "GLB 2.0 / OBJ-1" as Export
+actor "平台验收人员" as Review
+Author --> System : 要求、授权、决定
+System <--> Data : 校验与持久化
+System --> Service : 授权消息
+System --> Builder : 受限参数
+Assets --> System : 原件与来源
+Knowledge --> System : 引文
+System --> Export : 正式场景
+Export --> Review : 目标平台导入
+@enduml

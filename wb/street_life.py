@@ -2,6 +2,7 @@
 
 from . import trade_floor
 from .common import fields, require
+from .composition import street_brief
 
 VERSION = "StreetLife-2"
 GUIDE = """你负责本户单层沿街店的操作设备。判断确认稿和原话是否适合单间开放经营。返回 {"use":"none"} 表示不适用。明确要求空壳、独立分室、楼上用途、多层、无法容纳的明确数量、没有合适设备时选 none。匹配时须落实设备，不能仅靠招牌。返回 {"use":"wash","line":4,"side":"left","waiting":2,"pickup":true,"quote":"用途原文"}。
@@ -105,8 +106,14 @@ def select(run, task, row, item, text, propose):
         run,
         "E",
         "propose",
-        trade_floor.GUIDE if craft else GUIDE,
-        dict(intent=text, lot=row, building=item, **budget),
+        (trade_floor.GUIDE if craft else GUIDE) + street_brief.EQUIPMENT,
+        dict(
+            intent=text,
+            lot=row,
+            thisLot=street_brief.equipment(row),
+            building=item,
+            **budget,
+        ),
         validate,
         task,
         alternative=fallback,

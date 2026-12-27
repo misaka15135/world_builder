@@ -486,11 +486,69 @@ def piece_context(recipe, path):
     )
 
 
+def refresh_support(data, obj, original, asset, old, current, changes):
+    """Allow new independent pieces and finishes while retaining all prior solids."""
+    children = [x for x in data["objects"] if x["parentId"] == obj["id"]]
+    if not children or original.id == asset.id:
+        return asset, False
+    before = dict(zip(old.index.paths, old.cells, strict=True))
+    after = dict(zip(current.index.paths, current.cells, strict=True))
+    adding = any(p.get("add") or p.get("surface") for p in changes.values())
+    require(
+        changes
+        and all(p and p.keys() <= {"color", "add", "surface"} for p in changes.values())
+        and (before.keys() <= after.keys() if adding else before.keys() == after.keys())
+        and all(
+            a[:2] == after[k][:2] and a[3:] == after[k][3:] for k, a in before.items()
+        ),
+        "已有附着实物，请保留原有几何，仅调整饰面或追加独立陈设",
+    )
+    meshes = (original.mesh, asset.mesh)
+    ranges = [m["components"]["spans"] for m in meshes]
+    require(
+        ranges[0].keys() <= ranges[1].keys()
+        and ranges[1].keys() - ranges[0].keys() == after.keys() - before.keys(),
+        "承载构件清单已变",
+    )
+    # Copy original coordinates in the new material order. This keeps each
+    # material's vertex interval contiguous for subsequent floor rebuilds.
+    from .geometry import Asset
+
+    src, dst = [np.asarray(m["indices"]) for m in meshes]
+    vertices, result = [np.reshape(m["positions"], (-1, 3)).copy() for m in meshes]
+    for key in ranges[0]:
+        (i, n), (j, count) = ranges[0][key], ranges[1][key]
+        left, right = src[i : i + n], dst[j : j + count]
+        require(
+            n == count
+            and np.allclose(vertices[left], result[right], rtol=0, atol=2e-6),
+            "承载网格变化 " + key,
+        )
+        result[right] = vertices[left]
+    for key, (i, n) in ranges[0].items():
+        j = ranges[1][key][0]
+        require(
+            np.array_equal(result[dst[j : j + n]], vertices[src[i : i + n]]),
+            "承载接触面未完整保留 " + key,
+        )
+    mesh = dict(asset.mesh, positions=result.ravel().tolist())
+    asset = Asset(mesh, asset.tool, asset.parameters, asset.version)
+    for child in children:
+        record = child["geometry"].get("external", {}).get("support", {})
+        require(
+            record.get("host") == obj["id"] and record.get("assetRef") == original.id,
+            "承载关系变化",
+        )
+        record["assetRef"] = asset.id
+    return asset, True
+
+
 def edit(flow, text, data, obj, path):
     from . import architecture
     from .composition.flow import propose
 
     target = obj["id"]
+    prior_hash = digest(canonical(obj))
     prior = obj["geometry"]["architecture"]
     run = flow.run
     require(flow.builder is not None, "请在配置中检测 Blender，以重建所选构件")
@@ -772,6 +830,8 @@ def edit(flow, text, data, obj, path):
                             break
             raise
         changed = parts.difference(old, c)
+        if not changed and all(set(patch) == {"color"} for patch in changes.values()):
+            finish_brief.unchanged(text, [patch["color"] for patch in changes.values()])
         for k, patch in changes.items():
             if request := patch.get("stations"):
                 measured = stations.measure(c, room_at(recipe, k))
@@ -969,6 +1029,7 @@ def edit(flow, text, data, obj, path):
     from .inherited import carry
 
     asset, slots = carry(obj, original, recipe, asset, slots)
+    asset, rebound = refresh_support(data, obj, original, asset, old, c, changes)
     require(
         asset.id != original.id or slots != obj["materialSlots"],
         "已达到当前构造可用的细节上限",
@@ -1016,7 +1077,15 @@ def edit(flow, text, data, obj, path):
             for k, row in zip(c.index.paths, c.cells)
             if parts.within(k, path) and (k.endswith("/shelf1") or k.endswith("/desk1"))
         ][:24]
+    refresh = None
+    if rebound:
+        refresh = dict(host=target, before=prior_hash, after=digest(canonical(obj)))
+        details["supportRefresh"] = dict(
+            host=target,
+            geometry="original vertices",
+            childChange="support.assetRef only",
+        )
     flow.component_evidence = details
     run.log("component_check", **details)
     run.deliver(task, task.brief(), {target: asset.id}, uid())
-    return Scene(data, flow.assets), True
+    return Scene(data, flow.assets, support_refresh=refresh), True

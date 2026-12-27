@@ -10,10 +10,20 @@ SKILL = "brass_ring@1"
 
 
 def review(run, context):
+    if context.get("pendingReviews") or context.get("confirmedAlternatives"):
+        context = dict(
+            context,
+            pendingScope="pendingReviews 为保留稿待复核事项。confirmedAlternatives 也可能含未解决的警告，不能视为用户豁免或已实现。按原话、确认字段和当前实物逐项复核，不能用其他区域的通过替代。",
+        )
     spatial = "复核意图、确认参数与实测结果。在 arguments 中填写布尔值 pass 和字符串数组 issues，存在缺口则 pass 为 false 并逐项列举。保留空间是 minM 到 maxM 的三维净空体，净高为两者 Z 之差。spaces 是逐件网格与该空间的最大相交体积，超过 1e-12 立方米才判侵入。桥面、地板可以位于保留空间下方。若有 arrangement，它列出所有实例的总数和底面中心坐标范围，toolCounts 是单件的展开工具数量。"
+    if context.get("finishPalette"):
+        spatial += " finishPalette 为最终实例实际绑定的色板释义和 sRGB 底色。按该表理解材质键，不能凭英文键推断木种。例如 pine 指墨绿色。是否应用到指定部位须结合 componentEdit 或目标对象的实际改动。"
     if context.get("settings", {}).get("generator") == "OpenLand-1":
         spatial += " 纯景观不要求建筑或车行路网。measurements 记录实建地表。树木、岩石和水面整合在地表网格。roads 只统计车行道路。田间土路看 pathLengthM，pathGroups 为不跨水的连续片数。channelLengthM 仅为田间沟渠长度，不代表通水。terraceReliefM 是田面高差，reliefM 是地形高差，streamWanderM 是河心横摆。若原话要求山地、层叠、弯曲、沟渠或小路，对应实测为零或缺失时应指出。"
     if context.get("settings", {}).get("generator") == "Compose-1":
+        if context.get("sceneView") or context.get("evidence", {}).get("meshParts"):
+            spatial += " boundaryGapM 是每件实物外廓至房间三侧内边界的净距，单位米。按实测距离核对靠墙、窗边关系。"
+            spatial += " meshParts 是现存网格内的组成部件，组合物内的配件直接按网格核对，不能要求另有独立实例。seating 来自最终世界变换，centerDistanceM 是桌椅中心距，facingCosine 越接近 1 越正对桌子，null 表示未知。独立室内的南侧整体开敞，入口宽度由实测通道保证，不能当作建有门扇。sceneView 是实物剖视，仅核验图内可见陈设，不能从剖视推断被裁去的墙窗或预览光照。"
         spatial += " supportedProcesses 为工具、工件和支承实测齐备的操作台数，按工序区分。plane 手刨加工、join 木槌凿子组装、draft 制图、cut 尺刀裁切、paint 调色画笔。benchLocations 为各台实际中心（整栋局部，X东Y北，米）和工序，designGroup 是小组设计名。sample 为有承托的小作品部件数和外廓，不能单凭数量判断造型。supplyRacks 是备料架，taskLights 仅计灯具模型。这些是可选工具编号，只按用户点名工序核实，不要求集齐，不适用的行业严禁据此要求补装。不可把未实现的特定工具或光效判为已交付。"
         if context.get("evidence", {}).get("entryCourt"):
             spatial += " entryCourt 是外部附体，meshMatched 表示主入口前场网格与配方对应。wing=porch 是有柱和顶盖的入口门廊，pergola 是花架，bay 是侧屋。只核对实际网格，不从建筑室内的数据推断附体。"
@@ -38,7 +48,12 @@ def review(run, context):
         if "spaces" in context.get("evidence", {})
         else "复核提供的全部硬要求、引用和实测。在 arguments 中填写布尔值 pass 和字符串数组 issues。存在未满足项时 pass 为 false，issues 列出具体冲突。装饰肋及吊索是原创选择，无需资料证明。通道和南门为不可见保留空间，净高是下限，bottomM >= minimumM 即合格。投影重叠但满足净高的物体已记录在 checks，无需再列出，不属于冲突。请按本地实测结论核实缺失要求。drop_m 已量至灯具最低点，底部Z=挂点Z-drop_m，环水平，绝不再扣半径。旧配方可保留。"
     )
+    if context.get("incompleteChecks"):
+        guide += " incompleteChecks 是当前网格未完成的核查，须如实说明哪些原话仍缺证据。缺证不等于缺实物，不得添加未要求的视线、路线或体验。"
+    if context.get("trailAccess"):
+        guide += " trailAccess 仅对应本次保留地表。按 gapIds 分清路间和岸距。samples.hitCount、centerHits 分别为全部及路心命中点，unsupported 为缺测点。hits 是摘要，不能按行数计命中。只核实用户要求的通行关系，未要求抵岸时不得强加。"
     if context.get("floorObservations"):
+        guide += " transfer 是正式稿实测，只有 quoted 引文和原文对应时才核验指定先后。proposed 为自拟，walkingVerified 仅核对选定两面间空手步行，不能证明拿取、携带、交还或视线。"
         guide += " 有 existing 时对照匿名辨认与原话要求的结构和尺度。旧物有相近功能不代表符合具体形式。stationView 只核实实际站位的操作面取样，sampled 为 false 时不可认定操作面可见。区分到达、操作、进门可见。"
         guide += " journey 是用户明确区域关系的独立复核。passed=false 时必须报告硬要求未证实。routeStatus=notRequired 表示未要求途经，不得增设经过某区域、看见或走到的要求。普通通行 routeVerified 不能代替指定顺序及方位。"
         guide += " 独立复核首层 floorObservations，核对 query 引用、实物目标和原话。floorParts 给出首层各房间实建零件，逐室核对能否开展对应活动，不能用房名或通用家具证明专门用途，也不要强制未点名的特定器具。views 的 visiblePx 为实际可见像素，projectedPx 为取消遮挡后的面积。scan 允许进门正看和左右转头，forward 仅看 passage，threshold 门外，verify 为补充眼点。零像素不可判可见，少量像素不能证明可辨。查视线时同时区分看见几何和看见点名的内容物，不能用另一类内容物充数。access 的 reached 只证明按记录宽度到达使用面构件前方，不保证实际动作，blocked 或 unverified 不可判通行满足。accessOnly 为 true 时按路径节点、站位和通过的房间边界核验入口到达，不增加看见、落座或操作等原话没有的硬要求。若与用户原话冲突，报告范围不符。activityEvidence.hard 是用户引句，design 只是代理的活动分析。query.tool 为 unbound 时无有效绑定，不得判视线已满足。有 corePaths 时 visiblePx 为选定核心构件可见量，groupPx 仅作对照。要根据整个房间、使用者及实际接触面核实目标，不能用同组附属物或其他人的使用面代替。若有 addition，supplement 是追加前的补证，addition.observed 和 floorParts 是当前实物。detail.boxesM 依次为静态长方体的中心XYZ、三轴尺寸、材料，局部东、北、上，单位米。不能推断存在未见的机械功能。若提供 supportOn，按 localM 同序核查组内支承，序号从1起，0为地面。localM 各行依次为横向、纵向中心，底高，宽，深，顶高（米），朝墙为纵正。frontRectM 是该组正面0.9米深的平面抽查区，blockedBy 是侵入的低位实物组。区分装配自身承托的物件与相邻组，不把自拟旧家具作为唯一允许的支承。"
@@ -48,6 +63,7 @@ def review(run, context):
         guide += " streetInteriors 是从逐户实存网格量取的设备证据，wash、repair、parcel 的 units 分别为滚筒、带台钳的维修台和四层包裹架数量。assemblies 中 plannedGroups 是选型的组数，completeGroups 为实测完整组数，partsPerGroup 是每组实测零件，eachAtLeast 是单组构造条件，不能当作要求的设备组数。层板数与架数分别核对。不要将已满足的项目写入 issues。seats 为等候座位数，不能推断进深。throughBandM 为室内前后直线净带抽查，不证明室外路线。indoorCounters 只统计展售台与室内陈列柜，普通交接台与操作台另计。displayParts 是外窗陈列部件数，与后场库存分开。逐户先核对 name 与实际设备用途和时代是否一致，尤其不能把非电器的工作当作电器维修。craft 的 operations 是从同组台面和工具核实的工序，stitch 缝制、throw 拉坯、cut 裁切、join 木件装配、plane 刨削、paint 手绘、draft 制图，racks 是完整备料架数，screens 是围帘组数，不等于独立房间。按原话逐项核实，未指定的附加设施不作硬要求。"
         guide += " shop 中 activities 按成组构件实测，centerM 是本栋局部中心，负Y朝街。customerCounter 是对客柜台，racks 为四层备货架数量，seats 只计等候座。centerClearM 为室内中线净带抽查，rearDoor 为背门，两者均有时才计 throughBandM。activities 中 model 是按物件主视图分层制作的带衬板立体展示模型，parts 为设计的零件，scale 为相对原物的正面缩放。可用于展示与挑选，不能当作可操作实物。sampleParts 只证明陈列实体数量，sampleLabels 是设计意图，不能据此推断形似或机器功能。每个工位独立验收，勿以房间列表为空判定缺少已实建的操作台。核对原话中的分区与独立房间，开放厅的工作位和对客柜台可以由位置分区。室内可见与从街上透窗可见是两种要求。没有明确街外视点时只查室内实物，不强求室内工位临窗。勿自行要求封墙、后门、独立进货道或指定方位。"
     if context.get("evidence", {}).get("buildings"):
+        guide += " 先按 retainedFloors 逐层检查实际网格，列出的部件来自最终编号和三角面。floorObservations 只抽查第一层，不能用它判定其他层缺项。门外没有看见某物只说明当时的视线，除非用户要求从该处可见，否则按该物实建情况判断。stairs.wallGapM 为实建踏步与同侧墙内表面间距。displayWindows 为首层立面玻璃实测，不代表室内可见范围或真实光照。"
         guide += " interiorLevels.spaces 中 partitionCells 为本室实体隔断构件数，opening 是朝公共通道一侧的开口类型。open 不取消与侧室之间的隔墙，door 指室内常规门洞，建筑外门数不能用来判断内室数。spaceChecks 的 separate 是请求的分隔条件，false 表示用户未要求带门，不能据此断言没有隔断。核实房间位置看实际 location 和 passed。furnitureChecks 中 band 指本层前后分区，centersYM 是实测本地纵坐标，前负后正。只按原话与用户确认稿验收，勿把设计参考的其他建议列为硬性要求。sanitaryParts 的 basin、showerHead、cistern、bowl 是洗手盆、花洒、水箱、坐便器。一套现代 washroom 的多个零件只算一组，传统 washTub、ewer 表示浴桶与水壶，不含现代设施。mechanisms 按实建零件计，cog 齿轮、dial 表盘、roller 卷筒、flange 挡盘。"
     if context.get("evidence", {}).get("settlement"):
         guide += " Settlement-1 的跨区城墙、门洞、河流、桥梁、郊野均在地形网格内，按 settlement 的实测数据核验，不列入独立建筑。enclosure 是闭合环墙的段数、半径及陆门水门，贯穿河流由 terrain.waterM 验证，moat 是独立的环形水壕，bridges 含两座跨壕门桥（如有水壕）。完整地标清单以 parametric.landmarks 为准，builtEvidence.landmarks 仅抽取专用结构。openAreas 的 bankGapM 是实际地面到指定水域的最短平面间隔，nearBankEdgeM 是十米带内边缘长度，nearBank 只核对临岸，不说明供水或步道通达。rural.common 与 sharedOutdoorCenter 是住宅围合的公共中心，树、井与公共空地在地形内。openCourtCenters 只指单体建筑露天内院。millRaces 给出水轮槽退水渠至真实水域的平面连通及路下段，不能证明动力和水流。landmarkForms 是依序实际建造的各地标或各组的翼楼。"
@@ -77,6 +93,15 @@ def review(run, context):
         ' 仅将违反用户明确要求、确认清单、几何或连接约束的具体问题写入 issues。外观重复、装饰不足、个人偏好、推断出的配套建议等，除非违背明确要求，否则不得判为失败。可选 suggestions 仅列外观改进建议，最多3条，每条不超过200字。没有硬性问题时 pass=true 且 issues=[]。完整回复示例为 {"action":"check","arguments":{"pass":true,"issues":[],"suggestions":[]}}。'
         "示例只用于说明格式，结论依据本次证据。"
     )
+    if (context.get("externalPlacement") or {}).get("roomDetails"):
+        guide += " externalPlacement.roomDetails 是最新 WIR 中实际保留的分室实物盲察，按路径对应到室内组。分别核对所有原话要求。外部增补未通过不说明原有组内有或没有该功能，须独立查验。不能用名字、计划、叶件数量或失败的替换充数，观察不足仍须报缺。"
+    if context.get("roomReview"):
+        from .room_studio import LEGEND
+
+        guide += (
+            " roomReview 为全部换装和摆放后本次最终实物。actual 使用世界坐标，relative 中 aligned 表示使用面中心朝向另一件，axialGapM 为该轴净距，出口证据不推断门外。按用户原话逐项检查，逐项追溯到用户原句。用户只要求相对关系时，不能额外强加绝对方位。axisReview 是转动前各侧的实物辨识记录，以 actual 转后方向判定当前关系。inventory 只用于核实仍在场的实物细节，旧稿观察和设置不能覆盖现在的位置。"
+            + LEGEND
+        )
     for attempt in range(3):
         try:
             answer = run.ask("F", "check", guide, context)

@@ -1,6 +1,6 @@
 """Responsibility-1. One owner for an activity gap. WIR-C2 ENU m, angles rad, HFOV deg."""
 
-from . import access, components, portable
+from . import access, components, handoff_entry, handoff_reference, portable
 from .common import Invalid, canonical, digest, fields, require
 
 VERSION = "Responsibility-1"
@@ -47,21 +47,35 @@ def decide(run, task, initial, context):
 
     supports = surfaces(initial)
     data = dict(context, supports=supports)
+    if "entrySurvey" in data and len(canonical(data)) > 26000:
+        data.pop("entrySurvey")
     require(len(canonical(data)) <= 26000, "首层支承面清单超出本次分派预算")
     rooms = [r["id"] for r in context["inventory"]]
     guide = handoff.PLAN + ROUTE
+    placement = context.get("placement")
+    if placement:
+        guide += handoff_reference.ROUTE
+    if "entrySurvey" in data:
+        guide += handoff_entry.GUIDE
     for attempt in (1, 2):
         reply = run.ask("D", "propose", guide, data)
         try:
             if isinstance(reply, dict) and set(reply) == {"skip"}:
                 require(handoff.valid_text(reply["skip"]), "单室分派缺少依据")
             else:
-                handoff.pair(reply, context["intent"], rooms)
+                if "entrySurvey" in data:
+                    handoff.pair(handoff_entry.core(reply), context["intent"], rooms)
+                else:
+                    handoff.pair(reply, context["intent"], rooms)
+                handoff_reference.role(context["intent"], reply, placement)
         except Invalid as exc:
             log(run, task, "invalid", attempt=attempt, reason=str(exc), reply=reply)
             if attempt == 2:
                 raise
-            guide += "上次字段或原文引用无效。只用所给房间编号和连续原文。"
+            guide += "上次分派无效 · " + str(exc) + "。只用所给房间编号和连续原文。"
+            if placement or "entrySurvey" in data:
+                data = dict(data, previous=reply, error=str(exc))
+                require(len(canonical(data)) <= 26000, "分派校正证据超出预算")
             continue
         log(
             run,
@@ -70,7 +84,11 @@ def decide(run, task, initial, context):
             request=data,
             reply=reply,
             assetHash=initial[1].id,
-            route="fixture" if "skip" in reply else "handoff",
+            route="fixture"
+            if "skip" in reply
+            else "entryInquiry"
+            if "entryRequest" in reply
+            else "handoff",
         )
         return reply
 
@@ -139,16 +157,32 @@ def quoted_span(answer, text, plan):
 
 def scope(run, task, text, plan):
     guide = SCOPE
+    context = dict(intent=text, mainQuote=plan["mainQuote"], auxQuote=plan["auxQuote"])
+    if "placement" in plan:
+        context["placement"] = plan["placement"]
+        guide += "本次有两处关联原话。objectQuote 必须逐字出自主区 mainQuote，含原物和点名的可见结构。另一处引用和原叶仍保留，不得把省略指代当成实物或自拟材料。"
+    if "pendingQuote" in plan:
+        context["pendingQuote"] = plan["pendingQuote"]
+        guide += "本次仅处理 pendingQuote 中明确的共享物件，不能接管单室已有任务或另拟物件。仍须保留原文中其他要求。"
     for attempt in (1, 2):
-        answer = run.ask(
-            "Q",
-            "assess",
-            guide,
-            dict(intent=text, mainQuote=plan["mainQuote"], auxQuote=plan["auxQuote"]),
-        )
+        answer = run.ask("Q", "assess", guide, context)
         try:
             expanded = quoted_span(answer, text, plan)
             result = bind_scope(expanded, text)
+            if "placement" in plan:
+                require(
+                    result["objectQuote"]
+                    and result["objectQuote"] in plan["mainQuote"]
+                    and result["supportQuote"] in plan["mainQuote"],
+                    "实物定义与主区支承须来自主区原物引文，不能仅凭另一处放置要求",
+                )
+                result["placement"] = plan["placement"]
+            if "pendingQuote" in plan:
+                require(
+                    result["objectQuote"]
+                    and result["objectQuote"] in plan["pendingQuote"],
+                    "共享物件须逐字出自未决范围",
+                )
             if expanded != answer:
                 log(run, task, "span", reply=answer, bound=expanded["objectQuote"])
         except Invalid as exc:

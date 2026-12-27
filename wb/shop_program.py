@@ -3,6 +3,7 @@
 from collections import Counter
 
 from .common import fields, require
+from .composition import street_brief
 
 VERSION = "ShopProgram-2"
 STATIONS = {
@@ -33,6 +34,9 @@ line 从临街到后场排列 1 至 maxUnits 个独立操作位，可重复，�
 SAMPLE_GUIDE = """为本店自行设计一至两件有辨识度的小型商品、耗材或成品，放在窗台、陈列柜和备货架。只画 samples 中实际物品，按真实尺度，不要机器、文字或人。提交 {"models":[{"name":"实物名称","layers":[["round","色号",宽,深,高,数量]]}]}。
 每件用2到6层表现从底到顶的截面变化。每层6项，形体选 round 椭圆柱、bulb 鼓腹椭球、box 倒角块。颜色取 colors。宽深高为本层整体包围框的整数毫米，宽8至320，深4至280，高3至300。数量1至4，沿宽度平分横排，占同一层，自动留缝，多件时单格宽至少10。各层自动居中落在下层，保持接触与稳固，避免上重下轻或悬空。每件总高至多380毫米。形体和材料应能表现用途，用层间差异塑造轮廓、边口、支座和部件。"""
 COLORS = "walnut oak maple ivory ink teal cobalt wine ochre red orange bronze gold silver steel lime leaf pine cream honey clay rose sky jade linen plum white black".split()
+
+
+GUIDE += street_brief.EQUIPMENT
 
 
 def validate(r, item, cap):
@@ -210,8 +214,14 @@ def select(run, task, row, item, text, propose):
         verdict = run.ask(
             "F",
             "check",
-            check_guide,
-            dict(intent=text, building=local_item, proposed=kit, available=stations),
+            check_guide + street_brief.EQUIPMENT,
+            dict(
+                intent=text,
+                thisLot=street_brief.equipment(row),
+                building=local_item,
+                proposed=kit,
+                available=stations,
+            ),
         )
         passed = verdict["pass"] and not verdict["issues"]
         run.log(
@@ -241,6 +251,7 @@ def select(run, task, row, item, text, propose):
         ),
         dict(
             intent=text,
+            thisLot=street_brief.equipment(row),
             building=local_item,
             stations=stations,
             counters=COUNTERS,

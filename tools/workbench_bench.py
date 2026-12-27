@@ -1,5 +1,6 @@
 """C2 Chrome host load test on a generated project. Simulate object-tree clicks."""
 
+import argparse
 import json
 import tempfile
 from copy import deepcopy
@@ -7,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from wb.app import ROOT, Workbench, html
+from wb.app import ROOT, Workbench, serve
 from wb.creation import attach
 from wb.geometry import Asset, basic
 from wb.project import Project
@@ -60,11 +61,6 @@ def load_project(folder):
     return dest
 
 
-class Host(Workbench):
-    def _open(self, path, create=False):
-        return super()._open(self._home / "perf")
-
-
 JS = """
 (async ()=>{
 const host=document.getElementById('viewport'), canvas=host.querySelector("canvas");
@@ -79,7 +75,7 @@ for(let i=0;i<55;i++){
  const start=performance.now();
  node.click();
  const panel=document.querySelector('#props .block small');
- if(panel.innerText!==id||!node.classList.contains('active'))throw Error('selection '+id);
+ if(panel.innerText!==id||document.querySelector('#tree button.active')?.dataset.id!==id)throw Error('selection '+id);
  const props=performance.now()-start;
  const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
  gl.flush();
@@ -88,28 +84,68 @@ for(let i=0;i<55;i++){
  gl.deleteSync(fence);
  if(i>=5)samples.push({id,propertiesMs:props,redrawMs:performance.now()-start});
 }
-window.stats={samples,resolution:[canvas.width,canvas.height]};
-})().catch(e=>window.stats={error:e.message});true
+return {samples,resolution:[canvas.width,canvas.height]};
+})()
 """
 
+FLY = """
+async () => {
+  const canvas=document.querySelector("#viewport canvas");
+  const gl=canvas.getContext("webgl2");
+  const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  const key=(type, code)=>canvas.dispatchEvent(new KeyboardEvent(type,{code}));
+  document.getElementById("fly").click();
+  if(document.getElementById("fly").getAttribute("aria-pressed")!=="true")
+    throw Error("Fly mode unavailable");
+  let frames=0, code="KeyA", drew=false;
+  const draw=gl.drawElements;
+  gl.drawElements=function(...args){drew=true;return draw.apply(this,args)};
+  const start=performance.now();
+  try {
+    key("keydown",code);
+    do {
+      await next();
+      if(drew)frames++;
+      drew=false;
+      const direction=Math.floor((performance.now()-start)/500)%2?"KeyD":"KeyA";
+      if(direction!==code){key("keyup",code);key("keydown",direction);code=direction}
+    } while(performance.now()-start<30000);
+    key("keyup",code);
+    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    gl.flush();
+    while(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)await next();
+    gl.deleteSync(fence);
+    if(gl.isContextLost()||!frames)throw Error("No WebGL animation");
+    const durationMs=performance.now()-start;
+    return {frames,durationMs,averageFps:frames*1000/durationMs};
+  } finally {
+    gl.drawElements=draw;
+    key("keydown","Escape");
+  }
+}
+"""
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument(
+    "--fly", action="store_true", help="Also exercise free camera for 30 s"
+)
+options = parser.parse_args()
 with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
     folder = Path(d)
     load_project(folder)
-    app = Host(folder)
+    app = Workbench(folder)
+    app.projects.open(folder / "perf")
     browser = pw.chromium.launch(channel="chrome", args=["--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 2880, "height": 1340})
-    page.expose_function("dispatch", app.dispatch)
-    page.set_content(html())
-    page.evaluate(
-        "window.pywebview={api:{dispatch:window.dispatch}}; window.dispatchEvent(new Event('pywebviewready'))"
-    )
-    page.wait_for_selector("#viewport canvas", timeout=6000)
-    page.evaluate(JS)
-    page.wait_for_function("window.stats!==undefined", timeout=20000)
-    result = page.evaluate("window.stats")
-    browser.close()
-    assert len(result.get("samples", [])) == 50, result.get("error", "timeout")
-    snap = app._state(False)["snap"]
+    with serve(app, ROOT / "ui") as url:
+        page.goto(url)
+        page.wait_for_selector("#viewport canvas", timeout=6000)
+        result = page.evaluate(JS)
+        if options.fly:
+            result["flight"] = page.evaluate(FLY)
+        browser.close()
+        assert len(result.get("samples", [])) == 50, result.get("error", "timeout")
+    snap = app.state(False)["snap"]
     counts = {m["meshId"]: len(m["indices"]) // 3 for m in snap["meshes"]}
     result.update(
         meshes=len(counts),
@@ -121,3 +157,7 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
     print({k: v for k, v in result.items() if k != "samples"})
     Path(".lab").mkdir(exist_ok=True)
     Path(".lab/workbench.json").write_text(json.dumps(result, indent=2))
+    assert result["resolution"] == [1920, 1080]
+    assert result["p95propertiesMs"] <= 500 and result["p95redrawMs"] <= 200
+    if options.fly:
+        assert result["flight"]["averageFps"] >= 24

@@ -1,4 +1,10 @@
-# C2 验收记录
+# World Builder 验收记录
+
+C2.108 的[工程验证报告](spec/process/verification.md)、[创作者验收及签署表](spec/process/acceptance.md)和[测试编号对照](spec/process/evidence/tests.json)独立维护。工程测试通过，现场业务接收待签。
+
+## 历史 C2 记录
+
+以下环境、模型、实测和判定仅适用于其原始版本。
 
 实验日期为 2026 年 12 月 19 日。测试使用 Windows 11 x64、Python 3.13.9、SQLite、pywebview 6.2.1、pythonnet 3.2.1、Node.js 24.18、Blender 4.5.18 LTS。Python 和 pythonnet 补丁版本与课程参考机略有差异。
 

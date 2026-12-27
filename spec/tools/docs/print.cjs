@@ -9,14 +9,13 @@ const normalize=name=>{
   return (same||stem)+'.html'
 }
 const paths=(process.argv.length>2 ? process.argv.slice(2) : Object.keys(files)).map(normalize)
-const executablePath=process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const executablePath=process.env.CHROME || (process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 async function make(b,path){
   const full=resolve(path)
   const dest=full.replace(/\.html$/,'.pdf')
   if(dest===full)throw Error('Expected HTML path')
-  const detailed=basename(full)==='detailed_design_spec.html'
-  const margin={top:detailed?'30.3mm':'25.4mm',bottom:'25.4mm',left:'29.6333mm',right:'29.6333mm'}
-  const p=await b.newPage({viewport:{width:569,height:930}})
+  const margin={top:'21mm',bottom:'21mm',left:'22mm',right:'22mm'}
+  const p=await b.newPage({viewport:{width:627,height:965}})
   const errors=[]
   p.on('pageerror',e=>errors.push(String(e)))
   await p.emulateMedia({media:'print'})
@@ -58,8 +57,14 @@ async function make(b,path){
     return {capacity:Math.floor(capacity),sections,overflows,width:document.body.scrollWidth}
   },margin)
   console.log(full,JSON.stringify(report),errors)
-  if(errors.length)throw Error('Reader errors')
-  await p.pdf({path:dest,format:'A4',margin,printBackground:true,displayHeaderFooter:false,tagged:true,outline:true})
+  if(errors.length || report.overflows.length || report.sections.some(s=>s[2]>report.capacity+1))
+    throw Error('Reader, overflow or pagination error: '+full)
+  const title=await p.title()
+  const version=await p.locator('article .lead').first().textContent()
+  const frame='width:100%;margin:0 22mm;display:flex;justify-content:space-between;color:#41617a;font:10px Microsoft YaHei,sans-serif;'
+  const headerTemplate='<div style="'+frame+'border-bottom:1px solid #aac3d4;padding-bottom:6px"><b>WORLD BUILDER</b><span>'+title.replace('World Builder ','')+'</span></div>'
+  const footerTemplate='<div style="'+frame+'border-top:1px solid #aac3d4;padding-top:6px"><span>'+version.split('　').slice(0,2).join('　')+'</span><span><b class="pageNumber"></b>　/　<span class="totalPages"></span></span></div>'
+  await p.pdf({path:dest,format:'A4',margin,printBackground:true,displayHeaderFooter:true,headerTemplate,footerTemplate,tagged:true,outline:true})
   await p.close()
 }
 ;(async()=>{

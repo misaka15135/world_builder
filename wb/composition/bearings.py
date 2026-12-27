@@ -1,5 +1,7 @@
 """StreetBearings-1. Interpret world directions before fitting the ENU street."""
 
+import re
+
 from wb.common import fields, require
 
 VERSION = "StreetBearings-1"
@@ -94,6 +96,13 @@ def apply(street, lines, r):
 
 
 def reconcile(run, street, lines, specs, text, propose):
+    # Do not infer hard compass constraints from provisional shop names.
+    if not re.search(
+        r"东|西|南|北|上行|下行|升高|降低|上坡|下坡|高差|花园|游园|休憩|休息|绿地|口袋|小广场|街角空地|花池|坐凳|north|south|west|east|garden|pocket|rest area|hill|slope",
+        text,
+        re.I,
+    ):
+        return street, lines
     lots = {l["id"]: specs[l["key"]]["name"] for group in lines.values() for l in group}
     ctx = dict(
         intent=text,
@@ -104,7 +113,8 @@ def reconcile(run, street, lines, specs, text, propose):
         run,
         "D",
         "propose",
-        GUIDE,
+        GUIDE
+        + " lots 是编号参考，常含规划时补充的东南西北，不能引用它来定方位。intent 若仅说两旁、两侧、路口、转角或坡屋顶，均不是方位与地面坡向。没有原话方位时必须用空的 locations 对象，不要生成空数组或占位引文。",
         ctx,
         lambda a: verified(a, lots, text),
         alternative=lambda exc: None,

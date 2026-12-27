@@ -151,9 +151,18 @@ def templates(plan):
 
 class CreationFlow:
     def __init__(
-        self, project, lib, model, builder, confirm=lambda plan: True, web=False
+        self,
+        project,
+        lib,
+        model,
+        builder,
+        confirm=lambda plan: True,
+        web=False,
+        *,
+        asset_library=None,
     ):
         self.project = project
+        self.asset_library = asset_library
         self.lib = lib
         self.run = Scheduler(model, project.base)
         self.builder = builder
@@ -172,7 +181,20 @@ class CreationFlow:
     def cancel(self):
         self.run.cancel()
 
-    def execute(self, text, target=None, study=None, source=None, component=None):
+    def execute(
+        self,
+        text,
+        target=None,
+        study=None,
+        source=None,
+        component=None,
+        *,
+        locate=False,
+    ):
+        require(
+            not locate or not target and not component and study is None,
+            "定位与明确目标不可混用",
+        )
         self.component = component
         self.component_evidence = None
         run = self.run
@@ -186,7 +208,7 @@ class CreationFlow:
                     and source is None
                     or pr.candidate
                     and source == pr.candidate.id
-                    and target
+                    and (target or locate)
                     and study is None
                 ),
                 "已有活动任务、候选或基准失效",
@@ -202,10 +224,37 @@ class CreationFlow:
             if study is not None:
                 return self.study.ensure(study)
             require(0 < len(safe_text(text).strip()) <= 4000, "请输入 1 至 4000 个字符")
+            if locate:
+                from .locate import Unresolved, resolve
+
+                try:
+                    if self.source is None:
+                        # Resolve and edit the same verified revision. Project.offer
+                        # rechecks the disk even if this took several model turns.
+                        self.source = pr.formal()[1]
+                        self.assets = dict(self.source.assets)
+                    choice = resolve(run, self.source, text, pr.candidate)
+                except Unresolved as exc:
+                    run.check()
+                    run.log("unresolved", reason=str(exc))
+                    run.conclusion = dict(
+                        state="unchanged", changes=0, stage=run.stage, message=str(exc)
+                    )
+                    return None
+                target, self.component = choice.owner, choice.component
             if target:
                 run.edit_target = target
+                from .finish_brief import AlreadyApplied
+
                 try:
                     value, hard = self.edit(text, target)
+                except AlreadyApplied as exc:
+                    run.check()
+                    run.log("unchanged", target=target, reason=str(exc))
+                    run.conclusion = dict(
+                        state="unchanged", changes=0, stage=run.stage, message=str(exc)
+                    )
+                    return None
                 except (composition.KeepExisting, Invalid) as exc:
                     run.check()
                     if isinstance(exc, Invalid):
@@ -217,14 +266,24 @@ class CreationFlow:
                             dict(keep="保留原场景与输入，返回调整要求"),
                         )
                     run.log("unchanged", target=target, reason=str(exc))
-                    run.conclusion = dict(state="unchanged", changes=0, stage=run.stage)
+                    run.conclusion = dict(
+                        state="unchanged", changes=0, stage=run.stage, message=str(exc)
+                    )
                     return None
             else:
                 if run.resume_home and run.choose:
                     from .checkpoint import Checkpoint
 
                     run.checkpoint = Checkpoint(run, text)
+                from .external_scene import discover
+
+                discover(self, text)
                 value, hard = self.generate(text)
+            if value.data["settings"].get("generator") == composition.VERSION:
+                from .composition import surfaces
+
+                prior = self.source.data if self.source else pr.doc["scene"]
+                surfaces.bind(value, prior if target else None)
             try:
                 evidence = SceneCheck().run(value)
             except Conflict as e:
@@ -236,6 +295,11 @@ class CreationFlow:
                 else:
                     value = self.repair(value, e, target, hard)
                     evidence = SceneCheck().run(value)
+            external = None
+            if not target:
+                from .external_scene import integrate
+
+                value, evidence, external = integrate(self, value, evidence, text)
             changes = value.diff(
                 self.source.data if self.source else pr.doc["scene"], target
             )
@@ -272,20 +336,61 @@ class CreationFlow:
 
             for observed in assembly_faces.world_evidence(value):
                 run.log("assembly_world", **observed)
+            if external:
+                if external.get("room"):
+                    from .room_studio import inventory
+
+                    context["roomReview"] = external["room"]
+                    context["externalPlacement"] = inventory(external)
+                else:
+                    context["externalPlacement"] = external
             if self.component_evidence:
                 context["componentEdit"] = self.component_evidence
+            if target:
+                from .finish_brief import retained
+
+                if palette := retained(value, changes):
+                    context["finishPalette"] = palette
+            if not target and getattr(self, "fitted_set", False):
+                from .composition.measured import observe
+
+                if view := observe(run, value, evidence, text):
+                    context["sceneView"] = view
             pending = []
             required_journey = []
+            coverage = []
             if not target:
+                from . import review_signals
+
+                trail = review_signals.final_trail(run, value)
+                if trail:
+                    context["trailAccess"] = trail
+                    pending.append("场地步道 · " + trail["limit"])
                 live = {o["assetRef"] for o in value.data["objects"]}
+                prior = {
+                    m["priorMesh"]
+                    for o in value.data["objects"]
+                    for m in (o["geometry"].get("architecture") or {}).get(
+                        "libraryOmissions", []
+                    )
+                }
                 observations = []
                 for event in run.events:
                     if (
                         event["event"] != "floor_evidence"
-                        or event["assetHash"] not in live
+                        or event["assetHash"] not in live | prior
                     ):
                         continue
                     record = dict(event["review"])
+                    if not run.approved_changes:
+                        for gap in review_signals.floor_gaps(record, text):
+                            coverage.append(
+                                dict(
+                                    asset=event["assetHash"],
+                                    building=event["building"],
+                                    reason=gap,
+                                )
+                            )
                     quality = record.pop("assessment", {})
                     if record.get("revision") == 0 or quality.get("decision") in (
                         "uncertain",
@@ -303,6 +408,13 @@ class CreationFlow:
                         pending.append(
                             event["building"] + " · 首层抽查待复核 · " + reason[:320]
                         )
+                    if event["assetHash"] in prior:
+                        pending.append(
+                            event["building"]
+                            + " · 主体替换后原首层抽查已过期，不能证实新通行或视线。"
+                        )
+                        if event["assetHash"] not in live:
+                            continue
                     observations.append(
                         dict(access.decision_input(record), building=event["building"])
                     )
@@ -311,14 +423,26 @@ class CreationFlow:
 
                     required_journey = journey.failure(observations)
                     context["floorObservations"] = observations[:2]
+                if coverage:
+                    context["incompleteChecks"] = coverage
+                    run.log("incomplete_checks", checks=coverage)
+                if pending:
+                    context["pendingReviews"] = list(pending)
             if run.warnings:
                 context["confirmedAlternatives"] = list(run.warnings)
             while True:
                 try:
                     assessment = review(run, context)
+                    defects = context.get("roomReview", {}).get("problems", [])
+                    require(not defects, "整室复测待解决 · " + "、".join(defects))
                     require(
                         not required_journey,
                         "空间复核未通过 " + "、".join(required_journey),
+                    )
+                    require(
+                        not coverage,
+                        "实物复核证据不完整 · "
+                        + "、".join(g["reason"] for g in coverage),
                     )
                     if assessment.get("suggestions"):
                         run.log("review_suggestions", items=assessment["suggestions"])
@@ -345,7 +469,11 @@ class CreationFlow:
                 run.check()
                 run.warnings.extend(required_journey)
                 run.warnings.extend(pending)
-                candidate = pr.offer(run.base, value, target, run.id, source)
+                run.warnings[:] = list(dict.fromkeys(run.warnings))
+                run.stage = "校验候选与项目基准"
+                candidate = pr.offer(
+                    run.base, value, target, run.id, source, component=self.component
+                )
                 if run.checkpoint:
                     run.checkpoint.clear()
                 if not target and getattr(run.model, "architecture_guides", False):
@@ -360,7 +488,10 @@ class CreationFlow:
                 if run.warnings:
                     pr.candidate.evidence["warnings"] = list(run.warnings)
                 run.conclusion = dict(
-                    state="candidate", id=candidate, changes=len(changes)
+                    state="candidate",
+                    id=candidate,
+                    changes=len(changes),
+                    **({"resolved": run.resolved} if locate else {}),
                 )
                 return candidate
         except Exception as exc:
@@ -447,6 +578,9 @@ class CreationFlow:
             return generate(self, text)
 
         from . import floor_load
+        from .composition import public_space
+
+        public = (run.intent or {}).get("special") == "plaza"
 
         estimate = (
             floor_load.advise(run, composition.propose, text)
@@ -476,10 +610,15 @@ class CreationFlow:
                     if it.get("problem") == "":
                         it.pop("problem")
                 interior_design.check_ownership(run.intent, r)
+                if public:
+                    require(r.get("publicSpace"), "请按步行场地协议填写 publicSpace")
                 if (
                     getattr(run.model, "studio_design", False)
                     and (run.intent or {}).get("scope") == "object"
                     and run.intent.get("interior")
+                    and (
+                        run.intent.get("partition") or r.get("environment") != "indoor"
+                    )
                 ):
                     require(
                         r.get("environment") == "outdoor"
@@ -507,6 +646,8 @@ class CreationFlow:
                         )
                 try:
                     validate({"problem": "", **r})
+                    if public:
+                        public_space.assigned(r, text)
                     if (
                         estimate
                         and estimate.get("roomsByLevel")
@@ -588,6 +729,12 @@ class CreationFlow:
                 else ""
             )
             + COMPOSE_GUIDE
+            + (public_space.PLAN if public else "")
+            + (
+                " 已接入本地实物库。compose 的独立原型只能落地或吊装。放在其他实物上的单件仅在支承原型的 detail 记录原话、数量与相对位置，给底层 E 预留真实承托空间，禁止又列为落地原型。保留用户指定的功能和数量。"
+                if getattr(self, "local_catalog", None) and not run.approved_changes
+                else ""
+            )
             + (
                 f" 本次沿街建筑合计{street_count}栋。只交这些楼和明确要求的街具，连通的街道、街背货运巷、路边铺装均由 D 负责，禁止另建条形铺装原型。单层开放营业厅建议至少6.8×5.5米。各店只列自身经营必需的设备，明确设备类别与业务的关系。不要把其他店铺或参考案例的器具分配给该户。不要虚构用户未指定的独立房间、服务和数量。用户未给尺寸时按操作台每个约2.2米长、备料和顾客通行空间估算合适的尺寸。为小规模手作经营留够开窗和工位，避免单层少量设备占用过大厂房。"
                 if street_count
@@ -597,13 +744,20 @@ class CreationFlow:
             + (skywalk.PLAN if skywalk.applies(run) else "")
             + (
                 "沿街少量建筑的场景，由 D 统一安排街面、人行道、退界和后勤巷。各楼的院子、门廊等外部附体在 detail 说明，独立于楼体外廓，不另列原型。成组住宅用一个 building 原型和准确 count，逐户差异交分区代理。门外坐歇、带靠背长椅或花箱可由各门前场直接建造，在相应楼栋 detail 中注明，前退空间单计，不要另列原型。只有用户明确指定独立物件尺寸、特殊数量或位置时才单列这些物件。一处不限定尺寸与数量的临街小花园、街头休憩角由道路地块任务直接预留和建造，含坐凳和花池，不另列花园、凳子或花池原型。其他沿街设施按真实尺寸单列原型，路侧设施宽度沿街、深度垂街。没有点名的独立树、灯等配景合计不超过建筑数量，优先确保点名物件。"
-                if (run.intent or {}).get("scope") == "site"
+                " 若仅描述一段普通小镇街道，未限定户数和规模，通常安排4至6栋低层房屋即可。重点店铺单列，明确街角等位置，未点名的背景建筑用同类原型复用，不虚构其他门店的室内功能。尺寸、层数、屋面和遮篷颜色等明确要求要逐栋写进 detail。"
+                if not public
+                and (run.intent or {}).get("scope") == "site"
                 and getattr(run.model, "street_blocks", False)
                 else ""
             )
             + architecture.PLAN_GUIDE
             + (
-                " scope=object 表示整栋单体与内部，明确楼层或要求建筑入口、外窗和室内工位时，即使为单层开放空间也只列一栋 outdoor 的 building，家具和通道要求写在 detail，场外通道留零。"
+                " 这是一间独立的开敞室内，选择 environment=indoor，家具各列独立原型，无需外壳。靠窗时将相关原型安排在同侧，门口留空用 aisle。小面积空间按实际物件数量与通道估计合适尺度，避免大块无用途空地。双人沙发、茶几、地毯分别用 loveseat、coffee_table、area_rug 独立成品，茶几与地毯同时存在也不要省略或合并。"
+                if (run.intent or {}).get("scope") == "room" and route == "compose"
+                else ""
+            )
+            + (
+                " 明确要求完整建筑、层数、立面或建筑外观时只列一栋 outdoor 的 building，家具和通道要求写在 detail，场外通道留零。只描述单间室内的家具摆设、窗边采光或通道时选择 indoor 并将家具分成多个原型。"
                 if getattr(run.model, "studio_design", False)
                 and (run.intent or {}).get("scope") == "object"
                 and run.intent.get("interior")
@@ -911,6 +1065,30 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
         data = deepcopy(old.data)
         require(target in table(data["objects"]), "未找到目标对象")
         o = table(data["objects"])[target]
+        if (
+            target == data["rootId"]
+            and not self.component
+            and data["settings"].get("generator") == composition.VERSION
+        ):
+            from .composition import insertion
+
+            return insertion.add(self, text, data)
+        if getattr(self, "asset_library", None) and not o["geometry"].get("external"):
+            from .assetlib_primary import existing
+
+            result = existing(self, old, text, target)
+            if result is not None:
+                return result
+        if o["geometry"].get("external"):
+            from .external_scene import integrate
+
+            require(not self.component, "外部实例仅支持单件局改")
+            new, _, receipt = integrate(self, old, None, text, target=target)
+            if not receipt or not receipt.get("accepted"):
+                raise composition.KeepExisting("未获外部改案或独立复核，保留原实例")
+            require(self.confirm(dict(target=target, external=receipt)), "修改已取消")
+            self.component_evidence = dict(external=receipt)
+            return new, False
         if not self.component and data["settings"].get("generator") == "Urban-1":
             from . import land_regions
 
@@ -927,7 +1105,15 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
             from . import land_regions
 
             return land_regions.edit(self, text, data, o, self.component)
-        require(o["assetRef"] and o["kind"] not in ("wall", "floor"), "请选择独立对象")
+        surface_only = (
+            o["kind"] in ("wall", "floor")
+            and data["settings"].get("generator") == "Compose-1"
+            and not o["geometry"].get("landRegions")
+        )
+        require(
+            o["assetRef"] and (surface_only or o["kind"] not in ("wall", "floor")),
+            "请选择独立对象",
+        )
         a = self.assets[o["assetRef"]]
         if o["geometry"].get("architecture"):
             from . import component_edit
@@ -948,7 +1134,7 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
             and static_building.building(o, data["settings"].get("generator"), text)
         ):
             return object_edit.upgrade(self, text, data, o, a)
-        if rich:
+        if rich or surface_only:
             return object_edit.edit(self, text, data, o, a)
         choices = COLORS
         base = dict(

@@ -1,8 +1,8 @@
-"""LayoutTrials-4. Recheck a selected first-floor layout, local ENU metres."""
+"""LayoutTrials-6. Recheck a selected first-floor layout, local ENU metres."""
 
 from copy import deepcopy
 
-from . import access, components, layout_metrics, use_routes
+from . import access, components, layout_metrics, layout_scope, use_routes
 from . import layout_trials as trials
 from .common import Invalid, canonical, digest, fields, require
 
@@ -70,6 +70,8 @@ def protect(previous, old, new):
         measured["useRoutes"] = check
         if pair:
             measured.update(layout_metrics.recheck(c, boxes, check, before))
+        if "scope" in before:
+            measured.update(layout_scope.verify(c, asset, before, measured, boxes))
     return measured
 
 
@@ -163,6 +165,7 @@ def follow(
         choice = request(run, task, text, audit, c, state)
         path = choice["group"]
         audit["handoff"] = review_question(state, path, choice["question"])
+        audit["handoff"]["owner"] = task.id
         if choice["next"] == "review":
             return retained
         require(
@@ -227,6 +230,7 @@ def follow(
         audit["handoff"] = review_question(
             updated, path, "已复测站位。仍需核查核心实物和活动。"
         )
+        audit["handoff"]["owner"] = task.id
         return actual, chosen, updated
     except Invalid as exc:
         run.check()

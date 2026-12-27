@@ -1,6 +1,6 @@
 """Assembly-2 contacts. Visitor-local X right, Y toward wall, Z up, metres."""
 
-from .common import require
+from .common import number, require
 
 # Outward axis and sign, followed by the two positive tangent axes.
 AXES = {
@@ -17,13 +17,21 @@ def turn(wall, x, y):
     return {"north": (x, y), "south": (-x, -y), "west": (-y, x), "east": (y, -x)}[wall]
 
 
-def local_cell(cell, site, floor):
-    x, y, z, w, d, h = cell
-    wall = site["wall"]
-    u, v = turn(wall, x - site["centerM"][0], y - site["centerM"][1])
+def local_point(point, origin, wall):
+    """Invert turn and translation, both expressed in the building frame."""
+    u, v = turn(wall, point[0] - origin[0], point[1] - origin[1])
     if wall in ("west", "east"):
-        u, v, w, d = -u, -v, d, w
-    return u, v, z - floor, w, d, h
+        u, v = -u, -v
+    return u, v, point[2] - origin[2]
+
+
+def local_cell(cell, site, floor):
+    wall = site["wall"]
+    center = local_point(cell, [*site["centerM"][:2], floor], wall)
+    w, d, h = cell[3:6]
+    if wall in ("west", "east"):
+        w, d = d, w
+    return *center, w, d, h
 
 
 def normal(wall, face):
@@ -57,6 +65,8 @@ def bounds(center, size):
 
 def resolve(parent, face, uv, size, limit, site):
     """Resolve only the submitted alignment. Ranges exclude sibling obstacles."""
+    if site:
+        require(site.get("available", True) is True, "观察位不可装配，请先选可用空区")
     require(isinstance(face, str) and face in AXES, "无效的装配面")
     require(parent or face == "top", "地面仅允许top")
     k, sign, a, b = AXES[face]
@@ -80,12 +90,22 @@ def resolve(parent, face, uv, size, limit, site):
     )
     if site and "wall" in site and "centerM" in site:
         wall = site["wall"]
+        origin = site["centerM"]
+        require(
+            isinstance(origin, (list, tuple))
+            and len(origin) in (2, 3)
+            and all(number(v) for v in origin),
+            "装配原点须为楼内 XY 或支承面 XYZ 米制坐标",
+        )
+        # Legacy room sites specify XY on the ground slab. A selected portable
+        # rectangle already carries the absolute top elevation in building ENU.
+        floor = origin[2] if len(origin) == 3 else 0.16
         x, y = turn(wall, *center[:2])
         w, d = turn(wall, *size[:2])
         info.update(
             normalBuilding=normal(wall, face),
             buildingBoundsM=bounds(
-                [x + site["centerM"][0], y + site["centerM"][1], center[2] + 0.16],
+                [x + origin[0], y + origin[1], center[2] + floor],
                 [abs(w), abs(d), size[2]],
             ),
         )

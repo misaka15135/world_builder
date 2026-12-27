@@ -4,8 +4,18 @@ from collections import Counter
 from copy import deepcopy
 from types import SimpleNamespace
 
-from . import access, activity, arrival_route, furniture_brief, movement, sight
-from .common import Invalid, canonical, fields, require, uid
+from . import (
+    access,
+    activity,
+    arrival_route,
+    furniture_brief,
+    movement,
+    sight,
+    vision_room_scope,
+    vision_rooms,
+)
+from .common import Invalid, canonical, digest, fields, require, uid
+from .model import NETWORK_ERRORS
 
 VERSION = "FloorReview-1"
 ROUTES = {
@@ -13,7 +23,7 @@ ROUTES = {
     "forward": ("passage",),
     "threshold": ("threshold",),
 }
-SELECT = """你是独立质量员。依据 intent 原话和首层实物清单，找最可能不满足的要求，选择一次本地工具调用。只交 tool、quote、target、reason 四字段。
+SELECT = """你是独立质量员。仅依据 intent 中适用于首层的原话和首层实物清单，找首层最可能不满足的要求，选择一次本地工具调用。其他层由各自工序检查，禁止把其他楼层的要求绑定到首层或因清单只有首层就认定楼上缺少物件。只交 tool、quote、target、reason 四字段。
 明确要求某物或区域可见时，优先选视线工具。scan 为进门正看及左右转头，forward 为进门仅正看，threshold 为门外看。target 必须从 groups 复制一个代表该活动的核心实物 path，不能以附属标记代替。缺目标、缺视点或无明确视线要求时，用 parts 查看最存疑房间的实际零件以核对用途，target 复制房间 id。quote 是用户原话的连续片段，不能改写或把设计推断当成原话。reason 用一两句解释检验对象及其与要求的关系。"""
 RECOGNIZE = """现场未提供房名、建筑用途或需求。只交 {"uses":[{"id":"编号","observed":"活动或物件与实物依据"}]}。根据每一组 physical 的构件及数量独立判断最容易辨认的活动或物件，不能据零件数猜测整件数。只写能由具体构造直接支持的内容，无法区分的写不确定。每个编号一条，每条限80字。"""
 ACTIVITIES = """独立核实首层每间房的实际用途。只交 {"checks":[{"id":"房间id","activity":"使用者在这里做什么","status":"supported","reason":"实物依据或缺口"}]}。按 floorParts 的每个房间各写一项，包括用户最关心的主要场所，不能只检查 query.target。blind 是不知道房名和原话的另一轮辨认。盲辨得到不同用途或无法辨认时，只有存在明确的新实物依据才能填 supported，不能将可能挪用当作活动已经落实。根据 intent 还原主要活动，用实物组和零件验证这些活动需要的站位、朝向、操作面、工具或留空。忽略房名后若只剩与活动无关的通用家具，不能判为已支持。status 为 supported（有实物依据）、uncertain（缺少证据）、conflict（实物妨碍活动）。区分原话与可替换的自拟方案，不要强制某一种未指名的设备。reason 须指出实物与活动的关系，限100字。"""
@@ -240,6 +250,25 @@ def recognize(run, task, physical):
         # The scheduler supplies those instructions to every role.
         return []
     reply = run.ask("Q", "assess", RECOGNIZE, dict(physical=physical))
+    try:
+        uses = checked_uses(reply, physical)
+    except Invalid as exc:
+        if not getattr(run.model, "residual_handoff", False):
+            raise
+        report(run, task, "recognition_format", reason=str(exc), reply=reply)
+        reply = run.ask(
+            "Q",
+            "assess",
+            RECOGNIZE
+            + " 上次回执的编号或格式无效。每室恰好一条，合并同室所见，保留疑义。",
+            dict(physical=physical),
+        )
+        uses = checked_uses(reply, physical)
+    report(run, task, "recognition", uses=uses)
+    return uses
+
+
+def checked_uses(reply, physical):
     fields(reply, "uses")
     uses = reply["uses"]
     remaining = {r["id"] for r in physical}
@@ -254,11 +283,10 @@ def recognize(run, task, physical):
             "盲辨回执无效",
         )
         remaining.remove(row["id"])
-    report(run, task, "recognition", uses=uses)
     return uses
 
 
-def probe_activity(run, task, initial, rooms, text, reply, blind):
+def probe_activity(run, task, initial, rooms, text, reply, blind, *, reading=None):
     result = activities(dict(checks=reply["checks"]), rooms)
     request = reply.get("probe")
     if request is None:
@@ -279,6 +307,26 @@ def probe_activity(run, task, initial, rooms, text, reply, blind):
     )
     after = run.ask("Q", "assess", FOLLOW, context, images=images)
     fields(after, "status path reason")
+    if reading is not None:
+        scope = vision_room_scope.probe(
+            reading,
+            request,
+            previous,
+            context,
+            after,
+            asset_hash=initial[1].id,
+            image_hashes=[digest(frame) for frame in images or ()],
+        )
+        report(run, task, "room_probe", scope=scope)
+        if not scope["applicable"]:
+            return dict(
+                result,
+                decision="uncertain",
+                reason="逐室补看未绑定有效实物 · "
+                + scope["state"]
+                + " · "
+                + result["reason"],
+            ), None
     paths = [r["path"] for r in observation["groups"]]
     require(
         after["path"] in paths
@@ -331,12 +379,207 @@ def dispatch(flow, task, owner, ctx, study, initial, summary, blind):
     return chosen, checked
 
 
+def room_checks(run, task, initial, ctx, request):
+    c = initial[0]
+    rooms, text = ctx["rooms"], ctx["intent"]
+    target = request["target"]
+    evidence = dict(
+        floorParts=[
+            dict(
+                id=r["id"],
+                name=r["name"],
+                parts=dict(Counter(c.cells[i][1] for i in c.room_parts[r["id"]])),
+            )
+            for r in rooms
+        ]
+    )
+    report(run, task, "parts", target=target, **evidence)
+    physical = [dict(id=r["id"], parts=r["parts"]) for r in evidence["floorParts"]]
+    reading = vision_rooms.recognize(
+        run, task, physical, asset_hash=getattr(initial[1], "id", None), built=initial
+    )
+    blind = reading["uses"]
+    report(
+        run,
+        task,
+        "recognition",
+        uses=blind,
+        ready=reading["ready"],
+        unresolved=reading["unresolved"],
+        objections=reading["objections"],
+    )
+    if not reading["ready"]:
+        summary = vision_rooms.pending(request, evidence, reading)
+        report(run, task, "assessment", result=summary["assessment"], imageCount=0)
+        return summary, blind
+    reply = run.ask(
+        "Q", "assess", ACTIVITIES, dict(ctx, query=request, blind=blind, **evidence)
+    )
+    fields(
+        reply,
+        "checks probe" if isinstance(reply, dict) and "probe" in reply else "checks",
+    )
+    result, extra = probe_activity(
+        run, task, initial, rooms, text, reply, blind, reading=reading
+    )
+    if extra:
+        evidence["supplement"] = extra
+    report(run, task, "assessment", result=result, imageCount=0)
+    summary = dict(query=request, assessment=result, **evidence)
+    return summary, blind
+
+
+def bind_support(run, task, question, built):
+    """Carry the original obligation. Measure only on the current asset."""
+    from . import content_evidence, portable
+
+    c, asset = built[:2]
+    point = question["support"]
+    group = question["group"]
+    require(point.rpartition("/")[0] == group, "承载面与任务组不一致")
+    boxes = access.geometry(c, asset)
+    fronts = access.fronts(c)
+    bound = dict(
+        group=group, support=point, quote=question["quote"], assetHash=asset.id
+    )
+    for key in ("intent", "delivery"):
+        if key in question:
+            bound[key] = deepcopy(question[key])
+    if point in boxes and group in fronts:
+        bound.update(
+            boxM=boxes[point],
+            touch=content_evidence.contacts(boxes, point),
+            available=len(portable.rects(boxes, point, fronts[group])),
+        )
+    else:
+        bound["unavailable"] = True
+    report(run, task, "support", binding=bound)
+    return bound
+
+
+def after_targeted(flow, task, owner, ctx, study, selected, local):
+    """Only D can claim a separate exchange. Never dispatch a second floor addition."""
+    from . import design_review, handoff
+
+    run = flow.run
+    if (
+        len(ctx["rooms"]) < 2
+        or len(run.tasks) > 94
+        or task.depth >= 6
+        or not all(
+            getattr(run.model, k, False)
+            for k in (
+                "room_handoff",
+                "portable_design",
+                "responsibility_review",
+                "residual_handoff",
+            )
+        )
+        or not design_review.allowed(run, task, owner, "residual_handoff")
+    ):
+        return selected, local
+    source = selected[1].id
+    try:
+        current = dict(ctx, rooms=sight.inventory(selected[0]))
+        if "supportQuestion" in current:
+            current["supportQuestion"] = bind_support(
+                run, task, current["supportQuestion"], selected
+            )
+        query = dict(local["query"], tool="parts")
+        summary, blind = room_checks(run, task, selected, current, query)
+        if "blindGaps" in summary:
+            local_reason = local["assessment"].get("reason", "")
+            reason = " · ".join(
+                filter(None, (local_reason, summary["assessment"]["reason"]))
+            )
+            return selected, dict(
+                local,
+                blindGaps=summary["blindGaps"],
+                assessment=dict(
+                    local["assessment"], decision="uncertain", reason=reason
+                ),
+            )
+        result, shared = handoff.review(
+            flow,
+            task,
+            owner,
+            ctx["intent"],
+            study,
+            selected,
+            summary,
+            blind,
+            early=True,
+        )
+        require(
+            design_review.owns(run, task, owner) and selected[1].id == source,
+            "交接时原稿或写域已变",
+        )
+        report(
+            run,
+            task,
+            "residual",
+            source=source,
+            result=result[1].id,
+            claimed="handoff" in shared,
+            local=local["assessment"],
+        )
+        if "handoff" not in shared:
+            return selected, local
+        if result[1].id != source:
+            require(
+                shared["handoff"].get("adopted") is True, "未采纳的交接不可改写原稿"
+            )
+            from . import components
+
+            require(
+                not set(components.difference(selected[0], result[0])).intersection(
+                    selected[0].index.paths
+                ),
+                "跨室试案改变已保留的原件",
+            )
+        # Preserve the original obligation, not views or a positive judgement of the old mesh.
+        prior = local["assessment"]
+        if prior["decision"] != "keep" or result[1].id != source:
+            binding = vision_room_scope.pending(
+                local, result, support=current.get("supportQuestion")
+            )
+            report(run, task, "pending_origin", binding=binding)
+            reason = (
+                binding["reason"]
+                if result[1].id != source or local.get("existing")
+                else (prior["reason"] or "交接后须复核原活动")
+            )
+            shared = dict(
+                shared,
+                localPending=dict(quote=local["query"]["quote"], reason=reason),
+                assessment=dict(
+                    shared["assessment"],
+                    decision="uncertain",
+                    reason=reason + " · " + shared["assessment"].get("reason", ""),
+                ),
+            )
+        return result, shared
+    except Invalid as exc:
+        run.check()
+        if str(exc).startswith(("拒绝", "动作未获授权", "鉴权", "访问被拒")):
+            raise
+        report(run, task, "residual_incomplete", source=source, reason=str(exc)[:200])
+        run.warnings.append("跨室复核未完成 · " + str(exc)[:160])
+        return selected, local
+
+
 def inspect(flow, task, owner, text, item, study, initial):
     """No mutation of the baseline. Only a validated trial can replace it."""
     run = flow.run
     c, asset, slots, _ = initial
     rooms = sight.inventory(c)
     ctx = dict(intent=text, building=item["name"], sizeM=c.size, rooms=rooms)
+    if initial[3] and initial[3].get("streetFront"):
+        ctx["streetFront"] = initial[3]["streetFront"]
+    if study.get("supportQuestion", {}).get("support"):
+        ctx["supportQuestion"] = bind_support(
+            run, task, study["supportQuestion"], initial
+        )
     if study.get("layoutQuestion"):
         ctx["layoutQuestion"] = study["layoutQuestion"]
         report(run, task, "layout_question", question=study["layoutQuestion"])
@@ -363,7 +606,7 @@ def inspect(flow, task, owner, text, item, study, initial):
                 flow, task, owner, ctx, initial, spec, request, focus
             )
             if verified is None:
-                return chosen, checked
+                return after_targeted(flow, task, owner, ctx, study, chosen, checked)
             focus = verified
             request = dict(
                 tool=focus["selection"]["tool"],
@@ -387,6 +630,8 @@ def inspect(flow, task, owner, text, item, study, initial):
         guide = SELECT + (
             " 本次原话未指定入口视线，只选择 parts 与房间 id。" if enabled else ""
         )
+        if ctx.get("streetFront"):
+            guide += " streetFront 是首层街面实测。室外橱窗、玻璃、商品陈列、遮篷均由独立立面工序核验，不能要求室内家具清单重复出现。仅选择室内物件或活动的原文。"
         request = run.ask("Q", "assess", guide, ctx)
     room_id = select(request, text, rooms)
     if enabled and not spec and request["tool"] != "parts":
@@ -395,33 +640,9 @@ def inspect(flow, task, owner, text, item, study, initial):
     tool, target = request["tool"], request["target"]
     report(run, task, "query", request=request, rooms=rooms)
     if tool == "parts":
-        evidence = dict(
-            floorParts=[
-                dict(
-                    id=r["id"],
-                    name=r["name"],
-                    parts=dict(Counter(c.cells[i][1] for i in c.room_parts[r["id"]])),
-                )
-                for r in rooms
-            ]
-        )
-        report(run, task, "parts", target=target, **evidence)
-        physical = [dict(id=r["id"], parts=r["parts"]) for r in evidence["floorParts"]]
-        blind = recognize(run, task, physical)
-        reply = run.ask(
-            "Q", "assess", ACTIVITIES, dict(ctx, query=request, blind=blind, **evidence)
-        )
-        fields(
-            reply,
-            "checks probe"
-            if isinstance(reply, dict) and "probe" in reply
-            else "checks",
-        )
-        result, extra = probe_activity(run, task, initial, rooms, text, reply, blind)
-        if extra:
-            evidence["supplement"] = extra
-        report(run, task, "assessment", result=result, imageCount=0)
-        summary = dict(query=request, assessment=result, **evidence)
+        summary, blind = room_checks(run, task, initial, ctx, request)
+        if "blindGaps" in summary:
+            return initial, summary
         if fixtures:
             return dispatch(flow, task, owner, ctx, study, initial, summary, blind)
         if getattr(run.model, "assembly_design", False):
@@ -482,7 +703,7 @@ def inspect(flow, task, owner, text, item, study, initial):
     except Invalid as exc:
         run.check()
         if not images or not str(exc).startswith(
-            ("模型或请求参数错误", "模型服务异常", "DeepSeek 通信失败")
+            ("模型或请求参数错误", "模型服务异常", *NETWORK_ERRORS)
         ):
             raise
         run.log("vision_unavailable", task=task.id, reason=str(exc)[:160])

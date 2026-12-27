@@ -14,7 +14,15 @@ def _face(axis, sign):
     )
 
 
-def connect(row, previous, radial):
+def external(mounts):
+    """Extract only explicitly authored external joints after expansion checks."""
+    for i, row in enumerate(mounts, 1):
+        if len(row) == 6 and row[2] == "bridge" and mounts[row[1] - 1][1] == 0:
+            return [i, row[1], row[3]]
+    return None
+
+
+def connect(row, previous, radial, *, limit=None):
     """Compile the requested joint to one Assembly-2 mount, keeping all IDs."""
     name, first, tool, second, thickness, material = row
     require(
@@ -27,16 +35,24 @@ def connect(row, previous, radial):
     parent, face = left[1:3]
     require(
         type(parent) is int
-        and 1 <= parent < min(first, second)
+        and 0 <= parent < min(first, second)
         and type(right[1]) is int
         and right[1:3] == [parent, face]
         and isinstance(face, str)
         and face in assembly_faces.AXES
         and not any(i in radial for i in (first, second, parent)),
-        "两杆须贴同一长方体的同一面",
+        "两根长方体杆须贴同一父件同一面，外部支承只可同时用 0、top",
     )
-    base = previous[parent - 1][5:8]
     size = left[5:8]
+    if parent == 0:
+        require(face == "top", "零号外部支承只提供 top 面")
+        require(
+            vector(limit, 3, 0.012, 1.95),
+            f"零号桥接杆{first}、{second}缺少所选空区 limitM，杆尺寸{size}米，不能按整张台面计算",
+        )
+        base = limit
+    else:
+        base = previous[parent - 1][5:8]
     require(
         all(vector(v, 3, 0.012, 1.95) for v in (base, size, right[5:8]))
         and size == right[5:8]
@@ -51,14 +67,24 @@ def connect(row, previous, radial):
         "两杆面内不可越边，u、v 均在[-1,1]且只在一个轴上分开",
     )
     index, span = (3, a) if left[3] != right[3] else (4, b)
-    delta = (right[index] - left[index]) * (base[span] - size[span]) / 2
-    # Both arm centres are rounded to micrometres by resolve(). Use the
-    # lower possible separation so independent rounding cannot cause intrusion.
-    gap = round(floor(abs(delta) * 1e6 + 1e-9) / 1e6 - size[span], 9)
+    if parent == 0:
+        # Use the exact rounded centres the site solver will apply to both roots.
+        lo, hi = [
+            assembly_faces.resolve(None, face, r[3:5], size, limit, None)[0][span]
+            for r in (left, right)
+        ]
+        delta = hi - lo
+        separation = abs(delta)
+    else:
+        delta = (right[index] - left[index]) * (base[span] - size[span]) / 2
+        # The parent centre is unknown until placement. Do not round up.
+        separation = floor(abs(delta) * 1e6 + 1e-9) / 1e6
+    gap = round(separation - size[span], 9)
     depth = round(size[normal] - thickness, 9)
     require(
         min(gap, depth) >= 0.012,
-        f"桥接净跨{gap}米、孔深{depth}米，均须至少0.012米",
+        f"杆{first}、{second}沿{'XYZ'[span]}中心距{separation:.6f}米，"
+        f"杆宽{size[span]}米，桥接净跨{gap}米、孔深{depth}米，均须至少0.012米",
     )
     joint = _face(span, 1 if delta > 0 else -1)
     uv = [sign if k == normal else 0 for k in assembly_faces.AXES[joint][2:]]
@@ -117,10 +143,56 @@ def measure(cells, link, first, second, face, joint):
     )
 
 
-def preflight(rows, links):
+def check_roots(parts, radial, binding, cells):
+    """Two roots are legal only when a recorded, flush bridge joins both."""
+    roots = [i for i, row in enumerate(parts, 1) if row[1] == 0]
+    if binding is None:
+        require(
+            len(roots) == 1, "双底件须显式声明一根连接两件的 bridge，否则仅允许唯一底件"
+        )
+        return None
+    require(
+        isinstance(binding, list)
+        and len(binding) == 3
+        and all(
+            type(i) is int and 1 <= i <= len(parts) and i not in radial for i in binding
+        ),
+        "外部桥接须引用实有方梁和两根方杆",
+    )
+    i, first, second = binding
+    joint = parts[i - 1][7]
+    require(
+        roots == sorted([first, second])
+        and i > max(roots)
+        and parts[i - 1][1] == first
+        and all(parts[n - 1][7] == "top" for n in roots)
+        and joint in ("front", "back", "left", "right"),
+        "外部桥接须连接仅有的两个零号 top 底件",
+    )
+    beam, one, two = [cells[n - 1] for n in binding]
+    across = 1 - assembly_faces.AXES[joint][0]
+    require(
+        all(abs(one[k] - two[k]) <= 3e-6 for k in (across, 3, 4, 5))
+        and all(abs(one[k] - beam[k]) <= 3e-6 for k in (across, across + 3)),
+        "外部桥接两杆须等尺寸，梁与两杆横向对齐等宽",
+    )
+    return measure(cells, i, first, second, "top", joint)
+
+
+def preflight(rows, links, *, limit=None):
     """Root-relative only. The caller still checks site limits and collisions."""
-    require(sum(r[1] == 0 for r in rows) == 1, "桥接样件须有唯一底件")
-    _, report = assembly_layout.preview(rows, rows[0][5:8], assembly.MATERIALS)
+    roots = [i for i, r in enumerate(rows, 1) if r[1] == 0]
+    outer = [(a, b) for _, a, b in links if a in roots]
+    if outer:
+        require(
+            len(outer) == 1 and roots == sorted(outer[0]),
+            "须显式桥接仅有的两个零号支点",
+        )
+    else:
+        require(len(roots) == 1, "桥接样件须有唯一底件")
+    _, report = assembly_layout.preview(
+        rows, limit if outer else rows[0][5:8], assembly.MATERIALS
+    )
     cells = [[*b["center"], *b["size"]] for b in report["boxesM"]]
     for link, first, second in links:
         measure(cells, link, first, second, rows[first - 1][2], rows[link - 1][2])

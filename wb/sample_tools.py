@@ -1,22 +1,31 @@
 """SampleTools-1. Local XYZ in metres. All changes require an E-selected operation."""
 
 from copy import deepcopy
+from math import isfinite
 
 from . import assembly_faces, draft_conflict, geometry_bridge, portable
-from .common import Invalid, fields, require
+from .common import Invalid, fields, number, require
 
 VERSION = "SampleTools-1"
 DESIGN = """你负责设计可交接的紧凑物件。用原话和承托面选择能独立辨识的结构，最小方案3至5个实心件，不堆无关附件。实际接触台面的最下件作为首行，父件号0，贴面top，其余件按接触顺序引用先前父件。根件下方无空间。只交 {"mounts":[构件行],"reason":"结构和接触依据"}。
 长方体每行9项 ["名称",父件整数号,"贴面",u,v,宽X,深Y,高Z,"材料"]。换面不交换尺寸。top/bottom 沿 Z 外伸，front/back 沿 Y，left/right 沿 X。
-正圆柱体每行8项 ["名称",父件整数号,"贴面",u,v,直径,沿法向厚度,"材料"]。轴线垂直于贴面，端面为正圆。圆柱体只允许同向同轴在外端盖续接。选形由你决定。
+正圆柱体每行8项 ["名称",父件整数号,"贴面",u,v,直径,沿法向厚度,"材料"]。diameterM 同时控制面内两轴，lengthM 控制贴面法向一轴。两项分别受下述各边尺寸限制，含端点。圆柱体只允许同向同轴在外端盖续接。选形由你决定。
 X朝右、Y远离使用者、Z向上。top/bottom面内靠位u、v对应X、Y。front/back对应X、Z，left/right对应Y、Z。u和v是-1到1的靠位比例，0居中，±1对齐可移动范围两端。每轴中心偏移米=靠位×max(父面该边长−子件该边长,0)/2，根件按limitM靠位。父件编号从1开始。各边0.012至1.95米，整体不得超出limitM。材料从materials选。
+选区原点在空区底面中心，样件原点在整件包围盒底面中心。勿把建筑东、北偏移直接当靠位。若有 SupportFrame-1，localM 前三项加 sampleInSiteM 才是选区内中心，face 为实测贴面，operation 为操作。普通单端悬挑不自动补梁。
 需要留通孔时可自选桥接。先在同一方体的同一面放两根等尺寸方杆，面内不越边，只让u或v之一不同，如v取-1和1。再用一行6项 ["名称",第一杆号,"bridge",第二杆号,外端横梁厚度米,"材料"]。该行只建一根方梁，贴两杆的相对内侧，与外端齐平，共占3行。梁长=两杆中心距−杆在分隔轴的宽度，孔深=杆外伸量−梁厚，梁长与孔深均须至少0.012米。孔沿另一面内轴贯通，勿填塞。"""
 SUPPORT = """support 引用表示将下方零件改为直接承托整组的根件。保留每个零件、相对位置和材质，全组一起上提。按 ref 字符串选择，不得以件号代替。"""
+EXTERNAL = """也可选外部桥接。仅此时允许两根等尺寸长方体杆都直接贴所选空区，父件均为0、面均为top。两杆沿同一轴分开，靠位以空区 limitM 的宽深为准，另一轴靠位相同。用一行 bridge 显式引用这两件，横梁顶与杆顶齐平。净跨=中心距减杆宽，孔高=杆高减梁厚，均至少0.012米。两根支杆和横梁共占三行，不会生成底座或转成圆柱。"""
 
 
-def expand(rows):
+def expand(rows, *, limit=None):
     """Resolve each submitted row to one editable box or axial cylinder."""
     require(isinstance(rows, list) and 3 <= len(rows) <= 5, "初稿需3至5件")
+    # Content sends the selected site. The legacy handoff path parses first,
+    # then calls limits() itself for its existing dimension-only correction.
+    if limit is not None:
+        violations = limits(rows)
+        if violations:
+            raise DimensionError(violations)
     result = []
     radial = []
     links = []
@@ -25,7 +34,7 @@ def expand(rows):
             isinstance(row, list) and len(row) in (6, 8, 9), "方体9项，圆柱8项，桥接6项"
         )
         if len(row) == 6:
-            result.append(geometry_bridge.connect(row, result, radial))
+            result.append(geometry_bridge.connect(row, result, radial, limit=limit))
             links.append((i, row[1], row[3]))
             continue
         if len(row) == 9:
@@ -41,7 +50,7 @@ def expand(rows):
         result.append([name, on, face, u, v, *dims, material])
         radial.append(i)
     if links:
-        geometry_bridge.preflight(result, links)
+        geometry_bridge.preflight(result, links, limit=limit)
     return result, radial
 
 
@@ -158,20 +167,118 @@ def apply_support(book, menu, reply, radial):
     return result, new_round
 
 
-def limits(rows):
-    """Report all invalid dimensions before recording a draft. Indices are one-based."""
-    from .common import number
+_RANGE_M = (0.012, 1.95)
+_SHAPES = {"block": "方体", "cylinder": "圆柱", "bridge": "桥接"}
+_CAUSES = {
+    "belowMinimum": "低于下限",
+    "aboveMaximum": "高于上限",
+    "invalid": "须为有限数值",
+}
 
-    return [
-        dict(part=i, field=j, value=row[j - 1], rangeM=[0.012, 1.95])
-        for i, row in enumerate(rows, 1)
-        for j in ((5,) if len(row) == 6 else range(6, len(row)))
-        if not number(row[j - 1], 0.012, 1.95)
-    ]
+
+class DimensionError(Invalid):
+    """All authored size violations, before physical expansion or placement."""
+
+    def __init__(self, violations):
+        self.violations = violations
+        low, high = _RANGE_M
+        notes = []
+        for v in violations:
+            name = f"第{v['part']}件{_SHAPES[v['profile']]}{v['parameter']}"
+            axes = v["axes"] or "轴向未定"
+            value = "" if v["cause"] == "invalid" else f"={v['value']}"
+            notes.append(f"{name}({axes}){value}{_CAUSES[v['cause']]}")
+        header = f"共{len(notes)}项尺寸须在[{low},{high}]米内。"
+        message = header + "。".join(notes)
+        if len(message) > 240:
+            # ContentTrial's error channel is capped at 240 characters. Retain
+            # every offending operand even when values are already in inputs.
+            groups = {}
+            for v in violations:
+                key = _CAUSES[v["cause"]]
+                groups.setdefault(key, []).append(
+                    f"{v['part']}.{v['parameter']}({v['axes'] or '?'})"
+                )
+            message = (
+                header
+                + "按件号列出。"
+                + "。".join(key + "、".join(items) for key, items in groups.items())
+            )
+        super().__init__(message)
+
+
+def _dimensions(previous, row):
+    """Map authored fields to local XYZ. A bridge thickness follows the arms."""
+    if len(row) == 9:
+        for j, field in enumerate(("widthM", "depthM", "heightM"), 6):
+            yield "block", j, field, "XYZ"[j - 6]
+        return
+    face = row[2]
+    if len(row) == 6:
+        first, second = row[1], row[3]
+        face = None
+        if (
+            row[2] == "bridge"
+            and first != second
+            and all(type(i) is int and 1 <= i <= len(previous) for i in (first, second))
+        ):
+            a, b = previous[first - 1], previous[second - 1]
+            if len(a) == len(b) == 9 and a[1:3] == b[1:3]:
+                face = a[2]
+    frame = assembly_faces.AXES.get(face) if isinstance(face, str) else None
+    normal = "XYZ"[frame[0]] if frame else ""
+    if len(row) == 6:
+        yield "bridge", 5, "thicknessM", normal
+    else:
+        yield "cylinder", 6, "diameterM", "XYZ".replace(normal, "") if frame else ""
+        yield "cylinder", 7, "lengthM", normal
+
+
+def limits(rows):
+    """One entry per invalid raw field. part and field remain one-based for resize."""
+    result = []
+    for i, row in enumerate(rows, 1):
+        require(
+            isinstance(row, list) and len(row) in (6, 8, 9), "方体9项，圆柱8项，桥接6项"
+        )
+        for profile, j, parameter, axes in _dimensions(rows[: i - 1], row):
+            value = row[j - 1]
+            if number(value, *_RANGE_M):
+                continue
+            if type(value) not in (int, float) or not isfinite(value):
+                cause, value = "invalid", None
+            else:
+                cause = "belowMinimum" if value < _RANGE_M[0] else "aboveMaximum"
+            result.append(
+                dict(
+                    version=VERSION,
+                    part=i,
+                    field=j,
+                    value=value,
+                    rangeM=list(_RANGE_M),
+                    profile=profile,
+                    parameter=parameter,
+                    axes=axes,
+                    units="m",
+                    cause=cause,
+                )
+            )
+    return result
 
 
 def resize(rows, violations, answer):
     fields(answer, "setM reason")
+    current = {(v["part"], v["field"]): v for v in limits(rows)}
+    require(
+        current
+        and len(current) == len(violations)
+        and all(
+            (item := current.get((v["part"], v["field"])))
+            and all(v[k] == item[k] for k in ("value", "parameter", "axes") if k in v)
+            for v in violations
+        ),
+        "没有当前稿可修订的超限尺寸",
+    )
     changes = answer["setM"]
     require(
         isinstance(changes, list)

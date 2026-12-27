@@ -1,0 +1,40 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+[*] --> 项目入口
+项目入口 --> 正式视图 : 示例 / 新建 / 打开
+正式视图 --> 正式视图 : 选择、定位或重置
+正式视图 --> 本机配置 : 配置
+本机配置 --> 正式视图 : 关闭
+正式视图 --> 资料与资产 : 检索或试做
+资料与资产 --> 正式视图 : 关闭
+正式视图 --> 任务进度 : 生成或修改
+任务进度 --> 方案对话框 : 需要决定
+方案对话框 --> 任务进度 : 确认 / 修订
+任务进度 --> 候选视图 : 形成可读候选
+任务进度 --> 正式视图 : 失败且无旧候选
+候选视图 --> 任务进度 : 续改
+候选视图 --> 正式视图 : 接受或放弃
+正式视图 --> 导出对话框 : 已有正式修订
+导出对话框 --> 正式视图 : 成功 / 取消
+@enduml

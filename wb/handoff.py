@@ -7,6 +7,10 @@ from . import (
     activity_space,
     components,
     fixture_review,
+    handoff_entry,
+    handoff_reference,
+    handoff_support,
+    handoff_transfer,
     responsibility,
     shelf_stock,
     sight,
@@ -315,6 +319,8 @@ def travel(built, point, pickup, width):
                     "pathM",
                     "crossingsM",
                     "blockers",
+                    "bottleneckStage",
+                    "firstHit",
                     "lengthM",
                     "bottleneck",
                     "surfaceBoxM",
@@ -322,6 +328,11 @@ def travel(built, point, pickup, width):
                 if k in leg
             },
         )
+    return connect(result, space)
+
+
+def connect(result, space):
+    """Join measured legs in one candidate and retain both diagnostic approaches."""
     a, b = result["collect"], result["receive"]
     if a["status"] == b["status"] == "reached":
         start, end = a["pathM"][1:], b["pathM"][1:]
@@ -329,13 +340,18 @@ def travel(built, point, pickup, width):
         hits = access.crossings(
             path, space["plannedFronts"], space["plannedCrossPassage"]
         )
-        owners = {p.rsplit("/", 2)[0] for p in (point, pickup)}
+        owners = {leg["surface"].rsplit("/", 2)[0] for leg in (a, b)}
         length = sum(abs(x - u) + abs(y - v) for (x, y), (u, v) in zip(path, path[1:]))
         result.update(
             pathM=path,
             lengthM=round(length, 5),
             crossingsM=hits,
-            verified=len(owners) == 2 and owners <= hits.keys(),
+            verified=(
+                len(owners) == 2
+                and owners <= hits.keys()
+                and path[0] == a["standingM"]
+                and path[-1] == b["standingM"]
+            ),
         )
     return result
 
@@ -465,10 +481,12 @@ def station(run, task, built, travelled, selected, role="collect", *, suffix="us
     return dict(cameraMdeg=pose, **record)
 
 
-def proposal(run, task, guide, data, stage):
+def proposal(run, task, guide, data, stage, *, optional=False):
     reply = run.ask("E", "propose", guide, data, task)
     log(run, task, stage, request=data, reply=reply)
     if isinstance(reply, dict) and set(reply) == {"reject"}:
+        if optional:
+            return None
         raise Invalid("负责人拒绝 · " + str(reply["reject"])[:180])
     return reply
 
@@ -620,9 +638,23 @@ def exchange(
     )
     scope = {}
     binding = {}
+    held = None
+    receiver = None
     if early:
         scope = responsibility.scope(run, main, text, plan)
         common["sampleScope"] = scope
+        placement = plan.get("placement")
+        if placement and placement["role"] == "aux":
+            receiver = placement["original"]
+            common["receiverSupport"] = receiver
+        elif placement:
+            held = placement["original"]
+        else:
+            held = handoff_support.for_exchange(
+                initial, text, study.get("supportQuestion"), scope
+            )
+        if held:
+            common["supportTask"] = held
         boxes = access.geometry(c, initial[1])
         for candidate in points.values():
             candidate["freeM"] = [
@@ -635,6 +667,7 @@ def exchange(
         run,
         main,
         OFFER
+        + (handoff_support.OFFER if held else "")
         + (
             "若缺少合适的实物，可给 samples 空数组并选真实台面，下一步可在空区装配新样件。"
             if enabled
@@ -645,6 +678,7 @@ def exchange(
     )
     agreed, point = contract(offer, samples, points, enabled)
     if early:
+        handoff_support.check_selection(initial, held, point)
         binding = responsibility.claim(
             run, main, aux, initial, plan, scope, point, points
         )
@@ -655,6 +689,7 @@ def exchange(
     model = kit = None
     base = c
     instruction = ""
+    portable_source = None
     if enabled:
         from . import sample_review
 
@@ -663,6 +698,8 @@ def exchange(
         )
         if early and scope["kind"] == "assembly":
             require(model, "已绑定的组合件不能降为单片原料")
+        if not model:
+            handoff_reference.check_single(scope, agreed)
         if model:
             source = model["sourcePaths"][0]
             if source not in c.index.nodes:
@@ -692,6 +729,15 @@ def exchange(
                 + str(64 // len(model["parts"]))
                 + "套，所有柜合计最多16套。依据实际结构与辨识决定是否接受。"
             )
+            if "supportBridge" in model:
+                portable_source = dict(
+                    version=model["version"],
+                    sourcePaths=list(model["sourcePaths"]),
+                    support=model["placements"][0]["support"],
+                    supportBridge=list(model["supportBridge"]),
+                )
+                agreed["1"].update(portable_source)
+                instruction += " supportBridge 按梁号、第一支脚号、第二支脚号引用同组实物。两脚均接触所选支承，层位行的 source 仅为整组索引。"
     room_images = []
     for which, task in (("main", main), ("aux", aux)):
         _, frames = sight.room_probe(
@@ -702,7 +748,13 @@ def exchange(
     negotiation = proposal(
         run,
         aux,
-        NEGOTIATE + instruction,
+        NEGOTIATE
+        + instruction
+        + (
+            " receiverSupport 是辅区原承载任务。保留原件及接触，若改选只可提同类已测叶并在层位提案中说明依据，仍须独立验收。不能落实请拒绝。"
+            if receiver
+            else ""
+        ),
         dict(
             common,
             offer=offer,
@@ -782,17 +834,25 @@ def exchange(
         else dict(verified=False, reason="旧柜无对应层板")
     )
     cross = early and getattr(run.model, "cross_review", False)
+    raw = cross and not model
+    guide = handoff_transfer.GUIDE if raw else ""
     frames_for_copies = frames if model else {}
     previous = None
     for _ in (1, 2):
-        built = (trial, *realize(trial, flow.builder, run.active))
+        # A different agreement can use a different real object on the same mesh.
+        reselected = bool(raw and previous)
+        built = (
+            previous["built"]
+            if reselected
+            else (trial, *realize(trial, flow.builder, run.active))
+        )
         check_trial(
             initial,
             built,
             study,
             added=[plan["aux"] + "/exchangeRack1"] if site else [],
         )
-        if previous:
+        if previous and not reselected:
             require(previous["built"][1].id != built[1].id, "交接改案未改变实物网格")
         if model:
             log(
@@ -814,7 +874,7 @@ def exchange(
             if model
             else verify_stock(built, stock, pickup)
         )
-        if previous:
+        if previous and not reselected:
             # Check the actual same-pose delta before any renewed visual judgment.
             instance = cross_review.inspection(
                 run, aux, built, stock, kit, selected, dict(route=route), previous
@@ -874,27 +934,35 @@ def exchange(
             for p, v in before["neighbors"].items()
             if v and not after["neighbors"].get(p)
         ]
-        use = station(
-            run, aux, built, route, selected, suffix="revised" if previous else "use"
+        target = (
+            cross_review.targets(None, pickup, selected, stock)[0] if raw else selected
         )
-        if model:
+        use = station(
+            run, aux, built, route, target, suffix="revised" if previous else "use"
+        )
+        if model or raw:
             receive = station(
                 run,
                 main,
                 built,
                 route,
-                model["sourcePaths"],
+                model["sourcePaths"] if model else [point],
                 "receive",
                 suffix="revised" if previous else "use",
             )
         current = {r["id"]: r for r in sight.inventory(trial)}
-        post = observe(
-            run,
-            aux,
-            built,
-            current[plan["aux"]],
-            path,
-            "revised" if previous else "after",
+        same_bay = reselected and previous["post"]["path"] == path
+        post = (
+            previous["post"]
+            if same_bay
+            else observe(
+                run,
+                aux,
+                built,
+                current[plan["aux"]],
+                path,
+                "revised" if previous else "after",
+            )
         )
         # Render the same measured post-edit poses in the baseline, including empty sites.
         comparison = {}
@@ -959,10 +1027,39 @@ def exchange(
             lost=lost,
             doors=doors,
         )
+        if portable_source:
+            facts["portableSource"] = portable_source
         if cross:
-            if not previous:
+            if reselected and previous["inspection"].get("shelf") == pickup:
+                instance = previous["inspection"]
+            elif not previous or reselected:
                 instance = cross_review.inspection(
-                    run, aux, built, stock, kit, selected, facts
+                    run,
+                    aux,
+                    built,
+                    stock,
+                    kit,
+                    selected,
+                    facts,
+                    stage="reselected" if reselected else "initial",
+                )
+            if raw:
+                transfer = handoff_transfer.evidence(
+                    built, route, pickup, stock, selected, instance
+                )
+                facts["transfer"] = transfer
+                facts["referenceView"] = (
+                    previous["referenceView"]
+                    if reselected
+                    and previous["referenceView"].get("path") == transfer["reference"]
+                    else cross_review.reference(
+                        run,
+                        main,
+                        built,
+                        transfer,
+                        after["stationsM"],
+                        stage="reference-reselected" if reselected else "reference",
+                    )
                 )
             facts["instanceView"] = instance
             facts["revision"] = previous["layout"] if previous else None
@@ -972,9 +1069,7 @@ def exchange(
                 pickup=pickup,
                 owner=main.id,
                 receiver=aux.id,
-                mainPaths=model["sourcePaths"]
-                if model
-                else sorted({r["source"] for r in measured}),
+                mainPaths=model["sourcePaths"] if model else [transfer["reference"]],
                 auxPaths=instance.get("paths", []),
                 beforeOnly=["old", "mainBefore"],
                 currentOnly=[
@@ -983,8 +1078,40 @@ def exchange(
                     "instanceView",
                     "stationView",
                     "receiveView",
-                ],
+                ]
+                + (["transfer", "referenceView"] if raw else []),
             )
+        change = None
+        if receiver:
+            roots = (
+                [p for p, part in zip(paths, model["parts"]) if part[1] == 0]
+                if model
+                else selected[:1]
+            )
+            change = handoff_support.comparison(
+                initial, built, receiver, pickup, roots, order["reason"]
+            )
+            facts["supportTask"] = receiver
+            if change:
+                facts["supportComparison"] = change
+        elif held:
+            roots = (
+                [
+                    p
+                    for p, part in zip(model["sourcePaths"], model["parts"])
+                    if part[1] == 0
+                ]
+                if model
+                else [transfer["reference"]]
+                if raw
+                else [v["source"] for v in agreed.values()]
+            )
+            change = handoff_support.comparison(
+                initial, built, held, point, roots, offer["reason"]
+            )
+            facts["supportTask"] = held
+            if change:
+                facts["supportComparison"] = change
         log(
             run,
             aux,
@@ -1012,6 +1139,7 @@ def exchange(
             "assess",
             "如附图，依次为旧辅区、试建主区、试建辅区门内。对照两室整体陈设、逐件几何、取用层可见性和独立盲辨，判定辅区是否已具备原话所需活动。另独立核对共享实物能否从匿名观察得到辨识。如有 pairedSamples，必须从主辅两个独立匿名结果各自确认原话的结构特征。若只见方盒、无法辨明使用或仅靠尺寸、名称、颜色相同推断用途，recognizable 必须为 false。"
             + extra
+            + guide
             + " 按下列唯一格式作答，示例布尔值均须独立判断，证据不足填 false。"
             + schema,
             dict(intent=text, plan=plan, facts=facts, rooms=list(current.values())),
@@ -1023,7 +1151,7 @@ def exchange(
         accept = proposal(
             run,
             main,
-            CONFIRM,
+            CONFIRM + guide,
             dict(
                 common,
                 offer=offer,
@@ -1045,18 +1173,32 @@ def exchange(
         verdict = run.ask(
             "F",
             "check",
-            VERDICT,
+            VERDICT + guide + (handoff_support.CHECK if change else ""),
             dict(intent=text, plan=plan, offer=offer, order=order, facts=facts),
         )
-        fields(verdict, "pass issues")
+        support_ok = handoff_support.accepted(verdict, change)
         unproven = [
             f"{which} · {item['quote']}"
             for which, rows in features.items()
             for item in rows
             if not item["paths"]
         ]
+        if not support_ok:
+            unproven.append("独立验收未确认承载叶重选")
+        if raw:
+            if not transfer["blockPair"]:
+                unproven.append("取用件与主区参照的网格类型不符")
+            if transfer["status"] != "clear":
+                unproven.append("单件交接 · " + transfer["status"])
+            if "blind" not in instance or "blind" not in facts["referenceView"]:
+                unproven.append("缺少取用件或主区参照的匿名观察")
+            if receive.get("surfacePx", 0) <= 100:
+                unproven.append("接收面可见证据不足")
+            if not check["recognizable"]:
+                unproven.append(check["reason"])
         ok = bool(
             accept["accept"] is True
+            and support_ok
             and (
                 not model
                 or (
@@ -1072,6 +1214,7 @@ def exchange(
             and check["supported"] is True
             and verdict["pass"] is True
             and verdict["issues"] == []
+            and (not raw or (transfer["verified"] and not unproven))
             and (not cross or sum(instance.get("visiblePx", [])) > 12)
             and any(comparison.values())
             and not lost
@@ -1100,19 +1243,90 @@ def exchange(
             reason=check["reason"],
             adopted=ok,
         )
+        if portable_source:
+            record["portableSource"] = portable_source
+        if held or receiver:
+            record.update(supportTask=held or receiver, supportComparison=change)
         if cross:
             record.update(instanceView=instance, revision=facts["revision"])
+        if raw:
+            record.update(transfer=transfer, referenceView=facts["referenceView"])
         log(run, aux, "result", **record)
         if (
             ok
             or not cross
             or previous
-            or "cameraMdeg" not in instance
-            or not route["verified"]
+            or (not raw and ("cameraMdeg" not in instance or not route["verified"]))
             or lost
             or not all(doors.values())
         ):
             return (built if ok else initial), record
+        if raw:
+            amendment = handoff_transfer.reassign(
+                run,
+                main,
+                aux,
+                text,
+                built,
+                points,
+                stock,
+                order,
+                agreed,
+                facts,
+                verdict,
+            )
+            if not amendment:
+                return initial, record
+            choice, order, revision = amendment
+            revision.update(priorIssues=verdict["issues"], priorCheck=check["reason"])
+            previous = dict(
+                built=built,
+                inspection=instance,
+                layout=revision,
+                post=post,
+                referenceView=facts["referenceView"],
+            )
+            offer = dict(offer, point=choice["point"], reason=choice["reason"])
+            negotiation = dict(
+                negotiation, stance=order["stance"], reason=order["reason"]
+            )
+            new_point = points[str(choice["point"])]["path"]
+            if new_point != point:
+                point = new_point
+                handoff_support.check_selection(initial, held, point)
+                binding = responsibility.claim(
+                    run, main, aux, initial, plan, scope, point, points
+                )
+                common["binding"] = binding["binding"]
+                primary = observe(
+                    run,
+                    main,
+                    initial,
+                    rooms[plan["main"]],
+                    point.rpartition("/")[0],
+                    "reselected",
+                )
+            if path != order["bays"][0]["path"]:
+                path = order["bays"][0]["path"]
+                negotiation = dict(
+                    negotiation,
+                    places=sorted(
+                        negotiation["places"],
+                        key=lambda i: chosen[str(i)]["path"] != path,
+                    ),
+                )
+                prior = (
+                    observe(run, aux, initial, rooms[plan["aux"]], path, "reselected")
+                    if path in c.index.nodes
+                    else dict(emptySite=site, previous=summary["assessment"]["checks"])
+                )
+            pickup = revision["after"]["pickup"]
+            oldroute = (
+                travel(initial, point, pickup, width)
+                if pickup in c.index.nodes
+                else dict(verified=False, reason="旧柜无对应层板")
+            )
+            continue
         subject = None
         if model and model["sourcePaths"][0] not in c.index.nodes:
             subject = cross_review.direction(run, main, model, facts, verdict, text)
@@ -1188,22 +1402,78 @@ def review(flow, parent, owner, text, study, initial, summary, blind, *, early=F
         request = dict(
             intent=text, inventory=list(rooms.values()), blind=blind, checks=checks
         )
+        placement = None
+        inquiry = None
         if early:
+            placement = handoff_reference.placement(
+                run, parent, initial, text, study.get("supportQuestion")
+            )
+            if placement:
+                request["placement"] = placement
+            offered = handoff_entry.survey(initial, request["inventory"])
+            if offered:
+                request["entrySurvey"] = offered
             plan = responsibility.decide(run, parent, initial, request)
         else:
             plan = run.ask("D", "propose", PLAN, request)
         log(run, parent, "plan", plan=plan, assetHash=initial[1].id)
         if isinstance(plan, dict) and set(plan) == {"skip"}:
             return initial, summary
+        if early and isinstance(plan, dict) and "entryRequest" in plan:
+            inquiry = plan["entryRequest"]
+            plan = handoff_entry.core(plan)
+            require(inquiry is not None, "入口协商申请为空")
         pair(plan, text, rooms)
+        role = handoff_reference.role(text, plan, placement)
+        if role:
+            plan = dict(plan, placement=dict(placement, role=role))
         gap = next(r for r in checks if r["id"] == plan["aux"])
-        require(
-            not any(
-                "entrySlots" in r and r["id"] in (plan["main"], plan["aux"])
-                for r in initial[0].subdivision["level1"]
-            ),
-            "预留入口不可占用",
-        )
+        reserved = {
+            r["id"]
+            for r in initial[0].subdivision["level1"]
+            if "entrySlots" in r and r["id"] in (plan["main"], plan["aux"])
+        }
+        require(reserved or inquiry is None, "入口协商申请未绑定预留入口室")
+        if early and reserved:
+            receipt = handoff_entry.decline(
+                run, parent, owner, initial, plan, offered, inquiry
+            )
+            reason = receipt["reason"]
+            updated = summary
+            for check in checks:
+                if check["id"] in reserved:
+                    updated = assembly.update_review(
+                        updated, list(rooms.values()), check, "uncertain", reason
+                    )
+            return initial, dict(
+                updated,
+                handoff=dict(
+                    adopted=False,
+                    reason=reason,
+                    responsibility="handoff",
+                    entryInquiry=receipt,
+                ),
+            )
+        require(not reserved, "预留入口不可占用")
+        from . import support_review
+
+        if role and study["supportQuestion"].get("provisional"):
+            raise Invalid("试验稿仅重测，仍须在原稿核实承载任务")
+        if role == "aux" and support_review.referred(
+            run, parent, study["supportQuestion"]
+        ):
+            return support_review.resume(
+                flow,
+                parent,
+                owner,
+                text,
+                study["supportQuestion"],
+                plan,
+                rooms,
+                initial,
+                summary,
+                gap,
+            )
         for k in ("main", "aux"):
             tasks.append(
                 run.part(

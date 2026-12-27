@@ -5,20 +5,21 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from wb.app import Workbench, html
+from wb.app import ROOT, Workbench, serve
 
 
 def check(page, app):
+    with serve(app, ROOT / "ui") as url:
+        exercise(page, app, url)
+
+
+def exercise(page, app, url):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on(
         "console", lambda m: print(m.type, m.text[:250]) if m.type == "error" else None
     )
-    page.expose_function("dispatch", app.dispatch)
-    page.set_content(html())
-    page.evaluate(
-        "window.pywebview={api:{dispatch:window.dispatch}}; window.dispatchEvent(new Event('pywebviewready'))"
-    )
+    page.goto(url)
     try:
         page.wait_for_selector("#viewport canvas", timeout=6500)
         page.wait_for_timeout(500)

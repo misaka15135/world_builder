@@ -325,6 +325,26 @@ def grass(mesh, rng, base, kind, h):
 
 
 def understory(mesh, pts, plan, seed, key, *, trail=False):
+    from . import nature_low
+
+    budget = plan.get("_lowBudget")
+    if not trail and isinstance(budget, nature_low.Budget):
+        start = nature_low.cursor(mesh)
+        count = _understory(
+            mesh, pts, plan, seed, key, trail, budget.ratios["understory"]
+        )
+        nature_low.mark(mesh, "understory", start)
+        if budget.river_size:
+            if not hasattr(mesh, "river_cells"):
+                mesh.river_cells = {}
+            mesh.river_cells[key] = pts, nature_low.cursor(mesh)
+        else:
+            mesh.cover_start = nature_low.cursor(mesh)
+        return count
+    return _understory(mesh, pts, plan, seed, key, trail, 1)
+
+
+def _understory(mesh, pts, plan, seed, key, trail, multiplier):
     from .terraced_land import sampler
     from .watershed import patch_point, surface
 
@@ -332,7 +352,7 @@ def understory(mesh, pts, plan, seed, key, *, trail=False):
         return 0
     rng = random.Random(f"{seed}:under:{key}")
     x, y, _ = pts[4]
-    abundance = value(plan, x, y)
+    abundance = value(plan, x, y) * multiplier
     width = math.dist(pts[3][:2], pts[5][:2])
     depth = math.dist(pts[1][:2], pts[7][:2])
     if min(width, depth) < 3:
@@ -388,8 +408,25 @@ def ground(use, base, q):
 
 
 def stand(mesh, pts, t, seed, key, plant, plan, q, use, n, max_height):
+    from . import nature_low
+    from .nature_space import register, trace
     from .watershed import surface
 
+    extra = {}
+    budget = plan.get("_lowBudget")
+    if isinstance(budget, nature_low.Budget) and not budget.river_size:
+        if budget.ratios["cover"] != 1:
+            extra[budget.cover + "Clumps"] = nature_low.cover(
+                mesh, budget, pts, seed, key, q, n
+            )
+        nature_low.mark(mesh, "cover", mesh.cover_start)
+    tracked = plan.get("profile") == "Stand-3" and t["trees"] in (
+        "pine",
+        "broad",
+        "mixed",
+    )
+    if tracked:
+        register(mesh, key, pts, n)
     rng = random.Random(f"{seed}:stand:{key}")
     width = math.dist(pts[3][:2], pts[5][:2])
     depth = math.dist(pts[1][:2], pts[7][:2])
@@ -423,7 +460,11 @@ def stand(mesh, pts, t, seed, key, plant, plan, q, use, n, max_height):
         if t["trees"] == "palm":
             plant(mesh, crown, x, y, z, h, "palm")
         else:
+            if tracked:
+                start = {color: len(rows) for color, rows in mesh.blocks.items()}
             limbs += tree(mesh, crown, xyz, h, t["trees"], plan)
+            if tracked:
+                trace(mesh, key, trees, xyz, h, plan["spread"], start)
         trees += 1
         juveniles += int(small)
     if plan.get("profile") == "Stand-3":
@@ -439,20 +480,32 @@ def stand(mesh, pts, t, seed, key, plant, plan, q, use, n, max_height):
             flat=True,
         )
         rocks += 1
-    return dict(trees=trees, saplings=juveniles, rocks=rocks, crownGroups=limbs)
+    return dict(extra, trees=trees, saplings=juveniles, rocks=rocks, crownGroups=limbs)
 
 
 def verge(mesh, pts, t, seed, key, plant, plan, q):
     from . import watershed
+    from .nature_space import trace
 
-    limbs = 0
+    tracked = plan.get("profile") == "Stand-3"
+    if tracked:
+        if not hasattr(mesh, "trail_stations"):
+            mesh.trail_stations = {}
+            mesh.verge_trees = {}
+        mesh.trail_stations[key] = pts
+    limbs = index = 0
 
     def overstory(m, rng, x, y, z, height, species, fallback):
-        nonlocal limbs
+        nonlocal limbs, index
         if species == "palm":
             return fallback(m, rng, x, y, z, height, species)
         h = min(height * 1.36, plan["heightM"] * rng.uniform(0.69, 1.2))
+        if tracked:
+            start = {color: len(rows) for color, rows in m.blocks.items()}
         limbs += tree(m, rng, (x, y, z), h, species, plan, close=True)
+        if tracked:
+            trace(m, key, index, (x, y, z), h, plan["spread"], start, verge=True)
+            index += 1
 
     stats = watershed.understory(
         mesh,
@@ -485,6 +538,20 @@ def revise(current, after, changes):
     for field in ("cover", "irrigation"):
         if field in current["detail"] and field not in after["detail"]:
             after["detail"][field] = current["detail"][field]
+    # Replanting can reassign tree ordinals. Never carry moves onto a different stand.
+    if "relocation" in prior and (
+        any(
+            current["detail"].get(k) != after["detail"].get(k)
+            for k in ("trees", "density", "path")
+        )
+        or isinstance(changes, dict)
+        and any(
+            k in changes and changes[k] != prior[k]
+            for k in ("zones", "heightM", "spread")
+        )
+    ):
+        prior = after["habitat"] = dict(prior)
+        prior.pop("relocation")
     if changes is None:
         return
     allowed = "zones heightM spread layers understory hue season".split()

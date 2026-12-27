@@ -6,6 +6,7 @@ import json
 from collections import deque
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 import manifold3d as mf
 import numpy as np
@@ -22,6 +23,10 @@ from .common import (
     vector,
 )
 from .geometry import check_input, measurements, validate_mesh
+
+if TYPE_CHECKING:
+    from .composition.insertion import Addition
+    from .composition.revision import Change
 
 COLLECTIONS = "objects styles materials recipes relations constraints".split()
 
@@ -139,7 +144,16 @@ def solids(mesh, xyz):
     parts = []
     for p in mesh["parts"]:
         indices = mesh["indices"][p["first"] : p["first"] + p["count"]]
-        v, i = np.unique(xyz[indices], axis=0, return_inverse=True)
+        corners = np.ascontiguousarray(xyz[indices], dtype=np.float64)
+        if len(indices) > 1024:
+            # Compare entire finite XYZ triples. Match -0 and +0 exactly as
+            # numeric equality does. Sorting byte records avoids a field sort.
+            corners[corners == 0] = 0
+            records = corners.view(np.dtype((np.void, 24))).ravel()
+            _, keep, i = np.unique(records, return_index=True, return_inverse=True)
+            v = corners[keep]
+        else:
+            v, i = np.unique(corners, axis=0, return_inverse=True)
         solid = mf.Manifold(
             mf.Mesh64(
                 np.ascontiguousarray(v, dtype="d"),
@@ -160,28 +174,148 @@ class Conflict(Invalid):
         super().__init__(str(self.detail))
 
 
+def material_images(material):
+    keys = set()
+    if tex := material.get("baseColorTextureId"):
+        keys.add(tex)
+    if "externalPbr" in material:
+        from .assetlib_bridge import texture_ids
+
+        pbr = material["externalPbr"]
+        require(
+            isinstance(pbr, dict)
+            and pbr.get("version") == "ExternalPbr-1"
+            and isinstance(pbr.get("maps"), dict),
+            "外部材质版本或贴图表无效",
+        )
+        maps = pbr["maps"]
+        require(
+            set(maps)
+            <= {
+                "baseColorTexture",
+                "metallicRoughnessTexture",
+                "occlusionTexture",
+                "normalTexture",
+                "emissiveTexture",
+            }
+            and all(
+                isinstance(t, dict)
+                and isinstance(t.get("id"), str)
+                and t.get("texCoord") == 0
+                and t.get("colorSpace")
+                == (
+                    "sRGB"
+                    if name in ("baseColorTexture", "emissiveTexture")
+                    else "linear"
+                )
+                and isinstance(t.get("sampler"), dict)
+                for name, t in maps.items()
+            )
+            and maps.get("baseColorTexture", {}).get("id")
+            == material.get("baseColorTextureId"),
+            "外部材质映射无效",
+        )
+        keys.update(texture_ids(material))
+    return keys
+
+
+def external_binding(obj, asset, objects, mats):
+    info = obj["geometry"].get("external")
+    if not (
+        info
+        or obj["kind"] == "item_external"
+        or "externalRef" in asset.mesh
+        or getattr(asset, "tool", None) == "external.gltf"
+    ):
+        return
+    from .assetlib_bridge import TOOL, VERSION
+
+    primary = info.get("primary") if isinstance(info, dict) else None
+    if primary is not None:
+        require(
+            isinstance(primary, dict)
+            and primary.get("version") == "Primary-1"
+            and obj["kind"].startswith("item_")
+            and obj["kind"] != "item_external"
+            and primary.get("kind") == obj["kind"]
+            and primary.get("objectId") == obj["id"]
+            and primary.get("group") == obj["parentId"]
+            and objects[obj["parentId"]]["kind"] == "group"
+            and isinstance(primary.get("priorMesh"), str)
+            and len(primary["priorMesh"]) == 64,
+            "主体替换绑定无效",
+        )
+
+    require(
+        isinstance(info, dict)
+        and info.get("version") == VERSION
+        and (obj["kind"] == "item_external" or primary is not None)
+        and obj["geometry"]["type"] == "instance"
+        and not obj["geometry"].get("partColors")
+        and asset.tool == TOOL
+        and info.get("meshId") == asset.id
+        and info.get("origin") == "external"
+        and info.get("license") == asset.record()["license"] == "CC0-1.0"
+        and info.get("sourceRef")
+        == asset.mesh.get("externalRef")
+        == asset.parameters.get("assetRef")
+        and info.get("sourceId") == asset.parameters.get("assetId"),
+        "外部实物来源或网格绑定错误",
+    )
+    rev = info.get("revision", {})
+    host = info.get("support", {})
+    parent = host.get("host") if primary is not None else obj["parentId"]
+    require(
+        rev.get("ref") == info["sourceRef"]
+        and rev.get("track") in ("R", "A")
+        and isinstance(parent, str)
+        and parent in objects
+        and (primary is None or objects[parent]["kind"] == "floor")
+        and host.get("host") == parent
+        and host.get("assetRef") == objects[parent]["assetRef"],
+        "外部实例版本或承载物已变",
+    )
+    images = set()
+    for slot, key in enumerate(obj["materialSlots"]):
+        require(
+            key == "ext_" + rev["version"] + "_" + str(slot)
+            and "externalPbr" in mats[key],
+            "外部实例材质与修订不符",
+        )
+        images.update(material_images(mats[key]))
+    require(sorted(images) == info.get("textureIds"), "外部实例纹理清单不符")
+
+
 @dataclass
 class Scene:
     data: dict
     assets: dict
     # Ephemeral confirmation receipts. Never obtained from a WIR document.
     group_writes: dict | None = None
+    # Ephemeral, only for a verified architecture finish change with unchanged children.
+    support_refresh: dict | None = None
+    membership: "Change | Addition | None" = None
 
     def subset(self):
         mats = table(self.data["materials"])
         used = {o["assetRef"] for o in self.data["objects"] if o["assetRef"]}
-        used.update(
-            m["baseColorTextureId"]
-            for m in mats.values()
-            if m.get("baseColorTextureId")
-        )
+        used.update(t for m in mats.values() for t in material_images(m))
         used.update(r["resultAssetRef"] for r in self.data["recipes"])
         return {k: self.assets[k] for k in sorted(used)}
 
     def diff(self, old, target=None):
         a, b = table(old["objects"]) if old else {}, table(self.data["objects"])
         changed = sorted(i for i in a.keys() | b.keys() if a.get(i) != b.get(i))
+        if target and self.membership:
+            require(
+                changed and not self.group_writes and not self.support_refresh,
+                "实例增减不能混用其他修改",
+            )
+            self.membership.verify(old, self.data, target)
+            return changed
         if target:
+            if self.support_refresh:
+                self._check_refresh(target, a, b, changed)
             if self.group_writes:
                 require(
                     a.keys() == b.keys()
@@ -221,11 +355,38 @@ class Scene:
             require(
                 a.keys() == b.keys()
                 and target in a
-                and (self.group_writes or changed in ([], [target])),
+                and (
+                    self.group_writes
+                    or self.support_refresh
+                    or changed in ([], [target])
+                ),
                 "修改超出单对象范围",
             )
             kids = [x for x in a.values() if x["parentId"] == target]
-            if kids and not self.group_writes:
+            if kids and not self.group_writes and a[target]["geometry"].get("external"):
+                old_binding = a[target]["geometry"]["external"]
+                updated = b[target]["geometry"].get("external", {})
+                require(
+                    dict(
+                        a[target],
+                        geometry=b[target]["geometry"],
+                        materialSlots=b[target]["materialSlots"],
+                    )
+                    == b[target]
+                    and all(
+                        updated.get(n) == old_binding.get(n)
+                        for n in ("sourceRef", "support", "meshId", "primary")
+                    )
+                    and all(o["geometry"].get("external") for o in kids),
+                    "有上部物件时只允许在原位修改同一网格材质",
+                )
+            elif kids and a[target]["kind"] in ("floor", "wall"):
+                require(
+                    dict(a[target], materialSlots=b[target]["materialSlots"])
+                    == b[target],
+                    "所选场地承载了其他对象，仅可修改材质",
+                )
+            elif kids and not self.group_writes and not self.support_refresh:
                 require(
                     target.startswith("group_")
                     and a[target]["parentId"] == old["rootId"]
@@ -255,6 +416,37 @@ class Scene:
                 )
         require(changed, "无实际变化")
         return changed
+
+    def _check_refresh(self, target, old, new, changed):
+        from copy import deepcopy
+
+        stamp = self.support_refresh
+        require(
+            not self.group_writes
+            and target in old
+            and target in new
+            and stamp.get("host") == target
+            and old[target]["geometry"].get("architecture")
+            and digest(canonical(old[target])) == stamp.get("before")
+            and digest(canonical(new[target])) == stamp.get("after")
+            and old[target]["transform"] == new[target]["transform"],
+            "承载物更新记录已失效",
+        )
+        children = [o for o in old.values() if o["parentId"] == target]
+        require(
+            children and set(changed) == {target, *[o["id"] for o in children]},
+            "承载物变更越界",
+        )
+        for child in children:
+            expected = deepcopy(child)
+            support = expected["geometry"].get("external", {}).get("support", {})
+            require(
+                support.get("host") == target
+                and support.get("assetRef") == old[target]["assetRef"],
+                "附件承载关系已变",
+            )
+            support["assetRef"] = new[target]["assetRef"]
+            require(new.get(child["id"]) == expected, "只允许同步承载资产引用")
 
 
 # Only repeatable pairwise collision passes are memoized. This cache contains
@@ -326,7 +518,7 @@ class SceneCheck:
                 and all(number(m[f], 0, 1) for f in ["metallic", "roughness"]),
                 f"{k} 材质无效",
             )
-            if tex := m.get("baseColorTextureId"):
+            for tex in material_images(m):
                 require(
                     tex in assets
                     and assets[tex].record()["mediaType"]
@@ -350,6 +542,7 @@ class SceneCheck:
             "parametric", {}
         ).get("waterEvidence")
         meshes = {}
+        closed_meshes = {}
         for i, o in objs.items():
             g = o["geometry"]
             ref = o["assetRef"]
@@ -371,6 +564,17 @@ class SceneCheck:
                     f"{i} 配方结果不符",
                 )
             mesh = assets[ref].mesh
+            for omission in (g.get("architecture") or {}).get("libraryOmissions", []):
+                from .primary_carry import validate as check_carried
+
+                linked = objs.get(omission.get("instance"))
+                require(
+                    linked
+                    and linked["parentId"] == i
+                    and linked["geometry"].get("external"),
+                    "建筑替换记录缺少独立实物或原件重复",
+                )
+                check_carried(value, i, omission)
             colors = g.get("partColors", {})
             require(
                 isinstance(colors, dict)
@@ -379,7 +583,18 @@ class SceneCheck:
                     or not g.get("architecture")
                     and colors.keys() <= {str(p["first"]) for p in mesh["parts"]}
                     and all(
-                        k in mats and not mats[k].get("baseColorTextureId")
+                        k in mats
+                        and "externalPbr" not in mats[k]
+                        and (
+                            not mats[k].get("baseColorTextureId")
+                            or (
+                                "uv0" in mesh
+                                and assets[mats[k]["baseColorTextureId"]].record()[
+                                    "version"
+                                ]
+                                == "SurfaceMap-1"
+                            )
+                        )
                         for k in colors.values()
                     )
                 ),
@@ -388,20 +603,35 @@ class SceneCheck:
             slots = o["materialSlots"]
             require(
                 all(
-                    k in mats
-                    and (not mats[k].get("baseColorTextureId") or "uv0" in mesh)
+                    k in mats and (not material_images(mats[k]) or "uv0" in mesh)
                     for k in slots
                 ),
                 f"{i} 材质或 UV 无效",
             )
+            external_binding(o, assets[ref], objs, mats)
             token = (ref, len(slots))
             if token not in meshes:
                 meshes[token] = validate_mesh(mesh, len(slots))
                 if not mesh.get("thin"):
-                    solids(mesh, meshes[token])
+                    closed_meshes[ref] = solids(mesh, meshes[token])
             v = points(local[i], meshes[token])
             vertices[i] = v
             lo, hi = bounds[i] = (v.min(0), v.max(0))
+            if primary := g.get("external", {}).get("primary"):
+                actual = points(transforms[i], meshes[token])
+                saved = primary.get("boundsM")
+                require(
+                    isinstance(saved, list)
+                    and len(saved) == 2
+                    and all(vector(p) for p in saved)
+                    and np.allclose(
+                        [actual.min(axis=0), actual.max(axis=0)],
+                        saved,
+                        atol=1e-6,
+                        rtol=0,
+                    ),
+                    "库件已超出原主体约定的尺寸或位置",
+                )
             if o["kind"] not in ("floor", "wall", "ceiling") and (
                 (
                     lo
@@ -491,7 +721,12 @@ class SceneCheck:
         def parts(i):
             mesh = assets[objs[i]["assetRef"]].mesh
             require(not mesh.get("thin"), "薄面干涉无法判定")
-            items = solids(mesh, vertices[i])
+            # Transforms have positive scale. Transform checked closed solids
+            # without re-welding identical seams for every instance.
+            transform = np.ascontiguousarray(local[i][:3, :4])
+            items = [
+                part.transform(transform) for part in closed_meshes[objs[i]["assetRef"]]
+            ]
             if objs[i]["kind"] == "floor" and len(mesh["indices"]) > 10000:
                 # Disjoint components of large terrain solids have very different
                 # bounds. Retain any shell with cavities as a single solid.
@@ -552,6 +787,69 @@ class SceneCheck:
             return np.asarray([part.bounding_box() for part in parts(i)])
 
         def intersects(i, j):
+            # An open imported mesh has no volume to test. Its entire enclosing
+            # prism can still be proven clear of a closed multi-part host.
+            for thin, other in ((i, j), (j, i)):
+                mesh = assets[objs[thin]["assetRef"]].mesh
+                if not mesh.get("thin"):
+                    continue
+                require(
+                    objs[thin]["geometry"].get("external"),
+                    "薄面干涉无法判定",
+                )
+                boxes = [bounds[thin]]
+                if any(
+                    o.get("instance") == thin and o.get("layer")
+                    for o in (objs[other]["geometry"].get("architecture") or {}).get(
+                        "libraryOmissions", []
+                    )
+                ):
+                    from .primary_carry import prisms
+
+                    boxes = list(prisms(mesh, vertices[thin]))
+                closed = parts(other)  # A second thin object remains unverified.
+                closed_bounds = part_bounds(other)
+                if len(boxes) > 1:
+                    # A material batch can contain a whole storey. Break it into
+                    # solids so a shared support plane is tested at the normal tolerance.
+                    closed = [
+                        component for part in closed for component in part.decompose()
+                    ]
+                    require(
+                        closed
+                        and all(
+                            p.volume() > 0 and p.status() == mf.Error.NoError
+                            for p in closed
+                        ),
+                        "分体支承无法判定",
+                    )
+                    closed_bounds = np.asarray([p.bounding_box() for p in closed])
+                for low, high in boxes:
+                    prism = mf.Manifold.cube(tuple(high - low)).translate(tuple(low))
+                    require(
+                        prism.status() == mf.Error.NoError and not prism.is_empty(),
+                        "薄面干涉无法判定",
+                    )
+                    for part, row in zip(closed, closed_bounds, strict=True):
+                        if not overlap((low, high), (row[:3], row[3:])):
+                            continue
+                        clip = part ^ prism
+                        require(
+                            clip.status() == mf.Error.NoError and clip.is_empty(),
+                            "薄面干涉无法判定",
+                        )
+                evidence.append(
+                    dict(
+                        rule="external_prism_clear",
+                        **({"shells": len(boxes)} if len(boxes) > 1 else {}),
+                        object=thin,
+                        other=other,
+                        parts=len(closed),
+                        frame=frame,
+                        toleranceM=1e-7,
+                    )
+                )
+                return False
             # Large terrain/bridge meshes contain many distant closed components.
             # Only disjoint component bounds are pruned; keep exact volume tests.
             a, b = part_bounds(i), part_bounds(j)
@@ -646,7 +944,10 @@ def project(value, header, candidate=None, select=True):
                 elif (
                     not recipe
                     and len(mesh["parts"]) > 1
-                    and o["kind"] not in ("wall", "floor")
+                    and (
+                        o["kind"] not in ("wall", "floor")
+                        or s["settings"].get("generator") == "Compose-1"
+                    )
                 ):
                     from .components import mesh_tree
 
@@ -657,12 +958,16 @@ def project(value, header, candidate=None, select=True):
                     meshId=ref,
                     materialIds=slots,
                     worldMatrix=matrices[o["id"]].flatten("F").tolist(),
-                    selectable=select and o["kind"] not in ("wall", "floor"),
+                    selectable=select
+                    and (
+                        o["kind"] not in ("wall", "floor")
+                        or s["settings"].get("generator") == "Compose-1"
+                    ),
                 )
             )
     materials = []
     for m in s["materials"]:
-        if tex := m.get("baseColorTextureId"):
+        for tex in sorted(material_images(m)):
             a = value.assets[tex]
             textures[tex] = dict(
                 textureId=tex,
@@ -711,10 +1016,18 @@ def project(value, header, candidate=None, select=True):
         center = size * [0.5, 0.70, 0.36]
         fov = 1.12
         if kind == "compose":
-            eye = size * [0.5, -0.14, 0.33]
-            center = size * [0.5, 0.60, 0.28]
+            eye = size * [0.5, -0.14, 0]
+            eye[2] = min(1.60, size[2] * 0.58)
+            center = size * [0.5, 0.60, 0]
+            center[2] = min(1.08, size[2] * 0.35)
+    stage = {}
+    if kind == "compose":
+        from .composition.camera import stage as compose_stage
+
+        stage = compose_stage(cfg["parametric"])
     return dict(
         format="Preview-1",
+        **stage,
         projectId=header["projectId"],
         revision=header["revision"],
         candidateId=candidate,
@@ -725,11 +1038,12 @@ def project(value, header, candidate=None, select=True):
         meshes=list(meshes.values()),
         materials=materials,
         textures=list(textures.values()),
+        **(dict(presentation="room" if hall else "site") if kind == "compose" else {}),
         **(
             {"lighting": "reading"}
             if hall
-            else {"lighting": "night"}
-            if cfg.get("lighting") == "night"
+            else {"lighting": cfg["lighting"]}
+            if cfg.get("lighting") in ("night", "dusk", "dawn")
             else {}
         ),
         camera=dict(

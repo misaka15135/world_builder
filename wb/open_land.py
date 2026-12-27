@@ -1154,9 +1154,9 @@ def generate(flow, text):
         ]
         landscape(p, shape, samples, seed, survey=surveyed)
     areas = design(run, propose, root, text, p["areas"], shape, surveyed=surveyed)
-    from .land_regions import build
+    from . import design_review
 
-    m, state = build(p, shape, areas, seed)
+    areas, m, state = design_review.land(run, root, text, p, shape, areas, seed)
     measurements = state["measurements"]
     if shape.get("watershed"):
         for area, r in zip(areas, measurements["regions"], strict=True):
@@ -1198,6 +1198,10 @@ def generate(flow, text):
         parametric=src,
         limits="静态地表，可选分区调整用途和种植，不支持单株编辑。田间路不保证坡度或跨水连通，沟渠无水力模拟",
     )
+    if getattr(run.model, "nature_trials", False):
+        from . import review_signals
+
+        review_signals.trail(run, root, w.specs[floor][0], state, src)
     run.deliver(root, root.brief(), {"world": digest(canonical(src))}, uid())
     return scene, True
 

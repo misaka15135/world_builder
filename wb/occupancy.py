@@ -36,7 +36,7 @@ def quoted_number(text, quote, number):
     # A quote may itself have clipped a digit or a unit from the source.
     digits = "0-9零一二三四五六七八九十百两"
     pattern = re.compile(
-        rf"(?<![{digits}]){re.escape(number)}(?![{digits}]|\s*(?:层|楼|米|间|平方米|栋|年|世纪|张|把|套|件))"
+        rf"(?<![{digits}]){re.escape(number)}(?![{digits}]|\s*(?:层|楼|米|间|平方米|栋|年|世纪|张|把|套|件|盆|株|棵|盏|扇|幅|块|台(?!位)))"
     )
     return any(
         match and match.end() <= span.end()

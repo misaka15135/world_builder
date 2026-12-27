@@ -4,7 +4,15 @@ from copy import deepcopy
 
 import numpy as np
 
-from . import components, contour_farm, land_fittings, open_land, planting, stand_design
+from . import (
+    components,
+    contour_farm,
+    land_fittings,
+    nature_low,
+    open_land,
+    planting,
+    stand_design,
+)
 from .common import canonical, digest, fields, require, uid
 from .geometry import Asset
 from .parametric.kit import surface
@@ -60,12 +68,25 @@ class Surface:
         return Asset(mesh, namespace + "." + tag, dict(size=size)), slots
 
 
-def build(plan, shape, areas, seed, water="water", *, version=VERSION):
+def build(plan, shape, areas, seed, water="water", *, version=VERSION, audit_low=None):
+    from .nature_space import relocate
+
     layers = {}
     require(version in (LEGACY, VERSION), "未知的地表分区版本")
+    inputs = nature_low.prepare(areas, plan, shape, version, audit_low)
     _, measurements = open_land.landscape(
-        plan, shape, areas, seed, layers=layers, trails=version == VERSION
+        plan, shape, inputs, seed, layers=layers, trails=version == VERSION
     )
+    for i, area in enumerate(areas):
+        budget = (inputs[i].get("habitat") or {}).get("_lowBudget")
+        if isinstance(budget, nature_low.Budget) and budget.river_size:
+            nature_low.river_cover(
+                layers[f"land{i + 1}"], inputs[i], seed, measurements
+            )
+        moves = (area.get("habitat") or {}).get("relocation")
+        if moves is not None:
+            key = f"land{i + 1}"
+            layers[key], _ = relocate(layers[key], moves, plan["size"])
     order = (["water"] if "water" in layers else []) + [
         f"land{i + 1}" for i in range(len(areas))
     ]
@@ -82,6 +103,102 @@ def unchanged(prior, new, path):
         "其他分区发生变化，取消本次编辑",
     )
     require(a[path] != b[path], "修改未产生可见变化，请调整本区的实际种植、行数或材质")
+
+
+def recolor_water(asset, slots, old, color):
+    """Reuse a verified leading water layer. Shared slots require normal repacking."""
+    mesh = asset.mesh
+    start, count = mesh["components"]["spans"]["water"]
+    if start != 0 or not count or not slots or slots[0] != old["waterColor"]:
+        return None
+    parts = [part for part in mesh["parts"] if part["first"] < count]
+    if (
+        any(part["slot"] != 0 for part in parts)
+        or sum(part["count"] for part in parts) != count
+        or any(part["slot"] == 0 for part in mesh["parts"][len(parts) :])
+        or color in slots[1:]
+    ):
+        return None
+    indices = mesh["indices"][:count]
+    end = (max(indices) + 1) * 3
+    layer = dict(
+        indices=indices,
+        positions=mesh["positions"][:end],
+        normals=mesh["normals"][:end],
+        parts=parts,
+    )
+    source_id = digest(canonical(layer))
+    if digest(canonical([source_id, [slots[0]]])) != old["signatures"]["water"]:
+        return None
+    state = dict(old, waterColor=color, signatures=dict(old["signatures"]))
+    state["signatures"]["water"] = digest(canonical([source_id, [color]]))
+    unchanged(old, state, "water")
+    return asset, [color, *slots[1:]], state
+
+
+def _select_layer(run, task, ctx, path, index, obj, old, source):
+    """Lock E's scope before accepting a build or any correction."""
+    from .composition.flow import propose
+
+    current, text = ctx["current"], ctx["intent"]
+    allowed = nature_low.available(
+        current, source["plan"], source["shape"], old["version"]
+    )
+    limit = (
+        ""
+        if allowed
+        else nature_low.limitation(current, source["plan"], source["shape"])
+    )
+    scope = propose(
+        run,
+        "E",
+        "propose",
+        nature_low.SELECT,
+        dict(ctx, lowLayers=allowed, lowLimit=limit),
+        lambda row: nature_low.selection(row, text),
+        task,
+        recovery_title="E · 修改层",
+    )
+    run.log("nature_layer_selected", task=task.id, path=path, scope=scope)
+    require(
+        scope["layer"] != "unsupported",
+        "无法独立实施本次修改，保留原稿。" + (limit or scope["reason"]),
+    )
+    ctx["scope"] = scope
+    if scope["layer"] == "region":
+        return
+    targets = list(nature_low.LAYERS) if scope["layer"] == "both" else [scope["layer"]]
+    require(
+        set(targets) <= set(allowed),
+        "本区无法独立编辑所选低层，保留原稿。"
+        + (limit or "已有层仅含 " + "、".join(allowed)),
+    )
+    original, baseline = build(
+        source["plan"],
+        source["shape"],
+        old["areas"],
+        source["seed"],
+        old["waterColor"],
+        version=old["version"],
+        audit_low=index,
+    )
+    prior, materials = original.pack("terrain", "openland")
+    require(
+        prior.id == obj["assetRef"]
+        and materials == obj["materialSlots"]
+        and baseline["signatures"] == old["signatures"],
+        "源实物与分区记录不符，无法验证低层隔离，保留原稿",
+    )
+    # A trailViewM point is a tuple in memory and a JSON array in saved WIR.
+    require(
+        canonical(baseline["measurements"]) == canonical(old["measurements"]),
+        "源实物的地表或步道实测与保存记录不符，保留原稿",
+    )
+    ctx.update(
+        targets=targets,
+        currentScale=nature_low.scales(current),
+        before=nature_low.measure(original, index),
+    )
 
 
 def edit(flow, text, data, obj, path):
@@ -108,6 +225,17 @@ def edit(flow, text, data, obj, path):
     current = (
         old["areas"][index] if index is not None else dict(color=old["waterColor"])
     )
+    ctx = dict(
+        intent=text,
+        selected=nodes[path],
+        current=current,
+        measured=old["measurements"]["regions"][index] if index is not None else None,
+    )
+    if index is not None:
+        _select_layer(run, task, ctx, path, index, obj, old, source)
+    targets = ctx.get("targets", [])
+    scope = ctx.get("scope")
+    unchanged_replies = set()
 
     def check(row):
         areas = deepcopy(old["areas"])
@@ -117,12 +245,19 @@ def edit(flow, text, data, obj, path):
             if current.get("habitat") and isinstance(row, dict) and "growth" in row
             else ""
         )
-        fields(row, "color problem" if index is None else "use detail problem" + extra)
-        require(
-            isinstance(row["problem"], str) and len(row["problem"]) <= 180,
-            "请简述未实现项",
-        )
-        if index is None:
+        if not targets:
+            fields(
+                row, "color problem" if index is None else "use detail problem" + extra
+            )
+            require(
+                isinstance(row["problem"], str) and len(row["problem"]) <= 180,
+                "请简述未实现项",
+            )
+        if targets:
+            after = areas[index] = nature_low.revise(
+                current, row, targets, scope["direction"]
+            )
+        elif index is None:
             water = row["color"]
             require(water in WATER, "仅支持调整主水面色调")
             after = dict(color=water)
@@ -136,7 +271,27 @@ def edit(flow, text, data, obj, path):
             )
             after = areas[index] = dict(current, use=row["use"], detail=detail)
             stand_design.revise(current, after, row.get("growth"))
-        require(after != current, "本区设计没有变化")
+        if after == current:
+            signature = digest(canonical(row))
+            repeated = signature in unchanged_replies
+            unchanged_replies.add(signature)
+            same = "color" if index is None else "use、detail"
+            if row.get("growth"):
+                same += "、" + "、".join("growth." + k for k in sorted(row["growth"]))
+            require(
+                False,
+                ("重复提交同一无变化方案。" if repeated else "本区设计没有变化。")
+                + same
+                + " 与当前分区相同，未执行重建。仅提交有依据的实际改动，不能越层替代。",
+            )
+        if index is None:
+            reuse = recolor_water(
+                flow.assets[obj["assetRef"]], obj["materialSlots"], old, water
+            )
+            if reuse:
+                run.log("water_material_only", mesh=obj["assetRef"])
+                return *reuse, after, row["problem"], None
+        run.stage = "重建地表并核对其他区域"
         model, state = build(
             source["plan"],
             source["shape"],
@@ -144,10 +299,35 @@ def edit(flow, text, data, obj, path):
             source["seed"],
             water,
             version=old["version"],
+            audit_low=index if targets else None,
         )
+        audit = None
+        if targets:
+            observed = nature_low.measure(model, index)
+            nature_low.verify(ctx["before"], observed, targets, scope["direction"])
+            audit = dict(
+                version=nature_low.VERSION,
+                scope=scope,
+                before=ctx["before"],
+                after=observed,
+                targets=targets,
+                scale=nature_low.scales(after),
+            )
         asset, colors = model.pack("terrain", "openland")
         unchanged(old, state, path)
-        return asset, colors, state, after, row["problem"]
+        if audit:
+            audit.update(
+                frame="WIR-C2 ENU m rad",
+                objectId=target,
+                region=path,
+                sourceAsset=obj["assetRef"],
+                candidateAsset=asset.id,
+                protectedRegions={
+                    k: v for k, v in state["signatures"].items() if k != path
+                },
+            )
+            run.log("nature_layer_verified", task=task.id, path=path, audit=audit)
+        return asset, colors, state, after, row.get("problem", ""), audit
 
     guide = (
         '只改主水面材质，返回 {"color":"water","problem":""}。color 可选 water、teal、navy、blue。无法调整河道位置和宽度，未实现项列入 problem。'
@@ -159,19 +339,12 @@ def edit(flow, text, data, obj, path):
         + planting.GUIDE
         + (stand_design.EDIT if current.get("habitat") else "")
     )
-    asset, slots, state, after, problem = propose(
+    asset, slots, state, after, problem, audit = propose(
         run,
         "E",
         "build",
-        guide,
-        dict(
-            intent=text,
-            selected=nodes[path],
-            current=current,
-            measured=old["measurements"]["regions"][index]
-            if index is not None
-            else None,
-        ),
+        nature_low.EDIT if targets else guide,
+        ctx,
         check,
         task,
         recovery_title="E · 局部景观",
@@ -202,6 +375,8 @@ def edit(flow, text, data, obj, path):
         measured=state["measurements"]["regions"][index] if index is not None else None,
         otherRegionsUnchanged=True,
     )
+    if audit:
+        flow.component_evidence["lowDensity"] = audit
     run.deliver(task, task.brief(), {target: asset.id}, uid())
     return Scene(data, flow.assets), True
 

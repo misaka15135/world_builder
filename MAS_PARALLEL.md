@@ -1,23 +1,6 @@
 # MAS 并行开发与集成
 
-协议 1.2，2026-12-26，北京时间。起点为 C2.73 / aa5b5bc，主分支 simplification4class。世界坐标 ENU，米，角度依协议注明弧度或度。WIR 和对应资产为源，平台导出为派生结果。旧八小时任务已结束。
-
-## 当前交付与暂停
-
-- 2026-12-27 本机 C2.107，代码 96f529c，规约及实测 8b496e5。多层建筑分室查库、观察、试建和返工已接入。[启动](.lab/mas_design/e-library-priority/Start.cmd) · [原题与新题](.lab/mas_design/e-library-priority/MAS_STOREY_STUDIO.md)。八室均查库，十七次有效试摆中八次来自返工，两室采纳，保留两个库件。W1 46.5 分，咨询中心 51.0 分，整场均未通过。课程分支只更新入口和记录。
-
-- 2026-12-27 本机 C2.101 已更新整室观察、试建、主动返工和重新绑定使用面。[启动](.lab/mas_design/e-library-priority/Start.cmd) · [实测与限制](.lab/mas_design/e-library-priority/MAS_ROOM_STUDIO.md)。以集成工作树为准。旧课程入口保留，未恢复调度。
-
-
-2026-12-27 北京时间。本机独立候选 [C2.96](.lab/mas_design/e-library-priority/MAS_ROOM_ASSETS.md)，代码 eedb6e3，交付 2975b9e。增至 540 件可选资产，112 件补充结构或使用侧标注。C2.95 的 W1 保存真实换桌及 27 条附件地址。书房双件转向只在固定稿试摆中改善，完整生成未正式采纳。DeepSeek 在新题后段报 HTTP 402，C2.96 只有离线复核与 606 项回归。未重开定时任务。
-
-2026-12-26。独立候选 [C2.91](.lab/mas_design/e-library-priority/MAS_PRIMARY_ASSETS.md)，代码 0990f4b，交付 5e0bd9e。E 可试换主体、独立验收并按所选 WIR 实物核对局改。集成范围与失败分母见报告。未恢复定时派工，未推送。
-
-2026-12-26 22:36 北京时间。按后续单项要求完成底层 E 优先复用本机资产的集成。独立候选 [C2.87](.lab/mas_design/e-library-priority/MAS_E_LIBRARY.md)，代码 4e52951，交付 d27d381。底层 E 在主场景成形前查库，实景中自行决定支承、调整、观察和是否送审。保留原 C2.80 供对照。此次没有恢复定时派工。
-
-两小时里程碑已在窗口内以 **C2.80 本地候选**交付，未合回主线。产品 bad53084bd8ad6fbb61787171ec863ff932d0adb，交付 e294250111cf0fd42421070ddcb3b0ef0bbfaae5。源码在 [.lab/mas_design/integration-r011](.lab/mas_design/integration-r011/README.md)。[独立验收、启动和下一批任务](MAS_DESIGN_REVIEWS.md#里程碑交付-c280)及[首跑证据](.lab/mas_design/r011/README.md)分列。九线均包含于候选，四题中没有一题在比较后保留新方案，湖滨路线断开却被 F 通过。保留此候选供用户运行和后续比较。
-
-用户在交付时要求暂时停止任务。已删除本聊天的 25 分钟调度，并通知九个板块及集成聊天暂停。保留各分支、候选及证据，等待用户明确恢复。下方时间表和分工为历史记录，不自动执行。
+协议 1.1，2026-12-26，北京时间。起点为 C2.73 / aa5b5bc，主分支 simplification4class。世界坐标 ENU，米，角度依协议注明弧度或度。WIR 和对应资产为源，平台导出为派生结果。旧八小时任务已结束。
 
 ## 九线功能里程碑
 
@@ -86,7 +69,7 @@
 | facade | `01a2b14d-220e-7ae2-8ef3-e03bad382558` | `C:/Users/misak/.codex/worktrees/39b5/world_builder` | MAS_TRACK_facade.md |
 | nature | `01a2b14c-df67-7cb3-8773-faa2eac0527e` | `C:/Users/misak/.codex/worktrees/f114/world_builder` | MAS_TRACK_nature.md |
 | art | `01a2b14c-b57b-7ec0-9c5c-139af1c2ff9e` | `C:/Users/misak/.codex/worktrees/ca2c/world_builder` | MAS_TRACK_art.md |
-| integration | `01a2b0bf-24eb-7a93-b6f4-b170fc8869cc` | 主目录与 .lab/mas_design/integration-r009、integration-r010、integration-r011 | MAS_DESIGN_DEVELOPMENT.md |
+| integration | `01a2b0bf-24eb-7a93-b6f4-b170fc8869cc` | 主目录与 .lab/mas_design/integration-r009 | MAS_DESIGN_DEVELOPMENT.md |
 
 ## 审阅和交接
 
@@ -95,7 +78,5 @@ r005 首批五线与 r006 新增四线并行，序号标识集成批次。后四
 - 打开各板块最近的聊天状态、工作树里的专属日志和分支实际差异。以 git worktree list 和 git log 为准，保留未提交工作。逐线记录已验证事实、阻塞、依赖、可集成提交和任务。检查接口数据能否从生产调用到达实际消费者，孤立未接入的函数不得记为已交付。
 - r005 已随 5637f13 在本地接收。r006 冻结为 c548a7d，交付 ee95bf0。r007 从 ee95bf0 试合至 8ce1f41，C2.76 冻结 [597d3ba](.lab/mas_design/r007/release-input.json)，交付 8805ad8。四题首跑与 17 模块回归已审，只用作后继基底，暂不合回。单件研究独立核算，不计入场景分母。
 - mas/integration-r008 从 8805ad8 起，合入 58a41eb 与[九线指定提交](.lab/mas_design/r008/approved.json)至 282afb7。C2.77 冻结 [2dbad0c](.lab/mas_design/r008/release-input.json)，交付 9fb9004。四题与局改、原位补证、17 模块回归已查。两建筑的构件归属问题只在后继版本离线复验，原失败保留。
-- mas/integration-r009 从 9fb9004 起，合入 4b5df57 与 19:09 审阅表指定的九线提交至 [984ded8](.lab/mas_design/r009/merge.log)。C2.78 冻结 [83bd714](.lab/mas_design/r009/release-input.json)，交付 24fa86b 仅增日志。已查[四题和局改](.lab/mas_design/r009/README.md)、254 项回归和旧档兼容。保留为里程碑回退基底。
-- mas/integration-r010 从 83bd714 起，合入主审 545d48e 与 19:34 轮审阅表指定的独立增量至 a7a4c00，再带入 24fa86b 至 74dcca4。C2.79 冻结 [c70c98b](.lab/mas_design/r010/README.md)，仅日志交付 fc46633。四题已审。光材试稿回退后占用子任务范围，阻断原稿复核。保留取证，不合主线。
-- mas/integration-r011 从 fc46633 建立。仅处理[已复现的回退阻塞](.lab/mas_design/r010/branch-replay.json)，20:30 冻结 bad5308。四题独立首跑、[冻结专项](.lab/mas_design/r011/scope-frozen.log)、[回归](.lab/mas_design/r011/regression.log)、旧档和启动模块已核。e294250 仅追加交付日志。撤回时释放子任务仅有隔离验证，实跑当轮未触发。
+- mas/integration-r009 从 9fb9004 起，合入 4b5df57 与 19:09 审阅表指定的九线提交至 [984ded8](.lab/mas_design/r009/merge.log)。此处只记录试合，接线和真实效果待验，暂不合回。之后各线独立增量排队。
 - 保存每批确切基线、各线提交、接线版本与候选哈希。审阅端验收后派集成端合回本地主分支，再核对最新审阅与主线未丢失。允许单独接收验证充分的修复并保留明确的整题失败记录。故障必须能定位到提交，退回有问题的分支继续迭代，不用历史最佳图替代合并稿。

@@ -1,0 +1,36 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+[*] --> 就绪
+就绪 --> 执行 : 启动 [授权且检测通过]
+执行 --> 待决定 : 发布带编号的方案
+待决定 --> 执行 : 现行确认或修订
+待决定 --> 待决定 : 旧编号或无效选项
+执行 --> 已取消 : 停止或撤销
+待决定 --> 已取消 : 停止或撤销
+执行 --> 已失败 : 无法恢复
+执行 --> 已完成 : 返回候选、技能或保留原稿
+已完成 --> 就绪 : 记录报告
+已取消 --> 就绪 : 记录报告
+已失败 --> 就绪 : 记录报告
+@enduml

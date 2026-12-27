@@ -1,0 +1,17 @@
+{
+  "blender": "4.5.18 LTS",
+  "glb": {
+    "meshes": 12,
+    "maxBoundErrorM": 2.443790432238302e-07,
+    "withMaterial": 12
+  },
+  "obj": {
+    "meshes": 12,
+    "maxBoundErrorM": 2.324581149792948e-07,
+    "withMaterial": 0
+  },
+  "version": "PlatformCheck-1",
+  "app": "C2.108",
+  "contentHash": "4274aa77b86e9776b9b234171ef4512d5dff4080ee55ba2cae67dfef1e832e20",
+  "scope": "lab, RH ENU m. World bounds per mesh and GLB material assignment. No visual rating."
+}

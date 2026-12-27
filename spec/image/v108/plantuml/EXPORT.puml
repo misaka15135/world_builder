@@ -1,0 +1,55 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+hide circle
+class ExportService {
+ -pending : PendingExport
+ +export(format, overwrite)
+}
+class PendingExport {
+ path : Path
+ signature : tuple
+ base : dict
+ format : str
+}
+interface Exporter {
+ suffix : str
+ +write(project, path, expected) : dict
+}
+class GlbExporter
+class ObjExporter
+class Project {
+ +formal() : tuple
+}
+class "wb.export" as Writer <<module>> {
+ +write_verified(...)
+ +signature(path)
+}
+ExportService *-- "0..1" PendingExport
+ExportService o-- "1..*" Exporter
+Exporter <|.. GlbExporter
+Exporter <|.. ObjExporter
+GlbExporter ..> Writer
+ObjExporter ..> Writer
+Writer ..> Project : 只读
+@enduml

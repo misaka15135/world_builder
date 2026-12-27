@@ -5,6 +5,8 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { attachedTo, corners, frameBounds } from "./view-tools";
+import { plazaLighting, roomLighting } from "./room-light";
 
 const keys = ["projectId", "revision", "candidateId", "snapshotId"];
 const same = (a, b) =>
@@ -109,12 +111,14 @@ function geometry(m) {
     count += r.count;
   }
   check(count === ix.length, "材质分区不完整");
-  let ordered = [];
+  const ordered = new Uint32Array(ix.length);
+  let start = 0;
   for (const [slot, list] of groups) {
-    geo.addGroup(ordered.length, list.length, slot);
-    ordered = ordered.concat(list);
+    geo.addGroup(start, list.length, slot);
+    ordered.set(list, start);
+    start += list.length;
   }
-  geo.setIndex(ordered);
+  geo.setIndex(new T.BufferAttribute(ordered, 1));
   return geo;
 }
 
@@ -142,7 +146,7 @@ export class PreviewPort {
     this.resize.observe(container);
     const pm = new T.PMREMGenerator(r),
       env = new RoomEnvironment();
-    this.env = pm.fromScene(env, 0.045);
+    this.env = pm.fromScene(env, 0.038);
     env.dispose();
     pm.dispose();
     this.keys = new Set();
@@ -324,29 +328,117 @@ export class PreviewPort {
     if (!this.scene) return;
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
+    if (this.pins?.length) {
+      for (const { point, badge, id } of this.pins) {
+        const p = point.clone().project(this.camera);
+        badge.hidden =
+          Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) > 1;
+        badge.style.left = (p.x + 1) * 50 + "%";
+        badge.style.top = (1 - p.y) * 50 + "%";
+        badge.classList.toggle("active", this.lastPick === id);
+      }
+    }
+  }
+  pinChoices(matches) {
+    for (const { badge } of this.pins || []) badge.remove();
+    this.pins = [];
+    if (!matches || !this.scene) return;
+    const rows = Object.values(matches);
+    // Components can share a parent and project to the same position.
+    // They are shown in isolation instead.
+    if (!rows.every((m) => !m.component && this.items.has(m.target))) return;
+    this.restoreFloor();
+    rows.forEach(({ target: id }, i) => {
+      const box = new T.Box3().setFromObject(this.items.get(id));
+      const point = box.getCenter(new T.Vector3());
+      point.z = box.max.z;
+      const badge = document.createElement("span");
+      badge.className = "choicePin";
+      badge.textContent = String(i + 1);
+      badge.setAttribute("aria-hidden", "true");
+      this.host.append(badge);
+      this.pins.push({ id, point, badge });
+    });
+    this.draw();
+  }
+  frameScene(box, direction, padding) {
+    frameBounds(this.camera, this.controls, box, direction, padding);
+    this.autoFrame = {
+      box,
+      direction,
+      padding,
+      eye: this.camera.position.clone(),
+      target: this.controls.target.clone(),
+    };
   }
   fit() {
     const w = this.host.clientWidth,
       h = this.host.clientHeight;
     if (!w || !h) return;
+    const changed = Math.abs(this.camera.aspect - w / h) > 0.001;
     this.renderer.setSize(w, h, false);
     this.composer?.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    if (this.reframe) {
+      this.reframe = false;
+      this.reset();
+    } else if (changed && this.autoFrame && this.snapshot && !this.flying) {
+      // Follow the viewport only while the last automatic pose is intact.
+      // A user orbit, zoom or pan takes priority over subsequent resizes.
+      const { box, direction, padding, eye, target } = this.autoFrame;
+      if (
+        this.camera.position.distanceToSquared(eye) < 1e-10 &&
+        this.controls.target.distanceToSquared(target) < 1e-10
+      )
+        this.frameScene(box, direction, padding);
+      else this.autoFrame = null;
+    }
     this.draw();
+  }
+  visible(o) {
+    return !this.openTop || !o.name.startsWith("ceiling_");
+  }
+  removeMark() {
+    if (!this.mark) return;
+    this.mark.removeFromParent();
+    this.mark.geometry.dispose();
+    this.mark.material.dispose();
+    this.mark = null;
+  }
+  markBox(box) {
+    this.removeMark();
+    if (!box.isEmpty()) {
+      this.mark = corners(box);
+      this.scene.add(this.mark);
+    }
+  }
+  showTop(open) {
+    this.openTop = open;
+    for (const o of this.items.values()) o.visible = this.visible(o);
+    this.renderer.shadowMap.needsUpdate = true;
+    this.reset();
   }
   restoreFloor() {
     const item = this.isolated;
+    this.inContext = false;
+    this.removeMark();
+    this.selectedPart = null;
+    this.partBox = null;
     if (!item) return;
     item.geometry.dispose();
     item.geometry = item.userData.whole;
-    for (const o of this.items.values()) o.visible = true;
+    item.material = item.userData.lit;
+    for (const o of this.items.values()) o.visible = this.visible(o);
     this.isolated = null;
-    this.selectedPart = null;
-    this.partBox = null;
     this.renderer.shadowMap.needsUpdate = true;
   }
-  floor(id, choice, path = null) {
+  floor(
+    id,
+    choice,
+    path = null,
+    { context = false, retain = false, nearby = false } = {},
+  ) {
     this.restoreFloor();
     const item = this.items.get(id);
     if (!item) return;
@@ -360,17 +452,34 @@ export class PreviewPort {
     );
     const indices = [],
       parts = [];
+    const room = this.records?.get(id + "::" + path)?.room;
+    const level = path?.split("/")[0];
+    const section = nearby && /^level\d+\//.test(path) ? level : null;
+    this.inContext = context || !!section;
+    const selected = [];
     if (path && raw.components) {
       this.selectedPart = path;
       const spans = Object.entries(raw.components.spans)
-        .filter(([k]) => k === path || k.startsWith(path + "/"))
-        .map(([, span]) => span)
-        .sort((a, b) => a[0] - b[0]);
+        .filter(
+          ([k]) =>
+            k === path ||
+            k.startsWith((section || path) + "/") ||
+            (room && k.startsWith(level + "/slab")),
+        )
+        .sort((a, b) => a[1][0] - b[1][0]);
       let slot = 0;
-      for (const [start, n] of spans) {
-        while (raw.parts[slot].first + raw.parts[slot].count <= start) slot++;
-        parts.push({ ...raw.parts[slot], first: indices.length, count: n });
-        for (let k = start; k < start + n; k++) indices.push(raw.indices[k]);
+      for (const [k, [start, n]] of spans) {
+        for (let pos = start; pos < start + n;) {
+          while (raw.parts[slot].first + raw.parts[slot].count <= pos) slot++;
+          const group = raw.parts[slot];
+          const end = Math.min(start + n, group.first + group.count);
+          parts.push({ ...group, first: indices.length, count: end - pos });
+          for (; pos < end; pos++) {
+            indices.push(raw.indices[pos]);
+            if (k === path || k.startsWith(path + "/"))
+              selected.push(raw.indices[pos]);
+          }
+        }
       }
     } else
       for (const part of raw.parts) {
@@ -380,30 +489,72 @@ export class PreviewPort {
           indices.push(raw.indices[i]);
       }
     if (!parts.length) return;
-    for (const o of this.items.values()) o.visible = o === item;
-    item.userData.whole = item.geometry;
-    item.geometry = geometry({ ...raw, indices, parts });
-    this.isolated = item;
-    item.material = item.userData.normal;
+    const attached = attachedTo(
+      this.records,
+      id,
+      section || path || "level" + choice,
+    );
+    if (!context || section) {
+      for (const o of this.items.values())
+        o.visible = o === item || attached.has(o.name);
+      item.userData.whole = item.geometry;
+      item.userData.lit = item.material;
+      item.material = item.userData.normal;
+      item.geometry = geometry({ ...raw, indices, parts });
+      this.isolated = item;
+    }
     const box = new T.Box3();
     const attr = item.geometry.getAttribute("position"),
       v = new T.Vector3();
-    for (const i of indices)
+    for (const i of selected.length ? selected : indices)
       box.expandByPoint(
         v.fromBufferAttribute(attr, i).applyMatrix4(item.matrix),
       );
+    if (room || level === path)
+      for (const key of attachedTo(this.records, id, path))
+        if (this.items.has(key)) box.expandByObject(this.items.get(key));
     this.partBox = box;
-    const span = box.getSize(v).length();
-    box.getCenter(this.controls.target);
-    this.camera.position
-      .copy(this.controls.target)
-      .addScaledVector(new T.Vector3(0.3, -0.53, 0.67), span);
+    if (this.inContext) this.markBox(box);
     this.renderer.shadowMap.needsUpdate = true;
-    this.controls.update();
+    if (nearby && !retain) {
+      const around = box.clone();
+      if (section) {
+        // A horizontal section keeps the roof and upper floors out of the way.
+        for (const i of indices)
+          around.expandByPoint(
+            v.fromBufferAttribute(attr, i).applyMatrix4(item.matrix),
+          );
+        const radius = Math.max(
+          1.4,
+          box.getSize(new T.Vector3()).length() * 1.1,
+        );
+        const focus = box.clone().expandByScalar(radius);
+        around.intersect(focus);
+      } else {
+        around.expandByObject(item);
+        const radius = Math.max(
+          0.95,
+          box.getSize(new T.Vector3()).length() * 0.85,
+        );
+        around.intersect(box.clone().expandByScalar(radius));
+      }
+      this.frameScene(around, new T.Vector3(0.26, -0.85, 0.74), 1.25);
+    } else if (!retain && !context)
+      this.frameScene(box, new T.Vector3(0.22, -0.57, 0.84), 1.16);
     this.draw();
   }
   street(city) {
     if (!this.snapshot) return;
+    const street = this.snapshot.streetCamera;
+    if (street && valid(street.eye, 3) && valid(street.target, 3)) {
+      this.restoreFloor();
+      this.fly(true);
+      this.camera.position.fromArray(street.eye);
+      this.controls.target.fromArray(street.target);
+      this.camera.lookAt(this.controls.target);
+      this.draw();
+      return;
+    }
     const camera = city?.settlement?.camera || city?.relief?.camera;
     if (camera) {
       this.restoreFloor();
@@ -430,12 +581,28 @@ export class PreviewPort {
   reset() {
     this.fly(false);
     this.restoreFloor();
+    this.autoFrame = null;
     if (!this.snapshot) return;
     const c = this.snapshot.camera;
-    this.camera.position.fromArray(c.eye);
     this.camera.up.fromArray(c.up);
-    this.controls.target.fromArray(c.target);
-    this.controls.update();
+    const direction = this.snapshot.stageDirection;
+    if (this.snapshot.presentation === "room" && this.openTop) {
+      this.frameScene(
+        this.bounds,
+        new T.Vector3(...(direction || [0.095, -1, 0.66])),
+        1.08,
+      );
+    } else if (this.snapshot.presentation === "site") {
+      this.frameScene(
+        this.bounds,
+        new T.Vector3(...(direction || [0.44, -1, 0.68])),
+        1.09,
+      );
+    } else {
+      this.camera.position.fromArray(c.eye);
+      this.controls.target.fromArray(c.target);
+      this.controls.update();
+    }
     this.draw();
   }
   focus(id) {
@@ -443,8 +610,7 @@ export class PreviewPort {
     if (part && part !== this.selectedPart)
       return this.floor(owner, null, part);
     const obj = this.items?.get(owner);
-    let box =
-      this.isolated === obj && this.partBox ? this.partBox : new T.Box3();
+    let box = part && this.partBox ? this.partBox : new T.Box3();
     if (box.isEmpty()) {
       if (obj) box.setFromObject(obj);
       else
@@ -458,21 +624,19 @@ export class PreviewPort {
       .clone()
       .sub(this.controls.target)
       .normalize();
-    box.getCenter(this.controls.target);
-    this.camera.position
-      .copy(this.controls.target)
-      .addScaledVector(dir, box.getSize(new T.Vector3()).length() * 1.45);
-    this.controls.update();
+    this.frameScene(box, dir, 1.3);
   }
   clear() {
+    this.pinChoices();
     this.fly(false);
     this.restoreFloor();
     this.epoch = (this.epoch || 0) + 1;
     this.snapshot = null;
     this.composer = null;
-    this.host.parentElement.classList.remove("night");
+    this.host.parentElement.classList.remove("night", "dusk", "dawn");
     this.scene = null;
     this.prev = null;
+    this.lastPick = null;
     this.marked = [];
     for (const obj of this.resources || []) obj.dispose();
     this.resources = new Set();
@@ -484,7 +648,15 @@ export class PreviewPort {
       this.snapshot.camera.eye.every(
         (x, i) => Math.abs(x - s.camera.eye[i]) < 0.001,
       );
+    const keepPart = retain ? this.lastPick : null;
+    if (!retain || this.isolated) this.autoFrame = null;
+    const open =
+      retain && this.snapshot.presentation === s.presentation
+        ? this.openTop
+        : s.presentation === "room";
     this.clear();
+    this.retainedPick = keepPart;
+    this.openTop = open;
     const epoch = this.epoch;
     const keep = (obj) => {
       this.resources.add(obj);
@@ -494,8 +666,13 @@ export class PreviewPort {
     const scene = new T.Scene();
     scene.environment = this.env.texture;
     const night = s.lighting === "night";
-    scene.environmentIntensity = night ? 0.18 : 0.6;
+    const dusk = s.lighting === "dusk",
+      dawn = s.lighting === "dawn";
+    const room = s.presentation === "room";
+    scene.environmentIntensity = night ? 0.18 : dusk ? 0.31 : room ? 0.59 : 0.6;
     this.host.parentElement.classList.toggle("night", night);
+    this.host.parentElement.classList.toggle("dusk", dusk);
+    this.host.parentElement.classList.toggle("dawn", dawn);
     if (night) scene.background = new T.Color(0x0a1026);
     const c = s.camera;
     check(
@@ -520,8 +697,42 @@ export class PreviewPort {
         return identity(s);
       }
       map.colorSpace = T.SRGBColorSpace;
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+      map.anisotropy = Math.min(
+        this.renderer.capabilities.getMaxAnisotropy(),
+        8,
+      );
       map.flipY = false;
       tex.set(t.textureId, keep(map));
+    }
+    function channel(binding) {
+      if (!binding) return null;
+      const source = tex.get(binding.id);
+      check(source && binding.texCoord === 0, "外部材质贴图缺失或坐标无效");
+      // A single image may supply both colour data and linear channels.
+      const map = keep(source.clone());
+      map.colorSpace =
+        binding.colorSpace === "sRGB" ? T.SRGBColorSpace : T.NoColorSpace;
+      const wrap = {
+        10497: T.RepeatWrapping,
+        33071: T.ClampToEdgeWrapping,
+        33648: T.MirroredRepeatWrapping,
+      };
+      const filter = {
+        9728: T.NearestFilter,
+        9729: T.LinearFilter,
+        9984: T.NearestMipmapNearestFilter,
+        9985: T.LinearMipmapNearestFilter,
+        9986: T.NearestMipmapLinearFilter,
+        9987: T.LinearMipmapLinearFilter,
+      };
+      const sampler = binding.sampler;
+      map.wrapS = wrap[sampler.wrapS ?? 10497];
+      map.wrapT = wrap[sampler.wrapT ?? 10497];
+      map.magFilter = filter[sampler.magFilter ?? 9729];
+      map.minFilter = filter[sampler.minFilter ?? 9987];
+      map.needsUpdate = true;
+      return map;
     }
     const mats = new Map(
       s.materials.map((m) => {
@@ -544,15 +755,36 @@ export class PreviewPort {
             map: tex.get(m.baseColorTextureId) || null,
           }),
         );
+        if (!m.externalPbr && m.baseColor[3] < 1) {
+          mat.transparent = true;
+          mat.opacity = m.baseColor[3];
+          mat.depthWrite = false;
+        }
         if (valid(m.emissive, 3)) {
           mat.emissive.fromArray(m.emissive);
-          mat.emissiveIntensity = night ? 1.65 : 0.24;
+          mat.emissiveIntensity = night || dusk ? 1.65 : 0.24;
+        }
+        if (m.externalPbr) {
+          const { maps, alphaMode, alphaCutoff, doubleSided, extensions } =
+            m.externalPbr;
+          mat.map = channel(maps.baseColorTexture);
+          mat.roughnessMap = mat.metalnessMap = channel(
+            maps.metallicRoughnessTexture,
+          );
+          mat.normalMap = channel(maps.normalTexture);
+          mat.normalScale.setScalar(maps.normalTexture?.scale ?? 1);
+          mat.aoMap = channel(maps.occlusionTexture);
+          mat.aoMapIntensity = maps.occlusionTexture?.strength ?? 1;
+          mat.emissiveMap = channel(maps.emissiveTexture);
+          mat.emissiveIntensity =
+            extensions.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
+          mat.side = doubleSided ? T.DoubleSide : T.FrontSide;
+          mat.transparent = alphaMode === "BLEND";
+          mat.alphaTest = alphaMode === "MASK" ? alphaCutoff : 0;
+          mat.opacity = alphaMode === "OPAQUE" ? 1 : m.baseColor[3];
         }
         if (m.materialId === "opal") mat.emissive.setRGB(2, 1.1, 0.5);
-        const hi = keep(mat.clone());
-        hi.emissive.set(0x087e87);
-        hi.emissiveIntensity = 1.2;
-        return [m.materialId, [mat, hi]];
+        return [m.materialId, mat];
       }),
     );
     const lookup = new Map();
@@ -578,47 +810,132 @@ export class PreviewPort {
           valid(o.worldMatrix, 16),
         "无效对象 " + o.objectId,
       );
-      const obj = new T.Mesh(
-        g,
-        colors.map((pair) => pair[0]),
-      );
+      const obj = new T.Mesh(g, colors);
       obj.userData = {
         meshId: o.meshId,
         selectable: o.selectable,
         parts: lookup.get(o.meshId),
         normal: obj.material,
-        selected: colors.map((pair) => pair[1]),
       };
       obj.name = o.objectId;
+      obj.visible = this.visible(obj);
       obj.castShadow = obj.receiveShadow = true;
       obj.matrixAutoUpdate = false;
       obj.matrix.fromArray(o.worldMatrix);
       scene.add(obj);
       this.items.set(o.objectId, obj);
     }
-    const box = new T.Box3().setFromObject(scene);
+    if (
+      s.buildId &&
+      s.layoutHints?.version === "LayoutHints-1" &&
+      s.layoutHints.items.length
+    ) {
+      const unit = keep(new T.BoxGeometry());
+      const outline = keep(new T.EdgesGeometry(unit));
+      const tint = keep(
+        new T.MeshBasicMaterial({
+          color: 0x318e85,
+          transparent: true,
+          opacity: 0.145,
+          depthWrite: false,
+        }),
+      );
+      const stroke = keep(
+        new T.LineBasicMaterial({
+          color: 0x13645e,
+          transparent: true,
+          opacity: 0.58,
+          depthWrite: false,
+        }),
+      );
+      for (const hint of s.layoutHints.items) {
+        if (
+          !valid(hint.originM, 3) ||
+          !valid(hint.sizeM, 3) ||
+          !Number.isFinite(hint.yawRad)
+        )
+          continue;
+        const proxy = new T.Mesh(unit, tint);
+        proxy.add(new T.LineSegments(outline, stroke));
+        proxy.position.fromArray(hint.originM);
+        proxy.position.z += hint.sizeM[2] / 2;
+        proxy.rotation.z = hint.yawRad;
+        proxy.scale.fromArray(hint.sizeM);
+        scene.add(proxy);
+      }
+    }
+    const box = (this.bounds = new T.Box3().setFromObject(scene));
     const span = box.getSize(new T.Vector3()).length();
     const center = box.getCenter(new T.Vector3());
-    if (s.lighting === "reading") {
+    // Keep the preview fill proportional to room height in compact interiors.
+    // This does not write lights or material changes into the source scene.
+    this.renderer.toneMapping = night ? T.NoToneMapping : T.NeutralToneMapping;
+    this.renderer.toneMappingExposure = room ? 0.95 : 1;
+    const windowLight =
+      room && !s.buildId && roomLighting(scene, this.items, s, keep);
+    if (s.pedestrianSite && !s.buildId) plazaLighting(this.items, keep);
+    if (s.lighting === "reading" && !room) {
+      const fill = Math.min(20, 0.26 * (box.max.z - box.min.z) ** 2);
       for (const y of [0.2, 0.5, 0.8]) {
-        const lamp = keep(new T.PointLight(0xffce89, 20, 11));
-        lamp.position.set(center.x, box.max.y * y, center.z);
+        const lamp = keep(new T.PointLight(0xffce89, fill, 11));
+        lamp.position.set(
+          center.x,
+          box.min.y + (box.max.y - box.min.y) * y,
+          center.z,
+        );
         scene.add(lamp);
+      }
+    }
+    if (dusk || night) {
+      let n = 0;
+      for (const o of this.items.values()) {
+        if (!o.material.some((m) => m.emissive.getHex() > 0) || n === 8)
+          continue;
+        const rect = new T.Box3().setFromObject(o);
+        const height = rect.max.z - rect.min.z;
+        if (height > 8 || height < 1 || rect.max.x - rect.min.x > height * 0.6)
+          continue;
+        const light = keep(
+          new T.PointLight(0xffb457, 1.9 * height * height, 2 * height),
+        );
+        rect.getCenter(light.position);
+        light.position.z = rect.max.z - 0.23 * height;
+        scene.add(light);
+        n++;
       }
     }
     scene.add(
       night
         ? new T.HemisphereLight(0x8898ff, 0xce57ff, 0.5)
-        : new T.HemisphereLight(0xfffaff, 0xdbc5ac, 0.78),
+        : dusk
+          ? new T.HemisphereLight(0xa7bde9, 0xcb9071, 0.69)
+          : room
+            ? new T.HemisphereLight(0xe3f4ff, 0xe9ded0, 1.0)
+            : new T.HemisphereLight(0xfffaff, 0xdbc5ac, 0.78),
     );
     const sun = keep(
       night
         ? new T.DirectionalLight(0x87bfff, 1.35)
-        : new T.DirectionalLight(0xffefd1, 2.1),
+        : dusk
+          ? new T.DirectionalLight(0xffba83, 1.42)
+          : dawn
+            ? new T.DirectionalLight(0xffd4a1, 2.2)
+            : room
+              ? new T.DirectionalLight(0xfff4df, windowLight ? 2.53 : 1.72)
+              : new T.DirectionalLight(0xffefd1, 2.1),
     );
     sun.position
       .copy(center)
-      .add(new T.Vector3(0.55, -0.47, 1).multiplyScalar(span));
+      .add(
+        (dusk
+          ? new T.Vector3(-1, -0.35, 0.37)
+          : dawn
+            ? new T.Vector3(1, -0.35, 0.5)
+            : room
+              ? windowLight || new T.Vector3(-0.28, -0.63, 1)
+              : new T.Vector3(0.55, -0.47, 1)
+        ).multiplyScalar(span),
+      );
     sun.target.position.copy(center);
     sun.castShadow = true;
     const d = span * 0.64;
@@ -631,7 +948,7 @@ export class PreviewPort {
       far: span * 4,
     });
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.normalBias = 0.001 * span;
+    sun.shadow.normalBias = (room ? 0.00033 : 0.001) * span;
     sun.shadow.bias = -0.00015;
     scene.add(sun, sun.target);
     const grid = new T.GridHelper(80, 80, 0xaabac1, 0xb6c4ca);
@@ -641,7 +958,7 @@ export class PreviewPort {
     grid.material.opacity = 0.29;
     keep(grid.material);
     keep(grid.geometry);
-    if (span < 80) scene.add(grid);
+    if (span < 80 && !s.presentation) scene.add(grid);
     this.renderer.shadowMap.needsUpdate = true;
     Object.assign(this.camera, {
       near: c.near,
@@ -649,7 +966,7 @@ export class PreviewPort {
       fov: (c.fovY * 180) / Math.PI,
     });
     this.snapshot = s;
-    if (!retain) this.reset();
+    this.reframe = !retain;
     this.scene = scene;
     if (night) {
       scene.fog = new T.FogExp2(0x221842, 0.47 / span);
@@ -671,10 +988,13 @@ export class PreviewPort {
     this.fit();
     return { ...identity(s), type: "FirstFrame" };
   }
-  highlight(sid, id) {
+  highlight(sid, id, context = false) {
     if (this.snapshot?.snapshotId !== sid) return false;
+    const previouslyIsolated = !!this.isolated;
     this.restoreFloor();
-    for (const m of this.marked || []) m.material = m.userData.normal;
+    const retain = !!id && this.retainedPick === id;
+    this.retainedPick = null;
+    this.lastPick = id;
     const [owner, path] = (id || "").split("::");
     this.prev = this.items.get(owner);
     this.marked = this.prev
@@ -682,8 +1002,24 @@ export class PreviewPort {
       : (this.groups?.get(owner) || [])
           .map((k) => this.items.get(k))
           .filter(Boolean);
-    if (path && this.prev) this.floor(owner, null, path);
-    else for (const m of this.marked) m.material = m.userData.selected;
+    if (this.prev && !this.prev.visible && !this.isolated && !path) {
+      this.openTop = false;
+      this.prev.visible = true;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    if (path && this.prev) {
+      this.floor(owner, null, path, {
+        context: context || this.records?.get(id)?.landRegion,
+        retain,
+      });
+    } else if (this.marked.length && owner !== "world") {
+      if (previouslyIsolated && !retain) this.reset();
+      const box = new T.Box3();
+      for (const m of this.marked) box.expandByObject(m);
+      this.markBox(box);
+    } else if (previouslyIsolated) {
+      this.reset();
+    }
     this.draw();
     return true;
   }

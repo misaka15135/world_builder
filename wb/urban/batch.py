@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from wb.common import Invalid, uid
 from wb.composition.recovery import recoverable
+from wb.model import NETWORK_ERRORS
 from wb.tasks import parallel
 
 INSTRUCTIONS = """
@@ -33,7 +34,7 @@ def collect(run, root, group, guide, common, targets, validate):
             except Invalid as exc:
                 run.check()
                 if not recoverable(exc) or str(exc).startswith(
-                    ("DeepSeek 通信失败", "模型服务异常")
+                    (*NETWORK_ERRORS, "模型服务异常")
                 ):
                     raise
                 reply = {}

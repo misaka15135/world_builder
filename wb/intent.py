@@ -10,9 +10,9 @@ GUIDE = """先分析用户描述，暂不画图或选择预设。只输出以下
 仅对 district 在 traits 中用逐字原文短语列出明确特征。键 historic 汽车普及前的历史聚落、moat 围绕城防的护城河、court 内院住宅、bends 曲折街巷、activity 主要活动或产业（不限行业）、floating 整座建于海面浮台。例 {"historic":"中世纪","court":"内院式住宅"}。不要推断未提及或否定的特征，没有则空对象。成片街巷与大型水上聚落属于 district，单条步行街上明确列全的几栋楼属于 site。
 district 还需分别检查两项可共存的地形条件。若明确要求场地与开阔水域共用岸线，traits.shore 填对应原文（单独一条河、运河、壕沟不算）。若明确要求陆地有坡度或高差，traits.upland 填对应原文。没有要求的键省略。
 scope 按任务的实际范围取 object 单体、room 单个室内、site 设施群、district 成片聚落或城市、landscape 纯景观。地名、背景、单体所在位置不扩大任务范围。
-要求整栋含内部、指定建筑层数和入口并布置家具时，含单层大开间也应 object、interior=true。只做现有室内空间、不需外壳时用 room。原话未写室内但点名楼内家具、台面器具或分区活动也应 interior=true。
+要求整栋含内部、指定楼层或门面外观时用 object、interior=true。仅描述屋里陈设、家具、动线或采光的单个开敞空间（包括商用空间和工作室）用 room、interior=true。靠窗、街角位置或入口留空不等于要求建筑外壳。原话未写室内但点名楼内家具、台面器具或分区活动也应 interior=true。
 单栋内部若有不同楼层、独立分室、前厅与后勤房间等空间分隔，必须 scope=object、interior=true、special=none，partition 逐字摘录说明分室或楼层的原文（至多160字）。单栋里的多个房间不属于 site。单个开敞房间中的功能区、家具间相邻、遮挡屏风不要求独立房间。其他任务 partition 填空字符串。
-若主体是自然地貌、林野、无需房屋的公园或耕地，且不要求楼房、道路网、人工构筑物，选 landscape，interior=false，special=none，traits 为空。不得为自然环境强行增建房屋。包含民居或城市街区和大片非建筑用地的混合聚落选 district。河岸不等于开阔海岸，单独一条河不填 shore。
+若主体是自然地貌、林野、无需设施的公园或耕地，且不要求楼房、道路网、人工构筑物，选 landscape，interior=false，special=none，traits 为空。纯景观无法建造座椅和灯具。若要求带独立街具或树列的小型步行场地、广场、休憩公园或滨水步道，无房屋、山坡、跨河或路网，选 scope=site，special=plaza，interior=false，network=optional，quote 摘录公共场地原文。不得为自然环境强行增建房屋。包含民居或城市街区和大片非建筑用地的混合聚落选 district。河岸不等于开阔海岸，单独一条河不填 shore。
 interior 表示还要建造可进入的内部。network 指地面道路需求，取 forbidden 明确禁路、optional 未要求、crossing 跨区线路、streets 需要街巷路网。
 由少数独立设施构成、无成片街区的场景按 site 处理。成片开发、规模开放、楼群密集且未逐栋列出跨越端点的地段按 district，即使包含个别重点建筑室内或普通楼间联系。已指定每栋、明确跨越端点或多排逐跨关系的有限设施群按 site。相互连接的密封舱必须明确列 mode=sealed，舱与舱同类相连也要列。
 先列出能体现用途和空间结构的起点、终点、关系。links 0至8项，不需要连接可空。mode 选 walk 步行、road 车行、water 水运、sealed 密封连接、span 架空跨越、enclose 围合、adjacent 相邻。
@@ -110,7 +110,7 @@ def decide(row, text, *, district_programs=False):
     )
     special, quote = row["special"], row["quote"]
     require(
-        special in ("none", "town", "hall", "basic", "habitat")
+        special in ("none", "town", "hall", "basic", "habitat", "plaza")
         and isinstance(quote, str)
         and (quote == "" if special == "none" else _label(quote) and quote in text),
         "专用流程必须提供用户原文依据，未明确指定请用 none",
@@ -121,6 +121,14 @@ def decide(row, text, *, district_programs=False):
     if limits["ban"]:
         network = "forbidden"
     modes = {r["mode"] for r in links}
+    if special == "plaza":
+        require(
+            scope == "site"
+            and not row["interior"]
+            and network in ("optional", "forbidden")
+            and not modes.intersection({"sealed", "road", "span", "aqueduct"}),
+            "plaza 只用于没有建筑、桥与车行路网的小型公共步行场地",
+        )
     if special == "habitat":
         require(
             scope in ("site", "district")
@@ -216,7 +224,22 @@ def classify(run, text, propose):
     def check(row):
         nonlocal reduced
         try:
-            return decide(row, text, district_programs=mixed)
+            result = decide(row, text, district_programs=mixed)
+            if (
+                result["route"] == "landscape"
+                and re.search(
+                    r"(?<!无)(?<!没有)(?<!不要)(?<!不设)(?:长椅|长凳|路灯|座椅|街灯|\bbenches\b|\bstreetlights?\b)",
+                    text,
+                    re.I,
+                )
+                and not re.search(
+                    r"不要|不设|没有|禁止|无需|避开|不放|\b(?:no|without)\b", text, re.I
+                )
+            ):
+                raise Invalid(
+                    "纯景观不能交付点名的座椅或灯具。小型步行场地请用 site 与 plaza，其他设施组合用 site 与 none。"
+                )
+            return result
         except Invalid:
             # A bad optional quotation should not discard the entire site type
             # and network. Recheck the reduced draft before offering it.

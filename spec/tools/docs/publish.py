@@ -109,8 +109,6 @@ p.history{font:700 23px/1.7 var(--kai);margin:.8em 0 .65em;text-indent:0}
 p.history strong{color:var(--paper)}
 [data-doc="req"] p.history{font:400 18px/1.72 var(--song)}
 [data-doc="req"] p.history strong{font-weight:400}
-[data-doc="detailed"] h1{font-family:var(--kai)}
-[data-doc="detailed"] h3{font-family:"Times New Roman",var(--kai)}
 :is([data-doc="detailed"],[data-doc="outline"]) :is(h4,h5,h6){font-family:var(--latin)}
 .sheet>p:has(>a[id]:only-child){line-height:0}
 p.lead{break-after:avoid}
@@ -134,82 +132,52 @@ article .revision th{font:400 17px/1.7 var(--kai)}
 @media screen and (max-width:850px){
  article{font-size:17px}article table{min-width:510px}article .revision table{min-width:680px}h2{font-size:22px}h3{font-size:20px}
 }
+.toc-print{display:none}
 @media print{
- html,body{margin:0;padding:0;scroll-padding-top:0;background:white}
- body{font:12pt/19.45pt var(--latin);color:#000}
+ html,body{margin:0;padding:0;background:white;scroll-padding-top:0}
  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
- aside,dialog,#menu,.flag,.screen,.source{display:none!important}
- main,article{max-width:none;width:auto;padding:0;margin:0}
- article{font:inherit;color:inherit;padding:0 6pt}
- .sheet{display:flow-root;--figure-height:158mm}
+ aside,#menu,dialog,.screen,.source,.flag{display:none!important}
+ main,article{padding:0;margin:0;width:auto;max-width:none}
+ article{font:11.5pt/1.72 'Microsoft YaHei',sans-serif;color:#213445}
+ .sheet{display:flow-root;--figure-height:149mm}
  .sheet+.sheet{break-before:page}
- .sheet>:first-child,.sheet>:is(a[id],.screen):first-child+*{margin-top:0}
+ .sheet:has(figure~figure){--figure-height:94mm}
+ article :is(h1,h2,h3,h4,h5,h6){font-family:'Microsoft YaHei',sans-serif;line-height:1.42;color:#144468;text-align:left;break-after:avoid}
+ article h1{font-size:25pt;border-top:4pt solid #154d71;padding-top:14pt;margin:0 0 6pt}
+ article h1+p{font-size:14pt;margin:0 0 12pt;color:#476783}
+ article h2{font-size:18pt;border-bottom:1.2pt solid #297595;padding:0 0 6pt;margin:14pt 0 12pt}
+ article h3{font-size:14pt;margin:14pt 0 7pt}
+ article h4,article h5{font-size:12pt;margin:11pt 0 5pt;color:#0c6870}
+ article h6{font-size:11pt;margin:7pt 0 3pt}
+ .sheet>:first-child{margin-top:0}
  .sheet>:last-child{margin-bottom:0}
- h1,h2,h3,h4,h5,h6,.history,figcaption,.flag{break-after:avoid}
- article h1{font-size:18pt;line-height:30pt;text-align:center;margin:0 0 14pt}
- [data-doc="outline"] article h1{display:none}
- [data-doc="detailed"] article h1{font-size:16pt;line-height:29pt;margin-bottom:8pt}
- article :is(h2,h3,h4,h5,h6){text-indent:0;border:0;color:#000}
- article h2{font-size:16pt;line-height:29pt;margin:14pt 0 10pt}
- article h3{font-size:14pt;line-height:28pt;margin:13pt 0 10pt}
- article h4{font-size:12pt;line-height:24pt;margin:12pt 0 10pt}
- article :is(h5,h6){font-size:12pt;line-height:19.45pt;margin:7pt 0 2pt}
- article h6{text-indent:2em}
- :is([data-doc="detailed"],[data-doc="outline"]) article h3{font-size:14pt;line-height:21pt;margin:2pt 0 0}
- :is([data-doc="detailed"],[data-doc="outline"]) article h4{line-height:19.45pt;margin:4pt 0 0}
- :is([data-doc="detailed"],[data-doc="outline"]) article :is(h5,h6){margin:3pt 0 0}
- [data-doc="outline"] article h1+p.history{margin-top:0}
- article p{font-size:12pt;line-height:19.45pt;margin:0;text-align:justify;widows:2;orphans:2}
- article p.byline{font-size:11pt;line-height:18pt;text-align:center;margin-bottom:4pt}
- article p.history{font-size:16pt;line-height:28pt;margin:0 0 18pt}
- [data-doc="req"] article p.history{font-size:12pt;line-height:20pt;margin-bottom:11pt}
- [data-doc="detailed"] article p.history{line-height:25pt;margin-bottom:11pt}
- article ol,article ul{margin:0;padding:0 0 0 36pt}
- article li{margin:0;line-height:19.45pt;orphans:2;widows:2}
- article li::marker{font-family:var(--latin)}
- article li :is(ol,ul){padding-left:23pt}
- article :is(ol,ul) li :is(ol,ul){margin-top:0}
- blockquote{margin:2pt 0 2pt 24pt;padding:0;background:none;border:0}
- article pre{font-size:12pt;line-height:17.25pt;margin:0 0 0 24pt;padding:0;widows:2;orphans:2;white-space:pre-wrap;overflow-wrap:anywhere;break-inside:auto}
- article pre,article code{font-family:var(--latin);color:#000}
- article .table{overflow:visible;margin:6pt -5.4pt;width:calc(100% + 10.8pt)}
- article .table.revision{margin-top:0;margin-bottom:19pt;break-inside:avoid}
- [data-doc="req"] article .table.revision{margin-bottom:40pt}
- [data-doc="detailed"] article .table.revision{margin-bottom:29pt}
- article table{font:11pt/15.6pt var(--latin);min-width:0}
- article :is(th,td){padding:1.45pt 4pt;border:.5pt solid #000;color:#000;white-space:normal}
- article .revision table{font:11pt/15.6pt var(--history)}
- article .revision :is(td,th){padding:0 4.8pt;vertical-align:top}
- article .revision th{font:400 11pt/18pt var(--kai)}
- article .revision td{font:inherit}
- [data-doc="outline"] article .revision td{font-size:10pt;line-height:12.6pt;padding:0 3pt}
- [data-doc="req"] article .revision :is(th,td){font:400 12pt/15.6pt var(--song)}
- [data-doc="detailed"] article .revision th{font:400 12pt/17.6pt var(--kai);padding:4pt 4.8pt}
- [data-doc="detailed"] article .revision td{padding:1pt 3pt;line-height:13pt}
- [data-doc="detailed"] article .revision .date{line-height:12.6pt}
- [data-doc="analysis"] article .revision td,[data-doc="detailed"] article .revision td{font-size:10pt;line-height:12pt;padding:0 3pt}
- [data-doc="detailed"] article .table.revision{margin-bottom:14pt}
- [data-doc="req"] article .revision td{font-size:10.5pt;line-height:13pt}
- [data-doc="outline"] article .revision td{font-size:9.8pt;line-height:11.6pt}
- article .sheet:has(.revision) :is(p:not(.history),li){font-size:10.5pt;line-height:14pt;margin-top:1pt;margin-bottom:1pt}
- article .sheet:has(.revision) .table.revision{margin-bottom:8pt}
- article .sheet:has(.revision) .table.revision td{font-size:8.8pt;line-height:9.4pt;padding:0 1pt}
- article .sheet:has(.revision) .revision td.date{font-size:8.5pt;white-space:nowrap}
- [data-doc="analysis"] article .revision td,[data-doc="detailed"] article .revision td{line-height:11.2pt}
- article .sheet:has(.revision) .table.revision td:first-child{font-size:7.8pt;white-space:nowrap;letter-spacing:-.3pt}
- article .sheet:has(.revision) :is(h2,h3,h4){margin-top:5pt;margin-bottom:2pt}
- tr,img,figure{break-inside:avoid}
- thead{display:table-header-group}
- figure{margin:4pt 0;text-align:center}
- figure img{display:block;width:100%;max-width:none;max-height:min(var(--custom-height,210mm),var(--figure-height,158mm));height:auto;object-fit:contain}
- figure[style]{--figure-height:210mm}
- figure.sidebyside{display:flex;align-items:center;justify-content:center;gap:2mm}
- figure.sidebyside .plate{flex:1 1 0;min-width:0}
- figcaption{font-size:10.5pt;line-height:15.6pt;margin-top:2pt;color:#000;break-after:auto}
- a{color:#000!important}
- .sheet.compact :is(h2,h3,h4,h5){margin-top:6pt;margin-bottom:2pt}
- .sheet.compact :is(h2,h3,h4,h5):first-child{margin-top:0}
- .sheet.compact .table:not(.revision){margin-top:3pt;margin-bottom:3pt}
+ article p{margin:5pt 0;text-align:left;text-indent:0}
+ article p.lead{font-size:10.3pt;color:#0e607a;letter-spacing:.35pt;margin-bottom:13pt}
+ article :is(ul,ol){margin:6pt 0;padding-left:1.6em}
+ article li{margin:2pt 0}
+ article strong{color:#144468}
+ article code{font-size:95%;font-family:Consolas,'Microsoft YaHei',sans-serif;color:#195570;overflow-wrap:anywhere}
+ article pre{font-size:10pt;padding:7pt 10pt;background:#f2f7f9;white-space:pre-wrap}
+ article .table{margin:8pt 0 11pt;overflow:visible}
+ article table{font:10.4pt/1.52 'Microsoft YaHei',sans-serif;width:100%;border-collapse:collapse}
+ article :is(th,td){border:0.55pt solid #adc2d0;padding:5pt 6pt;overflow-wrap:anywhere;word-break:normal;color:#203747}
+ article th{background:#e2eef5;color:#17476a;font-weight:bold}
+ article :is(td,th):first-child{min-width:5.2em}
+ article tr:nth-child(even) td{background:#f5f9fb}
+ article tr,figure{break-inside:avoid}
+ figure{margin:7pt 0 12pt;text-align:center}
+ figure .plate{display:block;border:0;padding:0}
+ figure img{display:block;width:100%;height:auto;object-fit:contain;max-width:100%;max-height:min(var(--custom-height,200mm),var(--figure-height))}
+ figcaption{font:10pt/1.54 'Microsoft YaHei',sans-serif;color:#456377;text-align:center;margin-top:6pt}
+ .toc-print{display:block;margin-top:16pt}
+ .toc-print a{display:flex;align-items:baseline;gap:9pt;margin:3pt 0;color:#254862;font-size:11pt}
+ .toc-print a:after{content:"";flex:1;border-bottom:1px dotted #aac1ca}
+ .toc-print b{order:1;font-size:10pt;color:#1b6780}
+ .sheet.compact :is(h2,h3,h4,h5){margin-top:6pt;margin-bottom:3pt}
+ .sheet.compact>:first-child{margin-top:0}
+ .sheet.compact .table{margin:5pt 0}
+ .sheet.compact :is(th,td){padding:3.6pt 5pt}
+ .sheet.compact{font-size:11pt;line-height:1.62}
 }
 """
 script = r"""
@@ -304,6 +272,12 @@ def publish(path):
             body[-1]=body[-1].replace('</section>',h+'</section>')
         else:
             body.append('<section class="sheet">'+h+'</section>')
+    chapters = []
+    for number, section in enumerate(body, 1):
+        for anchor, title_text in re.findall(r'<h2 id="([^"]+)">(.*?)</h2>',section):
+            chapters.append(f'<a href="#{anchor}">{title_text}<b>{number:02}</b></a>')
+    contents = '<div class="toc-print"><h3>目录</h3>' + ''.join(chapters) + '</div>'
+    body[0] = body[0].replace('</section>', contents + '</section>')
     html=f'''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title><style>{styles}</style></head>
@@ -318,5 +292,9 @@ def publish(path):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('paths',nargs='*',help='req, analysis, outline, detailed or explicit paths')
-    paths=[normalize(v) for v in parser.parse_args().paths] or [Path(n+'.md') for n in FILES.values()]
+    args = parser.parse_args().paths
+    paths=[normalize(v) for v in args] or [Path(n+'.md') for n in FILES.values()]
     for p in paths:publish(p)
+    if not args:
+        from process import publish_process
+        publish_process()

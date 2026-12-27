@@ -15,7 +15,7 @@ class Checkpoint:
         self.old = {}
         self.rows = {}
         self.unsaved = False
-        identity = [VERSION, run.base, run.model.model, text]
+        identity = [VERSION, run.base, getattr(run.model, "host", None), run.model.model, text]
         self.key = digest(canonical(identity))
         self.path = inside(run.resume_home, self.key + ".json")
         if not self.path.is_file():

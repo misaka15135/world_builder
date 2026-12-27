@@ -1,0 +1,47 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+node "Windows 工作站 / 同一登录用户" {
+ node "WebView2 或外部浏览器" {
+  [工作台界面] as UI
+  [Three.js / WebGL] as View
+ }
+ node "Python 3.13 后端进程" {
+  [Uvicorn / FastAPI] as HTTP
+  [Workspace] as W
+  [任务线程 / MAS] as J
+ }
+ database "凭据管理器" as Cred
+ folder "项目目录" as Disk
+ node "Blender 子进程" as B
+}
+cloud "已授权远端服务" as M
+UI --> View : Preview-1
+UI --> HTTP : 127.0.0.1 动态端口\n同源 HTTP v1
+HTTP --> W : 受检请求
+W --> J : 启动 / 确认 / 停止
+W --> Disk : 原子提交
+J ..> Cred : 按域名读取
+J --> B : JSON 作业
+J --> M : HTTPS
+@enduml

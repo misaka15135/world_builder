@@ -1,0 +1,38 @@
+{
+  "version": "WorkbenchBench-1",
+  "units": "ms, px, static triangles",
+  "sample": "5 warmups, 50 selections, sorted observation 48, 1920x1080 WebGL Chrome",
+  "baseline": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "meshes": 4,
+    "instances": 101,
+    "triangles": 200580,
+    "p95propertiesMs": 48,
+    "p95redrawMs": 61.19999999552965
+  },
+  "app": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "meshes": 4,
+    "instances": 101,
+    "triangles": 200580,
+    "p95propertiesMs": 32.900000005960464,
+    "p95redrawMs": 47.5
+  },
+  "finalCheck": {
+    "resolution": [
+      1920,
+      1080
+    ],
+    "meshes": 4,
+    "instances": 101,
+    "triangles": 200580,
+    "p95propertiesMs": 20.399999998509884,
+    "p95redrawMs": 30.600000001490116
+  }
+}

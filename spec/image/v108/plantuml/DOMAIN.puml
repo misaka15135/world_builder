@@ -1,0 +1,58 @@
+@startuml
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam ArrowFontSize 14
+skinparam ArrowColor #395674
+skinparam defaultFontColor #18354D
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F5F9FC
+skinparam classBorderColor #47728F
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #F5F9FC
+skinparam componentBorderColor #47728F
+skinparam usecaseBackgroundColor #F5F9FC
+skinparam usecaseBorderColor #47728F
+skinparam activityBackgroundColor #F5F9FC
+skinparam activityBorderColor #47728F
+skinparam participantBackgroundColor #F5F9FC
+skinparam participantBorderColor #47728F
+skinparam sequenceMessageAlign center
+hide circle
+class "项目" as P {
+ 项目标识、当前修订、提交标识
+ 提出候选 / 接受 / 放弃
+}
+class "正式场景" as S {
+ 根对象、场景设置
+ 求世界坐标
+}
+class "候选" as C {
+ 编号、基准、变更集、证据
+ 复查范围
+}
+class "场景对象" as O {
+ 标识、父标识、变换、材质槽
+}
+class "网格资源" as A {
+ 摘要、单位、来源、版本
+}
+class "任务" as T {
+ 目标、授权范围、状态
+ 委派 / 停止
+}
+class "共享库原件" as L
+class "证据" as E
+P "1" *-- "0..1" S : 当前
+P "1" *-- "0..1" C : 待决
+S "1" *-- "1..*" O
+O "0..*" --> "0..1" A : 引用
+O "0..*" --> "0..1" O : 父
+A ..> L : 可选来源
+C "1" *-- "1..*" E
+T ..> C : 提交建议
+T ..> P : 读取基准
+@enduml

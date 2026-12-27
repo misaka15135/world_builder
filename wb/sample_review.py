@@ -200,26 +200,18 @@ def design(flow, task, initial, context, point, front, site):
     )
     response = run.ask("E", "propose", DESIGN, data, task)
     log(run, task, "design", request=data, reply=response)
-    fields(
+    from . import handoff_draft
+
+    state, radial, violations = handoff_draft.seed(
+        run,
+        task,
+        book,
+        data,
         response,
-        "mounts reason roundParts"
-        if isinstance(response, dict) and "roundParts" in response
-        else "mounts reason",
+        DESIGN,
+        asset_hash=initial[1].id,
+        binding=context.get("binding"),
     )
-    rows, round_ids = sample_tools.expand(response["mounts"])
-    radial = response.get("roundParts", round_ids)
-    require(not round_ids or radial == round_ids, "柱体与行号不符")
-    require(
-        isinstance(response["mounts"], list)
-        and 3 <= len(response["mounts"]) <= 5
-        and isinstance(radial, list)
-        and all(type(i) is int and 1 <= i <= len(rows) for i in radial)
-        and len(set(radial)) == len(radial)
-        and isinstance(response["reason"], str)
-        and response["reason"].strip(),
-        "初稿需3至5件、整数轮廓编号及结构依据",
-    )
-    violations = sample_tools.limits(response["mounts"])
     if violations:
         request = dict(data, mounts=response["mounts"], violations=violations)
         decision = run.ask(
@@ -235,7 +227,7 @@ def design(flow, task, initial, context, point, front, site):
             raise Invalid("主区停止修改 · " + str(decision["stop"])[:160])
         amended = sample_tools.resize(response["mounts"], violations, decision)
         rows, _ = sample_tools.expand(amended)
-    state = book.record(rows)
+        state = book.record(rows)
     log(run, task, "preflight", result=state)
     current = state["draft"]
     shapes = {current: radial}

@@ -1,0 +1,1903 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World Builder · 工程档案</title><style>
+*{box-sizing:border-box}
+body{margin:0;color:#203b50;background:#f0f5f7;font:16px/1.85 "Microsoft YaHei",sans-serif}
+aside{position:fixed;inset:0 auto 0 0;width:260px;padding:30px 20px;background:#12354d;color:white;overflow:auto}
+aside strong{font-size:20px;display:block;letter-spacing:.8px}
+aside small{color:#abdae4;display:block;padding-bottom:20px;border-bottom:1px solid #52778d;margin-bottom:18px}
+nav a{display:block;padding:9px 7px;line-height:1.65;font-size:14px;color:#deedf2}
+nav a:hover,nav a.active{background:#23526c;color:white;border-radius:5px}
+main{margin-left:260px;padding:25px 3%}
+article{background:white;max-width:1180px;margin:0 auto 30px;padding:4% 5%;border:1px solid #dae6eb;border-radius:7px}
+h1{color:#123f5e;font-size:29px;border-top:4px solid #1d7284;padding-top:18px;margin:0 0 20px}
+h2{font-size:23px;color:#1c4e71;margin:36px 0 10px}
+h3{font-size:18px;color:#13736c;margin:26px 0 8px}
+p{margin:.75em 0}
+img{display:block;max-width:100%;height:auto;margin:16px auto}
+blockquote{margin:14px 0;padding:2px 16px;border-left:3px solid #13736c;background:#f3f8f8}
+a{color:#006967;text-decoration:none}
+a:hover{text-decoration:underline}
+.scroll{overflow:auto}
+table{width:100%;font-size:14px;line-height:1.65;border-collapse:collapse;margin:10px 0 16px}
+th,td{padding:10px 12px;border:1px solid #c9dce4;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{color:#163c59;background:#e5eff4}
+tr:nth-child(even){background:#f6fafb}
+td:first-child{min-width:7em}
+#trace table{min-width:840px;font-size:13px}
+#trace :is(th,td){min-width:4.6em;padding:7px 6px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef5f7;padding:16px}
+code{font:93%/1.6 Consolas,"Microsoft YaHei",monospace;color:#0b5465;overflow-wrap:anywhere}
+@media(max-width:900px){aside{position:static;width:auto}nav a{display:inline-block;margin-right:10px}main{margin:0;padding:10px}h1{font-size:23px}table{min-width:650px}}
+@media print{aside{display:none}body{background:white;font-size:10.5pt}main,article{padding:0;margin:0;border:none}article+article{break-before:page}
+h1,h2,h3{break-after:avoid}tr{break-inside:avoid}table,#trace table{font-size:8pt;min-width:0}td,th,#trace :is(th,td){padding:3pt;min-width:0}.scroll{overflow:visible}}
+</style></head>
+<body><aside><strong>World Builder</strong><small>工程档案　/　C2.110</small>
+<nav><a href="#README">00　档案首页</a><a href="#milestone-c2-110">01　C2.110 工作台里程碑</a><a href="#experience-c2-109">02　自然语言建模与连续修改实测</a><a href="#course">03　课程材料与项目工作产物对照</a><a href="#management">04　开发计划、基线与评审记录</a><a href="#elicitation">05　需求获取与确认记录</a><a href="#trace">06　需求追踪矩阵</a><a href="#testing">07　测试计划、用例设计与复现</a><a href="#verification">08　质量验证与缺陷复测报告</a><a href="#acceptance">09　创作者验收手册与记录表</a><a href="#delivery">10　安装、操作与交付手册</a><a href="#maintenance">11　维护、变更和回退手册</a></nav></aside><main><article id="README"><h1>World Builder 软件工程工作产物</h1>
+<p>C2.110　2026-12-27　WIR-C2　HTTP v1　Preview-1 / PreviewDelta-1　GLB 2.0　OBJ-1</p>
+<p><a href="#milestone-c2-110">C2.110 里程碑说明</a>介绍本版操作和验收范围。C2.109 的<a href="#experience-c2-109">自然语言建模与连续修改实测</a>记录场景对照、修改范围、等待时间、回归与限制。配置和交接见<a href="#delivery">操作手册</a>。下表四册和<a href="#verification">基线验证报告</a>保留 C2.108 记录。过程文档另有<a href="index.html">离线阅读版</a>。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>工作产品</th>
+<th>阅读</th>
+<th>可编辑源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WB-SRS 需求规约</td>
+<td><a href="../requirement_spec.pdf">PDF</a> · <a href="../requirement_spec.html">HTML</a></td>
+<td><a href="../requirement_spec.html">Markdown</a></td>
+</tr>
+<tr>
+<td>WB-RAM 需求分析规约</td>
+<td><a href="../requirement_analysis_spec.pdf">PDF</a> · <a href="../requirement_analysis_spec.html">HTML</a></td>
+<td><a href="../requirement_analysis_spec.html">Markdown</a></td>
+</tr>
+<tr>
+<td>WB-HLD 概要设计规约</td>
+<td><a href="../design/outline_design_spec.pdf">PDF</a> · <a href="../design/outline_design_spec.html">HTML</a></td>
+<td><a href="../design/outline_design_spec.html">Markdown</a></td>
+</tr>
+<tr>
+<td>WB-SDS 详细设计规约</td>
+<td><a href="../design/detailed_design_spec.pdf">PDF</a> · <a href="../design/detailed_design_spec.html">HTML</a></td>
+<td><a href="../design/detailed_design_spec.html">Markdown</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2>从需求到维护</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>工作产物与使用方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>课程方法、计划和质量控制</td>
+<td><a href="#course">课程材料对照</a> · <a href="#management">增量计划、风险与评审</a></td>
+</tr>
+<tr>
+<td>需求获取和协商</td>
+<td><a href="#elicitation">来源、场景、质量功能展开、冲突和访谈提纲</a> · 需求规约第 3 至 7 章</td>
+</tr>
+<tr>
+<td>需求分析与建模</td>
+<td>分析规约第 2 至 6 章 · 用例、活动、类、状态、顺序和导航模型</td>
+</tr>
+<tr>
+<td>概要设计与详细设计</td>
+<td><a href="../design/README.md">设计索引</a> · <a href="../image/v108/plantuml">可编辑图源</a> · <a href="../openapi.json">接口契约</a> · 详设第 3.5 节界面内容与生命周期</td>
+</tr>
+<tr>
+<td>编码</td>
+<td><a href="../../ui/main.js">工作台前端</a> · <a href="../../wb/http/api.py">HTTP 接入</a> · <a href="../../wb/application/workbench.py">应用服务</a> · <a href="../../wb/project.py">正式项目</a> · <a href="../../wb/tasks.py">创作调度</a></td>
+</tr>
+<tr>
+<td>单元、集成与系统测试</td>
+<td><a href="#testing">测试设计和复现</a> · <a href="#verification">执行结果和缺陷复测</a> · <a href="evidence">原始对照摘要</a></td>
+</tr>
+<tr>
+<td>验收</td>
+<td><a href="#trace">23 项需求追踪</a> · <a href="#acceptance">12 个验收场景和签署表</a></td>
+</tr>
+<tr>
+<td>交付与维护</td>
+<td><a href="#delivery">安装、配置、使用和构建</a> · <a href="#maintenance">备份、升级、回退与变更</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2>建议演示顺序</h2>
+<p>打开研究室，点选第二盏灯，说明对象和网格的区别。以 R08 为例，从分析泳道图追踪到 Scene.diff 和局改测试。检查在正式稿、候选、接受后重开时的差异，最后对比两种导出格式的 Blender 读回结果。若现场不调用模型，可用测试回放验证局改，把实时生成和观感评分留给授权后的验收。</p>
+<p>代码和测试链接以完整仓库为准。便携版中的运行资源由程序加载，独立的文档目录可离线阅读。旧版本的四册已按 .c2-107.md 后缀就地存档，按其原始适用版本解读。</p>
+</article><article id="milestone-c2-110"><h1>C2.110 工作台里程碑</h1>
+<p>WB-REL 1.0　2026-12-27　Windows x64　HTTP v1　WIR-C2</p>
+<p>本版保留现有项目和模型设置。开机后在底部状态栏核对 C2.110。首次运行以研究室为起点，已有 WIR 通过项目菜单打开。安装、配置和文件交接见<a href="#delivery">操作手册</a>。模型任务可能计费，打开内置项目、旋转模型、填入示例文字与导出已有正式稿均可离线完成。</p>
+<h2>看实物和生成新场景</h2>
+<ul>
+<li><strong>查看模型</strong>　单击左上角项目名。六张实景图对应六份独立 WIR，另有 17 个以往示例。第一次选择时复制到本机，再次打开保留已保存的修改。缩略图展示出厂内容。书店首层仍须核对收银设备的使用空间。</li>
+<li><strong>从原话开始</strong>　在底部选择“生成整场”，点击“场景示例”。悬停或用键盘聚焦会显示原文，点击后可继续改写。确认提交后才会调用模型。已有正式稿时，接受整场候选会替换当前内容。</li>
+<li><strong>找回输入</strong>　切换创作范围和对象时分别保留草稿。点击历史按钮可找回最近 20 条提交或被示例替换的文字。填入前核对当前目标。可以手动清空，切换项目或刷新页面会重置记录。正在运行的任务可在本机服务存续期间重新接入。</li>
+</ul>
+<p><img src="../image/v110/templates.png" alt="选择场景原文" /></p>
+<h2>对一处修改，再检查整场</h2>
+<ol>
+<li>打开两层书店，从层级找到二楼阅读区。按 / 搜索，可输“灯罩”，按 Enter 选中第一项。按 F 聚焦，单击属性栏上方的名称可回到对应父级。已绑定构件也可从画面逐级点入。</li>
+<li>点击“按描述修改”，输入“只把一楼收银台的台面换成黑色大理石，保留收银机和柜体”。先核对系统定位的范围，再确认。如有歧义，选择画面中对应的编号。使用“修改选中对象”时只允许在该选区操作。</li>
+<li>可查看“正式”“修改前”和“候选”。切换期间暂时锁住提交和决定按钮。只读对比中选择“返回候选”继续。点击“差异与检查”核对实际变化和此前未解决的问题。撤回只作用于尚未接受的候选。</li>
+<li>在任务记录查看结果、代理请求数、累计请求时间和已知用量。并行请求的时长会重叠。完整技术记录在首次展开时显示。保存后重开 WIR，核对部件和使用位置，再导出。</li>
+</ol>
+<p><img src="../image/v110/960.png" alt="在 960 × 650 窗口选择二楼" /></p>
+<h2>视口与键盘</h2>
+<p>V 切换大画面，R 重置视角，Ctrl + Enter 提交，自由视角下用右键环视，Esc 退出。输入文字时禁用单键操作。窄窗口将两侧面板收进画布左上角，按 Esc 或点击遮罩返回。自动取景会随视口比例变化，手动调整后保持当前视角。</p>
+<p><img src="../image/v110/wide.png" alt="大画面中查看主卧" /></p>
+<h2>验证范围和限制</h2>
+<p><a href="#experience-c2-109">自然语言建模与连续修改实测</a>列出此前各次真实调用、耗时、图片来源和几何复测。C2.110 沿用该生成与编辑流程。里程碑界面的复测使用本机副本和录制或合成答复，不重复计费。无法由这组数据推算其他模型的在线成功率。完整商业街和书店仍需要较长时间，宜结合构建预览和待确认提示检查。</p>
+<ul>
+<li>新增 <code>tools.ui_milestone</code> 验证六个项目、六张缩略图、原话填入和草稿恢复、层级跳转、输入法快捷键隔离和窗口布局。Chrome 检查 1440 × 900、960 × 650、820 × 700 与 390 × 844 CSS 像素。窄窗口不代表支持移动设备本地运行。</li>
+<li><code>tools.ui_refinement</code> 覆盖提交回包丢失、确认时刷新、按描述连续续改、歧义标记、返回候选、连续撤回、任务摘要、保存、再读和两种平台导出。操作手册包含完整质量检查与构建命令。</li>
+<li>源数据为 WIR-C2，右手 X 东、Y 北、Z 上，长度 m、角度 rad。Preview-1 与 PreviewDelta-1 仅供查看。GLB 2.0 是静态米制右手 Y 上场景，OBJ-1 是静态米制右手 Z 上三角几何。完整编辑须保留 WIR 目录。</li>
+</ul>
+<h3>本机复测结果</h3>
+<ul>
+<li>Python 全量测试 2,729 项、前端单元测试 8 项通过。静态检查、接口契约、文档链接、Chrome 工作流、WebView2 隐藏窗口和 Blender 导入均已验证。清单含新增的离线示例与布局测试，另对材质代号和对象名称相同的情况验证了显示范围。</li>
+<li>使用解压的工程副本回放 11 条输入。主卧整场与四轮修改、书店两次跨层修改，以及咖啡馆、画室、河畔广场和客厅各一次整场。保存后，六份结果中每个对象的变换、资产引用、材质槽和部件覆盖均与归档一致。回放沿用已有答复，不代表模型再次独立通过复核。未接入外部库，部分原始委派答复未被请求。</li>
+<li>以 1,920 × 1,080 视口、101 个实例、200,580 个三角面执行 50 次层级选择。并行打包时，属性更新和重绘 P95 分别为 63.0 ms、83.4 ms。单独复测时分别为 32.3 ms、41.6 ms。该合成压力测试与真实街景的切换耗时口径不同。</li>
+</ul>
+</article><article id="experience-c2-109"><h1>自然语言建模与连续修改实测</h1>
+<p>WB-EXP 1.0　World Builder C2.109　2026-12-27　Windows 本机</p>
+<h2>结论</h2>
+<p>室内和小型公共场地的主要问题是<strong>生成路径选错、家具关系没落到几何、验收把设计意图当成实物</strong>。咖啡馆首次走了整栋建筑流程，长时间只见地面。选择降级后得到空壳。河边广场被理解成大尺度自然地形。调整后，两者都能在二十秒内显示家具齐全的候选。最后一轮书店与商业街仍需两分多钟，建筑的活动关系、方向和商品细节仍要人工复查。</p>
+<p>续改最容易失效的位置是<strong>从描述找到对象、从整件缩小到部件、从旧候选保留其他改动</strong>。本轮用同一份旧书店依次修改灯罩、书桌配椅、房间、楼层和整栋外墙，再用另一份书店跨楼层直接描述目标。逐件核对材质、变换和新增网格。工作台现在支持按描述定位，明确选区后预览，再接受或撤回。</p>
+<p>等待时间由模型、几何验证、传输和界面重建共同产生。较大场景只改长椅主材后，正式稿和候选切换的点击等待中位数由 <strong>3.378 s 降至 0.546 s</strong>。当次请求仍重新读取位置、部件范围和材质。首次打开没有这项缓存。</p>
+<p><a href="evidence/c2-109-runs.json">88 次逐条记录</a> · <a href="evidence/c2-109-checks.json">读写、切换、glTF 与 Blender 数据</a> · <a href="#delivery">操作说明</a></p>
+<h2>实测方法与口径</h2>
+<ul>
+<li>使用 Chrome 159 的实际工作台和本机 HTTP 服务。Playwright 执行输入、选取、确认、调整、切换与截图。使用隔离项目，复用已启用的模型和本机库配置。服务为 deepseek-flash，允许图片复核，公开网页检索关闭，本机库登记 540 件。未改动个人项目或正式配置。各次构建在本机的阶段记录均单独保存。</li>
+<li>7 条日常中文原话经过 24 次整场生成、51 次点选续改、13 次按描述定位。C2.108 有 11 次提交，其余 77 次分布在 C2.109 的不同开发阶段。画室、客厅和主卧首次采样时已经包含部分改动。含失败探索、故意错选、重复要求与保留草稿，不能从总数推算上线成功率。</li>
+<li>总耗时从按下提交开始，包含约 160 ms 的页面轮询、自动确认、截屏及结束后的 650 ms 稳定期。排除项目归档与离线复查。忙碌反馈的中位数 0.29 s，最大 0.60 s，包含观测延迟。首轮确认、首个进度画面及最终候选各自计时。尺寸图和布局框属于规划信息。</li>
+<li>提交后按界面允许的范围继续。出现恢复选择时优先保留已完成设计。咖啡馆首轮选了体量稿并保留草稿。模糊的“其中一把椅子”从 4 个匹配项中确认第一把。候选生成后将副本另存为独立 WIR 供网格比对。长任务期间不访问用户原始工程。</li>
+<li>任务记录 1,514 次模型调用、4,337,813 个 token，含 400 次图片输入计数。另有 20 轮连接测试，共 40 次合成请求、7,762 个 token。用量来自响应，实际收费以服务方账单为准。离线重建、浏览器回归和导出校验不另发模型请求。</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>提交方式</th>
+<th style="text-align:right">次数</th>
+<th style="text-align:right">得到候选</th>
+<th style="text-align:right">保留原稿</th>
+<th style="text-align:right">任务失败</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>整场</td>
+<td style="text-align:right">24</td>
+<td style="text-align:right">24</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>点选对象或层级</td>
+<td style="text-align:right">51</td>
+<td style="text-align:right">39</td>
+<td style="text-align:right">8</td>
+<td style="text-align:right">4</td>
+</tr>
+<tr>
+<td>按描述定位</td>
+<td style="text-align:right">13</td>
+<td style="text-align:right">12</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>合计</td>
+<td style="text-align:right">88</td>
+<td style="text-align:right">75</td>
+<td style="text-align:right">9</td>
+<td style="text-align:right">4</td>
+</tr>
+</tbody>
+</table></div>
+<p>75 份候选有 65 份最后一次 F 回复通过，10 份未通过。11 次选择保留草稿，其中一次 F 通过但仍有其他复查问题。4 次失败包括旧书店的房间增设和外墙换色，以及开发中间版的移除和复制。后两次 F 已通过，仍被本地写入范围检查阻止。9 次原稿保留含重复、找不到目标和模型没给出可用方案。51 次生成续改候选的中位耗时为 5.45 s，其中 12 次按描述操作的中位耗时为 4.88 s。</p>
+<h2>同一原话的首次和最后一次生成</h2>
+<p>表内时间均为实测秒数。每种场景各取一次首测与一次末测，未从多次结果中挑最快值。最后一次的 F 均通过。五份没有警告，书店和街道保留了待核事项。前四行有 C2.108 基线。后面三行比较的是开发过程中的不同构建。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th style="text-align:right">整场次数</th>
+<th style="text-align:right">首测总耗时 → 末测</th>
+<th style="text-align:right">请求次数</th>
+<th style="text-align:right">末测首次确认 / 进度</th>
+<th>首测与末测编号</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>街角咖啡馆</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">228.61 → 16.97</td>
+<td style="text-align:right">152 → 15</td>
+<td style="text-align:right">5.14 / 7.89</td>
+<td>baseline/cafe → rooms6/cafe</td>
+</tr>
+<tr>
+<td>河畔广场</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">91.28 → 15.10</td>
+<td style="text-align:right">23 → 12</td>
+<td style="text-align:right">4.07 / 5.89</td>
+<td>outdoor/park → trial2/park</td>
+</tr>
+<tr>
+<td>社区书店</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">434.27 → 145.83</td>
+<td style="text-align:right">148 → 80</td>
+<td style="text-align:right">4.67 / 14.59</td>
+<td>baseline/shop → arch4/shop</td>
+</tr>
+<tr>
+<td>清晨商业街</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">211.85 → 138.47</td>
+<td style="text-align:right">134 → 66</td>
+<td style="text-align:right">6.80 / 48.25</td>
+<td>baseline/street → street4/street</td>
+</tr>
+<tr>
+<td>小画室</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">246.89 → 17.60</td>
+<td style="text-align:right">131 → 15</td>
+<td style="text-align:right">4.99 / 7.59</td>
+<td>room1/studio → rooms6/studio</td>
+</tr>
+<tr>
+<td>北欧客厅</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">158.00 → 17.67</td>
+<td style="text-align:right">65 → 15</td>
+<td style="text-align:right">5.68 / 7.95</td>
+<td>street4/living → living1/living</td>
+</tr>
+<tr>
+<td>温馨主卧</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">16.36 → 15.55</td>
+<td style="text-align:right">14 → 14</td>
+<td style="text-align:right">4.10 / 6.83</td>
+<td>finalroom/bedroom → bed2/bedroom</td>
+</tr>
+</tbody>
+</table></div>
+<h2>画面、尺度和使用关系</h2>
+<p>截图来自实际工作台。咖啡馆、画室、河畔广场、客厅的成品图使用录制的真实设计答复离线重建，补入最终材质和布局，未重新请求图片复核或 F。书店成品保留原网格，更新 UV0 和贴图。卧室与街景直接来自实际候选。截图中的“待配置”表示离线复查窗口没有服务配置。</p>
+<h3>街角咖啡馆</h3>
+<blockquote>
+<p>想做一家安静的街角咖啡馆，屋里是浅色木地板，靠窗放两张小圆桌，每桌配两把椅子。里面有咖啡吧台和一台咖啡机，摆几盆绿植，让入口宽敞些。</p>
+</blockquote>
+<p>首次代理把室内陈设当成建筑内部的大量独立施工任务，发生 51 次设计退回。相邻任务还会重复安排咖啡机。末次留下 10 × 8 × 3.6 m 的独立房间，两桌各有两把面向桌心的椅子。咖啡机、磨豆机和柜台共用支承，仍能只改台面。入口留空 2.2 × 2.4 × 2.6 m。入口一侧留白较大，北墙较空，视觉上更接近布置方案。</p>
+<p><img src="../image/v109/cafe-before.png" alt="首轮降级后的街角咖啡馆" /></p>
+<p><img src="../image/v109/cafe-eye.png" alt="窗边桌椅、吧台和入口视线" /></p>
+<h3>河畔广场</h3>
+<blockquote>
+<p>做一个傍晚的河边小广场，一条石板步道沿着水边，路边有三张长椅、几盏暖色路灯和一排树。留出一块可以散步的空地。</p>
+</blockquote>
+<p>首次生成 180 × 120 m 自然地表，漏掉广场、长椅及灯光。末次场地为 28 × 18 m，三张长椅朝水面、四盏路灯避开长椅、六棵树位于后排。可从步道上 1.60 m 眼高查看。岸线为直线，植被有重复，水面只有静态纹理。</p>
+<p><img src="../image/v109/park-walk.png" alt="沿步道查看座椅、路灯和水岸" /></p>
+<h3>社区书店</h3>
+<blockquote>
+<p>帮我做一栋两层的社区书店，一楼临街有玻璃橱窗、收银台和书架，二楼是安静的阅读区，有几张桌椅和一盏落地灯。楼梯靠墙，外墙用暖红砖。</p>
+</blockquote>
+<p>初稿缺少可辨认的收银台、玻璃和独立落地灯。末次生成了单独的橱窗玻璃、收银终端和书架，二楼可分层检查桌椅及落地灯。首层收银终端的局部图像定位证据不足。整体 F 通过，仍保留活动使用面复核提示。可见收银设备不足以证明顾客可完成结账和通行。</p>
+<p><img src="../image/v109/shop-overview.png" alt="玻璃橱窗与红砖外墙" /></p>
+<h3>清晨商业街</h3>
+<blockquote>
+<p>想做一条清晨的小镇商业街，两旁是有坡屋顶的矮房子，路口有家带绿色遮阳篷的面包店，街边放几棵树和长椅。</p>
+</blockquote>
+<p>早期店面缺少区分，曾出现平屋顶及木色遮阳篷。末次八栋均有坡屋顶，路口面包店使用绿白条纹篷，首层能看见柜台和商品。部分建筑仍有重复。一次街侧方位核对使用了规划补写的方位而被退回，另有一间店仅保留一种通过尺寸和接触检查的样品。后续已使方位提取以原话为准，未对该改动再做付费整场复投。</p>
+<p><img src="../image/v109/street-walk.png" alt="清晨商业街的面包店与街边树木" /></p>
+<h3>窗边画室</h3>
+<blockquote>
+<p>做一个明亮的小画室，靠窗摆一架画架和一张小木凳，墙边有放颜料的木架，中央留空，地面铺浅色木板。</p>
+</blockquote>
+<p>初稿被前景绿植遮挡，画凳曾在画架背面。现在按画布朝向确定使用侧，颜料架贴近侧墙，中间保留空地。最终方案另含通过计划确认的工作桌和落地灯。</p>
+<p><img src="../image/v109/studio-eye.png" alt="画架、木凳与颜料架的相对位置" /></p>
+<h3>北欧客厅</h3>
+<blockquote>
+<p>做一个温馨的北欧风小客厅，有米白色双人沙发、木质茶几、窗边的落地灯和一盆绿植，沙发前铺一块浅灰色地毯。</p>
+</blockquote>
+<p>初稿把地毯视作占地障碍，房间从 6 × 5 m 扩到 9 × 7.5 m。末次 5.2 × 4.6 m 容纳整套家具。茶几底部在地毯上表面 0.02 m 高处，距沙发前沿 0.39 m。窗户有独立玻璃与框件。</p>
+<p><img src="../image/v109/living-eye.png" alt="茶几、地毯和沙发" /></p>
+<h3>温馨主卧</h3>
+<blockquote>
+<p>想做一间温馨的主卧，双人床的床头靠北墙，两边各一个浅橡木床头柜。衣柜放在西墙边，东边有窗户，窗边摆一盆绿植。地面铺浅木地板，进门到床边留出过道。</p>
+</blockquote>
+<p>第一次 F 已通过，实测衣柜离西边界 0.60 m，床头柜离北边界 0.79 m，主材为普通橡木。新增成组靠墙检查、主材约束和实物边界证据。第二次在 6 × 5 m 房间中，床头、两柜、衣柜距对应内边界均为 0.045 m。两柜与床左右各留 0.06 m，材质为浅橡木，绿植距东边界 0.24 m。这里只计房间净尺寸边界，未将墙饰厚度当成可用空间。</p>
+<p><img src="../image/v109/bed-eye.png" alt="卧室东侧采光与北侧床头布置" /></p>
+<h2>连续修改的作用范围</h2>
+<h3>同一栋书店，逐级扩大选区</h3>
+<p>取第一次生成的书店副本。两轮都从相同的 838 个构件开始，每一步基于当时的最新候选。首轮中途有两次失败。以当前候选继续的第二轮五步均完成。表内差异来自相邻两份 WIR 的实际部件和网格比对。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>选区与原话</th>
+<th>首轮</th>
+<th style="text-align:right">修复后耗时</th>
+<th>修复后实物差异</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>灯罩 · 只把这个灯罩换成墨绿色，其他部分不动。</td>
+<td>16.12 s</td>
+<td style="text-align:right">13.50 s</td>
+<td>仅灯罩改色。这轮较偏苔绿，后续把墨绿与苔绿分开，另跑新书店验证</td>
+</tr>
+<tr>
+<td>书桌 · 这张书桌的椅背换成胡桃木，保留桌子和灯的颜色。</td>
+<td>15.16 s</td>
+<td style="text-align:right">12.56 s</td>
+<td>仅配椅靠背从深橡木改为胡桃木</td>
+</tr>
+<tr>
+<td>阅读区 · 在阅读区靠北墙加一盏黄铜落地灯，保留原来的桌椅。</td>
+<td>因附着物被拦截</td>
+<td style="text-align:right">12.17 s</td>
+<td>新增灯的父构件和 4 个子件，构件总数增至 843</td>
+</tr>
+<tr>
+<td>二层 · 只把这层的楼板换成浅橡木，家具和楼下都不要动。</td>
+<td>17.01 s</td>
+<td style="text-align:right">12.82 s</td>
+<td>二层的 2 块楼板改为浅橡木</td>
+</tr>
+<tr>
+<td>整栋 · 把这栋楼外墙换成米白色，屋顶、门窗和内部保持原样。</td>
+<td>承载物校验失败</td>
+<td style="text-align:right">12.52 s</td>
+<td>仅 139 块红砖墙面换成米白色</td>
+</tr>
+</tbody>
+</table></div>
+<p>原来，承载建筑只要重新生成资产引用，附着物便会被判为过期。现在校验承载关系和受影响几何，保留原实物和已有材质覆盖。校验新增、删除、复制时分别核对成员集合、支承和未选对象。正式稿或选区来源变化时仍阻止覆盖。</p>
+<h3>直接说出对象和部位</h3>
+<ul>
+<li>另一份书店依次收到“把二楼阅读区的落地灯灯罩改成墨绿色，灯杆别动。”和“把一楼收银台的台面换成黑色大理石，收银机和柜体都不要动。”均未预先点选。用时 9.65 s 和 10.24 s，各调用 4 次。前者只改灯罩，后者只改台面，保留上一步的墨绿。另一次错选灯罩再要求改台面时保持原稿。已经是墨绿的灯罩重复提交，2.43 s 返回无变化。</li>
+<li>咖啡馆先统一改四把椅子的靠背，4.89 s 完成。接着说“帮我把其中一把椅子的座面改成米白色。”列出 4 项并在三维画面标记。确认第一把后只改一个座面，共用 5.83 s。要求更换场景中不存在的卫生间镜子时，2.11 s 后保留指令和候选，可继续补充。</li>
+<li>模型只能从当前可编辑的对象和层级中选。较大的清单按描述相关性等条件缩至 150 项。最多列出 6 个匹配项供确认。一次操作限定一个可校验的目标范围，范围内可含多个同组部件。跨组或超出清单时可分次操作或直接点选。上一轮对象必须仍存在且可以唯一确定，才提供为指代线索。</li>
+</ul>
+<p><img src="../image/v109/choices.png" alt="对“其中一把椅子”提供四个选项" /></p>
+<p><img src="../image/v109/top.png" alt="收银台上独立的黑色大理石台面" /></p>
+<h3>一句话接着一句话</h3>
+<p>主卧从首个候选连续修改四次，全程没有保存中间结果到正式项目。四步合计 19.86 s。实测脚本逐轮明确选择“按描述修改”。最终界面沿用上次创作方式的行为另经离线浏览器复测。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>输入</th>
+<th style="text-align:right">耗时</th>
+<th>与上一步相比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>把床尾巾换成墨绿色，保留其他床品和床架的颜色。</td>
+<td style="text-align:right">4.80 s</td>
+<td>只改床尾巾，蓝绿改为墨绿</td>
+</tr>
+<tr>
+<td>请沿北墙再加一个装满书的浅橡木书架，宽一米二，高一米六，别挪原来的家具。</td>
+<td style="text-align:right">4.64 s</td>
+<td>新增 14 个部件，实测宽 1.20 m、深 0.35 m、高 1.60 m，底面中心位于 (0.66, 4.825, 0) m</td>
+</tr>
+<tr>
+<td>只把新书架的两块侧板和顶板换成胡桃木，层板和书本的颜色别改。</td>
+<td style="text-align:right">5.95 s</td>
+<td>侧板与顶板两个材质区域改变，两块侧板共享一个区域</td>
+</tr>
+<tr>
+<td>只把两只床头柜的抽屉面板刷成米白色，保留柜体和把手。</td>
+<td style="text-align:right">4.47 s</td>
+<td>仅两块面板改变，书架和床尾巾保留</td>
+</tr>
+</tbody>
+</table></div>
+<p><img src="../image/v109/shelf.png" alt="新书架的侧板、顶板、层板和藏书" /></p>
+<p>还用点选方式检查了位置、删除、复制和成组修改。画室落地灯移到画架旁用时 5.45 s，移除小工作桌用时 3.73 s，复制画凳用时 4.33 s。两凳宽均为 0.45 m，中心距 0.85 m，实测净距 0.40 m。河边先改水面，再改三把长椅的 6 个木质区域，保留金属脚。随后单椅东移 0.30 m，最后只调一个靠背。四次分别用时 6.08、4.51、5.80、3.36 s。</p>
+<h2>等待、切换和中断</h2>
+<h3>长任务中能看到什么</h3>
+<p>首次书店生成约 219 s 只看到地面。末次提交 4.67 s 后出现方案确认，14.59 s 看到布局，27.83 s 看到第一批试建，86.31 s 看到已建部分，145.83 s 得到候选。商业街的尺寸提示在 7.25 s 出现，48.25 s 显示布局，69.12 s 出现首批模型。两者从确认到实物仍有可感知的等待。界面显示已经用时、当前步骤、布局与暂存实物，区分阶段成果与可接受候选。</p>
+<p><img src="../image/v109/progress.png" alt="商业街的布局进度" /></p>
+<h3>等待发生在哪里</h3>
+<p>同一份早期街景项目各跑两次独立进程，顺序为旧、新、新、旧，表中为算术平均。每次接受均写入独立空项目。各行测量工作重叠，不能相加作为总耗时。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>本地操作</th>
+<th style="text-align:right">C2.108</th>
+<th style="text-align:right">C2.109</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>打开项目</td>
+<td style="text-align:right">21.24 s</td>
+<td style="text-align:right">7.72 s</td>
+</tr>
+<tr>
+<td>同进程再读</td>
+<td style="text-align:right">20.74 s</td>
+<td style="text-align:right">1.68 s</td>
+</tr>
+<tr>
+<td>场景检查</td>
+<td style="text-align:right">6.13 s</td>
+<td style="text-align:right">1.82 s</td>
+</tr>
+<tr>
+<td>建立候选</td>
+<td style="text-align:right">17.59 s</td>
+<td style="text-align:right">6.08 s</td>
+</tr>
+<tr>
+<td>接受并保存</td>
+<td style="text-align:right">48.35 s</td>
+<td style="text-align:right">7.36 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>工程层按内容摘要复用已解析数据、闭合网格和可重复的碰撞检查。每次读入仍核对资产字节，写入前复核正式版本、依赖和范围。缓存只在当前进程内有效。首次加载大型项目仍需秒级的解析、校验和绘制。</p>
+<p>另用最终街景的 464,760 个三角面测试浏览器。只把第一张长椅主材从橡木改成胡桃木。每版从已打开的画面开始，交替点击“正式”和“候选”各三次，每次核对属性面板的材质。以下为六次中位数。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align:right">完整预览</th>
+<th style="text-align:right">增量预览</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>响应体，十进制 MB</td>
+<td style="text-align:right">52.41</td>
+<td style="text-align:right">0.99</td>
+</tr>
+<tr>
+<td>点击至收到响应</td>
+<td style="text-align:right">2.983 s</td>
+<td style="text-align:right">0.347 s</td>
+</tr>
+<tr>
+<td>点击至选项切换、等待提示消失并再过两个动画帧</td>
+<td style="text-align:right">3.378 s</td>
+<td style="text-align:right">0.546 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>HTTP v1 默认返回完整 Preview-1。浏览器可用当前画面最多 48 个内容摘要申请 PreviewDelta-1，仅复用匹配的网格数组与贴图。位置、材质、部件范围、选中对象和相机来自本次响应。缺少引用时重新请求完整预览。两种预览均为右手东、北、上坐标，长度为米。该对照反映同几何场景切换的收益，无法推算不同硬件上的帧率或整场重建速度。</p>
+<h3>误操作和连接问题</h3>
+<ul>
+<li>输入框按当前项目和创作范围记忆草稿，最多 100 份，仅在当前页面内保留。任务未能定位、被取消或没有产生变更时可以继续补充。</li>
+<li>支持对照正式稿、上一步和当前候选。保留最多 12 步候选历史。按已替代资产去重计算，预算为 96 MiB，至少留最近一次前稿。接受或放弃后清除。重启应用不会保留这段历史。</li>
+<li>针对本机服务丢失响应，在线路上模拟提交已送达但回包丢失、轮询短暂中断、确认时刷新、撤回和保存响应丢失。核对实际任务编号与正式提交编号，避免重复建模、重复撤回或保存。另测取消歧义选择、跨候选对比、重开项目、取消导出和已有文件覆盖。所有写入使用临时副本。</li>
+</ul>
+<h2>如何验收</h2>
+<ol>
+<li>打开样例目录下的 WIR 副本，先在总览检查数量、层级与比例，再从使用位置看遮挡、朝向、通道与落地。对书店逐层看收银台、楼梯和阅读区，对街道核对店面和道路的关系。</li>
+<li>沿用表中原话，记录确认界面、部件选区和阶段用时。在“差异与检查”中复核相邻两稿。观察应保留的部件是否改色或移动。测试重复要求、目标不存在、撤回和重新接受。</li>
+<li>保存后重新打开同一份 WIR，导出两种格式。WIR-C2 为唯一可编辑源，右手 X 东、Y 北、Z 上，长度 m、角度 rad。GLB 2.0 为静态派生文件，右手 Y 上、单位 m，含支持的 PBR 材质。OBJ-1 为静态世界三角几何，右手 X 东、Y 北、Z 上、单位 m，不含材质和层级。</li>
+</ol>
+<p>9 份样例包括七种场景及主卧与书店的续改结果。9 个 GLB 使用 Khronos glTF Validator 2.0.0-dev.3.10 验证，错误和警告均为零，存在未使用纹理坐标等信息提示。Blender 4.5.18 LTS 逐一重新导入 9 个 GLB 和 9 个 OBJ，对照 WIR 世界坐标，各网格实例数和三角面数一致，逐件包围盒坐标最大误差小于 0.003 mm。所有 GLB 网格带材质。未在 Unity 或其他引擎验证，不据此推断其导入和渲染表现。</p>
+<h3>自动回归</h3>
+<p>C2.109 执行 <code>&amp; ./tools/quality.ps1 -Workers 5 -UI -Blender</code>。2,729 项 Python 测试、7 项前端单元测试、静态检查、HTTP 契约、需求链接、打包前端、5 组 Chrome 场景、隐藏 WebView2 桌面窗口、视口压力测试及 Blender 读回均通过。合成场景有 101 个实例、200,580 个三角面。1920 × 1080 下，50 次操作的属性更新和重绘 P95 分别为 29.3 ms 和 37.6 ms。工具使用的本机机器、真实服务网络与浏览器调度都会影响结果。</p>
+<p>画面与用户原话的匹配程度依据现场观察、空间测量和局部前后差异判断。未进行独立用户盲评，也未对所有失败样本重复在线生成。F 是系统的末轮复核代理，不能代替用户的使用体验。</p>
+</article><article id="course"><h1>课程材料与项目工作产物对照</h1>
+<p>WB-COURSE　C2.108　2026-12-27</p>
+<p>来源为本次提供的 PPT 目录，共 18 个文件。13 份章节课件按文件页序定位，提供的编号从 05 直接到 07。另有 5 份专题材料。下面记录项目采用的方法、取舍和检查位置。页数按源文件物理页或幻灯片编号计算。</p>
+<h2>课程原则如何落地</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>材料</th>
+<th>课程重点与选择</th>
+<th>项目中的检查入口</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chapter_01-new.pdf，1–21</td>
+<td>软件会演化，既有系统的业务知识和历史数据是改造约束。识别可保留资产、旧接口和兼容成本</td>
+<td>以 C2.107 作为独立对照。WIR 和保存稿重开，旧用例清单逐条对照，见<a href="#verification">验证报告</a></td>
+</tr>
+<tr>
+<td>Chapter_02-new.pdf，1–22</td>
+<td>以质量为基础，区分过程、方法、工具。识别“代码可运行就已完成”的误区</td>
+<td><a href="#management">管理计划</a>把建模、分层验证、风险和维护落实到工作产品，区分程序输出、评审和接收</td>
+</tr>
+<tr>
+<td>Chapter_03-new.pdf，1–18</td>
+<td>通用过程、活动、任务集、过程模式和评价。并行与反馈依赖任务条件</td>
+<td>需求澄清、基线回放、接口迁移、构件检查、整体验收。变更有入口、结果、复查和复盘</td>
+</tr>
+<tr>
+<td>Chapter_04-new.pdf，1–37</td>
+<td>比较顺序、V 模型、增量、原型、螺旋、并发与统一过程。风险决定迭代内容</td>
+<td>沿用可运行系统，分增量迁移。高风险先做对照。用 V 模型将需求对应验收、架构对应系统、构件对应单元</td>
+</tr>
+<tr>
+<td>Chapter_05-new.pdf，1–27</td>
+<td>敏捷价值、变化成本、XP、短反馈和开发运维衔接</td>
+<td>单灯编辑作为小型端到端故事。先重现问题，再回归。提供可重复的质量与交付脚本。未宣称进行了结对或正式冲刺会议</td>
+</tr>
+<tr>
+<td>Chapter_07-new.pptx，1–24</td>
+<td>过程核心原则、沟通、规划、建模、构造、测试和部署。可追踪、兼顾正反例、从小到大测试</td>
+<td><a href="#elicitation">需求记录</a>、<a href="#trace">矩阵</a>、<a href="#testing">分层测试</a>、<a href="#delivery">交付</a>及<a href="#maintenance">维护</a></td>
+</tr>
+<tr>
+<td>Chapter_08-new.pptx，1–25</td>
+<td>启动、获取、细化、协商、规约、验证和管理。质量功能展开区分显性、期望和增益</td>
+<td>记录一次真实版本澄清。把“高质量”拆解为目标、测量、主观评价和待确认项。历史模拟问卷单列</td>
+</tr>
+<tr>
+<td>Chapter_09-new.ppt，1–14</td>
+<td>用场景说明参与者目标，逐步细化用例、活动和泳道，考虑异常</td>
+<td><a href="../requirement_spec.html">需求规约</a>第 5 章和<a href="../requirement_analysis_spec.html">分析规约</a>第 2 章。拒绝迟到确认、停止和恢复均有路径</td>
+</tr>
+<tr>
+<td>Chapter_10-new.ppt，1–33</td>
+<td>从领域名词筛选分析类，分配属性、操作和职责。用 CRC 卡、实体、边界、控制及包组织协作</td>
+<td>分析第 3 章，概要第 3 章。对象、网格、项目、候选、任务与证据分别建模，避免界面类成为领域对象</td>
+</tr>
+<tr>
+<td>Chapter_11-new.ppt，1–34</td>
+<td>从事件导出状态、转换和顺序。Web 应用覆盖内容、交互、功能、配置和导航</td>
+<td>分析第 4、5 章。确认号和任务身份是守卫条件，导航模型含失效、刷新和回退</td>
+</tr>
+<tr>
+<td>Chapter_12-new.ppt，1–52</td>
+<td>质量属性、抽象、模块化、信息隐藏、逐步细化、重构。数据、结构、接口、构件和部署共同说明设计</td>
+<td><a href="../design/outline_design_spec.html">概要设计</a>第 2 至 6 章和下方质量表。前端无法通过服务调用任意 Python 成员</td>
+</tr>
+<tr>
+<td>Chapter_13-new.ppt，1–46</td>
+<td>架构利益相关者、驱动因素、风格、语境图、核心抽象、方案权衡、决策、可运行骨架与一致性检查</td>
+<td>概要第 2 章比较三种部署。最小路径为启动、打开、取景、改灯、复核、提交、重开和派生。测试检查依赖方向</td>
+</tr>
+<tr>
+<td>Chapter_14-new.pptx，1–42</td>
+<td>构件和接口、内聚与耦合、开放封闭、替换、依赖倒置、接口隔离、复用粒度、详细设计步骤与内容设计</td>
+<td><a href="../design/detailed_design_spec.html">详细设计</a>第 1 至 7 章。FilePicker 与 Exporter 为窄接口，前端索引和投影各有独立输入与生命周期</td>
+</tr>
+<tr>
+<td>需求工程与智能体.pptx，1–31</td>
+<td>需求工程中的工具调用、检索、行动与观察、多角色协作及反馈。LLMREI、ReqInOne、AutoGen 和 MARE 作为方法案例</td>
+<td>按来源许可选择证据，计划由用户确认，角色动作受限，E 试建、Q 观察、F 核验。无证据的特征保留未决。未将案例框架声明为项目依赖</td>
+</tr>
+<tr>
+<td>scrum agile developoment.pdf，1–6</td>
+<td>产品待办、相对估算、冲刺目标、完成标准、评审与回顾</td>
+<td><a href="#management">管理计划</a>按价值和风险排序，列待办、迭代出口和后续验证。估点只用于相对比较</td>
+</tr>
+<tr>
+<td>用例图（场景图）建模.pdf，1–6</td>
+<td>系统边界、参与者、包含与扩展的适用条件，正文配套主流程和异常</td>
+<td>UC12 仅在满足分室条件时扩展 UC07，箭头指向基本用例。必要的内部步骤不单独编造成用户用例</td>
+</tr>
+<tr>
+<td>界面类定义.docx</td>
+<td>界面对象要说明数据、事件、生命周期与外部协作</td>
+<td>详细第 3.5 至 3.6 节，列读取、选择、对话框操作和退出。前端组件经 WorkbenchClient 交互</td>
+</tr>
+<tr>
+<td>类的组合和聚合的不同.docx</td>
+<td>从是否独占和生命周期判断关系，区分组合、聚合和引用</td>
+<td>会话拥有运行控制器，项目聚合独立资产。不同对象共享网格，撤销候选不得删除其他对象仍引用的网格</td>
+</tr>
+</tbody>
+</table></div>
+<h2>质量视角和验收</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>FURPS 视角</th>
+<th>检查问题</th>
+<th>需求与证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>功能性</td>
+<td>支持整场、局改、知识、共享与派生，权限受控吗</td>
+<td>R01–R12，N05、N06、N10。用例、接口和真实文件回放</td>
+</tr>
+<tr>
+<td>可用性</td>
+<td>使用者能识别正式、候选、故障与下一步吗</td>
+<td>R03、R04。浏览器流程及 AT03、AT04。真人操作仍待观察</td>
+</tr>
+<tr>
+<td>可靠性</td>
+<td>中断、拒绝、重复请求、坏文件是否保留正确状态</td>
+<td>N01、N02、N03、N08。提交与恢复故障注入</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>交互是否满足明确的负载与统计口径</td>
+<td>N07。选择 P95 和 30 秒自由视角，单独记录</td>
+</tr>
+<tr>
+<td>可支持性</td>
+<td>能否定位一次变化，替换端口并验证旧数据</td>
+<td>N04、N09、N11。契约、追踪、维护流程和历史回放</td>
+</tr>
+</tbody>
+</table></div>
+<h2>从课程步骤到本次设计评审</h2>
+<ol>
+<li>从分析模型中识别项目、场景、候选、任务、资料和样件类，确定其不变量。</li>
+<li>补入协议、文件选择、凭据、进程和平台适配器等基础设施类。</li>
+<li>为协作定义消息、参数、返回、错误与算法。详设第 2 章和 <a href="../openapi.json">OpenAPI</a>可互查。</li>
+<li>将持久化责任落实到正式入口、不可变资源、项目库、任务和恢复记录。详设第 7 章列出故障路径。</li>
+<li>以活动任务、确认、候选和交付的状态模型检查并发和取消。</li>
+<li>以本机部署图检查浏览器和 WebView2 路径是否一致，明确可选进程和授权边界。</li>
+<li>以分层测试和保存稿回放检查替换后可观察行为。评审未解决的问题回到待办。</li>
+</ol>
+<p>示例项目仅用于比较分册、章节、版本表、用例脚本及图形表达。课程和同学的原文件未复制到发布包，项目历史设计可由四册的版本链接继续查阅。</p>
+</article><article id="management"><h1>开发计划、基线与评审记录</h1>
+<p>WB-PLAN　C2.108　2026-12-27</p>
+<h2>交付目标与职责</h2>
+<p>产品目标是让创作者用自然语言产生可检查、可局部修改的场景，同时保留可继续创作的 WIR。采用增量式改造，在入口与核心领域之间建立可运行的前后端路径，逐步切换业务。以需求、架构、构件三个层次组织验证。</p>
+<p>职责是项目后续协作分工建议。需求代表负责范围和原话确认，开发人员负责设计实现，测试人员负责可重复证据，平台操作员和创作者负责接收。此次自动执行没有代签他人意见。</p>
+<h2>基线和变更登记</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>编号</th>
+<th>来源与影响</th>
+<th>决定</th>
+<th>验证</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CR01</td>
+<td>根目录 1b15fb4 为 C2.74，独立工作树 8b496e5 为 C2.107</td>
+<td>按需求方选择合入后者。原工作树和两份提交保持可回溯</td>
+<td>核对 C2.107 目录清单、原测试文件、16 份保存稿</td>
+</tr>
+<tr>
+<td>CR02</td>
+<td>桌面桥接、工作台与业务对象耦合</td>
+<td>引入本机 HTTP v1 和应用层，桌面与浏览器共享契约</td>
+<td>工作台操作清单、真实请求、前端与窗口回归</td>
+</tr>
+<tr>
+<td>CR03</td>
+<td>工程约定要求配置不同平台服务和平台导出</td>
+<td>兼容域名适配，保留默认服务，新增 OBJ-1</td>
+<td>仿真请求、凭据隔离、逐面读回和 Blender 导入</td>
+</tr>
+<tr>
+<td>CR04</td>
+<td>入口清单缺少家具组时仍求几何</td>
+<td>组为空直接结束只读调查，继续交接未决状态</td>
+<td>原失败用例及空组回归</td>
+</tr>
+<tr>
+<td>CR05</td>
+<td>运行时描述与静态 OpenAPI 一度不一致</td>
+<td>完整注册后绑定同一契约并测试鉴权声明</td>
+<td>契约检查和 HTTP 系统测试</td>
+</tr>
+</tbody>
+</table></div>
+<h2>迭代待办与完成定义</h2>
+<p>估算单位为相对故事点，取 2、3、5、8。它们用于比较复杂度，不代表已耗小时。以下为本次工作分解及后续待办，没有据此推定团队速度。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>增量</th>
+<th>主要故事及依赖</th>
+<th>优先级与估点</th>
+<th>完成条件和结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>I1</td>
+<td>作为交接者，我能打开 C2.107 原目录，含多层和外部网格</td>
+<td>P0 · 5</td>
+<td>16 份数据通过重开、投影、GLB 比对</td>
+</tr>
+<tr>
+<td>I2</td>
+<td>作为创作者，我能从两个入口打开、选择、停止和保存。依赖 I1</td>
+<td>P0 · 8</td>
+<td>26 个业务操作、真实 HTTP、桌面回归完成</td>
+</tr>
+<tr>
+<td>I3</td>
+<td>我能控制外发、按范围改灯并以两种格式交付。依赖 I2</td>
+<td>P0 · 5</td>
+<td>凭据隔离、单灯闭环、覆盖冲突、Blender 导入通过。在线兼容型号待验</td>
+</tr>
+<tr>
+<td>I4</td>
+<td>作为维护者，我能从规约找到检查与回退办法。依赖 I1 至 I3</td>
+<td>P0 · 3</td>
+<td>四册、追踪检查、测试报告、便携包和恢复说明</td>
+</tr>
+<tr>
+<td>B1</td>
+<td>作为创作者，我要核实两层工作室的制作面、工具、门区与专业用途</td>
+<td>P0 · 8</td>
+<td>尚待实际模型重投、同机位对照和人工量表。不得以保存稿替代</td>
+</tr>
+<tr>
+<td>B2</td>
+<td>作为平台操作员，我要确认目标引擎的贴图、切线与轴向</td>
+<td>P1 · 3</td>
+<td>Blender 已做数值检查。指定引擎导入和视觉复核待验</td>
+</tr>
+<tr>
+<td>B3</td>
+<td>作为维护者，我需要继续拆分长流程并降低新增题材影响</td>
+<td>P1 · 5</td>
+<td>先为 CreationFlow 的生成分支补独立特征测试，再按题材抽取。保留相同回放结果</td>
+</tr>
+</tbody>
+</table></div>
+<p>每个增量须核对可观察承诺、依赖方向、失败路径、自动用例和相关文档。合并验收以<a href="#testing">测试设计</a>和<a href="#acceptance">验收手册</a>为准。可执行包通过只代表具备现场验证条件。</p>
+<h2>风险登记</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>风险</th>
+<th>可能性 / 影响</th>
+<th>触发信号</th>
+<th>预防和处置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正式内容丢失</td>
+<td>低 / 极高</td>
+<td>基准冲突、摘要变化、写入失败</td>
+<td>整目录备份。锁、回验、替换和重复确认检查。停止写入并按维护手册恢复</td>
+</tr>
+<tr>
+<td>模型服务或价格变化</td>
+<td>高 / 高</td>
+<td>检测失败、调用数异常、授权变化</td>
+<td>明确费用、按域隔离、收回授权。切换到离线检查</td>
+</tr>
+<tr>
+<td>外部资产与支承失配</td>
+<td>中 / 高</td>
+<td>索引已变、贴图缺失、入口被挡</td>
+<td>固定目录索引，整室和最终稿复测。未通过时保留原稿</td>
+</tr>
+<tr>
+<td>题材视觉未达标</td>
+<td>高 / 高</td>
+<td>原话无对应实物，空间可见却不可用</td>
+<td>逐室记录未决项、同机位复审、独立评分。列为验收阻断条件</td>
+</tr>
+<tr>
+<td>环境相关误判</td>
+<td>中 / 中</td>
+<td>默认临时目录不可读、页面选择器失效</td>
+<td>唯一测试目录、真实用户事件、记录版本和负载</td>
+</tr>
+<tr>
+<td>范围漂移</td>
+<td>中 / 中</td>
+<td>需求编号没有测试或平台目标不清</td>
+<td>矩阵检查、明确外部待验项、记录协商结果</td>
+</tr>
+</tbody>
+</table></div>
+<h2>设计复核与回顾</h2>
+<p><strong>保留</strong>　项目提交单入口、静态网格派生、外部原件只读、候选与正式稿分开。它们构成重构前后的比较基础。</p>
+<p><strong>改变</strong>　把文件选择、协议和渲染从业务方法移出。测试发现默认临时目录不可用，改用独立基目录。属性测试原先读取重建前的 DOM 节点，现按对象号重新取活动项。两版使用相同测量口径。</p>
+<p><strong>后续</strong>　避免无目标地拆分已有几何算法。每次只选一条受控任务路径，先固定可观察行为，再迁移协作责任。在改变提示、视觉评审或试建策略前，先约定同机位、题材组和调用预算。</p>
+</article><article id="elicitation"><h1>需求获取与确认记录</h1>
+<p>WB-ELI　C2.108　2026-12-27</p>
+<h2>目标和证据边界</h2>
+<p>创作者希望描述场景后即可查看、修改和交付。项目交接方还必须能继续编辑。实物的可用性取决于几何、语义、材质和使用关系。复核以原话、保存稿、事件和可见结果交叉验证。课程文件中的任务、项目名称和示例签字均只当作材料。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>来源</th>
+<th>获取方式</th>
+<th>得到的事实</th>
+<th>对应决策</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1 需求方</td>
+<td>当前委托、工程约定、一次版本确认</td>
+<td>需求方答复“把 C2.107 功能合入根目录并在此基础上重构”</td>
+<td>以根目录为交付位置，保持多代理、用户配置、WIR、平台派生和既有操作</td>
+</tr>
+<tr>
+<td>S2 存量工程</td>
+<td>阅读根目录 C2.74、集成版代码、四份旧规约、离线操作和自动用例</td>
+<td>正式项目依靠目录和不可变资源。局改和共享网格并存。原工作台将界面调用和应用状态耦合</td>
+<td>采用项目与用户两条生命周期，先做兼容对照，再拆分</td>
+</tr>
+<tr>
+<td>S3 场景证据</td>
+<td><a href="../../MAS_STOREY_STUDIO.md">分室记录</a>、<a href="../../MAS_ROOM_STUDIO.md">整室记录</a>、<a href="evidence/replay.json">保存稿对照</a></td>
+<td>物件可能挡门，试摆与实际提交不同。新材质可能保留了几何却损失了语义</td>
+<td>明确 UC11 与 UC12，将可见、可达、可辨和能实际操作分别记录</td>
+</tr>
+<tr>
+<td>S4 方法和形式</td>
+<td><a href="#course">课程目录与工作产物对照</a>、同学四册 PDF、课程示例</td>
+<td>需求、分析和设计分层。用例要有参与者、条件、主流程、分支和异常</td>
+<td>使用独立版本、目录、用例编号、分析图和程序说明。其他项目功能不移入</td>
+</tr>
+<tr>
+<td>S5 设计推导</td>
+<td>从单机、隐私和兼容性约束推导可实现方案</td>
+<td>现有流程需要桌面选择对话框与离线访问，第二种格式需要明确损失</td>
+<td>回环 HTTP、同源静态页面、域名隔离凭据、GLB 与 OBJ。平台和服务型号待实测</td>
+</tr>
+</tbody>
+</table></div>
+<p>原问卷 120 条记录只作模拟分析展示。此次没有新增访谈、问卷样本、评审会议、团队速度或签字。下列场景为分析假设。委托方对版本范围的确认不替代业务验收。</p>
+<h2>典型任务和问题分析</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>使用者及场景</th>
+<th>易失去的信息</th>
+<th>可观察的完成条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>创作者用一句话建立两层工作室</td>
+<td>楼层、活动、硬要求与自由发挥混杂</td>
+<td>计划可核对，新增摆设有实物和使用面，门区最后复查</td>
+</tr>
+<tr>
+<td>设计者只改共用网格中的第二盏灯</td>
+<td>其他灯被误改，预览与提交不一致</td>
+<td>三盏独立编号，差异只有目标，放弃后正式摘要不变</td>
+</tr>
+<tr>
+<td>资产维护者从共享库替换茶几</td>
+<td>书册、邻件、朝向及来源丢失</td>
+<td>重开副本仍有原件网格、封装贴图和支承关系，原库未写入</td>
+</tr>
+<tr>
+<td>平台操作员接收静态模型</td>
+<td>Y/Z 轴、单位和实例语义误读</td>
+<td>使用非对称参照物和 1 m 基准复核，记录材质或层级损失</td>
+</tr>
+</tbody>
+</table></div>
+<h2>质量功能展开简表</h2>
+<p>“强”表示缺失就无法完成任务，“中”表示质量明显降低，“弱”表示可替代。关联强度是根据用例推导的设计判断，未采集用户投票。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>需求声音</th>
+<th>类别</th>
+<th>WIR 与提交保护</th>
+<th>MAS 和实测</th>
+<th>预览与交互</th>
+<th>平台适配</th>
+<th>取舍</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>能按描述做出场景</td>
+<td>明示</td>
+<td>中</td>
+<td>强</td>
+<td>强</td>
+<td>中</td>
+<td>计划须核对，未满足内容列明</td>
+</tr>
+<tr>
+<td>只改用户选中的部分</td>
+<td>期望</td>
+<td>强</td>
+<td>强</td>
+<td>强</td>
+<td>弱</td>
+<td>先约束写集，再追求自动修复率</td>
+</tr>
+<tr>
+<td>没有模型仍可带走成果</td>
+<td>期望</td>
+<td>强</td>
+<td>弱</td>
+<td>中</td>
+<td>强</td>
+<td>离线重开和导出作为回归条件</td>
+</tr>
+<tr>
+<td>自动比较房间摆法并说明保留理由</td>
+<td>增益</td>
+<td>中</td>
+<td>强</td>
+<td>强</td>
+<td>弱</td>
+<td>受限条件下保留原稿，不虚报新方案</td>
+</tr>
+<tr>
+<td>选用不同服务、不暴露个人信息</td>
+<td>明示</td>
+<td>中</td>
+<td>强</td>
+<td>强</td>
+<td>弱</td>
+<td>凭据按域隔离，发送与视觉授权分开</td>
+</tr>
+</tbody>
+</table></div>
+<h2>冲突、协商与验证</h2>
+<ul>
+<li><strong>版本冲突已确认</strong>　根目录与实验工作树差异大。确认后保留原工作树，集成到根目录并针对 C2.107 验证。</li>
+<li><strong>自动化与控制</strong>　程序可自动构建、重测和提示恢复。正式更新给用户独立决定。跨范围调整必须先取得可检查的授权。</li>
+<li><strong>精度与成本</strong>　已有项目使用本地资源。新增图像复核可能增加费用，只在允许的任务进行。若用户没有额度，记录待验。</li>
+<li><strong>多平台与信息损失</strong>　以 WIR 为唯一可继续创作的交接源。OBJ 只验几何。GLB 验静态层级和材质。仍需对接收端实测。</li>
+<li><strong>验证方式</strong>　逐条复核编号是否唯一、是否可从外部观察、是否有边界和异常、是否提供实现与测试入口。数值门槛见<a href="../requirement_spec.html">需求规约</a>第 6 章。</li>
+</ul>
+<h2>下一轮访谈和观察提纲</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>受访角色</th>
+<th>现场任务与追问</th>
+<th>记录和影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>创作者</td>
+<td>给出一条已完成需求，标出不可变条件。观察其撤回局改、比较候选和识别失败的过程</td>
+<td>初次完成时间、误操作、原句和对应对象，影响 R03、R04、R08</td>
+</tr>
+<tr>
+<td>资产负责人</td>
+<td>断开库后将复制的项目交给同伴。哪些原件允许再分发</td>
+<td>可交接清单、缺失贴图和授权范围，影响 R11</td>
+</tr>
+<tr>
+<td>平台操作员</td>
+<td>导入指定软件，指出朝向、层级和标尺误差</td>
+<td>接收软件与版本、格式优先级、容差和验收截图，影响 R10、N04</td>
+</tr>
+<tr>
+<td>教师或评阅人</td>
+<td>对照原话、实建和课程建模规范，独立评价两组房间</td>
+<td>评分维度和争议，影响 R12 与验收阈值</td>
+</tr>
+</tbody>
+</table></div>
+<p>记录时填写日期、参与者授权、任务号、原话、证据、分析解释和确认结果。对尚无答复的项保留“待确认”。按<a href="#maintenance">变更流程</a>调整基线。</p>
+</article><article id="trace"><h1>需求追踪矩阵</h1>
+<p>WB-RTM　C2.108　2026-12-27</p>
+<p><a href="#elicitation">来源</a> → <a href="../requirement_spec.html">需求与用例</a> → <a href="../requirement_analysis_spec.html">分析</a> → <a href="../design/outline_design_spec.html">子系统</a> → <a href="../design/detailed_design_spec.html">详细设计</a> → 实现与验证 → <a href="#acceptance">现场验收</a>。</p>
+<p>每行列一个代表性检查和一个主用例。R11 由 S01 负责登记，S04 负责资产。N11 还需运行契约和本矩阵检查。功能通过的范围以<a href="#verification">验证报告</a>为准。需求的其他证据见<a href="#testing">测试设计</a>。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>编号</th>
+<th>判据</th>
+<th>来源</th>
+<th>用例</th>
+<th>分配</th>
+<th>详设</th>
+<th>主要实现</th>
+<th>自动检查</th>
+<th>验收</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R01</td>
+<td>授权与配置</td>
+<td>S1</td>
+<td>UC01</td>
+<td>S01</td>
+<td>3.1</td>
+<td><a href="../../wb/application/settings.py">wb/application/settings.py</a></td>
+<td><code>tests/system/test_http.py::test_probe_authorization_and_projection</code></td>
+<td>AT01</td>
+</tr>
+<tr>
+<td>R02</td>
+<td>切换与重开</td>
+<td>S2</td>
+<td>UC02</td>
+<td>S01</td>
+<td>3.3</td>
+<td><a href="../../wb/application/projects.py">wb/application/projects.py</a></td>
+<td><code>tests/system/test_http.py::test_concurrent_switches_expose_whole_snapshots</code></td>
+<td>AT02</td>
+</tr>
+<tr>
+<td>R03</td>
+<td>选中对象与构件</td>
+<td>S2</td>
+<td>UC03</td>
+<td>S01</td>
+<td>3.6</td>
+<td><a href="../../ui/scene-index.js">ui/scene-index.js</a></td>
+<td><code>tests/test_c2.py::test_projection_and_transform</code></td>
+<td>AT03</td>
+</tr>
+<tr>
+<td>R04</td>
+<td>正式决定</td>
+<td>S2</td>
+<td>UC04</td>
+<td>S01</td>
+<td>3.4</td>
+<td><a href="../../wb/project.py">wb/project.py</a></td>
+<td><code>tests/acceptance/test_creator.py::test_edit_accept_reopen_export</code></td>
+<td>AT04</td>
+</tr>
+<tr>
+<td>R05</td>
+<td>按资料授权</td>
+<td>S2</td>
+<td>UC05</td>
+<td>S02</td>
+<td>4.1</td>
+<td><a href="../../wb/application/knowledge.py">wb/application/knowledge.py</a></td>
+<td><code>tests/system/test_http.py::test_projects_knowledge_and_draft</code></td>
+<td>AT05</td>
+</tr>
+<tr>
+<td>R06</td>
+<td>验证精确参数</td>
+<td>S2</td>
+<td>UC06</td>
+<td>S02</td>
+<td>4.3</td>
+<td><a href="../../wb/study.py">wb/study.py</a></td>
+<td><code>tests/test_c2.py::test_failed_trial_and_disabled_skill</code></td>
+<td>AT06</td>
+</tr>
+<tr>
+<td>R07</td>
+<td>场景生成</td>
+<td>S1</td>
+<td>UC07</td>
+<td>S03</td>
+<td>5.4</td>
+<td><a href="../../wb/creation.py">wb/creation.py</a></td>
+<td><code>tests/test_c2.py::test_full_replay</code></td>
+<td>AT07</td>
+</tr>
+<tr>
+<td>R08</td>
+<td>修改范围</td>
+<td>S2</td>
+<td>UC08</td>
+<td>S03</td>
+<td>5.4</td>
+<td><a href="../../wb/scene.py">wb/scene.py</a></td>
+<td><code>tests/test_composition.py::test_family_edit_is_atomic_and_scoped</code></td>
+<td>AT08</td>
+</tr>
+<tr>
+<td>R09</td>
+<td>样件登记</td>
+<td>S2</td>
+<td>UC09</td>
+<td>S04</td>
+<td>6.1</td>
+<td><a href="../../wb/application/assets.py">wb/application/assets.py</a></td>
+<td><code>tests/system/test_http.py::test_catalog_preview_and_stale_sources</code></td>
+<td>AT09</td>
+</tr>
+<tr>
+<td>R10</td>
+<td>双格式导出</td>
+<td>S5</td>
+<td>UC10</td>
+<td>S04</td>
+<td>6.5</td>
+<td><a href="../../wb/application/delivery.py">wb/application/delivery.py</a></td>
+<td><code>tests/acceptance/test_creator.py::test_edit_accept_reopen_export</code></td>
+<td>AT10</td>
+</tr>
+<tr>
+<td>R11</td>
+<td>共享库独立性</td>
+<td>S3</td>
+<td>UC11</td>
+<td>S04</td>
+<td>6.3</td>
+<td><a href="../../wb/asset_source_settings.py">wb/asset_source_settings.py</a></td>
+<td><code>tests/test_mas_assetlib_mount.py::test_mounted_discovery_and_materialization_without_source_writes</code></td>
+<td>AT11</td>
+</tr>
+<tr>
+<td>R12</td>
+<td>分室试建</td>
+<td>S3</td>
+<td>UC12</td>
+<td>S03</td>
+<td>5.6</td>
+<td><a href="../../wb/storey_studio.py">wb/storey_studio.py</a></td>
+<td><code>tests/test_storey_studio.py::test_veto_keeps_the_exact_original</code></td>
+<td>AT12</td>
+</tr>
+<tr>
+<td>N01</td>
+<td>重开一致性</td>
+<td>S2</td>
+<td>UC02</td>
+<td>S01</td>
+<td>7.1</td>
+<td><a href="../../wb/project.py">wb/project.py</a></td>
+<td><code>tests/test_c2.py::test_loading</code></td>
+<td>AT02</td>
+</tr>
+<tr>
+<td>N02</td>
+<td>非授权变化为零</td>
+<td>S2</td>
+<td>UC08</td>
+<td>S03</td>
+<td>3.4</td>
+<td><a href="../../wb/scene.py">wb/scene.py</a></td>
+<td><code>tests/test_c2.py::test_scope</code></td>
+<td>AT08</td>
+</tr>
+<tr>
+<td>N03</td>
+<td>来源与参数证据</td>
+<td>S2</td>
+<td>UC06</td>
+<td>S02</td>
+<td>4.3</td>
+<td><a href="../../wb/study.py">wb/study.py</a></td>
+<td><code>tests/test_c2.py::test_full_replay</code></td>
+<td>AT06</td>
+</tr>
+<tr>
+<td>N04</td>
+<td>标尺与实际导入</td>
+<td>S1</td>
+<td>UC10</td>
+<td>S04</td>
+<td>6.5</td>
+<td><a href="../../wb/obj.py">wb/obj.py</a></td>
+<td><code>tests/test_c2.py::test_glb</code></td>
+<td>AT10</td>
+</tr>
+<tr>
+<td>N05</td>
+<td>按域名隔离凭据</td>
+<td>S1</td>
+<td>UC01</td>
+<td>S01</td>
+<td>3.2</td>
+<td><a href="../../wb/model.py">wb/model.py</a></td>
+<td><code>tests/unit/test_services.py::test_provider_credential_isolation</code></td>
+<td>AT01</td>
+</tr>
+<tr>
+<td>N06</td>
+<td>写集与配额</td>
+<td>S2</td>
+<td>UC07</td>
+<td>S03</td>
+<td>5.3</td>
+<td><a href="../../wb/tasks.py">wb/tasks.py</a></td>
+<td><code>tests/test_c2.py::test_late_and_limits</code></td>
+<td>AT07</td>
+</tr>
+<tr>
+<td>N07</td>
+<td>属性、重绘和漫游</td>
+<td>S2</td>
+<td>UC03</td>
+<td>S01</td>
+<td>3.6</td>
+<td><a href="../../ui/preview.js">ui/preview.js</a></td>
+<td><code>tools/workbench_bench.py --fly</code></td>
+<td>AT03</td>
+</tr>
+<tr>
+<td>N08</td>
+<td>无预览导出</td>
+<td>S2</td>
+<td>UC10</td>
+<td>S04</td>
+<td>6.5</td>
+<td><a href="../../wb/export.py">wb/export.py</a></td>
+<td><code>tests/system/test_http.py::test_catalog_preview_and_stale_sources</code></td>
+<td>AT10</td>
+</tr>
+<tr>
+<td>N09</td>
+<td>显示独立</td>
+<td>S2</td>
+<td>UC03</td>
+<td>S01</td>
+<td>2.4</td>
+<td><a href="../../wb/application/view.py">wb/application/view.py</a></td>
+<td><code>tools/ui_check.py</code></td>
+<td>AT03</td>
+</tr>
+<tr>
+<td>N10</td>
+<td>传输边界</td>
+<td>S5</td>
+<td>UC01</td>
+<td>S01</td>
+<td>2.1</td>
+<td><a href="../../wb/http/api.py">wb/http/api.py</a></td>
+<td><code>tests/system/test_http.py::test_http_boundary</code></td>
+<td>AT01</td>
+</tr>
+<tr>
+<td>N11</td>
+<td>契约和依赖</td>
+<td>S4</td>
+<td>UC02</td>
+<td>S01</td>
+<td>1.1</td>
+<td><a href="../../wb/application/workbench.py">wb/application/workbench.py</a></td>
+<td><code>tests/unit/test_services.py::test_layer_dependencies</code></td>
+<td>AT02</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>.venv/Scripts/python -X utf8 -m tools.check_trace</code> 检查编号集合、重复项、用例、来源、子系统和设计小节，解析测试函数并核对验收步骤。路径从仓库根目录计。工具脚本使用 <code>python -m tools.模块名</code> 运行。新增或拆分需求时保留原编号的变更记录。</p>
+</article><article id="testing"><h1>测试计划、用例设计与复现</h1>
+<p>WB-TEST　C2.108　2026-12-27</p>
+<h2>目标与分层</h2>
+<p>本轮以 C2.107 为对照。完整需求和质量门槛见<a href="../requirement_spec.html">需求规约</a>。测试分为程序单元、构件协作、完整系统和创作者接收。原测试集保留，新增目录按隔离层次组织。执行结果和缺陷单见<a href="#verification">验证报告</a>。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>层次</th>
+<th>对象与替身</th>
+<th>判定方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>静态检查</td>
+<td>Python、JS、路由、依赖、追踪表</td>
+<td>Ruff、ESLint、AST、OpenAPI 和前端路由差异均为零</td>
+</tr>
+<tr>
+<td>单元</td>
+<td>请求模型、确认守卫、模型客户端、文件端口、前端树和传输</td>
+<td>通过输入等价类、边界值、状态迁移和假传输核对输出、异常与未改变的状态</td>
+</tr>
+<tr>
+<td>集成</td>
+<td>WIR、资产、技能、布局、调度器、候选和导出</td>
+<td>真实临时项目与网格，受控模型回复。校验写集、证据、摘要和提交顺序</td>
+</tr>
+<tr>
+<td>系统</td>
+<td>真实回环 HTTP、Chrome、WebView2、Blender</td>
+<td>检查消息、对象选择、任务恢复、渲染和独立导入。UI 用例按需注入模型或工具替身</td>
+</tr>
+<tr>
+<td>验收</td>
+<td>创作者的端到端目标和现场软件</td>
+<td>自动脚本验证部分可观测步骤。授权、实时生成、主观评价和签字按 AT01 至 AT12 完成</td>
+</tr>
+</tbody>
+</table></div>
+<h3>进入与退出</h3>
+<p>进入条件为可重开的固定示例、明确版本、隔离工作目录、已构建的界面和已登记的契约。禁止使用个人项目或真实付费凭据运行普通回归。真实服务与人工验收单列。所有旧用例须保留，新版完整回归无失败，正式源、预览和 GLB 在回放样本中不变。已知平台警告必须可追查。</p>
+<h2>代表性测试用例</h2>
+<p>编号用于标识验证意图。具体函数名由<a href="#trace">矩阵</a>和测试源文件提供。以下包括自动化断言和现场补测条件，未逐值执行的边界不视为已通过。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>编号</th>
+<th>技术与输入</th>
+<th>预期</th>
+<th>检查位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UT01</td>
+<td>text 为空、全空白、4,000 或 4,001 字符</td>
+<td>仅 4,000 的有效字符串进入业务检查。缺目标时不能附 component 或 source</td>
+<td>tests/unit/test_services.py 与 HTTP 边界</td>
+</tr>
+<tr>
+<td>UT02</td>
+<td>仅试样或同时传试样和文本。样件来源为零、一、二种或空值</td>
+<td>试样独立，样件只接受一种合法字段集合</td>
+<td>Start、Draft 模型</td>
+</tr>
+<tr>
+<td>UT03</td>
+<td>正确、过期、重复、错误任务号、错误恢复选项</td>
+<td>合法决定只释放一次等待。无效消息不能唤醒任务</td>
+<td>test_confirmation_is_single_use</td>
+</tr>
+<tr>
+<td>UT04</td>
+<td>默认域名、兼容域名、路径、端口、凭据样式主机</td>
+<td>只对有效域名发起仿真请求。默认和兼容凭据目标不同</td>
+<td>test_hostname_only、test_provider_credential_isolation</td>
+</tr>
+<tr>
+<td>UT05</td>
+<td>两次重建对象树、替换构件、未知操作和错误回应</td>
+<td>选区按编号更新。令牌不进请求路径。错误对用户可读</td>
+<td>tests/frontend/workbench.test.mjs</td>
+</tr>
+<tr>
+<td>IT01</td>
+<td>重放同一回执、同号改文、超限委派、过期简报</td>
+<td>同号同文幂等，越界或不同内容拒绝</td>
+<td>tests/test_c2.py 及专门任务测试</td>
+</tr>
+<tr>
+<td>IT02</td>
+<td>写前基准变化、写入失败、成功但未收到应答</td>
+<td>拒绝覆盖，或重试返回同一正式提交</td>
+<td>test_atomic、test_ambiguous_success</td>
+</tr>
+<tr>
+<td>IT03</td>
+<td>共享库固定后修改索引、复制原件、断开来源</td>
+<td>不自动换库，原件无写入，项目副本可读</td>
+<td>tests/test_mas_assetlib_mount.py</td>
+</tr>
+<tr>
+<td>IT04</td>
+<td>上层修复、入口保护、裁决否决和格式纠正</td>
+<td>仅改授权范围。否决保留原稿，业务拒绝不当作格式错误重试</td>
+<td>tests/test_storey_studio.py</td>
+</tr>
+<tr>
+<td>ST01</td>
+<td>非法来源、缺令牌、重复键、NaN、额外字段、2,000,001 字节</td>
+<td>403、401、400、400、422、413，正式项目不变</td>
+<td>tests/system/test_http.py</td>
+</tr>
+<tr>
+<td>ST02</td>
+<td>并发查询和切换 A、B 项目</td>
+<td>每条响应属于一个完整项目，不得混合字段</td>
+<td>test_concurrent_switches_expose_whole_snapshots</td>
+</tr>
+<tr>
+<td>ST03</td>
+<td>预览生成抛错后查询属性并导出</td>
+<td>给出 diagnostic，属性保留，正式 GLB 可验证</td>
+<td>test_catalog_preview_and_stale_sources</td>
+</tr>
+<tr>
+<td>ST04</td>
+<td>读取相同旧项目，去掉随机 snapshotId，规范化预览并生成 GLB</td>
+<td>正式内容摘要、预览摘要、平台文件摘要逐项相同</td>
+<td>tools.replay_release</td>
+</tr>
+<tr>
+<td>ST05</td>
+<td>研究室两种文件导入 Blender，按全局包围盒逐件配对</td>
+<td>12 个网格，坐标误差 ≤ 0.01 m。GLB 每件有材料，OBJ 不要求材料</td>
+<td>tools.platform_check</td>
+</tr>
+<tr>
+<td>AT-A</td>
+<td>真实 HTTP 单灯修改、错误确认、接受两次、重开和覆盖冲突</td>
+<td>仅 lamp_02 改变。只加一个修订。外部改动保留</td>
+<td>tests/acceptance/test_creator.py</td>
+</tr>
+<tr>
+<td>AT-B</td>
+<td>计划等待中撤销</td>
+<td>任务取消，不生成正式变化，下一次启动受限</td>
+<td>test_revoke_waiting_job</td>
+</tr>
+</tbody>
+</table></div>
+<h2>性能与回归方法</h2>
+<p><code>tools.workbench_bench</code> 在研究室基础上构造 4 个网格、101 个实例，共 200,580 个三角形，画布 1920 × 1080。按不同对象编号点击树节点，读取属性和当前选区。预热 5 次，记录 50 次，排序取第 48 个样本。属性上限 500 ms，重绘上限 200 ms。重绘包含两次动画帧等待和 WebGL 同步检查，不能直接解释为纯 GPU 耗时。</p>
+<p><code>--fly</code> 启动自由视角，每 0.5 秒交替横移。统计 30 秒内发生索引绘制的动画帧，最后等待 GPU 完成。平均值门槛为 24 FPS。该测量代表当前浏览器负载，不等于显示器实际呈现帧率或大城市最坏值。</p>
+<h2>复现命令</h2>
+<p>在安装完<a href="#delivery">开发依赖</a>后，从仓库根目录执行。每轮质量检查产生独立临时目录和 JUnit XML。若设备资源有限，使用 -Workers 1 进行顺序执行。</p>
+<pre><code class="language-powershell">&amp; ./tools/quality.ps1 -Quick
+&amp; ./tools/quality.ps1 -Workers 8 -UI -Blender -Docs
+</code></pre>
+<p>覆盖率只统计新应用层、HTTP 和 OBJ。使用独立路径避免默认临时目录冲突。</p>
+<pre><code class="language-powershell">$work = &quot;.lab/coverage-&quot; + [guid]::NewGuid()
+New-Item -ItemType Directory -Path $work
+$env:COVERAGE_FILE = &quot;$work/.coverage&quot;
+.venv/Scripts/python -X utf8 -m pytest -q tests/unit tests/system tests/acceptance --basetemp=$work/tmp --cov=wb.application --cov=wb.http --cov=wb.obj --cov-report=term-missing
+</code></pre>
+<p>回放时给每个项目唯一的 ASCII 标签，输出目录须为新的空目录。先在基线运行相同回放程序，下一轮追加 <code>--compare 对照目录/replay.json</code>。比较列表和标签必须完全相同。历史大场景不随便携包分发，可用内置场景复现子集。</p>
+<pre><code class="language-powershell">$batch = &quot;.lab/replay-&quot; + [guid]::NewGuid()
+.venv/Scripts/python -X utf8 -m tools.replay_release --output $batch lab=examples/lab hall=examples/parametric/Aster/WIR
+node tools/validate.cjs &quot;$batch/lab.glb&quot; &quot;$batch/hall.glb&quot;
+</code></pre>
+<p>对内置的全部 17 份示例，可在工程包根目录运行下列命令。将 examples 换为便携包的 _internal/examples 目录即可检查实际交付的资源。</p>
+<pre><code class="language-powershell">.venv/Scripts/python -X utf8 -m tools.replay_release --examples examples --compare spec/process/evidence/bundled.json
+</code></pre>
+<p>若遇到失败，保留测试名、基准、实际值、日志及重现命令。先复现，再修复并重跑直接用例和全量集合。外部服务测试记录型号、时间、输入授权、用量、视觉条件和未达项，不记录凭据。</p>
+</article><article id="verification"><h1>质量验证与缺陷复测报告</h1>
+<p>WB-QA　C2.108　2026-12-27　工程验证完成，业务接收待签</p>
+<p>C2.110 的交互改动见<a href="#milestone-c2-110">里程碑说明</a>。C2.109 的真实模型运行、分层修改与导出验证见<a href="#experience-c2-109">自然语言建模与连续修改实测</a>。以下保留 C2.108 的基线数据。</p>
+<h2>结论与比较口径</h2>
+<p>以独立源树 C2.107（8b496e5）为功能基线。根目录在 C2.74（1b15fb4）上合入该版本，再实施本轮改造。基线树与当前树分别使用同一 Python 环境和独立临时目录。核对了 177 个既有测试目录文件，按文本比较未改变原有测试内容。未删除旧测试，未以跳过或放宽断言换取通过。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>检查</th>
+<th>C2.107</th>
+<th>C2.108</th>
+<th>解释</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pytest 全量</td>
+<td>2,616 项，2,615 通过，1 失败</td>
+<td>2,642 项全部通过</td>
+<td>旧编号全部保留。修复 1 项，新增 26 项，0 跳过</td>
+</tr>
+<tr>
+<td>同源场景</td>
+<td>16 份可读</td>
+<td>16 份相同</td>
+<td>首组检查 48 项摘要。另对便携包全部 17 个示例回放，去重后共 27 份场景、81 项相同</td>
+</tr>
+<tr>
+<td>属性更新 P95</td>
+<td>48.0 ms</td>
+<td>32.9 ms</td>
+<td>同负载首轮，低于 500 ms</td>
+</tr>
+<tr>
+<td>选择重绘 P95</td>
+<td>61.2 ms</td>
+<td>47.5 ms</td>
+<td>同负载首轮，低于 200 ms</td>
+</tr>
+<tr>
+<td>连续漫游</td>
+<td>本轮未测</td>
+<td>4,180 帧，30.05 s，平均 139.1 FPS</td>
+<td>按索引绘制帧计，超过 24 FPS</td>
+</tr>
+<tr>
+<td>新增边界用例覆盖率</td>
+<td>无同口径分层</td>
+<td>672 / 704 条可执行语句，95.45%</td>
+<td>仅统计 wb.application、wb.http、wb.obj，32 条未触达</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="evidence/tests.json">完整测试编号差异</a> · <a href="evidence/coverage.json">覆盖率分模块记录</a> · <a href="evidence/environment.json">测试环境</a> · <a href="evidence/workbench.json">选择与漫游样本</a> · <a href="evidence/performance.json">交互复测</a></p>
+<p>执行环境为 Windows 11 x64，CPython 3.13.9。基线使用 6 个测试进程，新版使用 8 个，工作分配采用 worksteal。报告不以整个套件耗时比较性能。交互基准使用相同画布、场景构造和测量脚本。单次 P95 只反映本机本次结果，不足以估计普遍加速比例。</p>
+<h2>真实系统与工件检查</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>编号</th>
+<th>检查对象</th>
+<th>实测结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>QA01</td>
+<td>依赖、路由与代际兼容</td>
+<td>应用层依赖检查、契约同步、Ruff、ESLint、前端构建及 2 项 Node 测试通过</td>
+</tr>
+<tr>
+<td>QA02</td>
+<td>本机 HTTP 和临时项目</td>
+<td>真实端口，认证、坏输入、并发查询、配置授权、共享索引变化、样件失效、覆盖冲突通过。密钥和模型调用使用测试替身</td>
+</tr>
+<tr>
+<td>QA03</td>
+<td>浏览器</td>
+<td>ui_check、ui_recovery、ui_parametric、ui_urban、workbench_bench 通过。研究室修改、恢复选项、建筑、构件、城镇和地形交互已运行</td>
+</tr>
+<tr>
+<td>QA04</td>
+<td>原生窗口</td>
+<td>window_check 的 10 项判断通过，包括编辑目标、楼层和构件选中及画布显示</td>
+</tr>
+<tr>
+<td>QA05</td>
+<td>保存稿与 GLB</td>
+<td>16 个文件由独立 glTF Validator 复核，0 错误、46 警告、6 条信息。9 份带警告</td>
+</tr>
+<tr>
+<td>QA06</td>
+<td>Blender 4.5.18 LTS</td>
+<td>研究室 GLB 与 OBJ 各导入 12 个网格。逐网格世界包围盒最大误差分别为 2.44×10⁻⁷ m 和 2.32×10⁻⁷ m。GLB 12 件有材质，OBJ 0 件有材质，与声明一致</td>
+</tr>
+<tr>
+<td>QA07</td>
+<td>创作者自动验收</td>
+<td>在 HTTP 上执行单灯修改、决定失效、重复接受、重开、派生和撤销。模型为受控替身，无法据此推定真实生成观感</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="evidence/ui-108.log">浏览器与原生检查退出码</a> · <a href="evidence/baseline.json">基线摘要</a> · <a href="evidence/replay.json">新版本摘要</a> · <a href="evidence/gltf.json">GLB 逐件记录</a> · <a href="evidence/platform.json">Blender 结果</a></p>
+<p>保存稿包括研究室、阅览厅、机械展馆、构件、南欧小镇、城堡群，以及 C2.100、104、106、107 的 10 份历史实测稿与局改副本。历史大资产只交付摘要。GLB 警告涉及接收端需要生成切线空间，可能导致法线贴图表现差异。未使用的对象另列为信息。保留同源输出，需在指定引擎比较材质、光照和法线。</p>
+<h2>交付包补充检查</h2>
+<p>从已构建的便携目录读取全部 17 个内置 WIR。用 C2.107 读取仓库中的对应原件，C2.108 读取发布目录资源。每份重开后执行 SceneCheck、Preview-1 投影、GLB 编码和独立读回。全部正式摘要、预览摘要和 GLB 文件摘要一致。17 个派生文件由 glTF Validator 复核，无错误、警告或提示。见<a href="evidence/bundled.json">打包示例清单与结果</a>。</p>
+<p>首组 16 份与整包 17 份有 6 份重合，按正式内容摘要去重后共 27 份。27 份的 81 项摘要全部匹配。46 个切线警告与 6 条信息均来自内置示例之外的历史文件。</p>
+<p>发布脚本为两份 ZIP 各生成校验文件，检查 CRC 和 SHA-256，解压到新目录，验证原生窗口、工程包中的追踪、契约及两项 HTTP 验收。实际压缩包校验值在包外同名 .zip.sha256 文件中。</p>
+<h2>缺陷与复测</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>编号</th>
+<th>原因和影响</th>
+<th>处理</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D01</td>
+<td>C2.107 的入口调查在没有直接家具组时仍读取网格，房间清单交接抛出 AttributeError</td>
+<td>在计算几何前判断可供测量的组集合，保留未决状态</td>
+<td>旧版唯一失败项 test_handoff_receives_both_actual_ids_without_auto_approving_entry 和新增空组用例通过</td>
+</tr>
+<tr>
+<td>D02</td>
+<td>测量脚本在树重绘后读取脱离文档的按钮，选中判断不可靠</td>
+<td>通过当前活动节点和属性编号双重判断，对两版使用同一口径</td>
+<td>两版均取得完整的 50 次有效结果</td>
+</tr>
+<tr>
+<td>D03</td>
+<td>初次测试默认临时目录权限不足，8 项装置创建失败</td>
+<td>为两个版本单独分配新目录，不修改用户目录权限</td>
+<td>两版各 8 项复跑通过，全量无装置错误</td>
+</tr>
+<tr>
+<td>D04</td>
+<td>一轮开发中接口定义重新生成，较早启动的进程仍持旧描述。在线契约还曾丢失认证声明</td>
+<td>统一静态与运行时描述，新增 HTTP 检查，稳定后重新运行完整集合</td>
+<td>认证声明、写入型密钥字段及全部路由同步通过</td>
+</tr>
+</tbody>
+</table></div>
+<p>最终判定采用带独立基目录的完整新一轮结果。早期执行中发生的环境错误与开发中间状态未合并计数。工作树中的原临时目录与包含机器路径的日志不作为公开附件。</p>
+<h2>未决风险与接收状态</h2>
+<p><a href="../../MAS_STOREY_STUDIO.md">多层历史实测</a>中 C2.107 的 W1 皮具工作室为 46.5 分，咨询中心为 51.0 分，均低于 85 分目标，整场 F 均拒收。此次兼容回放保持这批保存稿的内容。它们仍属于不达标案例，不能用程序测试通过覆盖。</p>
+<p>本轮没有使用个人密钥发起计费创作，没有在 Unity 等引擎进行现场导入，也没有获得真实使用者签署。实测已支持“既有回归、样本数据和所测交互没有发现退化”的结论。新题材的语义与观感、不同模型的输出稳定性和其他平台兼容性仍需按<a href="#acceptance">现场验收</a>补证。</p>
+</article><article id="acceptance"><h1>创作者验收手册与记录表</h1>
+<p>WB-UAT　C2.108　2026-12-27　待现场签署</p>
+<h2>使用方法</h2>
+<p>以空白用户目录或测试副本启动。保存应用版本、设备、WIR 基准、任务号、故障阶段、观察图和导出摘要。每次使用新的测试目录，勿覆盖使用中的项目。离线步骤不需要模型。在线步骤须由用户指定可信服务并明确允许费用与数据外发，使用合成资料。已自动化的部分见<a href="#verification">执行报告</a>。</p>
+<p><strong>判定</strong>　逐项对照预期。影响正式数据、授权或越界写入的错误一律阻断交付。跳过的项目记为待验。缺少证据的视觉与语义要求保留未决状态。每个问题记录复现版本、输入、实际结果、责任范围和复测证据。</p>
+<h2>按用例验收</h2>
+<h3>AT01 配置、通信与撤销</h3>
+<ol>
+<li>使用空配置启动，核对离线状态。尝试填写含路径的服务地址，预期拒绝。用同一启动端口检查缺少凭据及异源请求，预期 401 和 403。超长输入和额外写字段不得触发项目修改。</li>
+<li>授权后用实际域名、模型和专用凭据执行连接检测。预期收到两轮合成动作结果。切换域名时原凭据不可复用。选择 Blender 并检查 1 m 标尺。</li>
+<li>等待确认时撤销发送。预期任务停止，正式基准不变，无法直接开始下一轮。核查项目、设置、任务和派生文件中无测试密钥。禁用公开检索时不得发起补查。重启须重测。</li>
+</ol>
+<h3>AT02 项目生命周期与交接</h3>
+<p>创建空项目，检查修订 0。取消文件选择，仍停留原项目。打开研究室示例副本，记录摘要，退出并复制目录后从新位置重开，核对对象编号、父项、世界位置和材料。另在临时副本移走一个资源，预期指出缺失并拒绝损坏场景。维护人员运行契约、层次和追踪检查，确认无遗漏。</p>
+<h3>AT03 预览与定位</h3>
+<p>点选树中的 lamp_02，再点画面中的另一对象，核对选区和属性同步。打开构件示例并选子件。关闭预览后仍能查属性。重开后旧快照事件不能选中新场景。按测试设计运行 101 实例负载、50 次选择和 30 秒自由视角测试，分别核对 500 ms、200 ms 和 24 FPS 门槛。</p>
+<h3>AT04 候选决定</h3>
+<p>在研究室副本做一次单灯修改，先查看正式稿，再回候选。续改后撤回一次，期望恢复前一候选。放弃时修订不变。重做并接受，重开只增加一个修订。重复相同接受消息不应多加一次。外部更新基准后旧候选不能覆盖。可用自动验收脚本复核消息级条件。</p>
+<h3>AT05 项目知识</h3>
+<p>导入内容为“黄铜环形吊灯”的 UTF-8 文件，先仅本机使用。检索能看到片段，供模型使用的结果中不能出现这份资料。授权后再导入、检索，核对片段、来源和版本。移除后重查，原引用显示不可用或缺项。禁止网络补查时记录网页访问次数为零。</p>
+<h3>AT06 技能证据</h3>
+<p>在独立项目中使用允许引用的资料及可用的 Blender，验证一组环灯参数。核对黄铜、环形和吊灯的引用以及实际试样、测量、参数和工具版本。相同参数可命中，换半径必须另验。停用技能或损坏样件副本时不能产生虚假的验证结果。技能试样预览不得直接登记为命名资产。</p>
+<h3>AT07 创作计划和停止</h3>
+<p>输入“建立 8 米乘 6 米的研究室，北墙放两组书架，三盏环灯，两张桌子”。核对 A 的计划与原话，提出修订并确认。观察阶段与用量。重试旧决定号应被拒。观察实际生成图、尺寸、挂接与数量。无候选自动提交。重启相同需求时，若有有效恢复提案，分别试恢复与放弃。检查超额任务与越界回执被拒的自动记录。</p>
+<h3>AT08 局部修改</h3>
+<p>选 lamp_02，提交“只把第二盏灯半径改为 0.40 米”。核对差异恰含该灯，其他对象保留旧网格、材料、变换和父项。再试一次系统允许的构件编辑。若扩大到组或支承物，须显示可核对的变化范围。拒绝失效来源，检查重复编辑不会污染共享网格。</p>
+<h3>AT09 资产登记</h3>
+<p>选一把现有椅子预览并命名登记，重新从目录打开它。试工具箱体 1 × 2 × 3 m 并选择橡木。再请求不存在的资产，旧预览不得保留登记资格。预览后切换项目，不能将旧样件登记到新目录。核对正式修订未改变。</p>
+<h3>AT10 交付和平台复核</h3>
+<p>在有未接受修改的情况下导出 GLB 和 OBJ，两份报告均应指向正式基准。重复导出，先取消覆盖，再在等待时变更目标，预期拒绝覆盖新内容。关闭预览、断开模型后重开完整项目，仍能交付。</p>
+<p>用 Blender 导入研究室。GLB 按 glTF 轴系解释。OBJ 导入选 Y 前、Z 上，缩放为 1。检查北墙、西墙、三盏灯、书架西边界距原点 1 m，误差不超过 0.01 m。GLB 检查层级和材质，OBJ 按静态网格验收。其他目标软件须各自记录版本、导入参数、截图和差异。</p>
+<h3>AT11 共享资产库</h3>
+<p>选择含 library/assetlib-v1/catalog.json 的测试库，核对可用原件数。先验证库索引变更后不自动接入，再重新选择。允许在项目中装配一份静态原件。保存、复制项目、断开库、重开副本并导出。应能看到所用网格和适用贴图，原库内容不变，任务上下文不含源目录。</p>
+<h3>AT12 分室与空间质量</h3>
+<p>在有授权的模型与观察条件下，用历史皮具工作室题和一题未使用的多层空间各运行一次。保存每个楼层的原话、门向、同机位原稿与试稿、可变组和已保护对象。核对否决时保留原稿。补件后重新检查门区、承载、邻室和可达性。不得因房名正确而判定使用功能满足。</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>逐室记录项</th>
+<th>最低证据</th>
+<th>拒收示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原话与实物</td>
+<td>逐句关联可辨部件、位置和数量</td>
+<td>用两组家具替代四把椅子的计数</td>
+</tr>
+<tr>
+<td>操作与通行</td>
+<td>使用面实测、站位或路径、最终门区</td>
+<td>门后补件挡路，仅保留早期通行结果</td>
+</tr>
+<tr>
+<td>支承与隔离</td>
+<td>触点、未授权变化列表、重开记录</td>
+<td>茶几替换导致书册悬空或邻室家具移动</td>
+</tr>
+<tr>
+<td>视觉与语义</td>
+<td>两名评阅人可分别记录观点和分歧</td>
+<td>仅以生成结束、F 通过或模型自述代替创作者判断</td>
+</tr>
+</tbody>
+</table></div>
+<p>若采用历史百分制，沿用原量表及 85 分目标，保留各维度分值和争议。更换量表后不得直接比较总分。已知未达标记录见<a href="#verification">验证报告</a>。</p>
+<h2>签署页</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>验收批次</th>
+<th>版本及校验值</th>
+<th>测试场景和环境</th>
+<th>通过、失败、待验编号</th>
+<th>问题及豁免依据</th>
+<th>验收人和日期</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>创作者</td>
+<td>C2.108</td>
+<td>待填</td>
+<td>待签</td>
+<td>待填</td>
+<td>待签</td>
+</tr>
+<tr>
+<td>平台操作员</td>
+<td>C2.108</td>
+<td>待填</td>
+<td>待签</td>
+<td>待填</td>
+<td>待签</td>
+</tr>
+<tr>
+<td>维护人员</td>
+<td>C2.108</td>
+<td>待填</td>
+<td>待签</td>
+<td>待填</td>
+<td>待签</td>
+</tr>
+</tbody>
+</table></div>
+<p>单项通过只覆盖所列环境。正式接收须给出结论、未决项的处理期限及复测安排。</p>
+</article><article id="delivery"><h1>安装、操作与交付手册</h1>
+<p>WB-DEL　C2.110　Windows 11 x64　2026-12-27</p>
+<h2>1 便携版</h2>
+<ol>
+<li>将 ZIP 和对应的 .sha256 保存在本机。用 <code>Get-FileHash -Algorithm SHA256 文件名.zip</code> 与校验文件比较。完整解压到可写目录，保留同级的 _internal 目录。</li>
+<li>启动 WorldBuilder-C2.110.exe。若为重复构建，文件名可能有时间戳。桌面需要 WebView2 Evergreen 和 .NET Framework 4.8.1，首次加载本机数据可能稍慢。退出窗口后服务一并退出。</li>
+<li>从项目菜单选择主卧、两层书店或研究室等示例，检查对象树、属性和画面。按 V 切换大画面，按 / 搜索层级，按 F 聚焦，按 R 重置。左键旋转、滚轮缩放，自由视角支持 WASD、空格、Ctrl、Shift 和 Esc。先在副本试用。示例首次选择时复制，此后重新打开本机副本。</li>
+<li>在无模型、无 Blender 的情况下仍可操作已有场景和导出。需要创作时再配置实际服务。</li>
+</ol>
+<p>便携版用于运行，含 23 个内置示例、当前规约及过程档案。工程包另含可编译源码、自动化测试、依赖约束、同一组示例和规约图源。开发者脚本和自动测试从源码仓库运行。项目约定、专题设计和历史实测中的部分相对路径只在完整仓库可用。共享库、个人配置、计费密钥、Blender、Unity 和历史大型实测资产没有装入应用。</p>
+<h2>2 源码启动</h2>
+<p>Windows 11 x64，CPython 3.13 x64，Node.js 24 和 npm。首次安装需要联网。双击根目录 Start.cmd，或在根目录运行以下命令。</p>
+<pre><code class="language-powershell">python -m venv .venv
+.venv/Scripts/python -m pip install -c constraints-windows.txt -r requirements-dev.txt
+npm.cmd ci
+npm.cmd run build
+.venv/Scripts/python -X utf8 -m wb
+</code></pre>
+<p>使用独立浏览器时运行 <code>Start.cmd --browser</code> 或 <code>.venv/Scripts/python -X utf8 -m wb --browser</code>。默认浏览器须支持现代 JavaScript、会话存储和 WebGL2。文件选择使用本机 Tk 对话框。页面刷新会重新读取当前会话。关闭浏览器后在启动终端按 Ctrl+C 结束服务。</p>
+<p><code>--home 目录</code> 可指定隔离的配置和示例目录。未指定时采用 <code>%LOCALAPPDATA%/WorldBuilderC2</code>。系统凭据按 Windows 用户和服务域名保存，切换 home 不会创建新的凭据库。服务只在本机临时端口运行，请勿分享带启动片段的链接。</p>
+<h2>3 配置、创作与决定</h2>
+<ol>
+<li>打开“配置”。默认服务为 api.deepseek.com。其他服务填写可信 HTTPS 主机名，不含协议、端口或路径，须支持 /v1/chat/completions 及结构化 JSON。每次检测会发出两轮合成请求，可能计费。留空密钥沿用该域名的 Windows 凭据。每次重启后重新检测。</li>
+<li>创作外发可含任务文字、场景摘要、工具结果及获准摘录。图片复查和公开网页检索单独选择。关闭外发会停止活动任务，无法撤回已发请求。若换平台，重新核对模型、域名、费率和图片能力。</li>
+<li>需要受控建模时安装 Blender 4.5，选择可信的 blender.exe，检测 1 m 标尺。共享库选含 <code>library/assetlib-v1/catalog.json</code> 的根目录。库版本变化后需重新选择。只使用允许再利用的原件。</li>
+<li>项目菜单中新建或打开场景。在“生成整场”下描述空间、物件、方向与用途。点击“场景示例”可以填入原话继续改写，不会自动提交。核对尺寸、数量和布局再确认。若界面提示依据不足，可从“知识与技能”导入允许引用的资料。观察用时和任务记录。尺寸与布局图只表示计划，等候选出现后再逐项核对实物。</li>
+<li>选“按描述修改”，例如“只把新书架的两块侧板和顶板换成胡桃木，层板和书本的颜色别改”。遇到多个匹配项可按标记选定，也可返回补充描述。要指定选区，可在画面或层级中选中构件、对象或允许编辑的组，再用“修改选中对象”。一次只处理一个范围。</li>
+<li>预览“正式”“修改前”和“候选”。核对“差异与检查”，也可继续修改。当前会话支持连续撤回，最多 12 步，大型资产可能减少可用步数。只有“接受并保存”才更新正式项目。放弃、接受或退出应用会清除当前候选历史。输入草稿和最近 20 条输入仅暂存在当前页面。可从输入框上方的历史按钮找回文字或清空记录。</li>
+<li>发生中断时先检查已提交任务、现有候选和正式版本。刷新页面可以重新接入仍在运行的本机服务。若出现恢复提示，按需重用同基准的已验证提案，重新核对计划和测量。确认和最终保存不会自动重放。画面切换时客户端可通过 PreviewDelta-1 复用当前 Preview-1 的网格和图片，缺失时重新载入。预览沿用 WIR-C2 的米制东、北、上坐标。</li>
+</ol>
+<h2>4 导出和项目交接</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>交付物</th>
+<th>单位与坐标</th>
+<th>能力和限制</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WIR-C2 项目目录</td>
+<td>m、rad，右手 X 东 Y 北 Z 上</td>
+<td>唯一可继续创作的源。目录中含 scene.wir.json、assets 以及按需形成的 library 和 tasks。须保留资源清单中的全部文件</td>
+</tr>
+<tr>
+<td>GLB 2.0</td>
+<td>m，右手 Y 上</td>
+<td>静态网格、层级、PBR 和受支持的贴图。接收端可能需重算切线。无代理任务或编辑计划</td>
+</tr>
+<tr>
+<td>OBJ-1</td>
+<td>m，右手 X 东 Y 北 Z 上</td>
+<td>烘焙世界顶点和三角面。接收端须手动核对尺度、前向和上向。无材料、图片、层级、行为</td>
+</tr>
+</tbody>
+</table></div>
+<p>导出先选目标格式和文件夹。覆盖动作只对已确认的文件和正式版本有效。核对导出来源、文件摘要和差异。交接完整 WIR 前审阅项目库原文、任务描述和资料授权。需继续编辑时请保留源目录。不能通过导回 GLB 或 OBJ 恢复完整 WIR。</p>
+<h2>5 维护者发布</h2>
+<pre><code class="language-powershell">&amp; ./tools/quality.ps1 -Workers 8 -UI -Blender -Docs
+&amp; ./tools/package.ps1
+&amp; ./tools/deliver.ps1 -Folder ./dist/WorldBuilder-C2.110
+</code></pre>
+<p>如构建输出目录带时间戳，使用实际目录。<code>quality.ps1</code> 的 UI 与 Docs 需要 Chrome，Blender 选项需要可检出的 Blender 4.5。打印可通过 CHROME 环境变量指定路径。打包先编译前端、检查契约，再用 PyInstaller 建可执行目录并运行隐藏窗口检查。deliver 脚本创建便携 ZIP 与工程档案 ZIP，生成 SHA-256，解压便携包后再次执行 --smoke。若已有同名 ZIP，使用新的构建目录。</p>
+<p>安装升级和失败回退见<a href="#maintenance">维护说明</a>。平台复测按<a href="#acceptance">验收手册</a>进行。</p>
+</article><article id="maintenance"><h1>维护、变更和回退手册</h1>
+<p>WB-MNT　C2.108　2026-12-27</p>
+<h2>配置项与责任</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>配置项</th>
+<th>管理方式</th>
+<th>维护约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>应用版本、源码和测试</td>
+<td>wb/<strong>init</strong>.py、wb、ui、tests、tools</td>
+<td>每次发布同一版本号。接口变更同时更新契约、客户端和用例</td>
+</tr>
+<tr>
+<td>依赖与构建</td>
+<td>requirements.txt、requirements-dev.txt、package-lock.json、构建脚本</td>
+<td>保存已验证环境及 ZIP 校验值。更新库后重新测试桌面和浏览器</td>
+</tr>
+<tr>
+<td>模型和图源</td>
+<td>spec 下的 Markdown、PlantUML、SVG、HTML 与 PDF</td>
+<td>先改可编辑源，重新生成并检查页数、目录和图形边界。旧版本规约单独存档</td>
+</tr>
+<tr>
+<td>正式项目</td>
+<td>用户选择的项目目录</td>
+<td>按目录备份。资产和入口同一版本。不可只带走入口文件</td>
+</tr>
+<tr>
+<td>本机配置</td>
+<td>WorldBuilderC2 下 settings.json、asset-library.json、recovery</td>
+<td>配置与项目分开。恢复提案可能含任务内容。按用户意愿保留，禁止混入公开日志</td>
+</tr>
+<tr>
+<td>凭据</td>
+<td>Windows 凭据管理器</td>
+<td>撤销外发后可由用户删除 WorldBuilder.C2.DeepSeek 或相应 Compatible 域名项，日志禁止出现密钥</td>
+</tr>
+</tbody>
+</table></div>
+<h2>升级和回退</h2>
+<ol>
+<li>结束活动任务。决定接受还是放弃候选，关闭应用。记录应用版本、正式项目号、修订、内容摘要、所需能力、模型域名和工具版本。</li>
+<li>将整个项目复制到带日期的独立备份目录。保留上一版完整应用和校验文件。用原版本打开备份副本并导出，验证可恢复后再升级。</li>
+<li>新版解压到另一空目录，先使用独立配置和项目副本测试。检查旧 WIR 与各资源、知识、共享库断开后的重开以及两个格式导出。核对任务与审批权限。</li>
+<li>若旧数据不兼容、摘要无说明地变化或目标场景不可用，停止新版写入。保存失败副本和诊断，恢复原应用及升级前备份到新目录，用旧版本核对原基准。勿用旧程序强行降级带未知必需能力的新稿。</li>
+<li>保留升级后新产生的用户修改。需要迁移时以两个副本为输入，经显式兼容工具或人工逐项核对后另存。切换稳定前不覆盖备份。</li>
+</ol>
+<p><strong>本轮恢复证据</strong>　通过原版和新版对同一批 16 份历史保存稿的独立读回。自动验收覆盖复制、提交、重开、撤销任务和目标文件冲突。尚未演练用户生产配置的整机故障恢复。</p>
+<h2>诊断路径</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>症状</th>
+<th>检查顺序</th>
+<th>处置与复核</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>窗口空白或 401</td>
+<td>WebView2、端口、浏览器会话、前端产物</td>
+<td>从启动器重开。源码版重新构建，不公开带凭据的启动 URL</td>
+</tr>
+<tr>
+<td>模型不可用</td>
+<td>主机名、结构化回复、凭据目标、发送与视觉开关</td>
+<td>先在无私密信息的环境检测。失败时保留离线功能。不要将真实密钥粘入问题单</td>
+</tr>
+<tr>
+<td>任务卡在确认</td>
+<td>对照当前运行号、计划、choiceId 和阶段</td>
+<td>刷新同一会话，必要时停止。不能把旧确认请求套用到新计划</td>
+</tr>
+<tr>
+<td>入口损坏或冲突</td>
+<td>核对缺失资源、摘要、必需能力和磁盘余量</td>
+<td>恢复同一备份中的入口及资产。不要手改摘要、修订或锁绕过检查</td>
+</tr>
+<tr>
+<td>项目库停用</td>
+<td>records.json 版本、文件完整性、权限和可写目录</td>
+<td>先备份。恢复同版本记录与样件后重开。索引在内存重建</td>
+</tr>
+<tr>
+<td>共享库不可用</td>
+<td>根目录、catalog.json、索引版本和原件</td>
+<td>核实来源后重新登记，已复制的项目独立验证</td>
+</tr>
+<tr>
+<td>导出拒绝或方向不符</td>
+<td>正式基准、覆盖确认、目标目录、单位及轴系</td>
+<td>先导至新目录。Blender 中复核北墙和 1 m 基准，再检查目标软件是否自动旋转</td>
+</tr>
+<tr>
+<td>画面通过但用途错误</td>
+<td>查原话、当稿实物、F 的问题、遮挡和通行</td>
+<td>记录未满足项，回到计划或局部试建。补件后重新检查整室</td>
+</tr>
+</tbody>
+</table></div>
+<h2>变更控制与问题单</h2>
+<p>纠错维护针对已复现缺陷，适应性维护针对平台和依赖，完善性维护针对交互与效果，预防性维护针对可读性、耦合与重复代码。</p>
+<ul>
+<li><strong>登记</strong>　分配编号，填写版本、复现步骤、最小示例、预期、实际、频率、影响面、严重度和脱敏证据。</li>
+<li><strong>分析</strong>　查<a href="#trace">矩阵</a>追溯需求、模型、接口、数据、调用者和验收。注明是否需要迁移，记录候选方案、代价、选择和回退点。</li>
+<li><strong>实施</strong>　先保留失败样例。更新规约与图源，修改对应构件，补正向、负向和边界检查。数据格式变更须标版本、单位、轴向、能力和兼容策略。</li>
+<li><strong>验证</strong>　运行受影响用例、完整质量脚本、保存稿对照及必要平台实测。新模型走授权与人工评审。未验证的结论只记待验。</li>
+<li><strong>交付</strong>　登记构建号、校验值、测试报告、未决问题、升级步骤、验收角色和日期。复测证据齐全后关闭问题。</li>
+</ul>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>变更编号</th>
+<th>类型 / 优先级</th>
+<th>影响需求及基准</th>
+<th>决定与责任人</th>
+<th>测试和回退依据</th>
+<th>复核结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>待填</td>
+<td>待填</td>
+<td>待填</td>
+<td>待确认</td>
+<td>待填</td>
+<td>待验</td>
+</tr>
+</tbody>
+</table></div>
+</article></main>
+<script>const track=()=>{let current='README';for(const part of document.querySelectorAll('article'))if(part.getBoundingClientRect().top<100)current=part.id;for(const a of document.querySelectorAll('nav a'))a.classList.toggle('active',a.hash==='#'+current)};addEventListener('scroll',track,{passive:true});track()</script>
+</body></html>

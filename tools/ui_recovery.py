@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright
 
 from tests.test_composition import Synthetic
-from wb.app import Workbench, html
+from wb.app import ROOT, Workbench, serve
 
 
 class Fault(Synthetic):
@@ -23,15 +23,16 @@ class Fault(Synthetic):
 
 
 def check(page, app):
+    with serve(app, ROOT / "ui") as url:
+        exercise(page, app, url)
+
+
+def exercise(page, app, url):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     app._cfg["send"] = True
     app._model = Fault()
-    page.expose_function("dispatch", app.dispatch)
-    page.set_content(html())
-    page.evaluate(
-        "window.pywebview={api:{dispatch:window.dispatch}};window.dispatchEvent(new Event('pywebviewready'))"
-    )
+    page.goto(url)
     page.wait_for_selector("#viewport canvas")
     page.select_option("#mode", "generate")
     page.fill("#text", "创建有六个拉坯台和一座电窑的陶艺工坊")
@@ -39,7 +40,9 @@ def check(page, app):
     page.click("#okPlan")
     page.wait_for_selector("#liveStatus", timeout=15000)
     page.wait_for_timeout(520)
-    assert "构建预览" in page.inner_text("#liveStatus")
+    assert any(
+        label in page.inner_text("#liveStatus") for label in ("布局示意", "构建预览")
+    )
     page.screenshot(path=".lab/progress26.png")
     page.wait_for_selector("[data-fix=mass]")
     page.screenshot(path=".lab/repair26.png")

@@ -32,6 +32,9 @@ KITS = {
     "pair": "独立双人对坐小桌，适合一对一交流和桌面活动",
     "workbench": "手工或机械操作台，可装在制件与工具或机械附具，带置物层和抽屉，无厨具或电子设备",
     "washroom": "独立盥洗间组合，现代含洗手台、坐便器和淋浴位，传统为盆架、水壶和木浴桶，须留门保证私密",
+    "checkout": "收银台，带收银终端和键盘",
+    "coffeeBar": "咖啡吧台，带双头咖啡机和杯具",
+    "floorLamp": "独立落地灯，带灯杆和灯罩",
 }
 
 
@@ -142,7 +145,11 @@ def reconcile_mounts(run, task, text, spec, answers):
 
 def available(study):
     if study and study["technology"] == "traditional":
-        return {k: v for k, v in KITS.items() if k not in ("screen", "fitness")}
+        return {
+            k: v
+            for k, v in KITS.items()
+            if k not in ("screen", "fitness", "checkout", "coffeeBar")
+        }
     return KITS
 
 
@@ -903,7 +910,7 @@ def layout(run, propose, task, owner, text, item, p, program):
             "制作和教学空间注意首层南排只用半幅，单独放一间会让另一半空置。无强制前后分区时，大开间优先只用 north 一间 open，把讲解和收纳设备留在同室。另需独立库房时宜同排并列在 north，主活动区至少占净面积六成，工作台及台上附具跟着使用者，不要分配给库房。若必须双排，可在南排两侧分组布置。工作台若要求同一室内多个方向，集中到同一个 north 房间，定向交给室内分组设计，禁止在 south 重复建造。小型制作间勿额外增加会议桌、阅览桌，独立库房只存放材料和工具。"
             "核对 confirmedDetail 中本层约定的房间、门洞和家具。已确认带门的房间用 door。与用户原话冲突时优先用户原话。"
             "第八项也可选 benchProcesses 中的工序键。按原文区分备料、加工、完成品展示，已指定 mount 的工位须匹配，台上材料与手工具随工序建造，不另计为展台。未要求空台且工艺适合时，按工序分配工位。"
-            "若 study.streetFront.mode=retail，首层临街对客空间优先放在 south。开放展示区优先用 open，使临入口一侧为低墙。外侧橱窗与篷由立面负责。要求室内展示时必须为展品保留 altar 陈列柜，goods 非 none 会随柜台建出对应展品，接待与展示分别使用 reception 和 altar，先保障两者再放可选陈设。"
+            "若 study.streetFront.mode=retail，首层临街对客空间优先放在 south。开放展示区优先用 open，使临入口一侧为低墙。外侧橱窗与篷由立面负责。要求室内展示时必须为展品保留 altar 陈列柜，goods 非 none 会随柜台建出对应展品。收银用 checkout，接待用 reception，咖啡机与吧台合用 coffeeBar，落地灯用 floorLamp。先落实点名物件再放可选陈设。"
             "以本栋主入口为南，south 是前区（band=front），north 是后区（band=rear）。有明确前后分区且 doubleRow=true 时必须分两排。把入口附近的陈设组合成同一前室，前区不要求封闭时可用 open。实际最低进深见 minDepthM，优先给后区大跨度，勿因楼层用途摘要而忽略原话。"
             "层号为整数，按 assigned 顺序。每排由西到东，north 必有，south 可空。doubleRow=false 时只能使用北排。双排中间留1.8米走廊，可加 northShare 指北排占可用进深比例0.2到0.8，每排至少 minDepthM 米。首层南排受入口影响最多 entranceRooms 间。每排最多 maxPerRow 间，每层合计不超过5间。走廊、楼梯和入口通道已经预留，不要再为它们分室。收纳柜优先与实际使用空间合设，不得仅为一个柜子新增超过20平方米的独立房间。按实际进深选择单双排，避免长条小隔间。"
             "若有 study.journey，遵守 zones 逐室名称和方位，roomLabels 给出了引用别名时保留其对应的 spaces 房名，否则与 zones.name 一致。shared 仅为共享通道，不得另建同名房间。via 的 cross 要在双排间保留真实通行空间。遇到不相容要求保留硬约束并记录缺口。"
@@ -1170,6 +1177,32 @@ def machinery(block, equipment, side):
         block("pointer", "iron", 0.527, 0.10, 1.43, 0.128, 0.04, 0.028)
 
 
+def service_counter(block, kind, color):
+    """Nominal spans in metres. The customer side faces local -Y before rotation."""
+    width = 1.76 if kind == "checkout" else 2.06
+    block("base", "bronze", 0, 0, 0, width - 0.24, 0.56, 0.09)
+    block("case", color, 0, 0, 0.09, width - 0.12, 0.66, 0.84)
+    block("binding", "brass", 0, -0.34, 0.75, width - 0.16, 0.02, 0.034)
+    block("top", "walnut", 0, 0, 0.93, width, 0.76, 0.07)
+    if kind == "checkout":
+        block("base", "ink", 0.38, -0.08, 1, 0.32, 0.2, 0.035)
+        block("stem", "steel", 0.38, -0.08, 1.035, 0.065, 0.065, 0.115)
+        block("terminal", "ink", 0.38, -0.08, 1.15, 0.42, 0.064, 0.27)
+        block("display", "sky", 0.38, -0.04, 1.17, 0.38, 0.016, 0.23)
+        block("keyboard", "ink", 0.38, 0.2, 1, 0.36, 0.15, 0.032)
+        block("folio", "paper", -0.45, 0.04, 1, 0.36, 0.27, 0.028)
+    else:
+        block("base", "steel", 0.25, 0, 1, 0.86, 0.49, 0.06)
+        block("case", "ink", 0.25, -0.14, 1.06, 0.82, 0.2, 0.24)
+        block("espresso", "steel", 0.25, 0, 1.30, 0.86, 0.49, 0.17)
+        block("binding", "brass", 0.25, -0.255, 1.35, 0.8, 0.02, 0.036)
+        for x in (0.06, 0.44):
+            block("nozzle", "brass", x, 0.105, 1.24, 0.1, 0.1, 0.06)
+            block("cup", "ivory", x, 0.105, 1.06, 0.09, 0.09, 0.10)
+        for x in (-0.72, -0.49):
+            block("cup", "ivory", x, 0, 1, 0.11, 0.11, 0.126)
+
+
 def furnish(c, room, z):
     """Place furniture around each room's functional anchors."""
     kinds = [room["fixture"], *room["suite"]]
@@ -1219,7 +1252,15 @@ def furnish(c, room, z):
                     dx, dy, w, d = -turn * dy, turn * dx, d, w
             c.box(tool, mat, x + dx, y + sign * dy, z + bottom + h / 2, w, d, h)
 
-        if small and kind == "reception":
+        if kind == "floorLamp":
+            block("base", "bronze", 0, 0, 0, 0.36, 0.36, 0.054)
+            block("stem", "brass", 0, 0, 0.054, 0.04, 0.04, 1.316)
+            block("binding", "brass", 0, 0, 1.37, 0.44, 0.44, 0.024)
+            block("shade", "opal", 0, 0, 1.394, 0.43, 0.43, 0.30)
+            block("binding", "brass", 0, 0, 1.694, 0.44, 0.44, 0.022)
+        elif kind in ("checkout", "coffeeBar"):
+            service_counter(block, kind, col)
+        elif small and kind == "reception":
             block("case", col, 0, 0, 0, 1.22, 0.57, 0.96)
             block("top", "walnut", 0, 0, 0.96, 1.30, 0.70, 0.08)
             block("binding", "brass", 0, -0.30, 0.82, 1.14, 0.03, 0.048)
