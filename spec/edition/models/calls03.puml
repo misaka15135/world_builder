@@ -1,0 +1,15 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 15
+[*] --> 准备 : start()
+准备 --> 运行 : create_flow() / 启动线程
+准备 --> [*] : 校验失败
+运行 --> 等待 : wait_for_choice()
+等待 --> 等待 : confirm() 已过期
+等待 --> 运行 : confirm() 有效
+运行 --> 取消 : stop()
+等待 --> 取消 : stop() / 唤醒
+取消 --> 收尾 : cancel() 后退出
+运行 --> 收尾 : execute() 完成或出错
+收尾 --> [*] : report() / 清除运行态
+@enduml

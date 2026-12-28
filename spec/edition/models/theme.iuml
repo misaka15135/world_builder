@@ -1,0 +1,19 @@
+' World Builder C2.121. UML 2.x. Diagram only; no geometric coordinates.
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 14
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam monochrome true
+skinparam dpi 220
+skinparam ArrowColor #222222
+skinparam ArrowFontSize 13
+skinparam classAttributeIconSize 0
+skinparam ClassFontStyle bold
+skinparam PackageFontStyle bold
+skinparam classBackgroundColor white
+skinparam activityBackgroundColor white
+skinparam activityDiamondBackgroundColor white
+skinparam stateBackgroundColor white
+skinparam sequenceParticipantBackgroundColor white
+skinparam SwimlaneBorderColor black
+skinparam roundcorner 0

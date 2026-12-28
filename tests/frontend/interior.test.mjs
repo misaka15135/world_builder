@@ -177,6 +177,21 @@ test("night adaptation is local to the transformed room and smooth at its thresh
   assert.equal(inside(2, 12), 0);
 });
 
+test("navigation reflects the measured court after a venue layout repair", () => {
+  const structure = {
+    plan: { rooms: ["hall"] },
+    subdivision: { level1: [{ purpose: "篮球主场" }] },
+    evidence: {
+      interiorLevels: {
+        level1: { groups: { badmintonCourt: 1, bleachers: 4 } },
+      },
+    },
+  };
+  const o = { geometry: { architecture: structure } };
+  assert.equal(interiorFloors(o)[0].label, "羽毛球场、看台");
+  assert.equal(structure.subdivision.level1[0].purpose, "篮球主场");
+});
+
 test("a floor navigator reports the built rooms, never a speculative entry through the facade", () => {
   const structure = {
     plan: { rooms: ["hall", "bedroom"] },

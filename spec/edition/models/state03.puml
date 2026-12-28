@@ -1,0 +1,15 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 16
+left to right direction
+skinparam stateFontSize 14
+state "项目 Project" as Box {
+[*] --> 空闲 : 登记正式项目
+空闲 --> 占用 : 获得编辑权
+占用 --> 占用 : 提交有效修订
+占用 --> 等待回收 : 停止中的任务
+等待回收 --> 空闲 : 线程结束
+占用 --> 空闲 : 正常交接
+空闲 --> [*] : 服务关闭
+}
+@enduml

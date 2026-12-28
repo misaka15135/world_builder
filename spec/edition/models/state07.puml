@@ -1,0 +1,14 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 16
+left to right direction
+skinparam stateFontSize 14
+state "共享资源 SharedResource" as Box {
+[*] --> 待核实 : 新资源
+待核实 --> 已登记 : 满足登记条件
+待核实 --> [*] : 核实失败
+已登记 --> 已登记 : 检索或引用
+已登记 --> 不可用 : 来源或证据失效
+不可用 --> 已登记 : 恢复有效依据
+}
+@enduml

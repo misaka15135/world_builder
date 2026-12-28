@@ -4,7 +4,12 @@ The SIZES rectangles include projections and trim. Water and fire are static
 surfaces. These models represent spatial use, not plumbing or heating systems.
 """
 
+from . import seating, sport_fixtures
+
 KITS = {
+    "singleBed": "集体住宿单人床，单枕、床下储物抽屉及靠背",
+    **seating.KITS,
+    **sport_fixtures.KITS,
     "bathPool": "多人浴池，石砌池沿、双扶手踏步、水面和出水口",
     "plungePool": "小型浸浴池，适合冷浴、单人泡池或紧凑浴室",
     "changingBench": "更衣长凳、衣钩、毛巾格和鞋架",
@@ -14,7 +19,7 @@ KITS = {
     "chalkboard": "立式教学黑板、粉笔槽和板擦",
     "pew": "木制礼拜长椅，含书架与跪凳",
     "audienceRow": "四座剧场连排椅，含独立靠背和扶手",
-    "waitingBench": "三人候车长椅，木条椅面与金属椅架",
+    "waitingBench": "独立三人长凳或候坐长椅，木条椅面与金属椅架",
     "shrine": "神龛与供台，含立柱、烛台、供器",
     "ticketBooth": "售票窗、柜台、票槽和票券架",
     "marketStall": "条纹篷、货箱和生鲜陈列摊",
@@ -35,6 +40,9 @@ KITS = {
 }
 
 SIZES = {
+    "singleBed": (1.02, 2.10),
+    **seating.SIZES,
+    **sport_fixtures.SIZES,
     "bathPool": (3.80, 2.84),
     "plungePool": (2.58, 2.25),
     "changingBench": (2.12, 0.98),
@@ -65,6 +73,7 @@ SIZES = {
 }
 
 BACK = (
+    "bleachers",
     "changingBench",
     "rinseStation",
     "steamBench",
@@ -82,6 +91,9 @@ BACK = (
 )
 
 NAMES = dict(
+    singleBed="住宿单人床",
+    **seating.NAMES,
+    **sport_fixtures.NAMES,
     bathPool="公共浴池",
     plungePool="浸浴池",
     changingBench="更衣长凳",
@@ -91,7 +103,7 @@ NAMES = dict(
     chalkboard="教学黑板",
     pew="礼拜长椅",
     audienceRow="剧场排椅",
-    waitingBench="候车长椅",
+    waitingBench="三人长椅",
     shrine="神龛与供台",
     ticketBooth="售票窗",
     marketStall="摊位",
@@ -253,7 +265,15 @@ def wet_floor(c, room, z, kinds):
 
 
 def furnish(block, kind, col, *, pitch=None, room=None, pose=None):
-    if kind in ("plungePool", "bathPool"):
+    if kind == "singleBed":
+        from .lodging_layout import furnish
+
+        furnish(block, col)
+    elif kind in seating.KITS:
+        seating.furnish(block, kind, col)
+    elif kind in sport_fixtures.BUILD:
+        sport_fixtures.BUILD[kind](block, col)
+    elif kind in ("plungePool", "bathPool"):
         _pool(block, kind, col)
     elif kind == "changingBench":
         _changing(block, col)

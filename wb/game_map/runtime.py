@@ -46,7 +46,15 @@ def manifest(value):
         lower = [lo[0], lo[2], -hi[1]]
         upper = [hi[0], hi[2], -lo[1]]
         shape = "box"
-        if kind in ("floor", "item_viaduct", "item_bridge", "item_spire", "item_crane"):
+        if kind in (
+            "floor",
+            "item_viaduct",
+            "item_bridge",
+            "item_spire",
+            "item_crane",
+            "item_precinctGate",
+            "item_precinctTower",
+        ):
             shape = "mesh"
         if kind == "floor" and "water" in o["materialSlots"]:
             shape = "water"

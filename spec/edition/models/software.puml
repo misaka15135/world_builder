@@ -1,0 +1,68 @@
+@startdot
+digraph Architecture {
+graph [bgcolor="white", fontname="Microsoft YaHei", fontsize=15, nodesep=.25, ranksep=.42, pad=.14, compound=true, newrank=true, color="#425379"]
+node [shape=box, fontname="Microsoft YaHei", fontsize=13, color="#2a3037", width=1.0, height=.53]
+edge [arrowsize=.72, color="#303941", fontname="Microsoft YaHei", fontsize=11]
+ui [label="浏览器工作台"]
+login [label="身份与请求校验"]
+wire [label="HTTP 操作映射"]
+{rank=same; ui;login;wire}
+ui->login->wire
+subgraph cluster_world {
+label="World Builder"; color="#c7a724"; penwidth=2
+w [shape=oval,style=filled,fillcolor="#c9f0bb",label="工作区  Workspace"]
+subgraph cluster_user {
+label=""; color="#888888";penwidth=1;style=rounded
+node [shape=circle,style=filled,fillcolor="#fff5ab",width=.88]
+us [label="会话"]
+ut [label="配置"]
+u [label="用户\n管理",fillcolor="#b2e9f6"]
+ul [label="用户管理子系统",shape=oval,fillcolor="#f3d6ef"]
+ul ->u [style=invis]
+u->us;u->ut
+}
+subgraph cluster_project {
+label=""; color="#888888";penwidth=1;style=rounded
+node [shape=circle,style=filled,fillcolor="#fff5ab",width=.88]
+ps [label="项目"]
+pt [label="交付"]
+p [label="项目\n管理",fillcolor="#b2e9f6"]
+pl [label="项目管理子系统",shape=oval,fillcolor="#f3d6ef"]
+pl->p [style=invis]
+p->ps;p->pt
+}
+subgraph cluster_scene {
+label=""; color="#888888";penwidth=1;style=rounded
+node [shape=circle,style=filled,fillcolor="#fff5ab",width=.88]
+ss [label="任务"]
+st [label="候选"]
+s [label="场景\n创作",fillcolor="#b2e9f6"]
+sl [label="场景创作子系统",shape=oval,fillcolor="#f3d6ef"]
+sl->s [style=invis]
+s->ss;s->st
+}
+subgraph cluster_resources {
+label=""; color="#888888";penwidth=1;style=rounded
+node [shape=circle,style=filled,fillcolor="#fff5ab",width=.88]
+rs [label="资料"]
+rt [label="技能"]
+ra [label="资产"]
+r [label="资源\n管理",fillcolor="#b2e9f6"]
+rl [label="资源管理子系统",shape=oval,fillcolor="#f3d6ef"]
+rl->r [style=invis]
+r->rs;r->rt;r->ra
+}
+{rank=same;u;p}
+{rank=same;s;r}
+w->ul [style=invis];w->pl [style=invis]
+us->sl [style=invis];pt->rl [style=invis]
+w->u;w->p;w->r;w->s
+s->p [constraint=false,label="提交"]
+r->ss [constraint=false,label="试做"]
+}
+wire->w
+model [label="模型服务"]; b [label="Blender"]; catalog [label="资源库"]; wir [label="WIR 工程"]
+{rank=same;model;b;catalog;wir}
+ss->model;ss->b;ra->catalog;ps->wir
+}
+@enddot

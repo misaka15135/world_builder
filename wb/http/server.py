@@ -12,13 +12,13 @@ from .api import create_api
 
 
 @contextmanager
-def serve(workspace, ui):
+def serve(workspace, ui, *, studio=None):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         listener.bind(("127.0.0.1", 0))
         host, port = listener.getsockname()
         authority = f"{host}:{port}"
         token = secrets.token_urlsafe(32)
-        api = create_api(workspace, ui, authority, token)
+        api = create_api(workspace, ui, authority, token, studio=studio)
         config = uvicorn.Config(
             api,
             host=host,
@@ -44,8 +44,8 @@ def serve(workspace, ui):
                     raise RuntimeError("本机工作台服务启动失败")
                 time.sleep(0.01)
             # Fragments never enter the HTTP request line or server logs.
-            yield f"http://{authority}/#{token}"
+            yield f"http://{authority}/" + ("" if studio else "#" + token)
         finally:
             server.should_exit = True
-            workspace.close()
             thread.join(timeout=5)
+            (studio or workspace).close()

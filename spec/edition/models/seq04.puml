@@ -1,0 +1,28 @@
+@startuml
+!include theme.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+autonumber
+actor 成员
+participant 工作台
+participant 创作任务
+participant 模型服务
+participant 候选
+participant 项目
+成员 -> 工作台 : 提交场景描述
+工作台 -> 创作任务 ++ : 按正式版启动
+创作任务 -> 模型服务 ++ : 请求设计方案
+模型服务 --> 创作任务 -- : 规划与范围
+创作任务 --> 工作台 -- : 等待确认
+成员 -> 工作台 : 确认方案
+工作台 -> 创作任务 ++ : 提交本轮选择
+创作任务 -> 创作任务 : 调度建模，校验网格和布局
+创作任务 -> 候选 ++ : 保存通过检查的结果
+候选 --> 创作任务 -- : 候选编号
+创作任务 --> 工作台 -- : 报告与预览
+成员 -> 工作台 : 接受当前候选
+工作台 -> 项目 ++ : 核对候选编号和基线
+项目 -> 项目 : 写入资产，提交正式清单
+项目 --> 工作台 -- : 新修订或冲突
+工作台 --> 成员 : 显示结果
+@enduml

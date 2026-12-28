@@ -20,6 +20,12 @@ ACCENTS = {
     "cabin": ("rust", "pine", "clay"),
     "barn": ("red", "clay", "pine"),
     "mine": ("rust", "ochre", "red"),
+    "guildHouse": ("tile", "slate", "rust"),
+    "guildShop": ("rust", "tile", "slate"),
+    "guildHall": ("slate", "rust", "tile"),
+    "croft": ("hay", "rust", "slate"),
+    "terraceHouse": ("cream", "ash", "limestone"),
+    "eaveHouse": ("slate", "pine", "ink"),
 }
 
 

@@ -1,106 +1,66 @@
 {
   "session": [
     "GET",
-    "/api/v1/session"
+    "/api/v2/session"
   ],
-  "state": [
+  "login": [
+    "POST",
+    "/api/v2/session"
+  ],
+  "logout": [
+    "DELETE",
+    "/api/v2/session"
+  ],
+  "settings": [
+    "POST",
+    "/api/v2/settings"
+  ],
+  "projects": [
     "GET",
-    "/api/v1/scene"
+    "/api/v2/projects"
   ],
-  "status": [
+  "project": [
+    "POST",
+    "/api/v2/projects"
+  ],
+  "download": [
     "GET",
-    "/api/v1/jobs/current"
-  ],
-  "library": [
-    "GET",
-    "/api/v1/library"
-  ],
-  "new": [
-    "POST",
-    "/api/v1/projects"
-  ],
-  "open": [
-    "POST",
-    "/api/v1/projects/open"
-  ],
-  "example": [
-    "POST",
-    "/api/v1/projects/examples"
-  ],
-  "accept": [
-    "POST",
-    "/api/v1/candidates/accept"
-  ],
-  "reject": [
-    "POST",
-    "/api/v1/candidates/reject"
-  ],
-  "undoEdit": [
-    "POST",
-    "/api/v1/candidates/undo"
-  ],
-  "start": [
-    "POST",
-    "/api/v1/jobs"
-  ],
-  "confirm": [
-    "POST",
-    "/api/v1/jobs/confirm"
-  ],
-  "stop": [
-    "POST",
-    "/api/v1/jobs/stop"
-  ],
-  "testModel": [
-    "POST",
-    "/api/v1/settings/model"
-  ],
-  "testBlender": [
-    "POST",
-    "/api/v1/settings/blender"
-  ],
-  "chooseAssetLibrary": [
-    "POST",
-    "/api/v1/settings/assets/attach"
-  ],
-  "detachAssetLibrary": [
-    "POST",
-    "/api/v1/settings/assets/detach"
-  ],
-  "web": [
-    "POST",
-    "/api/v1/settings/web"
-  ],
-  "revoke": [
-    "POST",
-    "/api/v1/settings/revoke"
-  ],
-  "import": [
-    "POST",
-    "/api/v1/library/sources"
-  ],
-  "remove": [
-    "POST",
-    "/api/v1/library/sources/remove"
-  ],
-  "search": [
-    "POST",
-    "/api/v1/library/search"
-  ],
-  "toggle": [
-    "POST",
-    "/api/v1/library/skills/toggle"
-  ],
-  "draft": [
-    "POST",
-    "/api/v1/assets/preview"
-  ],
-  "register": [
-    "POST",
-    "/api/v1/assets"
+    "/api/v2/delivery"
   ],
   "export": [
     "POST",
-    "/api/v1/exports"
+    "/api/v2/delivery"
+  ],
+  "scene": [
+    "GET",
+    "/api/v2/scene"
+  ],
+  "decision": [
+    "POST",
+    "/api/v2/scene"
+  ],
+  "status": [
+    "GET",
+    "/api/v2/jobs"
+  ],
+  "job": [
+    "POST",
+    "/api/v2/jobs"
+  ],
+  "resources": [
+    "GET",
+    "/api/v2/resources"
+  ],
+  "sources": [
+    "POST",
+    "/api/v2/sources"
+  ],
+  "skills": [
+    "POST",
+    "/api/v2/skills"
+  ],
+  "assets": [
+    "POST",
+    "/api/v2/assets"
   ]
 }

@@ -9,7 +9,7 @@ from wb.composition.flow import propose
 from wb.review import review
 from wb.tasks import parallel
 
-from . import VERSION, creative, plan
+from . import VERSION, creative, plan, program
 from .fabric import LABELS, Districts
 
 
@@ -22,16 +22,19 @@ def planning(flow, text):
         plan.A
         + "\n"
         + creative.BRIEF
+        + program.BRIEF
         + "\n尤其注意，只有 theme=custom 才有 purpose 与 siting。常规分区每项只有 name 和 role 两个字段。",
         dict(
             intent=text,
             cityRoles={k: plan.ROLES[k][0] for k in plan.CITY},
             countryRoles={k: plan.ROLES[k][0] for k in plan.COUNTRY},
         ),
-        plan.proposal,
+        lambda data: program.infer(plan.proposal(data), text),
     )
     p, text = review(flow, text, raw, plan.summary, plan.check_plan)
     custom = p["theme"] == "custom"
+    if p.get("compound", {}).get("high"):
+        p["summit"] = p["compound"]["role"]
     art_options = plan.palette(p)
     common = dict(intent=text, approved=p)
 
@@ -42,6 +45,8 @@ def planning(flow, text):
                 if custom
                 else ""
             )
+            if "summit" in p:
+                hint += " 地标位于高台，请设计18到32米显著高差，系统将依据实建路线和用地限制最大坡度。"
             return propose(
                 run, role, "propose", plan.B + hint, common, lambda r: plan.site(p, r)
             )
@@ -52,7 +57,7 @@ def planning(flow, text):
                 "propose",
                 creative.LIGHT,
                 dict(common, **art_options),
-                creative.art,
+                lambda data: program.treatment(p, creative.art(data), text),
             )
         return propose(
             run,
@@ -78,7 +83,9 @@ def planning(flow, text):
     root = run.delegate(None, "统筹区域、路线和地标", ["world"], ref)
 
     def custom_zone(d, task):
+        from . import gateway, plaza, precinct
         from .bespoke import generate as build
+        from .streetscape import fit_zone, kinds_for
 
         kinds = {
             k: v
@@ -95,19 +102,28 @@ def planning(flow, text):
                 "boat",
                 "planter",
                 "directory",
+                "plazaFountain",
+                "plazaSquare",
+                "plazaWell",
             )
         }
+        setting = dict(p, style=p["style"] + " " + text)
+        kinds = kinds_for(setting, kinds)
+        compound = p.get("compound", {})
+        main = compound.get("role") == d["role"]
         row = propose(
             run,
             "E",
             "build",
-            creative.DESIGN,
+            creative.DESIGN + (precinct.BRIEF if main else ""),
             dict(
                 intent=text,
                 district=d,
                 layout=p["layout"],
                 kinds=kinds,
-                palette=creative.PALETTE,
+                palette=art_options["palette"],
+                setting=p.get("setting"),
+                compound=compound if main else None,
                 style=p["style"],
                 treatment=style,
                 visits=traffic["order"],
@@ -115,6 +131,34 @@ def planning(flow, text):
             lambda row: creative.details(row, kinds),
             task,
         )
+        fit_zone(setting, d, row)
+        if row["signature"] not in art_options["palette"]:
+            row["signature"] = style["accent"]
+        if main:
+            return precinct.design(p, d, row)
+        if gateway.classify(p, d):
+            row["sizeM"] = gateway.dimensions(row["sizeM"])
+            row["feature"] = "沿实际通行路线设置门洞和门楼"
+            return dict(row, anchor=d["role"], variant=0, gateway=True)
+        square = plaza.classify(p, d, row)
+        if square:
+            row["plaza"] = square
+            if square["focus"] != "hall":
+                row["feature"] = {"fountain": "喷泉广场", "well": "水井广场"}.get(
+                    square["focus"], "开放广场"
+                )
+                return dict(row, anchor=d["role"], variant=0)
+            from .plaza import _CIVIC
+
+            subject = _CIVIC.search(d["purpose"]) or _CIVIC.search(d["name"])
+            if subject:
+                d = dict(
+                    d, purpose=subject.group() + "主楼，独立建模。临街入口面向广场。"
+                )
+                row["feature"] = (
+                    subject.group() + "主体、临街门廊与分层窗带，广场和摊位在地块另建。"
+                )
+                row["levels"] = row.get("levels") or 2
         section = creative.envelope_plan(d, row, text)
         _, _, record = build(
             run,
@@ -122,6 +166,7 @@ def planning(flow, text):
             dict(
                 intent=text,
                 district=d,
+                setting=p.get("setting"),
                 purpose=d["purpose"] + " · " + row["feature"],
                 **(dict(envelopePlan=section) if section else {}),
                 sizeM=row["sizeM"],
@@ -211,6 +256,7 @@ def assessment(run, value, recipe, text):
         intent=text,
         theme=game["theme"],
         count=value.data["settings"]["counts"],
+        built=value.data["settings"].get("mapProgram"),
         places=game["places"],
         choices=[*choices, "keep"],
         zones={
@@ -320,12 +366,13 @@ def compact(settings):
                 name=z["name"],
                 feature=z["feature"],
                 kind=z["anchor"],
-                source=z.get("model", {}).get("source", "catalogue"),
+                source=program.source(z),
                 materials=z.get("model", {}).get("materials", []),
                 parts=[o[0] for o in z.get("model", {}).get("ops", []) if o],
             )
             for z in settings["parametric"]["zones"].values()
         ],
         previewAssessment=settings.get("mapReview"),
+        built=settings.get("mapProgram"),
         limits=game["limits"],
     )

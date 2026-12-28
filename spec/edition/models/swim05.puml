@@ -1,0 +1,48 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+skinparam swimlaneWidth 130
+skinparam swimlaneTitleFontSize 17
+|工作室成员|
+start
+if (如何指定目标？) then (直接选择)
+  :选中实例或构件;
+else (自然语言)
+  :描述位置、\n名称或用途;
+  |场景创作|
+  if (目标唯一？) then (是)
+    :定位具体实例;
+  else (否)
+    |场景创作|
+    :提示澄清位置\n或重新选择;
+    stop
+  endif
+endif
+|工作室成员|
+:说明改动和保留条件;
+|场景创作|
+:核对来源版本，\n限定修改范围;
+:局部试建并检查相邻对象;
+if (越界或冲突？) then (否)
+  :展示候选\n及修改差异;
+  |工作室成员|
+  :对照修改前后，核对保留项;
+  if (如何处理候选？) then (接受)
+    |项目管理|
+    :核对基准后\n提交本轮修改;
+    stop
+  else (撤回或放弃)
+    |场景创作|
+    :回到上一步候选\n或正式稿;
+    stop
+  endif
+else (是)
+  |场景创作|
+  :说明原因，\n保留原结果;
+  stop
+endif
+@enduml

@@ -52,10 +52,13 @@ EXAMPLES = {
 
 
 class ProjectSession:
-    def __init__(self, home: Path, examples: Path, picker: FilePicker):
+    def __init__(
+        self, home: Path, examples: Path, picker: FilePicker, *, library_factory=None
+    ):
         self.home = home
         self.examples = examples
         self.picker = picker
+        self.library_factory = library_factory
         self.current: Project | None = None
         self.library: Library | None = None
 
@@ -67,12 +70,15 @@ class ProjectSession:
         require(self.library, "项目库不可用")
         return self.library
 
-    def open(self, path: Path, create=False):
+    def ensure_switchable(self):
         require(not self.current or not self.current.candidate, "请先处理当前候选")
+
+    def open(self, path: Path, create=False):
+        self.ensure_switchable()
         project = Project(path, create)
         warning = ""
         try:
-            library = Library(project)
+            library = (self.library_factory or Library)(project)
         except Exception as exc:
             library = None
             warning = "项目库停用，正式文件仍可用。" + str(exc)
@@ -86,7 +92,7 @@ class ProjectSession:
             self.library = None
 
     def switch(self, action: str, name=""):
-        require(not self.current or not self.current.candidate, "请先处理当前候选")
+        self.ensure_switchable()
         if action in EXAMPLES:
             title, source = EXAMPLES[action]
             folder = inside(self.home, title)

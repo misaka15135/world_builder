@@ -22,6 +22,12 @@ HEIGHTS = {
     "cabin": (5, 8),
     "barn": (8, 14),
     "mine": (14, 22),
+    "guildHouse": (9, 16),
+    "guildShop": (9, 17),
+    "guildHall": (8, 16),
+    "croft": (6, 10),
+    "terraceHouse": (5, 14),
+    "eaveHouse": (6, 14),
 }
 
 

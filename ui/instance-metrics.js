@@ -40,7 +40,12 @@ export function dimensions(values) {
 const kits = {
   archive: "书架",
   bed: "床",
+  singleBed: "住宿单人床",
   desk: "书桌椅",
+  studyRow: "双席课桌椅",
+  studyBank: "四席课桌椅",
+  readingRow: "四席阅览桌椅",
+  diningRow: "六席餐桌椅",
   altar: "展台",
   empty: "空房",
   fireplace: "壁炉",

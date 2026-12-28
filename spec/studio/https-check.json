@@ -1,0 +1,39 @@
+{
+  "version": "C2.120",
+  "axes": "RH ENU",
+  "units": "m,rad,s",
+  "host": "private IPv4",
+  "limitations": "同机两 HTTPS 客户端，独立临时账户，测试证书仅当前客户端信任，未使用第二台设备。",
+  "login": true,
+  "leaseHandoff": true,
+  "logout": true,
+  "comparisons": [
+    {
+      "case": "School119",
+      "objects": 199,
+      "contentHash": "75e7750440b30041eba3cea40205ca6b64fb1d550d2d492b507057bceaac8d13",
+      "glbBytes": 35395040,
+      "sha256": "c2e40f1ffd2fd2d1725beaca59bd6af1be4317c7eb0120910616c8a013fc39a5",
+      "equal": true,
+      "durationS": 15.006
+    },
+    {
+      "case": "Park119",
+      "objects": 85,
+      "contentHash": "d7a05e696b9af752fddae607e940a7ea712c65d62cf29bda17d26234139b1bb5",
+      "glbBytes": 30853640,
+      "sha256": "1a9085b3aabbdf47c5cd64eeeea9d7a3736501a77a2079ea8862dcdbca555508",
+      "equal": true,
+      "durationS": 11.009
+    },
+    {
+      "case": "Courtyard119",
+      "objects": 208,
+      "contentHash": "4fc7abbf12aa5dfee946b4fced5bde08ab08e23a6a3bf419344a4dff8751652f",
+      "glbBytes": 41455800,
+      "sha256": "47b0b490ddc0277f8685449b0eed3ac8018235dcd245bb7bd27a3d1a99784a79",
+      "equal": true,
+      "durationS": 15.684
+    }
+  ]
+}

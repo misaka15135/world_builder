@@ -28,12 +28,21 @@ def inventory(value, pool):
     return groups
 
 
+def room_unit(recipe, path):
+    """Subdivision IDs can contain nested rooms. Only the final token is a unit."""
+    address, _, unit = path.rpartition("/")
+    level = address.partition("/")[0]
+    rows = recipe["subdivision"].get(level, ())
+    room = next((r for r in rows if r["id"] == address), None)
+    require(room is not None and unit, "实物无对应房间 " + path)
+    return room, unit
+
+
 def shot(value, sample, stock):
     owner = sample["owner"]
     obj = table(value.data["objects"])[owner]
     recipe = obj["geometry"]["architecture"]
-    level, room, _ = sample["path"].split("/", 2)
-    r = next(r for r in recipe["subdivision"][level] if r["id"] == level + "/" + room)
+    r, _ = room_unit(recipe, sample["path"])
     a, b, d, e = r["boundsM"]
     mat = world(value.data)[owner]
     z = sample["site"]["zM"]
@@ -43,7 +52,7 @@ def shot(value, sample, stock):
         return [float(v[0]), float(v[1]), z + height]
 
     center = camera((a + d) / 2, (b + e) / 2, 0.84)
-    door = camera((a + d) / 2, e - 0.34 if r["northDoor"] else b + 0.34, 1.42)
+    door = camera((a + d) / 2, e - 0.34 if r.get("northDoor") else b + 0.34, 1.42)
     top = camera((a + d) / 2, (b + e) / 2, 8)
     geo = list(room_evidence.surfaces(value, stock))
     cut = []
@@ -115,12 +124,7 @@ def binding(value, row):
     for peer in row.get("floorPeers", []):
         bounds.pop(peer)
     roots = grounded(bounds, row["site"]["zM"])
-    level, number, unit = row["path"].split("/", 2)
-    room = next(
-        r
-        for r in obj["geometry"]["architecture"]["subdivision"][level]
-        if r["id"] == level + "/" + number
-    )
+    room, unit = room_unit(obj["geometry"]["architecture"], row["path"])
     from . import interior_design
 
     counts = {}

@@ -25,9 +25,9 @@ if ($Process.ExitCode -ne 0 -or $Result -notmatch "GEOS OK") { throw "Extracted 
 Write-Output $Result
 Push-Location -LiteralPath (Join-Path $Extract "$Name-engineering")
 try {
-    foreach ($Module in @("tools.check_trace","tools.api_contract")) {
+    foreach ($Module in @("tools.check_trace","tools.api_contract","tools.edition.check")) {
         $Options = @()
-        if ($Module -eq "tools.api_contract") { $Options += "--check" }
+        if ($Module -ne "tools.check_trace") { $Options += "--check" }
         & $Python -X utf8 -m $Module @Options
         if ($LASTEXITCODE -ne 0) { throw "Extracted project check failed $Module" }
     }

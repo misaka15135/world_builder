@@ -50,7 +50,7 @@ export async function monitorJob(id, args, workbench) {
     $("stageText").textContent = "连接暂时中断，正在重新获取进度…";
     $("progressDetail").textContent =
       backoff >= 4000
-        ? "每 4 秒重连一次，请检查本机工作台是否仍在运行"
+        ? "每 4 秒重连一次，请检查网络与工作台服务"
         : "无需重复提交，已保留当前预览";
   }
   const partial = {
@@ -206,7 +206,7 @@ export async function monitorJob(id, args, workbench) {
               }) +
                 (args.target || args.locate
                   ? "<p>原场景与已有候选已保留。可以修改要求或重试。</p>"
-                  : "<p>原场景已保留。重新运行时，若有匹配的本机进度，可选择恢复提案或重新规划。</p>") +
+                  : "<p>原场景已保留。重新运行时，若有匹配的进度，可选择恢复提案或重新规划。</p>") +
                 buttons({
                   reviseJob: "返回修改要求",
                   againJob: "重新运行",
@@ -330,7 +330,8 @@ export async function monitorJob(id, args, workbench) {
               const choices = document.querySelectorAll("[data-fix]");
               for (const item of choices) item.disabled = true;
               try {
-                await api("confirm", {
+                await api("job", {
+                  action: "confirm",
                   id: r.id,
                   choiceId: p.choiceId,
                   choice: b.dataset.fix,
@@ -343,7 +344,7 @@ export async function monitorJob(id, args, workbench) {
             };
           }
           bind("cancelPlan", async () => {
-            await api("stop", { id });
+            await api("job", { action: "stop", id });
             close();
           });
           continue;
@@ -465,7 +466,8 @@ ${buttons({ revisePlan: "提交修改并复核" })}</details>`
             const draft = JSON.parse($("draftPlan").value);
             if (!draft || Array.isArray(draft) || typeof draft !== "object")
               throw Error("方案必须是 JSON 对象");
-            await api("confirm", {
+            await api("job", {
+              action: "confirm",
               id: r.id,
               choiceId: p.choiceId,
               revision: { draft, instruction: $("instructionPlan").value },
@@ -474,11 +476,15 @@ ${buttons({ revisePlan: "提交修改并复核" })}</details>`
           });
         }
         bind("okPlan", async () => {
-          await api("confirm", { id: r.id, choiceId: p.choiceId });
+          await api("job", {
+            action: "confirm",
+            id: r.id,
+            choiceId: p.choiceId,
+          });
           close();
         });
         bind("cancelPlan", async () => {
-          await api("stop", { id });
+          await api("job", { action: "stop", id });
           close();
         });
       }

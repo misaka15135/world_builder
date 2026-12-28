@@ -26,6 +26,12 @@ _USES = {
     "saloon": "西部酒馆",
     "barn": "农场谷仓仓库",
     "cabin": "木屋住宅",
+    "guildHouse": "传统街屋住宅",
+    "guildShop": "首层商铺，楼上住宅",
+    "guildHall": "手工业工坊与库房",
+    "croft": "农舍住宅",
+    "terraceHouse": "平顶砌体街屋住宅",
+    "eaveHouse": "深檐木构街屋住宅",
 }
 
 # MapBuildings-1 placement limits for new parcels. These are scale ratios,
@@ -42,6 +48,12 @@ _SCALE = {
     "saloon": (1.0, 1.0, 1.10),
     "barn": (0.80, 0.93, 1.18),
     "cabin": (1.04, 1.06, 1.16),
+    "guildHouse": (1.00, 0.96, 1.08),
+    "guildShop": (0.94, 0.96, 1.08),
+    "guildHall": (0.90, 0.96, 1.08),
+    "croft": (0.94, 0.96, 1.08),
+    "terraceHouse": (0.94, 0.96, 1.08),
+    "eaveHouse": (0.94, 0.96, 1.08),
 }
 
 

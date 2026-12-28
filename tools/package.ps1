@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 npm.cmd run build
 if ($LASTEXITCODE -ne 0) { throw "UI build failed" }
@@ -6,6 +6,8 @@ if ($LASTEXITCODE -ne 0) { throw "UI build failed" }
 if ($LASTEXITCODE -ne 0) { throw "Outdated browser contract" }
 .venv/Scripts/python.exe -X utf8 -m tools.check_trace
 if ($LASTEXITCODE -ne 0) { throw "Broken requirement trace" }
+.venv/Scripts/python.exe -X utf8 -m tools.edition.check --check
+if ($LASTEXITCODE -ne 0) { throw "Broken studio requirement trace" }
 .\.venv\Scripts\python.exe -X utf8 -c "from pathlib import Path; from wb.application.projects import EXAMPLES; assert all((Path('examples') / folder / 'scene.wir.json').is_file() for _, folder in EXAMPLES.values())"
 if ($LASTEXITCODE -ne 0) { throw "Missing built-in example" }
 $Version = .venv/Scripts/python.exe -c "from wb import VERSION; print(VERSION)"
@@ -25,7 +27,7 @@ if (Test-Path -LiteralPath "$OpenSSL/libssl-3-x64.dll") {
     }
 }
 $Handbook = Get-Content -LiteralPath spec/process/delivery.md -Encoding UTF8 -Raw
-$Handbook.Replace("](daylight-c2-116.md)", "](spec/process/daylight-c2-116.md)").Replace("](interiors-c2-115.md)", "](spec/process/interiors-c2-115.md)").Replace("](game-map-c2-114.md)", "](spec/process/game-map-c2-114.md)").Replace("](maintenance.md)", "](spec/process/maintenance.md)").Replace("](acceptance.md)", "](spec/process/acceptance.md)") |
+$Handbook.Replace("](../edition/README.md)", "](spec/edition/README.md)").Replace("](../studio/operations.md)", "](spec/studio/operations.md)").Replace("](volumes-c2-119.md)", "](spec/process/volumes-c2-119.md)").Replace("](grounds-c2-118.md)", "](spec/process/grounds-c2-118.md)").Replace("](map-program-c2-117.md)", "](spec/process/map-program-c2-117.md)").Replace("](daylight-c2-116.md)", "](spec/process/daylight-c2-116.md)").Replace("](interiors-c2-115.md)", "](spec/process/interiors-c2-115.md)").Replace("](game-map-c2-114.md)", "](spec/process/game-map-c2-114.md)").Replace("](maintenance.md)", "](spec/process/maintenance.md)").Replace("](acceptance.md)", "](spec/process/acceptance.md)") |
     Set-Content -LiteralPath "$Folder/README.md" -Encoding UTF8
 Copy-Item -LiteralPath "requirements.txt","requirements-dev.txt","constraints-windows.txt","package.json","package-lock.json" -Destination $Folder
 Copy-Item -LiteralPath spec -Destination "$Folder/spec" -Recurse

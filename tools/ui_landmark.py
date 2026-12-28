@@ -63,7 +63,7 @@ def main(source, output):
                 exercise(page, url, owner, output)
         finally:
             browser.close()
-            app._stop()
+            app.close()
 
 
 if __name__ == "__main__":

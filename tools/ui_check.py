@@ -71,5 +71,9 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(
             channel="chrome", args=["--enable-unsafe-swiftshader"]
         )
-        check(browser.new_page(viewport=dict(width=1440, height=900)), Workbench(temp))
-        browser.close()
+        app = Workbench(temp)
+        try:
+            check(browser.new_page(viewport=dict(width=1440, height=900)), app)
+        finally:
+            app.close()
+            browser.close()

@@ -1,3 +1,5 @@
+import { courtLabel } from "./interior.js";
+
 export const editable = (o) =>
   !!(
     (o?.component && !o.readOnly) ||
@@ -100,6 +102,9 @@ export class SceneIndex {
       }
       for (const part of model.nodes) {
         const key = prefix + part.id;
+        const activity =
+          /^level\d+$/.test(part.id) &&
+          courtLabel(o.geometry.architecture, part.id);
         const room = o.geometry.architecture?.subdivision?.[
           part.id.split("/")[0]
         ]?.find((r) => r.id === part.id);
@@ -112,7 +117,7 @@ export class SceneIndex {
           landRegion: part.kind === "landRegion",
           appearanceOnly:
             !o.geometry?.architecture && part.kind !== "landRegion",
-          name: part.name,
+          name: activity ? part.id.slice(5) + "F · " + activity : part.name,
           kind: part.kind,
           room,
           windows: part.windows,

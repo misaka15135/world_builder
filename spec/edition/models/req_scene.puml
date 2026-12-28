@@ -1,0 +1,22 @@
+@startuml
+!include theme.iuml
+left to right direction
+skinparam nodesep 18
+skinparam ranksep 35
+skinparam packageStyle rectangle
+skinparam packageStyle folder
+
+actor "工作室成员" as A
+package "场景创作子系统" as P2 {
+  usecase "生成场景" as U4
+  usecase "修改场景" as U5
+}
+A -- U4
+A -- U5
+actor "模型服务" as M
+actor "Blender" as B
+U4 -- M
+U5 -- M
+U4 -- B
+U5 -- B
+@enduml

@@ -1,0 +1,40 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+skinparam swimlaneWidth 130
+skinparam swimlaneTitleFontSize 17
+|工作室成员|
+start
+:选定技能\n和参数组合;
+|资源管理|
+if (已有同版本同参数的有效试样？) then (是)
+  :复查已有试样\n及实测值;
+else (否)
+  if (依据和试做条件齐备？) then (是)
+    |建模工具|
+    :独立试建\n并量测;
+  else (否)
+    |资源管理|
+    :列出缺少的条件;
+    stop
+  endif
+  |资源管理|
+  if (实物符合要求？) then (是)
+    |共享目录|
+    :登记参数、\n来源与试样;
+  else (否)
+    |资源管理|
+    :说明失败原因，\n保留原记录;
+    stop
+  endif
+endif
+|工作室成员|
+:复查试样，\n决定启用或停用;
+|共享目录|
+:保存启用状态;
+stop
+@enduml

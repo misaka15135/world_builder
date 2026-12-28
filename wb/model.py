@@ -143,7 +143,13 @@ class ModelClient:
     gallery_design = True
 
     def __init__(
-        self, model=DEFAULT_MODEL, ref=SERVICE, *, vision=False, host=DEFAULT_HOST
+        self,
+        model=DEFAULT_MODEL,
+        ref=SERVICE,
+        *,
+        vision=False,
+        host=DEFAULT_HOST,
+        credential_owner=None,
     ):
         host = host.strip().lower()
         require(
@@ -158,6 +164,9 @@ class ModelClient:
         require(re.fullmatch(r"[A-Za-z0-9_./-]{1,128}", model), "模型标识无效")
         self.model = model
         self.ref = ref if host == DEFAULT_HOST else "WorldBuilder.C2.Compatible." + host
+        if credential_owner is not None:
+            require(re.fullmatch("[0-9a-f]{32}", credential_owner), "模型凭据主体无效")
+            self.ref = f"WorldBuilder.Studio.{credential_owner}.{host}"
         self.ready = False
 
     def request(self, role, action, guide, context, receipt, *, images=None):

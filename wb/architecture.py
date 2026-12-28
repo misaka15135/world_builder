@@ -13,6 +13,9 @@ from . import (
     furniture_brief,
     interiors,
     landmark_section,
+    public_facade,
+    public_roofs,
+    public_wings,
     roofline,
     subdesign,
     venue,
@@ -70,17 +73,39 @@ def stair_geometry(clear_depth, pitch):
     return n, run, run / n
 
 
-def capacity(size):
+def capacity(size, *, min_pitch=2.8):
     """Discrete limits for one envelope, using the same metric tests as validate."""
     w, d, h = size
     return dict(
         maxLevels={
-            roof: max((n for n in range(1, 17) if (h - cap) / n >= 2.8), default=0)
+            roof: max(
+                (n for n in range(1, 17) if (h - cap) / n >= min_pitch), default=0
+            )
             for roof, cap in roof_caps(size).items()
         },
         bays=[n for n in range(1, 10, 2) if (w - 0.52) / n >= 1.45],
         sides=[n for n in range(1, 9) if (d - 1.16) / n >= 1.45],
     )
+
+
+def hall_pitch(item, text):
+    """Protect tall activity spaces before dividing an autonomous shell."""
+    if (
+        not item.get("siteOverview")
+        or item.get("districtLevels")
+        or re.search(
+            r"(?:[0-9一二两三四五六七八九十多双单]+\s*(?:层|楼)|层数|楼层|复式|夹层|多层|\d+\s*F\b|storeys?|stories|floors?)",
+            text,
+            re.I,
+        )
+    ):
+        return 2.8
+    ref = venue.for_item(item, text)
+    if ref and ref["minM"][2] >= 5:
+        pitch = ref["minM"][2]
+        if any(capacity(item["size"], min_pitch=pitch)["maxLevels"].values()):
+            return pitch
+    return 2.8
 
 
 def validate(p, size, *, infill=False):
@@ -167,6 +192,8 @@ class Construction:
         landmark_daylight=None,
         landmark_massing=None,
         fixture_stock=None,
+        public_profile=None,
+        wings=None,
     ):
         self.pitch = landmark_section.clear_pitch(
             validate(p, size, infill=infill), p["levels"], landmark_massing
@@ -211,6 +238,16 @@ class Construction:
                 (30600 if landmark_massing else 27000) if p["rooms"] else 7200
             )
         self.elevation = elevation
+        self.public_profile = public_profile
+        self.wings = wings
+        self.projection = wings["projectionM"] if wings else 0
+        if wings:
+            public_wings.validate(wings, p, size)
+        if p["rooms"] and (public_profile or wings):
+            self.cell_limit = max(self.cell_limit, 24000)
+        if public_profile is not None:
+            public_facade.validate(public_profile)
+            self.pitch = public_roofs.pitch(public_profile, p, size, self.pitch)
         self.frontage = street_front or {}
         self.arrival = entry_design or {}
         if self.arrival:
@@ -226,6 +263,17 @@ class Construction:
             )
         self.sky_ports = sky_ports or {}
         self.subdivision = subdivision or {}
+        self.simplify_fittings = bool(
+            self.landmark_facade
+            or wings
+            or (public_profile and "roof" in public_profile)
+            or any(
+                kit in ("studyRow", "studyBank", "readingRow", "diningRow", "singleBed")
+                for rooms in self.subdivision.values()
+                for r in rooms
+                for kit in [r.get("fixture"), *r.get("suite", ())]
+            )
+        )
         self.overrides = overrides or {}
         self.index = components.Index()
         self.motif = facade
@@ -250,7 +298,7 @@ class Construction:
         # Keep silhouettes and full component identity. Small repeated fittings
         # otherwise spend most of the district mesh budget on sub-centimetre edges.
         if (
-            self.landmark_facade
+            self.simplify_fittings
             and self.layer.startswith("level")
             and taper == 1
             and min(a, b, c) < 0.18
@@ -305,6 +353,12 @@ class Construction:
             )
             for i in range(n):
                 u = -length + (i + 0.5) * step
+                if (
+                    side == 0
+                    and self.wings
+                    and public_wings.replaced(self.wings, j, i, n)
+                ):
+                    continue
                 door = p["door"] and i == n // 2 and j == 0 and entry
                 portal = connected and i == (0 if side == 1 else n - 1)
                 kind = "door" if door or portal else "window" if p["windows"] else "bay"
@@ -334,6 +388,11 @@ class Construction:
                 if (
                     self.elevation != "plain"
                     and i > 0
+                    and not (
+                        self.wings
+                        and side == 0
+                        and public_wings.replaced(self.wings, j, i - 1, n)
+                    )
                     and step >= 2.95
                     and not (
                         side == 0
@@ -411,6 +470,19 @@ class Construction:
                 width = min(step * 0.62, 2.8 if door else 1.4)
                 low = 0 if door else min(1.12, 0.32 * pitch)
                 high = min(pitch - 0.38, 3.5 if door else low + 2.65)
+                profile = (
+                    self.public_profile
+                    if step >= 2.0
+                    and p["trim"] != "none"
+                    and not (
+                        side == 0 and j == p["levels"] - 1 and self.motif != "plain"
+                    )
+                    else None
+                )
+                if profile and not door:
+                    width, low, high = public_facade.opening(
+                        profile["role"], step, pitch
+                    )
                 mid = z + (low + high) / 2
                 tool = "door" if door else "window"
                 self.counts[tool] += 1
@@ -481,6 +553,21 @@ class Construction:
                         )
                 if p["trim"] == "none":
                     continue
+                if profile:
+                    public_facade.decorate(
+                        self,
+                        panel,
+                        profile["role"],
+                        side,
+                        i,
+                        u,
+                        step,
+                        z,
+                        width,
+                        low,
+                        high,
+                    )
+                    continue
                 for s in (-1, 1):
                     panel(
                         "trim",
@@ -543,7 +630,7 @@ class Construction:
                                 0.21,
                             )
             self.index.front = face
-            if not side and not j and (self.frontage or self.arrival):
+            if not side and (self.wings or not j and (self.frontage or self.arrival)):
                 continue
             if p["trim"] != "none" and not connected:
                 for dz, thick, depth in [(0.062, 0.124, 0.16), (0.148, 0.048, 0.21)]:
@@ -806,7 +893,8 @@ class Construction:
         p = self.p
         t = self.pitch
         sign = 1 if p["stairs"] == "east" else -1
-        n, run, step = stair_geometry(self.y * 2, t)
+        n, run, step = stair_geometry(self.y * 2 - self.projection, t)
+        stair_axis = self.projection / 2
         dx, dy = self.x, self.y
         paired = bool(
             self.landmark_facade and min(self.size[:2]) >= 30 and p["levels"] > 1
@@ -817,7 +905,7 @@ class Construction:
                 self.layer, f"{j + 1}F · 第{j + 1}层", kind="level"
             )
             z = j * t
-            front, back = -dy, dy
+            front, back = -dy + self.projection, dy
             mass = self.landmark_massing
             if mass:
                 inset, rear = mass["insetsM"][j]
@@ -887,12 +975,12 @@ class Construction:
                             depth,
                             0.16,
                         )
-                    for s, end in ((-1, -front), (1, back)):
+                    for s, end in ((-1, stair_axis - front), (1, back - stair_axis)):
                         self.box(
                             "landing",
                             p["floor"],
                             sx,
-                            s * (end + run / 2) / 2,
+                            stair_axis + s * (end + run / 2) / 2,
                             z + 0.08,
                             1.52,
                             end - run / 2,
@@ -903,7 +991,7 @@ class Construction:
                             "baluster",
                             "walnut",
                             side * (dx - 1.60 - self.clearance),
-                            run * (i / n - 0.5),
+                            stair_axis + run * (i / n - 0.5),
                             z + 0.60,
                             0.055,
                             0.055,
@@ -914,7 +1002,7 @@ class Construction:
                         "rail",
                         "brass",
                         side * (dx - 1.60 - self.clearance),
-                        0,
+                        stair_axis,
                         z + 1.08,
                         0.09,
                         run + 0.09,
@@ -923,7 +1011,7 @@ class Construction:
                 if j + 1 < p["levels"]:
                     rise = t / n
                     for i in range(n):
-                        y = -run / 2 + (i + 0.5) * step
+                        y = stair_axis - run / 2 + (i + 0.5) * step
                         top = z + 0.16 + rise * (i + 1)
                         thickness = rise if i == 0 else rise * 1.75
                         self.box(
@@ -1028,6 +1116,8 @@ class Construction:
             self.index.seal(self)
             components.apply_overrides(self)
             return self
+        if self.wings:
+            public_wings.start_bar(self)
         if self.landmark_facade and self.landmark_facade != "retained":
             from . import landmark_skin
 
@@ -1036,7 +1126,6 @@ class Construction:
             for s in range(4):
                 self.facade(s)
         z = self.pitch * p["levels"]
-        w, d, h = self.size
         self.layer = "roof"
         active_mass = self.landmark_massing
         if active_mass and "roofSource" in active_mass:
@@ -1047,6 +1136,21 @@ class Construction:
             and landmark_skin.crown(self, z)
         )
         self.landmark_massing = active_mass
+        if public_roofs.active(self.public_profile, p):
+            public_roofs.build(self, z)
+        else:
+            self.standard_roof(z, crowned)
+        if self.wings:
+            public_wings.build(self)
+        if p["rooms"]:
+            self.interior()
+        self.index.seal(self)
+        components.apply_overrides(self)
+        return self
+
+    def standard_roof(self, z, crowned):
+        p = self.p
+        w, d, h = self.size
         if p["roof"] == "monitor":
             roofline.monitor(self, z)
         elif not crowned:
@@ -1057,7 +1161,9 @@ class Construction:
             self.box("cornice", cap_color, 0, 0, z + 0.20, w, d, 0.16, 0.02)
         if p["roof"] == "parapet" and not crowned:
             roofline.parapet(self, z)
-        if p["roof"] in ("gable", "crossGable"):
+            if self.public_profile:
+                public_facade.roof(self, self.public_profile["role"], z)
+        elif p["roof"] in ("gable", "crossGable"):
             self.box(
                 p["roof"],
                 p["roofColor"],
@@ -1076,7 +1182,7 @@ class Construction:
                 else (w - 0.04, 0.045 * (d - 0.04))
             )
             self.box("ridge", p["accent"], 0, 0, z + 1.31, rw, rd, 0.1)
-        if p["roof"] in ("hip", "lowHip"):
+        elif p["roof"] in ("hip", "lowHip"):
             self.box(
                 "hip",
                 p["roofColor"],
@@ -1089,11 +1195,6 @@ class Construction:
                 0.025,
                 0.16,
             )
-        if p["rooms"]:
-            self.interior()
-        self.index.seal(self)
-        components.apply_overrides(self)
-        return self
 
 
 def realize(c, builder, active):
@@ -1188,6 +1289,8 @@ def realize(c, builder, active):
         )
     if c.stock_used:
         report["stockUnits"] = dict(c.stock_used)
+    if c.wings:
+        report["wings"] = public_wings.measure(c)
     if c.arrival:
         report["arrival"] = arrival.evidence(c)
     if c.frontage:
@@ -1291,6 +1394,19 @@ def design(
         size, 1, infill=infill
     )
     landmark = item.get("landmark") or (prior or {}).get("landmark")
+    min_pitch = (
+        hall_pitch(item, text)
+        if whole_interior
+        and not (
+            prior
+            or requested
+            or landmark
+            or ports
+            or infill
+            or getattr(run, "approved_changes", None)
+        )
+        else 2.8
+    )
     skin = (prior or {}).get("landmarkFacade")
     if landmark and not prior:
         skin = "retained" if item.get("retainedExterior") else landmark["facade"]
@@ -1299,6 +1415,7 @@ def design(
         receipts = []
         require(isinstance(reply, dict), "建筑提案须为对象")
         p = dict(reply)
+        wing_uses = p.pop("wingUses", None) if item.get("wingBrief") else None
         if landmark and not prior and not basic:
             plan_form = p.pop("massing", None)
         if guidance:
@@ -1351,7 +1468,7 @@ def design(
             and not basic
             and p.get("levels") == 1
         )
-        if item.get("landmarkExterior") and not prior:
+        if (item.get("landmarkExterior") or item.get("siteExterior")) and not prior:
             p.update(rooms=[])
             fittings = []
             if isinstance(raw, dict):
@@ -1406,7 +1523,42 @@ def design(
                 rooms=["hall"] * item["infillLevels"],
             )
             raw = fallback
+        wings = (prior or {}).get("publicWings")
+        if item.get("wingBrief") and not prior and type(p.get("bays")) is int:
+            p.update(bays=max(5, p["bays"]), door=True, windows=True)
         pitch = validate(p, size, infill=infill)
+        public_profile = (prior or {}).get("publicFacade")
+        if not (
+            prior
+            or landmark
+            or ports
+            or sheltered
+            or infill
+            or item.get("retainedExterior")
+            or item.get("streetBrief")
+        ):
+            shared = (guidance or {}).get("sharedMaterials", {})
+            public_profile = public_facade.select(item, text, p, shared)
+            if public_profile and not requested:
+                p["roofColor"] = public_facade.roof_color(
+                    public_profile, item, text, p, shared
+                )
+                public_roofs.reserve(public_profile, item, text, p, size, min_pitch)
+        pitch = public_roofs.pitch(public_profile, p, size, pitch)
+        if (
+            item.get("wingBrief")
+            and not prior
+            and whole_interior
+            and not (landmark or ports or sheltered or infill)
+        ):
+            wings = public_wings.design(
+                item["wingBrief"], wing_uses, p, size, public_profile
+            )
+            run.log("public_wings", object=item["id"], **wings)
+        require(
+            pitch >= min_pitch,
+            f"主活动厅层高仅 {pitch:.2f} 米，至少需 {min_pitch} 米。按 capacity.maxLevels 减少层数或改用低屋面，辅助用房与主厅同层分区。",
+        )
         if floor_options is not None and not prior and not basic and p["rooms"]:
             # Keep the last dimensionally valid envelope, before room planning.
             # Compile the alternative only if normal repair has failed.
@@ -1473,6 +1625,7 @@ def design(
         ):
             if (
                 getattr(run.model, "frontage_design", False)
+                and not item.get("siteOverview")
                 and not landmark
                 and not (sheltered or item.get("retainedExterior"))
                 and p["windows"]
@@ -1493,7 +1646,14 @@ def design(
                     on_decision=receipts.append,
                 )
             program = interiors.programme(
-                run, propose, task, text, item, p, pitch, street_front=street
+                run,
+                propose,
+                task,
+                text,
+                dict(item, publicWings=wings) if wings else item,
+                p,
+                pitch,
+                street_front=street,
             )
             p["rooms"] = [v["theme"] for v in program["floors"]]
         if item.get("requireInterior"):
@@ -1517,6 +1677,8 @@ def design(
         if mass and not prior and isinstance(raw, dict):
             # A planar emblem cannot replace a stepped south wall.
             raw = dict(raw, facade="plain", elevation="fins")
+        if wings and not prior and isinstance(raw, dict):
+            raw = dict(raw, facade="plain", elevation="plain", importance="standard")
         if (
             ports
             and not prior
@@ -1621,6 +1783,10 @@ def design(
                 replan,
             )
         )
+        if wings:
+            public_wings.allocate(
+                floors, wings, size, p, (program or {}).get("study", {}), text
+            )
         if infill and replan and program:
             from .retrofit import merge_study
 
@@ -1711,6 +1877,7 @@ def design(
         entry_design = (prior or {}).get("arrival", {})
         if (
             not prior
+            and not wings
             and program
             and not street
             and not ports
@@ -1746,7 +1913,13 @@ def design(
         initial = (
             prior.get("clearanceM", 0)
             if prior
-            else (0.05 if skin and p["levels"] > 1 and p["rooms"] else 0)
+            else (
+                0.3
+                if wings and p["levels"] > 1
+                else 0.05
+                if skin and p["levels"] > 1 and p["rooms"]
+                else 0
+            )
         )
         old_rooms = prior["plan"]["rooms"] if prior else []
         limits = {}
@@ -1830,6 +2003,8 @@ def design(
                 landmark_daylight=daylight,
                 landmark_massing=mass,
                 fixture_stock=stock,
+                public_profile=public_profile,
+                wings=wings,
             ).make()
             return components.apply_omissions(
                 result, (prior or {}).get("libraryOmissions", [])
@@ -1842,6 +2017,7 @@ def design(
         if (
             first_floor
             and p["levels"] == 1
+            and not item.get("siteOverview")
             and not getattr(run, "approved_changes", None)
             and getattr(run.model, "layout_trials", False)
         ):
@@ -2046,6 +2222,7 @@ def design(
             and item["count"] == 1
             and not getattr(run, "edit_target", None)
             and not run.approved_changes
+            and not item.get("siteOverview")
             and getattr(run.model, "layout_trials", False)
             and getattr(run.model, "vision", False)
         ):
@@ -2089,6 +2266,7 @@ def design(
             )
             and item["count"] == 1
             and not getattr(run, "edit_target", None)
+            and not item.get("siteOverview")
             and getattr(run.model, "floor_review", False)
         ):
             from . import art_review, design_review, floor_review
@@ -2305,6 +2483,10 @@ def design(
         )
         if entry_design:
             recipe["arrival"] = entry_design
+        if public_profile:
+            recipe["publicFacade"] = public_profile
+        if wings:
+            recipe["publicWings"] = wings
         if landmark:
             recipe["landmark"] = landmark
             if mass:
@@ -2493,6 +2675,10 @@ def design(
         return result
     ctx = dict(intent=text, building=item)
     guide = GUIDE + subdesign.STRATEGY
+    if item.get("publicSite"):
+        guide += public_facade.GUIDE
+    if item.get("wingBrief"):
+        guide += public_wings.GUIDE
     if landmark:
         ctx["landmark"] = landmark
         if not prior:
@@ -2515,7 +2701,9 @@ def design(
         ctx["streetEquipment"] = item["streetEquipment"]
         guide += ' 本栋已分配单层开放营业厅的设备。按已确认楼层数，单层时 door 和 windows 取 true，正面至少三开间，rooms 取 ["hall"]，delegate 为空。室内设备由街面设计师单独交付。'
     if requested is None:
-        ctx["capacity"] = capacity(size)
+        ctx["capacity"] = capacity(size, min_pitch=min_pitch)
+        if min_pitch > 2.8:
+            guide += f" 主活动厅至少留 {min_pitch} 米层高，优先单层。器材、接待和服务空间可分在主厅两侧。"
         guide += " 先按 capacity 选择可行参数。maxLevels 按 roof 给出层数上限，0 表示不可选。bays 与 sides 各从对应列表选一个整数。用户指定层数不可减少。不要输出 capacity。"
     if guidance:
         ctx["guidance"] = guidance
@@ -2757,6 +2945,8 @@ def edit(flow, text, data, obj, *, only_level=None):
     program = None
     task = None
     item = dict(id=target, name=obj["name"], count=1, size=prior["sizeM"])
+    if prior.get("publicWings"):
+        item["publicWings"] = prior["publicWings"]
     if infill:
         item["infill"] = True
         if envelope := prior.get("retained", {}).get("infill", {}).get("daylight"):
@@ -2848,7 +3038,12 @@ def edit(flow, text, data, obj, *, only_level=None):
             item,
             current,
             landmark_section.clear_pitch(
-                validate(current, item["size"], infill=infill),
+                public_roofs.pitch(
+                    prior.get("publicFacade"),
+                    current,
+                    item["size"],
+                    validate(current, item["size"], infill=infill),
+                ),
                 current["levels"],
                 prior.get("landmarkMassing"),
             ),

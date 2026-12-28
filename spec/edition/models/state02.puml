@@ -1,0 +1,14 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 16
+left to right direction
+skinparam stateFontSize 14
+state "会话 Session" as Box {
+[*] --> 活动 : 认证成功
+活动 --> 活动 : 有效请求
+活动 --> 已轮换 : 本人重新登录
+活动 --> 已失效 : 退出或到期
+已轮换 --> [*] : 旧票据作废
+已失效 --> [*] : 回收工作区
+}
+@enduml

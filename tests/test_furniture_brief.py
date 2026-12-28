@@ -151,6 +151,33 @@ def test_literal_clauses_and_scope():
             run(dict(row, **change))
 
 
+def test_long_bench_and_table_do_not_collapse_to_one_dining_group():
+    def propose(_, role, action, guide, ctx, check, task, **kwargs):
+        rows = [
+            dict(
+                clause=1,
+                noun=name,
+                kit="dining",
+                room="",
+                level=1,
+                count=1,
+                exact=False,
+                anchor="any",
+            )
+            for name in ("长桌", "长凳")
+        ]
+        return check(dict(items=rows, unsupported=[]))
+
+    rows, missing = brief.extract(
+        None, propose, None, "摆放长桌和长凳", "大厅", ["首层"], interiors.KITS
+    )
+    assert not missing
+    assert [(r["noun"], r["kit"]) for r in rows] == [
+        ("长桌", "dining"),
+        ("长凳", "waitingBench"),
+    ]
+
+
 def test_mobility_evidence_and_actual_instances():
     for kind, quote in [
         ("pedestrian", "以马车通勤"),

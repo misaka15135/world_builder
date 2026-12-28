@@ -1,6 +1,6 @@
 import { PreviewAdapter, PreviewPort } from "./preview";
 import { readScene } from "./preview-buffers";
-import { api } from "./client";
+import { api, connect } from "./client";
 import {
   $,
   bind,
@@ -20,6 +20,13 @@ import { inspect } from "./components/inspector";
 import { markFloor } from "./components/interior";
 import { monitorJob } from "./components/jobs";
 import { projectDialog, exportDialog } from "./components/projects";
+import { canWrite } from "./studio-access";
+import {
+  loginDialog,
+  accessDialog,
+  updateAccess,
+  studioProjects,
+} from "./components/studio";
 import { knowledgeDialog, assetsDialog } from "./components/library";
 import { settingsDialog } from "./components/settings";
 import { promptDialog } from "./components/gallery";
@@ -37,18 +44,29 @@ let state,
   applying = false,
   switching = false,
   activeId;
-let examples = {};
+let examples = {},
+  session;
 const drafts = new Drafts();
 const selections = new Map();
+const shell = document.querySelectorAll(
+  "body > header, body > main, body > footer",
+);
+for (const region of shell) region.inert = true;
 let recentText = [];
 installLayout(() => !state || pending || applying || switching);
 const scene = new SceneIndex();
 const { byId, branches, sceneGroups, folded, seenParts } = scene;
 const current = () => byId.get(selected);
-const projects = () => projectDialog(state, examples, render);
+const projects = () =>
+  session?.studio && !state?.candidate
+    ? studioProjects(state, session, render)
+    : projectDialog(state, examples, render);
 const config = () => settingsDialog(state, render);
 const knowledge = () => knowledgeDialog(state, start);
 bind("projects", projects);
+bind("access", () => accessDialog(state, changeLease, pending));
+$("claim").onclick = () => changeLease(true).catch((e) => notice(e.message));
+bind("refreshRead", () => switchView(false));
 bind("config", config);
 bind("connection", config);
 bind("assets", () => assetsDialog(state, selected, current));
@@ -380,7 +398,9 @@ async function render(candidate = true, previous = false, preferred = null) {
 async function drawState(revision, candidate, previous, preferred) {
   const s = await readScene(api, { candidate, previous }, state?.snap);
   if (revision !== epoch) return;
-  const changed = s.base.projectId !== state?.base.projectId;
+  const changed =
+    s.base.projectId !== state?.base.projectId ||
+    s.studio?.projectId !== state?.studio?.projectId;
   if (changed) {
     recentText = [];
     $("recall").hidden = true;
@@ -403,9 +423,10 @@ async function drawState(revision, candidate, previous, preferred) {
       selected = selections.get("candidate");
   }
   state = s;
+  for (const region of shell) region.inert = false;
   scene.rebuild(s);
   $("name").textContent = s.name;
-  $("name").title = s.path;
+  $("name").title = s.studio ? s.name : s.path;
   $("total").textContent = byId.size;
   $("total").title =
     `${s.objects.length} 个对象，${byId.size - s.objects.length} 个构件`;
@@ -469,9 +490,11 @@ async function drawState(revision, candidate, previous, preferred) {
   if (selected && !value("find")) reveal(selected);
   else tree();
   select(selected, true);
-  $("street").textContent = s.settings?.parametric?.plan?.publicSpace
-    ? "步道视角"
-    : "街道视角";
+  $("street").textContent = s.settings?.parametric?.campusSite
+    ? "园区入口"
+    : s.settings?.parametric?.plan?.publicSpace
+      ? "步道视角"
+      : "街道视角";
   $("street").hidden = !(
     s.snap &&
     preview &&
@@ -483,7 +506,10 @@ async function drawState(revision, candidate, previous, preferred) {
     diagnostic(
       !preview
         ? "预览已关闭，可继续使用对象树"
-        : s.diagnostic || "输入场景描述，创建第一个候选",
+        : s.diagnostic ||
+            (canWrite(s)
+              ? "输入场景描述，创建第一个候选"
+              : "此项目还没有已保存的场景"),
     );
     return;
   }
@@ -598,6 +624,28 @@ async function switchView(candidate, previous = false) {
     syncControls();
   }
 }
+async function changeLease(write) {
+  if (pending || applying || switching || state.candidate) return;
+  switching = true;
+  syncControls();
+  try {
+    await api("project", { action: "lease", write });
+    await render();
+    notice(write ? "已获取编辑权" : "已释放编辑权，当前为只读模式");
+  } catch (err) {
+    // The owner may have changed during the request. Never switch local
+    // permissions until the server has returned the current workspace.
+    try {
+      await render();
+    } catch {
+      location.reload();
+    }
+    throw err;
+  } finally {
+    switching = false;
+    syncControls();
+  }
+}
 bind("formal", () => switchView(false));
 bind("previous", () => switchView(true, true));
 bind("candidate", () => switchView(true));
@@ -652,6 +700,7 @@ function changeLines(summary) {
 for (const k of ["accept", "reject"]) bind(k, () => decide(k));
 async function decide(k) {
   if (
+    !canWrite(state) ||
     pending ||
     applying ||
     switching ||
@@ -675,7 +724,11 @@ async function decide(k) {
     };
     let lost = false;
     try {
-      await api(k, { id, ...(k === "accept" ? { base } : {}) });
+      await api("decision", {
+        action: k === "undoEdit" ? "undo" : k,
+        id,
+        ...(k === "accept" ? { base } : {}),
+      });
     } catch (error) {
       if (!transient(error)) throw error;
       lost = true;
@@ -709,6 +762,9 @@ async function decide(k) {
 }
 function syncControls() {
   const locked = pending || applying || switching;
+  const readonly = !canWrite(state);
+  updateAccess(state, locked);
+  $("access").disabled = applying || switching;
   const comparing = !!state.candidate && state.view !== "candidate";
   for (const id of [
     "projects",
@@ -733,18 +789,19 @@ function syncControls() {
   ])
     $(id).disabled = locked;
   $("export").disabled ||= !state.base.revision;
+  $("submit").disabled ||= readonly;
   $("candidate").disabled ||= !state.candidate;
   $("resumeCandidate").hidden = !comparing;
   $("decision").classList.toggle("comparing", comparing);
   $("wide").disabled = applying;
   $("focus").disabled = locked || !selected || !preview;
   $("mode").disabled = locked;
-  $("compose").inert = locked;
+  $("compose").inert = locked || readonly;
   $("trail").inert = locked;
   for (const id of ["accept", "reject", "undoEdit"])
-    $(id).disabled = locked || comparing;
-  $("decision").hidden = !state.candidate || pending;
-  $("compose").hidden = pending || comparing;
+    $(id).disabled = locked || comparing || readonly;
+  $("decision").hidden = !state.candidate || pending || readonly;
+  $("compose").hidden = pending || comparing || readonly;
   $("tree").inert = locked;
   $("props").inert = locked;
   refreshViewTools();
@@ -758,6 +815,7 @@ function finishJob() {
 
 async function start(args, reconnect = null) {
   if (pending || applying || switching) return;
+  if (!canWrite(state)) return notice("获取编辑权后才能提交修改");
   if (!reconnect && !args.study && !args.text?.trim()) {
     $("text").focus();
     notice("请先写下场景描述或修改要求");
@@ -837,18 +895,21 @@ $("text").onkeydown = (e) => {
 bind("stop", async () => {
   if (!activeId || !pending) return;
   $("stageText").textContent = "正在停止，保留修改前的场景…";
-  await api("stop", { id: activeId });
+  await api("job", { action: "stop", id: activeId });
 });
 bind("log", async () => showActivity(await api("status")));
 
 refreshIcons();
 async function init() {
   try {
-    const session = await api("session");
+    session = await api("session");
     $("release").textContent = session.version;
     document.title = "World Builder " + session.version;
     examples = session.examples;
-    const warning = session.open ? null : await api("example", { id: "demo" });
+    if (!session.open && session.studio) return await projects();
+    const warning = session.open
+      ? null
+      : await api("project", { action: "example", id: "demo" });
     await render();
     if (warning) notice(warning);
     if (session.activeJob) {
@@ -866,8 +927,28 @@ async function init() {
       else await render();
     }
   } catch (e) {
-    projects();
+    if (!session) return connectionError(e);
+    if (!state && session?.studio) await projects();
+    else if (!state) projects();
     notice(e.message);
   }
 }
-init();
+function connectionError(e) {
+  modal(
+    "工作台暂时无法连接",
+    "<p>" +
+      esc(e.message) +
+      '</p><button id="retryConnect" class="primary">重新连接</button>',
+    true,
+  );
+  bind("retryConnect", () => location.reload());
+}
+async function launch() {
+  try {
+    if ((await connect()) === "login") return loginDialog(init);
+    await init();
+  } catch (e) {
+    connectionError(e);
+  }
+}
+launch();

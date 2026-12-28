@@ -61,8 +61,11 @@ def sites(f, role, desired, w, d, ratio):
             )
             if waterfront:
                 penalty += 4 * region.distance(n.water)
-            if n.rise and b < n.levels[2] and e > n.levels[1]:
-                penalty += 14
+            band_index = n.slope_band(b, e)
+            if band_index < 0:
+                continue
+            if band_index:
+                penalty += 4 if n.precincts else 14
             if n.custom and not waterfront:
                 # Keep the landmark readable against a real backdrop at map edges.
                 penalty += (
@@ -76,11 +79,21 @@ def pave(f):
     """Connect each entrance to the street by a graded walk and apron."""
     n = f.net
     blockers = [sh.box(*info["bounds"]) for info in f.units.values()]
+    for role, lot in n.precincts.items():
+        from .terrace import court
+
+        court(f, role)
+        blockers.append(sh.box(*lot))
     if n.fly:
         blockers.append(n.fly["area"])
     excluded = sh.union_all(blockers + [n.water, n.roadbed]).buffer(0.048, quad_segs=1)
-    walks = []
+    walks = list(f.plazas)
     for r, stop in f.places.items():
+        if r in n.precincts:
+            x, y = stop["pointM"][:2]
+            end = n.ramp[1] if n.ramp else n.precincts[r][1]
+            walks.append(sh.box(x - 3.5, y, x + 3.5, end))
+            continue
         info = f.units[f.sites[r]]
         a, b = stop["pointM"][:2], info["center"][:2]
         line = sh.LineString([a, b])
@@ -98,6 +111,10 @@ def pave(f):
         mat = f.art.get(
             "trail", "loam" if n.wild else "stone" if f.neon else "limestone"
         )
+        if n.historic:
+            mat = f.art["surface"]
+            if mat in ("asphalt", "iron", "steel", "turf", "sward"):
+                mat = "paving"
         extrude(overlay, mat, shape, n.base, n.base + 0.018)
         band(overlay, n, lo, hi)
         for k, pieces in overlay.blocks.items():

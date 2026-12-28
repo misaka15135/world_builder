@@ -1,0 +1,38 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+skinparam swimlaneWidth 130
+skinparam swimlaneTitleFontSize 17
+|工作室成员|
+start
+:指定制作参数\n或选择已有实物;
+|资源管理|
+if (样件来源) then (工具制作)
+  |资源管理|
+  :核对参数，\n生成样件;
+else (已有实物)
+  :提取正式对象\n或读取库内资产;
+endif
+|工作室成员|
+:查看独立预览，\n核对比例和原点;
+if (需要登记？) then (否)
+  :结束预览，\n不改动目录;
+  stop
+else (是)
+  :确认样件并命名;
+  |资源管理|
+  if (有编辑权且预览有效？) then (是)
+    :写入目录，\n清除待登记项;
+  else (否)
+    :说明原因，\n拒绝登记;
+    stop
+  endif
+endif
+|项目管理|
+:接受场景时保存\n所用资产副本;
+stop
+@enduml

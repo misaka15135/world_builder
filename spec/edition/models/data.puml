@@ -1,0 +1,80 @@
+@startuml
+!include theme.iuml
+
+hide circle
+skinparam nodesep 32
+skinparam ranksep 50
+entity "工作室账号" as U {
+ * key : 账号编号
+ --
+ name : 显示名称
+ enabled : 启用标志
+}
+entity "个人设置" as S {
+ * owner : 账号编号
+ --
+ host : 服务域名
+ model : 模型名
+ send : 发送许可
+}
+entity "目录项" as D {
+ * key : 目录编号
+ --
+ name : 名称
+ revision : 当前修订
+}
+entity "正式工程" as W {
+ * projectId : 工程标识
+ * revision : 修订号
+ --
+ contentHash : 内容摘要
+ commitId : 提交标识
+}
+entity "场景对象" as O {
+ * id : 工程内编号
+ --
+ parentId : 父对象
+ assetRef : 网格引用
+}
+entity "项目网格" as G {
+ * id : 内容地址
+ --
+ tool : 工具标识
+}
+entity "库资产" as A {
+ * 资产标识
+ --
+ 参数与材料槽
+}
+entity "资料" as M {
+ * 标题
+ --
+ 文本及许可
+}
+entity "片段索引" as F {
+ * 片段编号
+ --
+ 来源与正文
+}
+entity "技能" as K {
+ * 技能编号
+ --
+ 启用状态
+}
+entity "验证证据" as E {
+ * 参数记录
+ --
+ 量测与试样
+}
+U ||-right-o| S : 配置
+U |o--o{ D : 当前编辑
+D ||-right-|| W : 对应
+W ||--o{ O : 包含
+O }o-right-o| G : 使用
+A ..> G : 复用时复制
+M ||--o{ F : 分段
+K ||--o{ E : 试做
+E ..> M : 可引用
+D -[hidden]down- A
+F -[hidden]right- O
+@enduml

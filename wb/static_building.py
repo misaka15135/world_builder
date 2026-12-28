@@ -16,6 +16,8 @@ def building(obj, generator, text=""):
     if generator == "GameMap-1":
         from .game_map.buildings import FOOTPRINTS
 
+        if obj["kind"] in {"item_precinctHall", "item_precinctWing"}:
+            return True
         return (
             obj["kind"].removeprefix("item_") in FOOTPRINTS
             and kind not in {"market", "mine"}

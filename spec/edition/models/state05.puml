@@ -1,0 +1,16 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 16
+left to right direction
+skinparam stateFontSize 14
+state "创作任务 CreationTask" as Box {
+[*] --> 运行中 : 任务启动
+运行中 --> 等待决定 : 提出问题
+等待决定 --> 运行中 : 采纳有效决定
+运行中 --> 已结束 : 完成或失败
+运行中 --> 停止中 : 停止或撤权
+等待决定 --> 停止中 : 取消
+停止中 --> 已结束 : 回收执行线程
+已结束 --> [*]
+}
+@enduml

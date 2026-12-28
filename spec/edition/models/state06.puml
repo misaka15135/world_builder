@@ -1,0 +1,14 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 16
+left to right direction
+skinparam stateFontSize 14
+state "候选 Candidate" as Box {
+[*] --> 待审 : 校验通过
+待审 --> 待审 : 继续修改或撤回一步
+待审 --> 已接受 : 基准相符并提交
+待审 --> 已放弃 : 放弃或会话结束
+已接受 --> [*]
+已放弃 --> [*]
+}
+@enduml

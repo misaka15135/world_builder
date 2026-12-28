@@ -1,0 +1,29 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+start
+:选定技能和参数组合;
+if (已有同版本同参数的有效试样？) then (是)
+  :复查已有试样及实测值;
+else (否)
+  if (依据和试做条件齐备？) then (是)
+    :独立试建并量测;
+  else (否)
+    :列出缺少的条件;
+    stop
+  endif
+  if (实物符合要求？) then (是)
+    :登记参数、来源与试样;
+  else (否)
+    :说明失败原因，保留原记录;
+    stop
+  endif
+endif
+:复查试样，决定启用或停用;
+:保存启用状态;
+stop
+@enduml

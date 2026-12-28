@@ -1,0 +1,15 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 15
+[*] --> 空闲
+空闲 --> 解析 : draft() / 清除旧试样
+解析 --> 预览 : _resolve() 成功
+解析 --> 空闲 : 参数无效
+预览 --> 可登记 : preview() 且允许登记
+预览 --> 空闲 : 仅预览或失败
+可登记 --> 可登记 : register() 写入失败
+可登记 --> 空闲 : register() 成功
+可登记 --> 解析 : 再次 draft()
+可登记 --> 空闲 : reset()
+空闲 --> [*] : 关闭
+@enduml

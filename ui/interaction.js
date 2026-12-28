@@ -62,14 +62,36 @@ export async function observeJob(read, interrupted, pause = delay) {
 
 // Correlate an interrupted acknowledgement with the single local worker.
 // Never replay a write or attach to another tab's unrelated job.
+export function requestIdentifier(provider = globalThis.crypto) {
+  if (typeof provider.randomUUID === "function") return provider.randomUUID();
+  // HTTP on a LAN may lack randomUUID even when random bytes are supported.
+  return Array.from(provider.getRandomValues(new Uint8Array(16)), (v) =>
+    v.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
 export async function submitJob(
   api,
   args,
   interrupted,
-  requestId = crypto.randomUUID(),
+  requestId = requestIdentifier(),
 ) {
   try {
-    return await api("start", { ...args, requestId });
+    const { text, locate, target, component, source, study } = args;
+    if (study)
+      return await api("skills", { action: "verify", study, requestId });
+    if (locate)
+      return await api("job", { action: "locate", text, source, requestId });
+    if (target)
+      return await api("job", {
+        action: "edit",
+        text,
+        target,
+        component,
+        source,
+        requestId,
+      });
+    return await api("job", { action: "generate", text, requestId });
   } catch (error) {
     if (!transient(error)) throw error;
     interrupted();

@@ -1,0 +1,27 @@
+@startuml
+!include theme.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+autonumber
+actor 成员
+participant 技能窗口
+participant 创作任务
+participant 技能
+participant 建模工具
+成员 -> 技能窗口 : 选择技能及参数
+技能窗口 -> 创作任务 ++ : 启动试做
+创作任务 -> 技能 ++ : 匹配参数与工具记录
+alt 缺少对应验证记录
+技能 -> 建模工具 ++ : 在限定范围试建
+建模工具 --> 技能 -- : 网格、量测或错误
+技能 -> 技能 : 核实依据及试建结果
+else 已有相同参数记录
+技能 -> 技能 : 读取现有试样
+end
+技能 --> 创作任务 -- : 本组证据或失败说明
+创作任务 --> 技能窗口 -- : 更新任务报告
+成员 -> 技能窗口 : 核对试样并切换启用状态
+技能窗口 -> 技能 ++ : 检查适用条件并保存
+技能 --> 技能窗口 -- : 当前状态
+技能窗口 --> 成员 : 显示可用范围
+@enduml

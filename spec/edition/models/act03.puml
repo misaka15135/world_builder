@@ -1,0 +1,35 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+start
+:核对正式修订并选择用途;
+if (任务已结束且正式稿可读？) then (是)
+  :核对版本身份;
+else (否)
+  :提示等待或重读正式稿;
+  stop
+endif
+if (交付用途) then (继续编辑)
+  :收集清单及引用资产;
+  :打包为 WIR;
+else (静态场景)
+  if (保留层级与材质？) then (是)
+    :转换坐标，生成 GLB;
+  else (否)
+    :展开实例，生成 OBJ;
+  endif
+  :回读并核对网格;
+endif
+if (文件完整且源版本一致？) then (是)
+  :提供下载;
+  :核对下载文件的版本、比例和朝向;
+  stop
+else (否)
+  :停止交付，提示重新生成;
+  stop
+endif
+@enduml

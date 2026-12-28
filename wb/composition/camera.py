@@ -13,6 +13,24 @@ def stage(source):
         side = site.get("window") if isinstance(site, dict) else None
         offset = {"west": 0.24, "east": -0.24}.get(side, 0.095)
         return dict(stageDirection=[offset, -1, 0.66], windowSide=side)
+    if campus := source.get("campusSite"):
+        view = dict(stageDirection=[0.46, -1, 0.82])
+        if campus.get("paths"):
+            route = campus["paths"][0]["pointsM"]
+            if len(route) >= 2:
+                a, b = route[:2]
+                distance = float(np.linalg.norm(np.subtract(b[:2], a[:2])))
+                if distance > 1:
+                    step = min(0.2, 0.5 / distance)
+                    view["streetCamera"] = dict(
+                        eye=[
+                            a[0] + step * (b[0] - a[0]),
+                            a[1] + step * (b[1] - a[1]),
+                            1.65,
+                        ],
+                        target=[*b[:2], 1.65 + distance * 0.035],
+                    )
+        return view
     design = source.get("design")
     if (
         isinstance(design, dict)

@@ -656,7 +656,7 @@ class CreationFlow:
             return generate(self, text)
 
         from . import floor_load, venue
-        from .composition import public_space
+        from .composition import grounds, public_space
 
         public = (run.intent or {}).get("special") == "plaza"
 
@@ -667,6 +667,11 @@ class CreationFlow:
         )
 
         river = route == "compose" and passage.applies(text, run.intent)
+        campus = (
+            (run.intent or {}).get("grounds")
+            if route == "compose" and not river
+            else None
+        )
         street_count = (
             (run.intent or {}).get("frontageCount")
             if getattr(run.model, "street_life", False)
@@ -743,6 +748,8 @@ class CreationFlow:
                                     )
                         if changes:
                             run.log("venue_reservation", adjustments=changes)
+                    if campus:
+                        grounds.apply(r, run.intent, text)
                     validate({"problem": "", **r})
                     if public:
                         public_space.assigned(r, text)
@@ -844,11 +851,13 @@ class CreationFlow:
                 "沿街少量建筑的场景，由 D 统一安排街面、人行道、退界和后勤巷。各楼的院子、门廊等外部附体在 detail 说明，独立于楼体外廓，不另列原型。成组住宅用一个 building 原型和准确 count，逐户差异交分区代理。门外坐歇、带靠背长椅或花箱可由各门前场直接建造，在相应楼栋 detail 中注明，前退空间单计，不要另列原型。只有用户明确指定独立物件尺寸、特殊数量或位置时才单列这些物件。一处不限定尺寸与数量的临街小花园、街头休憩角由道路地块任务直接预留和建造，含坐凳和花池，不另列花园、凳子或花池原型。其他沿街设施按真实尺寸单列原型，路侧设施宽度沿街、深度垂街。没有点名的独立树、灯等配景合计不超过建筑数量，优先确保点名物件。"
                 " 若仅描述一段普通小镇街道，未限定户数和规模，通常安排4至6栋低层房屋即可。重点店铺单列，明确街角等位置，未点名的背景建筑用同类原型复用，不虚构其他门店的室内功能。尺寸、层数、屋面和遮篷颜色等明确要求要逐栋写进 detail。"
                 if not public
+                and not campus
                 and (run.intent or {}).get("scope") == "site"
                 and getattr(run.model, "street_blocks", False)
                 else ""
             )
             + architecture.PLAN_GUIDE
+            + (grounds.PLAN if campus else "")
             + (
                 " 这是一间独立的开敞室内，选择 environment=indoor，家具各列独立原型，无需外壳。靠窗时将相关原型安排在同侧，门口留空用 aisle。小面积空间按实际物件数量与通道估计合适尺度，避免大块无用途空地。双人沙发、茶几、地毯分别用 loveseat、coffee_table、area_rug 独立成品，茶几与地毯同时存在也不要省略或合并。"
                 if (run.intent or {}).get("scope") == "room" and route == "compose"
@@ -876,6 +885,7 @@ class CreationFlow:
 size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0,0,0]。fixedDrop 只在用户明确指定下垂时为 true。灯仅支持黄铜环形吊灯，未要求可为 0，仍保留默认 ring 参数。如需 namedLamps 中的灯，ring 必须取对应参数，填写 lampCount。家具 tool 可选 shelf, desk, chair, box, cylinder 或命名资产编号。颜色取 {COLORS}。数量准确。其他简单物品可用 box 表达。矛盾或不能满足的硬要求写入 problem。""",
             dict(
                 intent=text,
+                **(dict(grounds=campus) if campus else {}),
                 **(
                     dict(
                         venueScale=venue.compact_catalog(),

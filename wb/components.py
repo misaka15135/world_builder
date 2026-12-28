@@ -180,6 +180,7 @@ NAMES = dict(
     parapet="女儿墙",
     coping="压顶",
     curb="天窗基座",
+    grille="通风格栅",
     roofPost="高窗立柱",
     roofCap="天窗顶盖",
     displayCounter="陈列柜台面",
@@ -448,6 +449,11 @@ class Index:
             mass = getattr(c, "landmark_massing", None)
             south, north = mass["insetsM"][int(floor[5:]) - 1] if mass else (0, 0)
             for r in rooms:
+                if r.get("wingSide"):
+                    self.nodes[r["id"]]["windows"] = list(
+                        c.wing_windows[floor, r["wingSide"]]
+                    )
+                    continue
                 x0, y0, x1, y1 = r["boundsM"]
                 for path, level, side, u in self.links.values():
                     if level != floor:
@@ -523,6 +529,8 @@ def restore(recipe):
         street_front=recipe.get("streetFront"),
         sky_ports=recipe.get("skyPorts"),
         entry_design=recipe.get("arrival"),
+        public_profile=recipe.get("publicFacade"),
+        wings=recipe.get("publicWings"),
         landmark_facade=recipe.get("landmarkFacade"),
         landmark_daylight=recipe.get("landmarkDaylight"),
         landmark_massing=recipe.get("landmarkMassing"),

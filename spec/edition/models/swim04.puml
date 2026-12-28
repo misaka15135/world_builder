@@ -1,0 +1,49 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+skinparam swimlaneWidth 130
+skinparam swimlaneTitleFontSize 17
+|工作室成员|
+start
+:说明用途、\n范围与限制;
+|场景创作|
+if (编辑权和运行条件齐备？) then (是)
+  :规划对象、\n尺度与动线;
+else (否)
+  :列出缺少的条件;
+  stop
+endif
+|工作室成员|
+if (核对并确认方案？) then (是)
+  |资源管理|
+  :检索可用资料\n与资产;
+  |场景创作|
+  :分配任务，\n建造并装配对象;
+else (否)
+  |工作室成员|
+  :停止本次建造;
+  stop
+endif
+|场景创作|
+if (实测尺度和通行合格？) then (是)
+  :展示候选\n和复核结果;
+  |工作室成员|
+  if (接受候选？) then (是)
+    |项目管理|
+    :核对基准，\n保存正式修订;
+    stop
+  else (否)
+    |工作室成员|
+    :继续修改\n或放弃候选;
+    stop
+  endif
+else (否)
+  |场景创作|
+  :指出冲突，\n保留正式稿;
+  stop
+endif
+@enduml

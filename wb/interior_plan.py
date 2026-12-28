@@ -258,7 +258,18 @@ def roles(raw, available):
     return result
 
 
-def normalize_openings(spec, study=None, text=""):
+def inventory_text(text, site_overview):
+    """An opening command counting the whole site does not count furniture."""
+    if not site_overview:
+        return text
+    return re.sub(
+        r"^(?:请|帮我|我要|给我|想要|做|设计|创建|生成|建造|规划|搭建|建|一个|一处|一座|\s)+",
+        "",
+        text,
+    )
+
+
+def normalize_openings(spec, study=None, text="", *, site_overview=False):
     """Repair unambiguous MAS column slips. Leave valid or unknown records intact.
 
     The 5/6-column legacy form already defaults to a regular door. A tool
@@ -279,7 +290,10 @@ def normalize_openings(spec, study=None, text=""):
         text,
         re.I,
     )
-    can_balance = not AMOUNT.search(text) and not study.get("unsupported")
+    # A count of whole premises does not specify a minimum quantity of
+    # furniture inside any one of them. Preserve explicit kit and capacity locks.
+    counts_text = inventory_text(text, site_overview)
+    can_balance = not AMOUNT.search(counts_text) and not study.get("unsupported")
     result = spec
     for side in ("north", "south"):
         rows = spec.get(side)

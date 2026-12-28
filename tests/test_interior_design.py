@@ -84,7 +84,7 @@ def test_dominant_space_and_entrance():
 @pytest.mark.parametrize("kind", list(interiors.KITS))
 @pytest.mark.parametrize("reverse", [True, False])
 def test_furniture_groups(kind, reverse):
-    size = [16, 17, 8]
+    size = [24, 28, 8] if kind == "badmintonCourt" else [16, 17, 8]
     spec = dict(
         level=2,
         north=[entry("stage" if reverse else kind)],
@@ -92,9 +92,7 @@ def test_furniture_groups(kind, reverse):
     )
     study = dict(
         SOURCE,
-        technology="modern"
-        if kind in ("screen", "fitness", "checkout", "coffeeBar")
-        else "traditional",
+        technology="traditional" if kind in interiors.available(SOURCE) else "modern",
     )
     rooms = interiors.divide(2, "活动区", spec, interiors.space(size, "east"), study)
     recipe = dict(

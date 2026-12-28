@@ -62,6 +62,7 @@ def decide(row, text, *, district_programs=False):
         "scope interior network links special quote"
         + (" partition" if "partition" in row else "")
         + (" traits" if "traits" in row else "")
+        + (" grounds" if "grounds" in row else "")
         + (" exploration" if "exploration" in row else ""),
     )
     traits = row.get("traits", {})
@@ -122,6 +123,17 @@ def decide(row, text, *, district_programs=False):
     if limits["ban"]:
         network = "forbidden"
     modes = {r["mode"] for r in links}
+    if "grounds" in row:
+        from .composition import grounds
+
+        require(
+            scope == "site"
+            and special == "none"
+            and network in ("optional", "forbidden")
+            and not modes.intersection({"span", "sealed", "water", "aqueduct", "road"}),
+            "公共园地只用于同一平地上的设施群，复杂跨区、街道和单体任务请省略 grounds",
+        )
+        row = dict(row, grounds=grounds.intent(row["grounds"], text))
     if special == "plaza":
         require(
             scope == "site"
@@ -234,6 +246,7 @@ def verify_scope(r, text):
 
 def classify(run, text, propose):
     from . import landmark
+    from .composition import grounds
 
     reduced = None
     mixed = getattr(getattr(run, "model", None), "district_programs", False)
@@ -311,6 +324,7 @@ def classify(run, text, propose):
         "A",
         "propose",
         GUIDE
+        + (grounds.INTENT if not street_context else "")
         + " 若整片户外场地或城区明确要求玩家在多个地点间探索、第一人称漫游、沿路线驾驶或作为关卡游玩，增加 exploration 字段并摘录至多96字逐字原文。仅有步道、交通规划、游览气氛、室内动线、游戏美术风格、单个道具或未提出游玩需求的场景不得添加此字段。"
         + (
             " 用户需要大型建筑融入周围街道，必须同时规划街道、入口前场和邻栋。选 district 和 streets，partition 为空，楼内要求保留 interior。建筑仍是一栋，楼层功能不能作为独立建筑。"
@@ -394,6 +408,7 @@ def classify(run, text, propose):
             )
         )
         and result["route"] == "compose"
+        and not result.get("grounds")
         and (
             result["network"] == "streets"
             or (
@@ -425,6 +440,9 @@ def classify(run, text, propose):
 
 def describe(intent):
     return {
+        **(
+            {"园区构想": intent["grounds"]["activity"]} if intent.get("grounds") else {}
+        ),
         **({"分室依据": intent["partition"]} if intent.get("partition") else {}),
         **{TRAITS[k] + "依据": v for k, v in intent.get("traits", {}).items()},
         "任务范围": SCOPES[intent["scope"]],

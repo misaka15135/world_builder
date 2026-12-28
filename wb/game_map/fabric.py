@@ -12,12 +12,23 @@ import shapely as sh
 from wb.common import require
 from wb.parametric.kit import World
 
-from . import ground
+from . import ground, program
 from .chambers import construction_scale
 from .network import Network, xyz
 from .props import SIZES, prop
 
 LABELS = dict(
+    plazaFountain="喷泉与环形水池",
+    plazaSquare="公共广场铺心",
+    plazaWell="汲水井与井台",
+    guildHouse="木骨架街屋",
+    guildShop="传统店铺与楼上居所",
+    guildHall="传统工坊",
+    croft="农舍",
+    fieldPlot="耕地与作物垄",
+    orchardPlot="成排果树与树篱",
+    terraceHouse="平顶砌体街屋",
+    eaveHouse="深檐木构街屋",
     camp="山径篝火营地",
     hitch="饮马槽与拴马桩",
     guidepost="木制路标",
@@ -83,7 +94,9 @@ def footprint(x, y, w, d, yaw, extra=0.0):
 
 class Districts:
     def __init__(self, recipe, check=lambda: None):
-        self.net = n = Network(recipe["plan"], recipe["site"], recipe["traffic"])
+        self.net = n = Network(
+            recipe["plan"], recipe["site"], recipe["traffic"], recipe["zones"]
+        )
         self.plan = p = n.plan
         self.neon = p["theme"] == "neon"
         self.wild = n.wild
@@ -98,6 +111,8 @@ class Districts:
         self.footings = {}
         self.occupied = defaultdict(list)
         self.paths = []
+        self.plazas = []
+        self.court = None
         self.places = {}
         self.units = {}
         self.centres = {k: n.nodes[n.roles[k]] for k in recipe["traffic"]["order"]}
@@ -109,6 +124,18 @@ class Districts:
             from .bespoke import restore
 
             for key, zone in self.zones.items():
+                if zone.get("gateway"):
+                    from .precinct_parts import build
+
+                    self.models[key + "_0"] = zone["sizeM"]
+                    self.data.define(
+                        key + "_0", build("gate", zone["sizeM"], "fortified")
+                    )
+                    continue
+                if "precinct" in zone or (
+                    "plaza" in zone and zone["plaza"]["focus"] != "hall"
+                ):
+                    continue
                 mesh, size = restore(zone["model"])
                 self.models[key + "_0"] = size
                 self.data.define(key + "_0", mesh)
@@ -189,12 +216,8 @@ class Districts:
         a, b, c, f = box
         if a < 0.04 or b < 0.04 or c > n.w - 0.04 or f > n.d - 0.04 or self.taken(box):
             return None
-        slope = n.rise and f > n.levels[1] - 0.06 and b < n.levels[2] + 0.06
-        if slope and (
-            getattr(self, "infill", False)
-            or b < n.levels[1] + 0.025
-            or f > n.levels[2] - 0.025
-        ):
+        band = n.slope_band(b, f)
+        if band < 0 or (band and getattr(self, "infill", False)):
             return None
         z = n.water_z if water else n.height(y)
         if h + z > 269:
@@ -215,7 +238,7 @@ class Districts:
                 return None
         if any(path.intersects(region) for path in self.paths):
             return None
-        if slope and v < 10 and not water:
+        if band and v < 10 and not water:
             # Flat plinth, with a bottom face matching the actual grade.
             from wb.parametric.kit import X
 
@@ -246,9 +269,9 @@ class Districts:
                     self.footings[tag] = max(low, default=0.45)
                 r = self.footings[tag] * scale + 0.085
                 a, b, c, f = max(a, x - r), max(b, y - r), min(c, x + r), min(f, y + r)
-            z = round(n.height(f) + 0.045, 4)
+            z = round(max(n.height(b), n.height(f)) + 0.045, 4)
             mat = "loam" if self.wild else "slate" if self.neon else "stone"
-            self.data.catalog["terrace1"].profile(
+            self.data.catalog[f"terrace{band}"].profile(
                 mat,
                 [(-f, n.height(f)), (-b, n.height(b)), (-b, z), (-f, z)],
                 (a + c) * 0.5,
@@ -289,10 +312,30 @@ class Districts:
         return ident
 
     def landmarks(self):
+        from . import gateway, plaza, precinct
+
         n = self.net
+        courts = {k: precinct.place(self, k) for k in n.precincts}
+        if courts:
+            from .court_detail import furnish
+
+            for role in courts:
+                furnish(self, role)
+        gates = {
+            k: gateway.place(self, k) for k, v in self.zones.items() if v.get("gateway")
+        }
         for role, center in self.centres.items():
             self.check()
+            if role in courts:
+                self.places[role] = courts[role]
+                continue
             zone = self.zones[role]
+            if gates.get(role):
+                self.places[role] = gates[role]
+                continue
+            if "plaza" in zone and zone["plaza"]["focus"] != "hall":
+                self.places[role] = plaza.place(self, role)
+                continue
             x, y = center
             key = zone["anchor"]
             v = zone["variant"] % (2 if key in SIZES else 3)
@@ -315,7 +358,9 @@ class Districts:
             found = None
             ratios = dict.fromkeys(
                 construction_scale(key, v, r, tall)[0]
-                for r in (1, 0.90, 0.79, 0.68, 0.57, 0.48)
+                for r in (
+                    (1,) if zone.get("gateway") else (1, 0.90, 0.79, 0.68, 0.57, 0.48)
+                )
             )
             for ratio in ratios:
                 # Reducing a lot's footprint must not also compress headroom.
@@ -734,6 +779,10 @@ class Districts:
         from .frontage import pave
 
         self.landmarks()
+        if self.net.custom:
+            from .plaza import furnish
+
+            furnish(self)
         pave(self)
         if self.net.custom:
             from .ensemble import arrange
@@ -800,6 +849,26 @@ class Districts:
             limits="静态室外场景，路线为预览中心线，未生成角色、车辆模拟、建筑室内、任务或引擎导航烘焙。",
         )
         cfg = value.data["settings"]
+        if self.net.custom:
+            cfg["mapProgram"] = dict(
+                version="MapProgram-1",
+                units="m",
+                axes=game["axes"],
+                setting=self.plan.get("setting"),
+                court=self.court,
+                districts=[
+                    dict(
+                        role=role,
+                        object=key,
+                        sizeM=[round(v, 3) for v in self.units[key]["size"]],
+                        proposedM=self.zones[role]["sizeM"],
+                        source=program.source(self.zones[role]),
+                        unresolved=self.zones[role].get("unresolved", []),
+                    )
+                    for role, key in self.sites.items()
+                ],
+                limits="编译时的室外用地、主体和步行轴线记录。后续编辑以实际网格和路线复核为准。",
+            )
         cfg.update(
             generator=VERSION,
             layoutRef=digest(canonical(recipe)),

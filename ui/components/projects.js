@@ -11,7 +11,7 @@ import {
   pretty,
   value,
 } from "../dom";
-import { api } from "../client";
+import { api, saveDownload } from "../client";
 import { transient } from "../interaction";
 import { exampleList } from "./gallery";
 
@@ -43,7 +43,7 @@ export function projectDialog(state, examples, render) {
       async () => {
         let response;
         try {
-          response = await api(action, payload);
+          response = await api("project", { action, ...payload });
         } catch (error) {
           if (!transient(error)) throw error;
           // The picker can have completed even when the reply was lost.
@@ -66,11 +66,12 @@ export function projectDialog(state, examples, render) {
 }
 
 export function exportDialog(state) {
+  const studio = state.studio;
   modal(
     "导出正式场景",
-    `<p>正式版本 ${state.base.revision}，共 ${state.formalCount} 个节点。${state.candidate ? "不包含待确认的变更。" : ""}请保留 WIR-C2 源项目。</p>
+    `<p>${studio && !studio.writable ? "当前查看" : ""}正式版本 ${state.base.revision}，共 ${state.formalCount} 个节点。${studio && !studio.writable ? "下载以服务端最新正式版本为准。" : ""}${state.candidate ? "不包含待确认的变更。" : ""}请保留 WIR-C2 源项目。</p>
     <label>目标格式 <select id="format"><option value="glb">GLB 2.0</option><option value="obj">Wavefront OBJ</option></select></label>
-    <p id="scopeNote"></p>${buttons({ choose: "选择输出目录" })}`,
+    <p id="scopeNote"></p>${buttons(studio ? { choose: "导出并下载", downloadWIR: "下载 WIR 源项目（ZIP）" } : { choose: "选择输出目录" })}`,
   );
   const descriptions = {
     glb: "静态网格、层级和基础材质，米制，右手 Y 向上。无脚本、物理行为或烘焙灯光。",
@@ -83,9 +84,17 @@ export function exportDialog(state) {
   async function save(format, overwrite) {
     const result = await dialogActivity(
       "正在导出并读回核对 " + format.toUpperCase() + "…",
-      () => api("export", { format, overwrite }),
+      () => api("export", studio ? { format } : { format, overwrite }),
     );
     if (!result) return;
+    if (studio) {
+      if (!result.download || !result.filename)
+        throw Error("导出已结束，未收到文件下载信息");
+      await dialogActivity("正在下载正式场景…", () =>
+        saveDownload(result.download, result.filename),
+      );
+      return notice("已发起下载 · " + result.filename);
+    }
     if (result.existing) {
       modal(
         "替换现有文件？",
@@ -108,4 +117,12 @@ export function exportDialog(state) {
       );
   }
   bind("choose", () => save(value("format"), false));
+  if (studio)
+    bind("downloadWIR", async () => {
+      const filename = state.name + "-WIR.zip";
+      await dialogActivity("正在打包正式版 WIR 与项目资源…", () =>
+        saveDownload(undefined, filename),
+      );
+      notice("已发起下载 · " + filename);
+    });
 }

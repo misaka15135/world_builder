@@ -66,5 +66,5 @@ if __name__ == "__main__":
         try:
             check(browser.new_page(viewport=dict(width=1440, height=900)), app)
         finally:
-            app._stop()
+            app.close()
         browser.close()

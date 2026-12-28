@@ -7,12 +7,18 @@ from wb.architecture import EXAMPLE as FORTRESS
 from wb.architecture import capacity
 from wb.common import Invalid, fields, require, vector
 
-from . import fixtures, landscape, passage, public_space
+from . import fixtures, grounds, landscape, passage, public_space, sports
 from .geometry import PARTS, PRIMITIVES, TOOLS
 
 VERSION = "Compose-1"
 # SceneCheck and WIR numeric fields use the same finite coordinate range.
 MAX_EXTENT_M = 1_000_000
+CORNERS = {
+    "northwest": "西北",
+    "northeast": "东北",
+    "southwest": "西南",
+    "southeast": "东南",
+}
 EXAMPLES = {
     "urban": "规划一座 640×480 米、最高 130 米的高密度未来山城街区，夜景。建筑覆盖率约38%，街坊大小不一，突出地标轮廓。西北和东北有连续起伏山地，南北向河道蜿蜒穿过谷底。建筑沿坡错落布置，双岸留出连续绿带和步道，街道依山弯曲。设置地面道路、东西向跨河高架和上层纵向快速路组成的三层复杂立交，匝道连接两岸及上下层。东部一座宽22深20高88米的蓝色地标塔。住宅区暖光，商业区克制的青紫灯光。",
     "landscape": landscape.EXAMPLE,
@@ -29,6 +35,7 @@ environment 可为 indoor 或 outdoor。户外城镇、山坡、河流、跨区�
     + " 成品组件（按语义主动选用 lantern 八棱铜灯、reading_lamp 绿罩台灯、armchair 软包扶手椅、clock_tower 四面钟楼、colonnade 古典柱廊）："
     + str(list(PARTS))
     + fixtures.GUIDE
+    + sports.GUIDE
     + "。\n"
 )
 
@@ -48,6 +55,8 @@ def validate(plan):
         expected += " riverService"
     if "publicSpace" in plan:
         expected += " publicSpace"
+    if "grounds" in plan:
+        expected += " grounds"
     fields(plan, expected)
     fixed = plan.get("fixedSite", False)
     require(type(fixed) is bool, "场地尺寸策略无效")
@@ -88,8 +97,8 @@ def validate(plan):
         )
         require(
             item["region"]
-            in ("north", "south", "east", "west", "center", "flanks", "free"),
-            "未知方位",
+            in ("north", "south", "east", "west", "center", "flanks", "free", *CORNERS),
+            f"{item.get('id')} 方位 {str(item['region'])[:28]} 无效，region 请使用 north、south、east、west、center、flanks 或 free",
         )
         require(
             isinstance(item["features"], dict)
@@ -134,6 +143,18 @@ def validate(plan):
             "挂接面无效",
         )
         require(vector(item["size"], 3, 0.001, MAX_EXTENT_M), "原型尺寸无效 " + k)
+        if courts := sports.TOOLS.keys() & item["features"].keys():
+            tool = next(iter(courts))
+            require(
+                item["features"] == {tool: 1} and item["mount"] == "floor",
+                "运动设施必须独立落地，专用工具只写一次",
+            )
+            measured = sports.plan_size(tool, item["size"])
+            require(
+                not fixed or measured[:2] == item["size"][:2],
+                f"固定场地请按训练尺寸至少 {measured[:2]} 米预留该运动设施",
+            )
+            item["size"] = measured
         if fixed:
             require(
                 item["size"][2] <= size[2]
@@ -168,6 +189,8 @@ def validate(plan):
         passage.validate(plan, specs)
     if "publicSpace" in plan:
         public_space.validate(plan)
+    if "grounds" in plan:
+        grounds.validate(plan, specs)
     return specs
 
 
@@ -181,6 +204,8 @@ def size_site(plan, specs):
             size[0] = max(size[0], w)
             size[1] = max(size[1], d)
         size[2] = max(size[2], h)
+    if plan.get("grounds"):
+        size = grounds.reserve(size, specs)
     return dict(plan, size=size)
 
 
@@ -195,6 +220,18 @@ def summary(p):
         "场地尺寸": "固定" if p.get("fixedSite") else "起始尺寸，可按实际布局自动扩大",
         "通道 (m)": " × ".join(map(str, p["aisle"])),
     }
+    if campus := p.get("grounds"):
+        labels["场地"] = "共享园地 · " + "、".join(
+            label
+            for k, label in (
+                ("network", "步道与前场"),
+                ("green", "绿化"),
+                ("boundary", "入口与院界"),
+                ("furniture", "室外街具"),
+                ("fitout", "楼内分室"),
+            )
+            if campus[k]
+        )
     if space := p.get("publicSpace"):
         labels["场地"] = "公共步行空间 · " + public_space.LIGHT[space["lighting"]]
         labels.pop("通道 (m)")
@@ -222,12 +259,16 @@ def summary(p):
                 "east": "东部",
                 "center": "中央",
                 "flanks": "两侧",
+                **CORNERS,
             }[o["region"]]
         )
         if "use" in o:
             from wb.urban import farmstead
 
             labels[f"{j} · {o['name']}"] += " · " + farmstead.USES[o["use"]]
+        if wing := (campus or {}).get("wings", {}).get(o["id"]):
+            form = {"court": "双翼前院", "west": "西翼", "east": "东翼"}[wing["form"]]
+            labels[f"{j} · {o['name']}"] += f" · 含{form} {wing['projectionM']} m"
     return dict(**p, description=labels)
 
 
@@ -248,6 +289,41 @@ class InsufficientSpace(Invalid):
 
 def fit_layout(plan, specs, layout, check):
     adjusted = plan
+    if plan.get("grounds") and isinstance(layout, dict) and "zones" in layout:
+        # Only try a few compact layouts with a protected entrance before
+        # reverting to the ordinary constraint solver for difficult sites.
+        for iteration in range(3):
+            for choice in grounds.options(adjusted, specs, layout):
+                check()
+                try:
+                    return adjusted, sites(adjusted, specs, choice, axis=True)
+                except InsufficientSpace:
+                    pass
+            w, d, h = adjusted["size"]
+            # A large court must fit alongside the principal frontage in
+            # at least one orientation. Grow only the missing dimension.
+            if iteration == 0 and not plan.get("fixedSite"):
+                main = specs[plan["grounds"]["main"]]
+                fields_m = [
+                    sorted(v["size"][:2])
+                    for v in specs.values()
+                    if sports.TOOLS.keys() & v["features"].keys()
+                ]
+                if fields_m:
+                    across, along = max(fields_m, key=lambda v: v[0] * v[1])
+                    required = max(w, across + main["size"][0] + 20), max(d, along + 12)
+                    if required != (w, d) and required[0] * required[1] < 1.5 * w * d:
+                        adjusted = dict(adjusted, size=[*required, h])
+                        continue
+            adjusted = dict(
+                adjusted,
+                size=[
+                    min(MAX_EXTENT_M, ceil(w * 1.07)),
+                    min(MAX_EXTENT_M, ceil(d * 1.07)),
+                    h,
+                ],
+            )
+        adjusted = plan
     while True:
         check()
         try:
@@ -259,13 +335,18 @@ def fit_layout(plan, specs, layout, check):
             if exc.minimum:
                 expanded = [max(w, exc.minimum[0]), max(d, exc.minimum[1]), h]
             else:
-                expanded = [min(MAX_EXTENT_M, 1.5 * w), min(MAX_EXTENT_M, 1.5 * d), h]
+                growth = 1.1 if plan.get("grounds") else 1.5
+                expanded = [
+                    min(MAX_EXTENT_M, growth * w),
+                    min(MAX_EXTENT_M, growth * d),
+                    h,
+                ]
             if expanded == adjusted["size"]:
                 raise Invalid("无法在 WIR 坐标范围内安排构件，请调整布局") from None
             adjusted = dict(adjusted, size=expanded)
 
 
-def sites(p, specs, layout):
+def sites(p, specs, layout, *, axis=False):
     from . import lounge
 
     fields(layout, "zones lounge" if "lounge" in layout else "zones")
@@ -294,7 +375,11 @@ def sites(p, specs, layout):
 
     def order(k):
         item = specs[k]
-        return (item["count"] != 1, -item["size"][0] * item["size"][1])
+        return (
+            axis and k != p["grounds"]["main"],
+            item["count"] != 1,
+            -item["size"][0] * item["size"][1],
+        )
 
     for k in sorted(specs, key=order):
         if k in result:
@@ -322,6 +407,9 @@ def sites(p, specs, layout):
             dy = min(0.78 * d, (ceil(n / cols) - 1) * obj["size"][1] * 1.55)
         require(cols or min(dx, dy) > 0, k + " 椭圆需要长短轴")
         region = obj["region"]
+        if region in CORNERS:
+            x = max(0.75 * w, x) if "east" in region else min(0.25 * w, x)
+            y = max(0.75 * d, y) if "north" in region else min(0.25 * d, y)
         # Enforce cardinal directions in world space, even for mirrored model coordinates.
         if region == "north":
             y = max(0.75 * d, d - y, y)
@@ -366,6 +454,12 @@ def sites(p, specs, layout):
                     direction = "north" if py < d / 2 else "south"
             yaw = ["south", "east", "north", "west"].index(direction)
             a, b = (v / 2, u / 2) if yaw % 2 else (u / 2, v / 2)
+            if p.get("grounds"):
+                # Reserved envelopes include half the distance to the next front.
+                # Fixed boundaries retain the approved usable envelope.
+                margin = 0 if p.get("fixedSite") else 4
+                a += margin
+                b += margin
             # Try preferred centres, then nearby free rectangle edges. No shrinking.
             boxes = [r for r in occupied if z < r[5] - 1e-7 and z + t > r[2] + 1e-7]
             gap = min(0.12, min(w, d) * 0.006)
@@ -387,6 +481,10 @@ def sites(p, specs, layout):
                     and abs(cy - d / 2) <= d * 0.25,
                     "flanks": cx <= w * 0.4 if i % 2 == 0 else cx >= w * 0.6,
                     "free": True,
+                    "northwest": cx <= w * 0.4 and cy >= d * 0.6,
+                    "northeast": cx >= w * 0.6 and cy >= d * 0.6,
+                    "southwest": cx <= w * 0.4 and cy <= d * 0.4,
+                    "southeast": cx >= w * 0.6 and cy <= d * 0.4,
                 }[region]:
                     return False
                 return passage.signed(
@@ -421,7 +519,9 @@ def sites(p, specs, layout):
                         "没有可用位置 " + k + "，请调整排列或扩大场地"
                     )
             occupied.append((tx - a, ty - b, z, tx + a, ty + b, z + t))
-            if n == 1 and obj["mount"] == "floor":
+            if axis and k == p["grounds"]["main"] and ty > b:
+                occupied.append((tx - 5, 0, 0, tx + 5, ty - b, h))
+            if n == 1 and obj["mount"] == "floor" and not p.get("grounds"):
                 # Keep tall secondary objects off the middle of a focal object's face.
                 # This proxy only participates in placement, never in WIR solids.
                 reach = min(2.0, u / 2)

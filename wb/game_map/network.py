@@ -34,7 +34,7 @@ def pieces(path, levels):
     """Insert grade breaks before lifting horizontal polylines."""
     result = [list(path[0])]
     for (x, y), (u, v) in zip(path, path[1:]):
-        cuts = [k for k in levels if min(y, v) + 1e-5 < k < max(y, v) - 1e-5]
+        cuts = [k for k in levels if min(y, v) + 0.01 < k < max(y, v) - 0.01]
         for k in sorted(cuts, reverse=y > v):
             result.append([x + (u - x) * (k - y) / (v - y), k])
         result.append([u, v])
@@ -50,12 +50,19 @@ def polygons(geom):
 
 
 class Network:
-    def __init__(self, plan, site, roads):
+    def __init__(self, plan, site, roads, zones=None):
         self.plan, self.site, self.spec = plan, site, roads
         self.w, self.d = plan["size"]
         self.wild = plan["theme"] == "frontier" or plan.get("layout") == "valley"
         self.campus = plan.get("layout") == "campus"
         self.custom = plan["theme"] == "custom"
+        self.historic = plan.get("setting") == "preindustrial"
+        self.precincts = {}
+        self.planting_belts = []
+        self.podium = 0.0
+        self.ramp = None
+        self.precinct_clearance = sh.Polygon()
+        self.river_y = 0.445
         self.layout = site.get("layout", "grid")
         self.mirror = site.get("entry") == "east"
         self.quay = None
@@ -65,8 +72,9 @@ class Network:
         self.width = roads["avenueM"]
         self.rng = random.Random(site["seed"])
         self.base = 5.0
-        self.water_z = 3.2
-        self.rise = min(site["riseM"], self.d * (0.029 if self.wild else 0.013))
+        self.water_z = 1.8 if self.historic and self.river else 3.2
+        relief = 0.029 if self.wild else 0.027 if plan.get("setting") else 0.013
+        self.rise = round(min(site["riseM"], self.d * relief), 4)
         self.levels = [0, round(self.d * 0.585, 2), round(self.d * 0.76, 2), self.d]
         self.nodes = {}
         self.edges = []
@@ -75,7 +83,33 @@ class Network:
         self.routes = []
         self.road_rows = []
         self.fly = None
-        self.water = self.hydrology()
+        main = next(
+            (r for r, zone in (zones or {}).items() if zone.get("precinct")), None
+        )
+        if main:
+            from .precinct_roads import district
+
+            district(self, main, zones[main]["precinct"]["sizeM"][:2])
+        else:
+            self.water = self.hydrology()
+            self.layout_roads()
+        if self.coast and "port" in self.roles:
+            self.harbour()
+        self.compose()
+        self.roadbed = sh.union_all([e["area"] for e in self.edges])
+        self.pavement = self.roadbed.buffer(3.25, quad_segs=2)
+        self.crossings = self.water.intersection(self.roadbed)
+        self.reserved = sh.union_all(
+            [
+                self.water,
+                self.roadbed.buffer(0.4),
+                self.precinct_clearance,
+                *([self.fly["area"].buffer(1.5)] if self.fly else []),
+            ]
+        )
+        sh.prepare(self.reserved)
+
+    def layout_roads(self):
         if self.campus:
             from .creative import campus
 
@@ -88,25 +122,24 @@ class Network:
                 assign(self, ["t", "m", "h", "r", "v", "o", "b", "a"])
         else:
             self.city()
-        if self.coast and "port" in self.roles:
-            self.harbour()
-        self.compose()
-        self.roadbed = sh.union_all([e["area"] for e in self.edges])
-        self.pavement = self.roadbed.buffer(3.25, quad_segs=2)
-        self.crossings = self.water.intersection(self.roadbed)
-        self.reserved = sh.union_all(
-            [
-                self.water,
-                self.roadbed.buffer(0.4),
-                *([self.fly["area"].buffer(1.5)] if self.fly else []),
-            ]
-        )
-        sh.prepare(self.reserved)
 
     def height(self, y):
-        return self.base + self.rise * max(
+        z = self.base + self.rise * max(
             0, min(1, (y - self.levels[1]) / (self.levels[2] - self.levels[1]))
         )
+        if len(self.levels) > 4 and y > self.levels[3]:
+            z -= min(self.rise / (self.d - self.levels[3]), 0.15) * (y - self.levels[3])
+        return z
+
+    def slope_band(self, south, north):
+        """Return 0 on level ground, a sloping band index or -1 across a break."""
+        if not self.rise:
+            return 0
+        if any(south < y + 0.06 and north > y - 0.06 for y in self.levels[1:-1]):
+            return -1
+        if self.levels[1] < south < self.levels[2]:
+            return 1
+        return 3 if len(self.levels) > 4 and south > self.levels[3] else 0
 
     def lift(self, path):
         return [xyz(x, y, self.height(y)) for x, y in pieces(path, self.levels)]
@@ -114,7 +147,7 @@ class Network:
     def hydrology(self):
         if not self.river and not self.coast:
             return sh.Polygon()
-        h = 0.445 if self.river else 0.097
+        h = self.river_y if self.river else 0.097
         scale = 0.01 if self.river else 0.007
         points = smooth(
             [
@@ -354,27 +387,6 @@ class Network:
             "industry": (nx - 1, 0),
             "park": (1, ny),
         }
-        if self.custom:
-            from .creative import assign
-
-            assign(
-                self,
-                [
-                    sites[k]
-                    for k in (
-                        "port",
-                        "core",
-                        "station",
-                        "homes",
-                        "industry",
-                        "park",
-                        "square",
-                    )
-                ],
-            )
-        else:
-            for role in self.spec["order"]:
-                self.roles[role] = sites[role]
         self.shortlinks = []
         avenues = (0, nx, mx)
         for j in range(ny + 1):
@@ -393,7 +405,7 @@ class Network:
                     width = (
                         self.width
                         if main
-                        else round(self.width * rng.uniform(0.5, 0.72), 2)
+                        else round(max(3.2, self.width * rng.uniform(0.5, 0.72)), 2)
                     )
                     self.connect(
                         (i, j), (i + dx, j + dy), width, "avenue" if main else "street"
@@ -417,43 +429,69 @@ class Network:
                 continue
             self.connect(a, b, 4.2 if self.plan["theme"] == "neon" else 4.8, "alley")
             self.shortlinks.append((a, b))
+        if self.custom:
+            from .creative import assign
+
+            # Start with the original anchors for stable ordering in older
+            # recipes. New scenes can use any connected intersection.
+            candidates = [v for k, v in sites.items() if k != "market"]
+            if self.plan.get("setting"):
+                candidates.extend(self.nodes)
+            assign(self, candidates)
+        else:
+            for role in self.spec["order"]:
+                self.roles[role] = sites[role]
         self.express = self.path(self.roles.get("port", (0, 0)), (mx, middle), False)
         self.express += self.path((mx, middle), (nx, ny), False)[1:]
         self.shortcut = []
         if self.plan["viaduct"]:
-            # A line parallel to a ground street can otherwise run hundreds of
-            # metres without a place for a pier. Retain the selected alignment
-            # whenever clear, or move it to the nearest gap between street rows.
-            target = d * (0.354 if self.coast else 0.286)
-            limits = (0.19 * d, (0.35 if self.river else 0.48) * d)
-            exclusions = []
-            for j in range(ny + 1):
-                row = [self.nodes[i, j][1] for i in range(nx + 1)]
-                pad = (
-                    self.width if j in (0, ny, middle) else self.width * 0.72
-                ) / 2 + 4
-                exclusions.append((min(row) - pad, max(row) + pad))
-            choices = [
-                target,
-                *limits,
-                *(p for interval in exclusions for p in interval),
-            ]
-            y = min(
-                (p for p in choices if limits[0] <= p <= limits[1]),
-                key=lambda p: (sum(a < p < b for a, b in exclusions), abs(p - target)),
+            self.viaduct(ny, middle)
+
+    def viaduct(self, ny, middle):
+        w, d = self.w, self.d
+        nx, _ = self.grid
+        # A line parallel to a ground street can otherwise run hundreds of
+        # metres without a place for a pier. Retain the selected alignment
+        # whenever clear, or move it to the nearest gap between street rows.
+        target = d * (0.354 if self.coast else 0.286)
+        limits = (0.19 * d, (0.35 if self.river else 0.48) * d)
+        if self.precincts:
+            # Keep the elevated alignment on level ground between the map's
+            # southern limit and the first water, slope or building footprint.
+            lo = self.water.bounds[3] + 8 if self.coast else 9
+            hi = min(
+                next(iter(self.precincts.values()))[1] - 9,
+                self.water.bounds[1] - 8 if self.river else d,
+                self.levels[1] - 3,
             )
-            y = round(float(y), 3)
-            line = sh.LineString([(0, y), (w, y)])
-            self.fly = dict(
-                line=line,
-                y=y,
-                width=12.0,
-                area=line.buffer(6, cap_style="flat"),
-                z=15.0,
-            )
-            self.road_rows.append(
-                dict(kind="viaduct", widthM=12.0, pointsM=[[0, y, 15.0], [w, y, 15.0]])
-            )
+            limits = lo, max(lo, hi)
+            target = sum(limits) * 0.5
+        exclusions = []
+        for j in range(ny + 1):
+            row = [self.nodes[i, j][1] for i in range(nx + 1)]
+            pad = (self.width if j in (0, ny, middle) else self.width * 0.72) / 2 + 4
+            exclusions.append((min(row) - pad, max(row) + pad))
+        choices = [
+            target,
+            *limits,
+            *(p for interval in exclusions for p in interval),
+        ]
+        y = min(
+            (p for p in choices if limits[0] <= p <= limits[1]),
+            key=lambda p: (sum(a < p < b for a, b in exclusions), abs(p - target)),
+        )
+        y = round(float(y), 3)
+        line = sh.LineString([(0, y), (w, y)])
+        self.fly = dict(
+            line=line,
+            y=y,
+            width=12.0,
+            area=line.buffer(6, cap_style="flat"),
+            z=15.0,
+        )
+        self.road_rows.append(
+            dict(kind="viaduct", widthM=12.0, pointsM=[[0, y, 15.0], [w, y, 15.0]])
+        )
 
     def path(self, source, dest, walk=True):
         import itertools
@@ -479,14 +517,23 @@ class Network:
         raise ValueError("unconnected route")
 
     def itinerary(self, nodes):
-        points = []
+        segments = []
         for a, b in zip(nodes, nodes[1:]):
             edge = next(e for n, e in self.graph[a] if n == b)
-            path = list(edge["line"].coords)
-            if edge["a"] != a:
-                path.reverse()
-            points += path[:-1]
-        return self.lift([*points, self.nodes[nodes[-1]]])
+            segments.append((edge["line"], edge["a"] != a))
+        # Compact only long itineraries. Keep every intersection, destination
+        # and grade break, leaving room for a subsequent courtyard visit.
+        for tolerance in (0, 0.025, 0.1, 0.25, 0.45):
+            points = []
+            for line, reverse in segments:
+                path = list((line.simplify(tolerance) if tolerance else line).coords)
+                if reverse:
+                    path.reverse()
+                points.extend(path[:-1])
+            result = self.lift([*points, self.nodes[nodes[-1]]])
+            if len(result) <= 580:
+                break
+        return result
 
     def compose(self):
         def route(ident, label, mode, path, loop=False):

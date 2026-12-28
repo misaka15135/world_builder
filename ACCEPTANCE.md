@@ -1,5 +1,7 @@
 # World Builder 验收记录
 
+C2.120 的[工作室测试报告](spec/studio/verification.md)和[20 个验收场景](spec/studio/trace.md)区分自动检查与现场签收，异机与在线生成仍待现场核对。
+
 C2.108 的[工程验证报告](spec/process/verification.md)、[创作者验收及签署表](spec/process/acceptance.md)和[测试编号对照](spec/process/evidence/tests.json)独立维护。工程测试通过，现场业务接收待签。
 
 ## 历史 C2 记录

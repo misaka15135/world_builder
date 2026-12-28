@@ -6,7 +6,7 @@ import random
 import numpy as np
 import shapely as sh
 
-from wb.parametric.kit import Mesh
+from wb.parametric.kit import Mesh, rot
 from wb.urban.civil import extrude
 
 from .network import smooth
@@ -131,6 +131,56 @@ def bridge_supports(m, net, line, width, wood):
                 m.box("slate", [*foot, bottom + 0.11], (1.03, 1.03, 0.22), angle)
 
 
+def stone_spans(m, net, line, width):
+    """Use short segmental arches beneath a level deck, with bonded spandrels."""
+    # Abutments cannot protrude into slanting banks, even at the outer corners.
+    inset = line.intersection(net.water.buffer(-math.hypot(0.53, width / 2)))
+    if inset.geom_type != "LineString" or inset.length < 3.2:
+        bridge_supports(m, net, line, width, False)
+        return
+    line = inset
+    count = max(1, math.ceil(line.length / 11.5))
+    deck, foot = net.base - 0.48, net.water_z
+    spring = foot + 0.37
+    for k in range(count):
+        a, b = [
+            np.array(line.interpolate(line.length * j / count).coords[0])
+            for j in (k, k + 1)
+        ]
+        length = np.linalg.norm(b - a)
+        if length < 1.2:
+            continue
+        theta = math.atan2(*(b - a)[::-1])
+        center = (a + b) / 2
+        half = length / 2 - 0.39
+        for p in (a, b) if not k else (b,):
+            m.box(
+                "stone",
+                [*p, (deck + foot) / 2],
+                (0.79, width - 0.12, deck - foot),
+                theta,
+            )
+            m.box("stone", [*p, foot + 0.135], (1.02, width - 0.03, 0.27), theta)
+        wedges = Mesh()
+        x = np.linspace(-half, half, 15)
+        z = spring + (deck - spring - 0.36) * np.sqrt(
+            np.maximum(0, 1 - (x / half) ** 2)
+        )
+        for i, (left, right) in enumerate(zip(x, x[1:])):
+            wedges.profile(
+                "stone" if i % 3 else "limestone",
+                [(left, z[i]), (right, z[i + 1]), (right, deck), (left, deck)],
+                0,
+                width - 0.19,
+            )
+        matrix = rot(theta)
+        for material, blocks in wedges.blocks.items():
+            for vertices, faces, normals in blocks:
+                m.blocks[material].append(
+                    (vertices @ matrix.T + [*center, 0], faces, normals @ matrix.T)
+                )
+
+
 def bridge_detail(w, net, group):
     """Fence each bank-to-bank deck along the exact centre line over water."""
     created = []
@@ -145,9 +195,12 @@ def bridge_detail(w, net, group):
             m = Mesh()
             width = e["width"]
             z = net.base
-            wood = net.wild or net.campus
+            wood = (net.wild or net.campus) and not net.historic
             a, b = ("walnut", "maple") if wood else ("slate", "mist")
-            bridge_supports(m, net, line, width, wood)
+            if net.historic:
+                stone_spans(m, net, line, width)
+            else:
+                bridge_supports(m, net, line, width, wood)
             pieces = max(3, math.ceil(line.length / (2.6 if wood else 4.1)))
             for side in (-1, 1):
                 last = None
@@ -161,6 +214,14 @@ def bridge_detail(w, net, group):
                         np.array(line.interpolate(d).coords[0])
                         + side * (width * 0.5 - 0.27) * normal
                     )
+                    if net.historic:
+                        m.box("stone", [*p, z + 0.58], (0.44, 0.44, 1.16))
+                        m.box("limestone", [*p, z + 1.21], (0.51, 0.51, 0.14))
+                        if last is not None:
+                            ribbon(m, "stone", last, p, 0.32, z + 0.88, 0.88)
+                            ribbon(m, "limestone", last, p, 0.409, z + 1.04, 0.16)
+                        last = p
+                        continue
                     m.box(a, [*p, z + 0.61], (0.175, 0.175, 1.22))
                     if last is not None:
                         ribbon(m, a, last, p, 0.346, z + 0.108, 0.13)
@@ -263,8 +324,8 @@ def band(mesh, net, low, high):
 
 def garden_patches(net, rng):
     """Rounded vegetation belts and weathering. Clip at streets and rivers."""
-    if net.wild:
-        for _ in range(112):
+    if net.wild or net.historic or net.plan.get("summit"):
+        for _ in range(112 if net.wild else 61):
             x = rng.uniform(0, net.w)
             y = rng.uniform(0, net.d)
             size = rng.uniform(0.012, 0.069) * min(net.w, net.d)
@@ -291,15 +352,23 @@ def garden_patches(net, rng):
 
 def build(w, net, art):
     group = w.group("group_ground", "地表、道路与桥梁")
-    rural = net.wild or net.campus
+    rural = net.wild or net.campus or net.historic
     base = net.base
     road = net.roadbed
     water = sh.set_precision(net.water, 0.002)
     all_land = sh.set_precision(net.bounds, 0.002).difference(water)
     shoulder = road.buffer(1.27 if rural else 3.13, quad_segs=3)
-    patches = sh.union_all(
-        list(garden_patches(net, random.Random(net.site["seed"] + 7)))
-    )
+    patches = list(garden_patches(net, random.Random(net.site["seed"] + 7)))
+    managed = net.campus and not net.historic and bool(net.plan.get("setting"))
+    net.planting_belts = []
+    if managed:
+        from .greenbelts import strips
+
+        net.planting_belts = list(strips(net, art))
+        patches.extend(
+            line.buffer(width, quad_segs=3) for line, width in net.planting_belts
+        )
+    patches = sh.union_all(patches)
     parks = all_land.intersection(patches).difference(shoulder)
     curbs = all_land.intersection(shoulder.difference(road))
     lot = all_land.difference(shoulder).difference(parks)
@@ -321,6 +390,20 @@ def build(w, net, art):
     else:
         plazas = sh.Polygon()
     style = art["surface"]
+    park_style = art.get("ground", "sward" if style != "sward" else "hay")
+    trail_material = art.get("trail", "loam" if rural else "asphalt")
+    if net.historic and trail_material in ("asphalt", "steel", "iron"):
+        trail_material = "paving"
+    if net.historic or managed or (net.wild and net.plan.get("setting")):
+        style = art.get("ground", "turf")
+        if net.historic and style in ("asphalt", "steel", "iron"):
+            style = "turf"
+        park_style = {
+            "turf": "sward",
+            "sward": "turf",
+            "sand": "hay",
+            "loam": "sward",
+        }.get(style, style)
     bank = sh.Polygon()
     if not water.is_empty:
         m = Mesh()
@@ -335,7 +418,11 @@ def build(w, net, art):
     if not net.crossings.is_empty:
         m = platform
         extrude(
-            m, "burr" if rural else "slate", net.crossings, base - 0.48, base - 0.022
+            m,
+            "stone" if net.historic else "burr" if rural else "slate",
+            net.crossings,
+            base - 0.48,
+            base - 0.022,
         )
         for e in net.edges:
             line = e["line"].intersection(water)
@@ -346,7 +433,7 @@ def build(w, net, art):
                 other = line.interpolate(j + 0.06)
                 t = math.atan2(other.y - origin.y, other.x - origin.x)
                 m.box(
-                    "maple" if rural else "zinc",
+                    "limestone" if net.historic else "maple" if rural else "zinc",
                     (origin.x, origin.y, base - 0.019),
                     (0.15 if rural else 0.083, e["width"] - 1.04, 0.006),
                     t,
@@ -372,26 +459,32 @@ def build(w, net, art):
         pave(style, lot, base - 0.105, base)
         pave("trail_edge" if rural else "limestone", bank, base - 0.105, base)
         pave(
-            art.get("ground", "sward" if style != "sward" else "hay"),
+            park_style,
             parks,
             base - 0.105,
             base,
         )
         pave(
-            art.get("soil", "trail_edge" if rural else "mist"),
+            "limestone"
+            if managed
+            else art.get("soil", "trail_edge" if rural else "mist"),
             curbs,
             base - 0.105,
             base,
         )
         pave("limestone", plazas, base - 0.105, base)
         pave(
-            art.get("trail", "loam" if rural else "asphalt"),
+            trail_material,
             lanes,
             base - 0.105,
             base - 0.023,
         )
         pave(
-            art.get("trail", "trail_edge" if rural else "slate"),
+            "stone"
+            if managed
+            else "trail_edge"
+            if net.historic
+            else art.get("trail", "trail_edge" if rural else "slate"),
             alleys,
             base - 0.105,
             base - 0.023,
@@ -410,6 +503,10 @@ def build(w, net, art):
                         slab = sh.MultiPoint(v[:, :2]).convex_hull.intersection(clip)
                         if slab.area > 0.002:
                             extrude(m, key, slab, v[:, 2].min(), v[:, 2].max())
+        if i == 2 and net.podium:
+            from .terrace import platform as build_platform
+
+            build_platform(m, net)
         band(m, net, lo, hi)
         if i == 0:
             for key, rows in platform.blocks.items():
@@ -418,7 +515,7 @@ def build(w, net, art):
             w,
             m,
             f"terrace{i}",
-            ("南部河岸与街道", "上坡路与台地", "北部高地与支路")[i],
+            ("南部河岸与街道", "上坡路与台地", "高地与支路", "背坡与支路")[i],
             group,
         )
     bridge_detail(w, net, group)

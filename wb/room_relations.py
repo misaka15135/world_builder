@@ -22,7 +22,7 @@ def grounded(quote, left, right, requirements, level):
     return {left, right} <= named
 
 
-def design(run, propose, task, text, batch, study):
+def design(run, propose, task, text, batch, study, *, site_overview=False):
     rooms = {
         r["id"]: dict(
             name=r["name"],
@@ -79,6 +79,9 @@ def design(run, propose, task, text, batch, study):
             )
             rid, a, op, b, q = row
             keys = rooms.get(rid, {}).get("kits", [])
+            # A generated venue brief is never evidence of a user constraint.
+            if site_overview and not requirements and q not in text:
+                q = ""
             if not q and a == b and a in keys:
                 # An inferred self-link cannot constrain two distinct tools.
                 continue

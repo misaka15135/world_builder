@@ -1,0 +1,115 @@
+{
+ "Chapter_01-new.pdf": {
+  "pages": 21,
+  "characters": 17782,
+  "lowText": [],
+  "sha256": "17095bd0a8b3b69c5c2cde422c9300274d2dca8223847ad4f1929433eaa5358d"
+ },
+ "Chapter_02-new.pdf": {
+  "pages": 22,
+  "characters": 18829,
+  "lowText": [],
+  "sha256": "3f6967ced4657777386a559208cd6463e42e7889c251e82ee858227a918226b4"
+ },
+ "Chapter_03-new.pdf": {
+  "pages": 18,
+  "characters": 13581,
+  "lowText": [],
+  "sha256": "30fc2e2f2f249d7fa8da303b56fec9565847f06f1721b517dec705703d868a1b"
+ },
+ "Chapter_04-new.pdf": {
+  "pages": 37,
+  "characters": 30880,
+  "lowText": [],
+  "sha256": "3d534830b455767b34122e2b4e84607437c373df36eeb0525753367910584e30"
+ },
+ "Chapter_05-new.pdf": {
+  "pages": 27,
+  "characters": 24422,
+  "lowText": [],
+  "sha256": "6f3dade93a5775da40a4625f5f14bee366fea8ac2ab8e3bc1e85da5692faa1ba"
+ },
+ "Chapter_07-new.pptx": {
+  "pages": 24,
+  "characters": 16192,
+  "lowText": [],
+  "sha256": "5bd3c914db58773f93dd7803b8a72330afad8ead6bcdb5dce1caca35bb372e52"
+ },
+ "Chapter_08-new.pptx": {
+  "pages": 25,
+  "characters": 17990,
+  "lowText": [],
+  "sha256": "51d463476f51d3375d8b5c772cc6a2416480c33ff7be633bec43f7092b44ca8d"
+ },
+ "Chapter_09-new.ppt": {
+  "pages": 14,
+  "characters": 7391,
+  "lowText": [],
+  "sha256": "7ba6d408a96735ef69a87eeae1dbd7ad6dc282b3e79cfe95996f8cc36aacb189"
+ },
+ "Chapter_10-new.ppt": {
+  "pages": 33,
+  "characters": 19953,
+  "lowText": [],
+  "sha256": "c4848b287afb86a00c079b6a5c574854e6c98ea2a4bf845be370b3a1981abf7d"
+ },
+ "Chapter_11-new.ppt": {
+  "pages": 34,
+  "characters": 23641,
+  "lowText": [],
+  "sha256": "9a703fb4fd77f4577f090f5627697a322e1751c0df7a57f57945ebe85df9d148"
+ },
+ "Chapter_12-new.ppt": {
+  "pages": 52,
+  "characters": 34852,
+  "lowText": [],
+  "sha256": "4fcf8e6ca85b354101e4756fe5d74bd8a8815355980229f2a7087d8ccac144b6"
+ },
+ "Chapter_13-new.ppt": {
+  "pages": 46,
+  "characters": 28048,
+  "lowText": [],
+  "sha256": "ac2a11e860663c0136cf100d8ffc78c38b6e0b95c03950d4477bd16506955110"
+ },
+ "Chapter_14-new.pptx": {
+  "pages": 42,
+  "characters": 31763,
+  "lowText": [
+   5,
+   8,
+   9,
+   34
+  ],
+  "sha256": "40d29eb3f70b60925ebfae84fc857b179f2577c19a1222379aed3e7d189f5748"
+ },
+ "scrum agile developoment.pdf": {
+  "pages": 6,
+  "characters": 5852,
+  "lowText": [],
+  "sha256": "386c3a0132217c953b97f63956abd559178f7405db07984ae3a077cbbe76cb3c"
+ },
+ "用例图（场景图）建模.pdf": {
+  "pages": 6,
+  "characters": 2022,
+  "lowText": [],
+  "sha256": "ab78c1070680db6eb3d76abde5fca74fb8fbf5f87f2c6280efe64fbc97642dc5"
+ },
+ "界面类定义.docx": {
+  "pages": 1,
+  "characters": 1999,
+  "lowText": [],
+  "sha256": "183c2aa56a15c8b5e755168e54e790e3ae00bfe91fc2c283b0778b34f4ea62e6"
+ },
+ "类的组合和聚合的不同.docx": {
+  "pages": 1,
+  "characters": 663,
+  "lowText": [],
+  "sha256": "c89776b62ef306372c08209612961eeca16e2471e980f197cac814a0e27adae7"
+ },
+ "需求工程与智能体.pptx": {
+  "pages": 31,
+  "characters": 6206,
+  "lowText": [],
+  "sha256": "464b28f1447cb499980bad3e57b9aeb5d528457a51f87092e2288021e7481707"
+ }
+}

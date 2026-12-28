@@ -3,7 +3,7 @@
 import math
 
 from .common import canonical, digest, fields, require, uid
-from .roofline import monitor_clearance
+from .roofline import monitor_clearance, suspension
 
 VERSION = "ArrivalRoute-1"
 DIRECTIONS = {"north": (0, 1), "south": (0, -1), "west": (-1, 0), "east": (1, 0)}
@@ -397,6 +397,10 @@ def passage(c, rows):
             continue
         top = c.pitch + monitor_clearance(c, c.pitch, 0.24, abs(y) + 0.02)
         for sign in (-1, 1):
+            if getattr(c, "wings", None) or (
+                getattr(c, "public_profile", None) or {}
+            ).get("roof"):
+                top = c.pitch + suspension(c, c.pitch, sign * 0.184, y, 0.0135, 0.0135)
             c.box(
                 "guideRod", frame, sign * 0.184, y, (z + top) / 2, 0.027, 0.027, top - z
             )

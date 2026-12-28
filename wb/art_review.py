@@ -301,6 +301,7 @@ def build(flow, initial, study, path, receipt):
         c.elevation,
         dict(c.repeat_limits),
         entry_design=deepcopy(c.arrival),
+        public_profile=c.public_profile,
         street_front=c.frontage,
     ).make()
     preflight(trial)

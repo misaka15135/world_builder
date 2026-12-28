@@ -132,8 +132,14 @@ def map_room(data, obj, asset, scale, text="", use=None):
     """Read actual shell geometry. Visual or open props cannot host a floor."""
     from .game_map import chambers
 
-    if chambers.supports(obj, asset):
-        row = chambers.measure(data, obj, asset, text, use, scale=scale)
+    precinct = obj["kind"].startswith("item_precinct")
+    if precinct or chambers.supports(obj, asset):
+        if precinct:
+            from .game_map import precinct_rooms
+
+            row = precinct_rooms.measure(data, obj, asset, scale, text)
+        else:
+            row = chambers.measure(data, obj, asset, text, use, scale=scale)
         if not row:
             return None
         lo, hi = np.asarray(row["boundsM"], dtype=float)

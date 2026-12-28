@@ -1,0 +1,36 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+start
+:结束任务并处理候选后选择项目操作;
+if (项目来源) then (已有项目)
+  :核对权限与占用;
+  if (编辑权冲突？) then (是)
+    :提示只读打开;
+    stop
+  else (否)
+    :确认只读或授予编辑权;
+  endif
+else (新建、示例或导入)
+  :检查项目名称或源文件;
+  if (输入有效？) then (是)
+    :分配新编号及编辑权;
+  else (否)
+    :拒绝登记;
+    stop
+  endif
+endif
+:读取清单和引用资产;
+if (读取成功？) then (是)
+  :更新工作区标识及编辑权;
+  :查看修订和权限;
+  stop
+else (否)
+  :仅释放本次新增的编辑权;
+  stop
+endif
+@enduml

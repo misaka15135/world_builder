@@ -232,6 +232,7 @@ def _draft(built):
             subdivision=c.subdivision,
             repeatLimits=c.repeat_limits,
             arrival=c.arrival,
+            **(dict(publicFacade=c.public_profile) if c.public_profile else {}),
             streetFront=c.frontage,
             overrides={},
         )

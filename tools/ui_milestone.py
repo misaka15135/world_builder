@@ -1,4 +1,4 @@
-"""C2.110 offline workbench. Real examples, input recovery and responsive layout."""
+"""Offline workbench. Real examples, input recovery and responsive layout."""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -24,7 +24,15 @@ def verify(page, url):
     page.screenshot(path=".lab/milestone-home.png")
     page.fill("#text", "保留这条草稿 <木质> & 门窗")
     click("#templates")
-    expect(page.locator(".gallery img")).to_have_count(6)
+    gallery = sorted("/gallery/" + p.name for p in (ROOT / "ui/gallery").glob("*.jpg"))
+    assert len(gallery) >= 11
+    expect(page.locator(".gallery img")).to_have_count(len(gallery))
+    assert (
+        sorted(
+            image.get_attribute("src") for image in page.locator(".gallery img").all()
+        )
+        == gallery
+    )
     for thumbnail in page.locator(".gallery img").all():
         expect(thumbnail).to_have_js_property("naturalWidth", 735)
     page.hover("#bedroomPrompt")
@@ -119,5 +127,5 @@ if __name__ == "__main__":
             page.screenshot(path=".lab/milestone-failure.png")
             raise
         finally:
-            app.projects.close()
+            app.close()
             browser.close()

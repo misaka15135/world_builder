@@ -1,0 +1,3252 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "World Builder · HTTP v2",
+    "version": "C2.121"
+  },
+  "paths": {
+    "/api/v2/session": {
+      "get": {
+        "tags": [
+          "用户管理子系统"
+        ],
+        "summary": "连接工作台或读取本人会话",
+        "operationId": "session",
+        "parameters": [
+          {
+            "name": "info",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Info"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": false,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/PublicInfo"
+                        },
+                        {
+                          "$ref": "#/components/schemas/MemberSession"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "security": [
+          {},
+          {
+            "StudioSession": []
+          }
+        ],
+        "description": "匿名请求或 info=true 时仅返回工作室模式和服务域名。已登录者不带 info 时获取当前工作区和标识。"
+      },
+      "post": {
+        "tags": [
+          "用户管理子系统"
+        ],
+        "summary": "登录工作室",
+        "operationId": "login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "token": {
+                          "title": "Token",
+                          "type": "string"
+                        },
+                        "username": {
+                          "title": "Username",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "token",
+                        "username"
+                      ],
+                      "title": "LoginResult",
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "security": []
+      },
+      "delete": {
+        "tags": [
+          "用户管理子系统"
+        ],
+        "summary": "退出工作室",
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      }
+    },
+    "/api/v2/settings": {
+      "post": {
+        "tags": [
+          "用户管理子系统"
+        ],
+        "summary": "设置个人模型、外发与检测",
+        "operationId": "settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SetModel"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CheckServer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WebPermission"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Revoke"
+                  }
+                ],
+                "title": "Data",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "model": "#/components/schemas/SetModel",
+                    "blender": "#/components/schemas/CheckServer",
+                    "web": "#/components/schemas/WebPermission",
+                    "revoke": "#/components/schemas/Revoke"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ]
+      }
+    },
+    "/api/v2/projects": {
+      "get": {
+        "tags": [
+          "项目管理子系统"
+        ],
+        "summary": "浏览共享项目",
+        "operationId": "projects",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ProjectRow"
+                      },
+                      "type": "array"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "项目管理子系统"
+        ],
+        "summary": "新建、打开、交接或导入项目",
+        "operationId": "project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NewProject"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Example"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OpenShared"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EditLease"
+                  }
+                ],
+                "title": "Data",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "new": "#/components/schemas/NewProject",
+                    "example": "#/components/schemas/Example",
+                    "open": "#/components/schemas/OpenShared",
+                    "lease": "#/components/schemas/EditLease"
+                  }
+                }
+              }
+            },
+            "application/zip": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true,
+          "description": "JSON 管理项目，WIR ZIP 原始字节导入新项目。压缩包最大 256 MiB。"
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ]
+      }
+    },
+    "/api/v2/delivery": {
+      "get": {
+        "tags": [
+          "项目管理子系统"
+        ],
+        "summary": "下载 WIR 或已核验的派生文件",
+        "operationId": "download",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "留空下载正式 WIR 包，派生文件填写导出回执中的标识",
+              "title": "Key"
+            },
+            "description": "留空下载正式 WIR 包，派生文件填写导出回执中的标识"
+          },
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "项目管理子系统"
+        ],
+        "summary": "从正式 WIR 导出静态文件",
+        "operationId": "export",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Delivery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "source": {
+                          "$ref": "#/components/schemas/Revision"
+                        },
+                        "scope": {
+                          "title": "Scope",
+                          "type": "string"
+                        },
+                        "verified": {
+                          "title": "Verified",
+                          "type": "boolean"
+                        },
+                        "sha256": {
+                          "title": "Sha256",
+                          "type": "string"
+                        },
+                        "filename": {
+                          "title": "Filename",
+                          "type": "string"
+                        },
+                        "download": {
+                          "title": "Download",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "scope",
+                        "verified",
+                        "sha256",
+                        "filename",
+                        "download"
+                      ],
+                      "title": "Downloadable",
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ]
+      }
+    },
+    "/api/v2/scene": {
+      "get": {
+        "tags": [
+          "场景创作子系统"
+        ],
+        "summary": "读取正式稿、候选和预览",
+        "operationId": "scene",
+        "parameters": [
+          {
+            "name": "candidate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Candidate"
+            }
+          },
+          {
+            "name": "previous",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Previous"
+            }
+          },
+          {
+            "name": "known",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 3119,
+              "pattern": "^(?:[a-f0-9]{64}(?:,[a-f0-9]{64})*)?$",
+              "description": "可选。当前 Preview-1 已持有的最多 48 个资源摘要，以逗号分隔。命中时返回 PreviewDelta-1，按 reuse 补齐网格数组或贴图。",
+              "default": "",
+              "title": "Known"
+            },
+            "description": "可选。当前 Preview-1 已持有的最多 48 个资源摘要，以逗号分隔。命中时返回 PreviewDelta-1，按 reuse 补齐网格数组或贴图。"
+          },
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "name": {
+                          "title": "Name",
+                          "type": "string"
+                        },
+                        "base": {
+                          "$ref": "#/components/schemas/Revision"
+                        },
+                        "view": {
+                          "enum": [
+                            "formal",
+                            "candidate",
+                            "previous"
+                          ],
+                          "title": "View",
+                          "type": "string"
+                        },
+                        "formalCount": {
+                          "title": "Formalcount",
+                          "type": "integer"
+                        },
+                        "candidate": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Candidate"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "objects": {
+                          "items": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "title": "Objects",
+                          "type": "array"
+                        },
+                        "snap": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/PreviewFrame"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "cfg": {
+                          "additionalProperties": true,
+                          "title": "Cfg",
+                          "type": "object"
+                        },
+                        "ready": {
+                          "title": "Ready",
+                          "type": "boolean"
+                        },
+                        "blenderReady": {
+                          "title": "Blenderready",
+                          "type": "boolean"
+                        },
+                        "web": {
+                          "title": "Web",
+                          "type": "boolean"
+                        },
+                        "studio": {
+                          "$ref": "#/components/schemas/Access"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "base",
+                        "view",
+                        "formalCount",
+                        "candidate",
+                        "objects",
+                        "snap",
+                        "cfg",
+                        "ready",
+                        "blenderReady",
+                        "web",
+                        "studio"
+                      ],
+                      "title": "SharedScene",
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "场景创作子系统"
+        ],
+        "summary": "接受、放弃或撤回候选",
+        "operationId": "decision",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Accept"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Previous"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "accept": "#/components/schemas/Accept",
+                    "reject": "#/components/schemas/Previous",
+                    "undo": "#/components/schemas/Previous"
+                  }
+                },
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Revision"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ]
+      }
+    },
+    "/api/v2/jobs": {
+      "get": {
+        "tags": [
+          "场景创作子系统"
+        ],
+        "summary": "观察当前任务与阶段帧",
+        "operationId": "status",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "stream",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Stream"
+            }
+          },
+          {
+            "name": "brief",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Brief"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "running": {
+                          "default": false,
+                          "title": "Running",
+                          "type": "boolean"
+                        },
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Id"
+                        },
+                        "requestId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Requestid"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Stage"
+                        },
+                        "plan": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Plan"
+                        },
+                        "elapsedMs": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Elapsedms"
+                        },
+                        "frames": {
+                          "items": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "title": "Frames",
+                          "type": "array"
+                        },
+                        "report": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Report"
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Error"
+                        }
+                      },
+                      "title": "Progress",
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "场景创作子系统"
+        ],
+        "summary": "生成、局改、答复或停止任务",
+        "operationId": "job",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Generate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Edit"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Locate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Confirm"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Stop"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "generate": "#/components/schemas/Generate",
+                    "edit": "#/components/schemas/Edit",
+                    "locate": "#/components/schemas/Locate",
+                    "confirm": "#/components/schemas/Confirm",
+                    "stop": "#/components/schemas/Stop"
+                  }
+                },
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ]
+      }
+    },
+    "/api/v2/resources": {
+      "get": {
+        "tags": [
+          "资源管理子系统"
+        ],
+        "summary": "读取资料、技能与资产目录",
+        "operationId": "resources",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "sources": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "title": "Sources",
+                          "type": "array"
+                        },
+                        "assets": {
+                          "additionalProperties": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "title": "Assets",
+                          "type": "object"
+                        },
+                        "skills": {
+                          "additionalProperties": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "title": "Skills",
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "sources",
+                        "assets",
+                        "skills"
+                      ],
+                      "title": "Catalogue",
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ]
+      }
+    },
+    "/api/v2/sources": {
+      "post": {
+        "tags": [
+          "资源管理子系统"
+        ],
+        "summary": "维护与检索资料",
+        "operationId": "sources",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Upload"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Remove"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Find"
+                  }
+                ],
+                "title": "Data",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "upload": "#/components/schemas/Upload",
+                    "remove": "#/components/schemas/Remove",
+                    "search": "#/components/schemas/Find"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Matches"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ]
+      }
+    },
+    "/api/v2/skills": {
+      "post": {
+        "tags": [
+          "资源管理子系统"
+        ],
+        "summary": "验证技能、查看试样或切换启用状态",
+        "operationId": "skills",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Verify"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Trial"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Toggle"
+                  }
+                ],
+                "title": "Data",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "verify": "#/components/schemas/Verify",
+                    "preview": "#/components/schemas/Trial",
+                    "toggle": "#/components/schemas/Toggle"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/PreviewFrame"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ]
+      }
+    },
+    "/api/v2/assets": {
+      "post": {
+        "tags": [
+          "资源管理子系统"
+        ],
+        "summary": "制作、提取、预览或登记资产",
+        "operationId": "assets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Make"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Extract"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Preview"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Register"
+                  }
+                ],
+                "title": "Data",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "make": "#/components/schemas/Make",
+                    "extract": "#/components/schemas/Extract",
+                    "preview": "#/components/schemas/Preview",
+                    "register": "#/components/schemas/Register"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/PreviewFrame"
+                        },
+                        {
+                          "$ref": "#/components/schemas/RegisteredAsset"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-WB-Context": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "description": "本次操作后的工作区标识。匿名查询及 info=true 时省略。"
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-WB-Context",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "required": true,
+            "description": "首次读取本人会话取得标识。打开项目或切换编辑权后使用新值，过期返回 409。"
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Accept": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "base": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "action": {
+            "type": "string",
+            "const": "accept",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "base",
+          "action"
+        ],
+        "title": "Accept"
+      },
+      "Amendment": {
+        "properties": {
+          "draft": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Draft"
+          },
+          "instruction": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Instruction",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "draft"
+        ],
+        "title": "Amendment"
+      },
+      "CheckServer": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "blender",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "CheckServer"
+      },
+      "Confirm": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "choiceId": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Choiceid"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Amendment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action": {
+            "type": "string",
+            "const": "confirm",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "choiceId",
+          "action"
+        ],
+        "title": "Confirm"
+      },
+      "Delivery": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "glb",
+              "obj"
+            ],
+            "title": "Format",
+            "default": "glb"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Delivery"
+      },
+      "Edit": {
+        "properties": {
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "pattern": "\\S",
+            "title": "Text"
+          },
+          "action": {
+            "type": "string",
+            "const": "edit",
+            "title": "Action"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Target"
+          },
+          "component": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "action",
+          "target"
+        ],
+        "title": "Edit"
+      },
+      "EditLease": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "lease",
+            "title": "Action"
+          },
+          "write": {
+            "type": "boolean",
+            "title": "Write"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "write"
+        ],
+        "title": "EditLease"
+      },
+      "Example": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "const": "example",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "action"
+        ],
+        "title": "Example"
+      },
+      "Extract": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "extract",
+            "title": "Action"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Target"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "target"
+        ],
+        "title": "Extract"
+      },
+      "Find": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "action": {
+            "type": "string",
+            "const": "search",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query",
+          "action"
+        ],
+        "title": "Find"
+      },
+      "Generate": {
+        "properties": {
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "pattern": "\\S",
+            "title": "Text"
+          },
+          "action": {
+            "type": "string",
+            "const": "generate",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "action"
+        ],
+        "title": "Generate"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Locate": {
+        "properties": {
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "pattern": "\\S",
+            "title": "Text"
+          },
+          "action": {
+            "type": "string",
+            "const": "locate",
+            "title": "Action"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "action"
+        ],
+        "title": "Locate"
+      },
+      "Login": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 1,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "Login"
+      },
+      "Make": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "make",
+            "title": "Action"
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "box",
+              "cylinder",
+              "shelf",
+              "desk",
+              "chair",
+              "hanging_ring"
+            ],
+            "title": "Tool"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ring"
+              },
+              {
+                "$ref": "#/components/schemas/Size"
+              }
+            ],
+            "title": "Parameters"
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Color"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "tool",
+          "parameters",
+          "color"
+        ],
+        "title": "Make"
+      },
+      "NewProject": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "action": {
+            "type": "string",
+            "const": "new",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "action"
+        ],
+        "title": "NewProject"
+      },
+      "OpenShared": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "const": "open",
+            "title": "Action"
+          },
+          "write": {
+            "type": "boolean",
+            "title": "Write"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "write"
+        ],
+        "title": "OpenShared"
+      },
+      "Preview": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "preview",
+            "title": "Action"
+          },
+          "asset": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Asset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "asset"
+        ],
+        "title": "Preview"
+      },
+      "Previous": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "reject",
+              "undo"
+            ],
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "action"
+        ],
+        "title": "Previous"
+      },
+      "Register": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "action": {
+            "type": "string",
+            "const": "register",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "action"
+        ],
+        "title": "Register"
+      },
+      "Remove": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "action": {
+            "type": "string",
+            "const": "remove",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "action"
+        ],
+        "title": "Remove"
+      },
+      "Revision": {
+        "additionalProperties": false,
+        "properties": {
+          "projectId": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Projectid",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "contentHash": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Contenthash",
+            "type": "string"
+          },
+          "commitId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commitid"
+          }
+        },
+        "required": [
+          "projectId",
+          "revision",
+          "contentHash",
+          "commitId"
+        ],
+        "title": "Revision",
+        "type": "object"
+      },
+      "Revoke": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "revoke",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "Revoke"
+      },
+      "Ring": {
+        "properties": {
+          "ring_radius_m": {
+            "type": "number",
+            "title": "Ring Radius M"
+          },
+          "tube_radius_m": {
+            "type": "number",
+            "title": "Tube Radius M"
+          },
+          "drop_m": {
+            "type": "number",
+            "title": "Drop M"
+          },
+          "rib_count": {
+            "type": "integer",
+            "title": "Rib Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ring_radius_m",
+          "tube_radius_m",
+          "drop_m",
+          "rib_count"
+        ],
+        "title": "Ring"
+      },
+      "SetModel": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "host": {
+            "type": "string",
+            "maxLength": 253,
+            "title": "Host",
+            "default": "api.deepseek.com"
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Key",
+            "default": "",
+            "writeOnly": true
+          },
+          "send": {
+            "type": "boolean",
+            "title": "Send"
+          },
+          "vision": {
+            "type": "boolean",
+            "title": "Vision",
+            "default": false
+          },
+          "action": {
+            "type": "string",
+            "const": "model",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model",
+          "send",
+          "action"
+        ],
+        "title": "SetModel"
+      },
+      "Size": {
+        "properties": {
+          "size": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Size"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "size"
+        ],
+        "title": "Size"
+      },
+      "Stop": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "const": "stop",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "action"
+        ],
+        "title": "Stop"
+      },
+      "Toggle": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "const": "toggle",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "action"
+        ],
+        "title": "Toggle"
+      },
+      "Trial": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "preview",
+            "title": "Action"
+          },
+          "skill": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Skill"
+          },
+          "trial": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Trial"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "skill",
+          "trial"
+        ],
+        "title": "Trial"
+      },
+      "Upload": {
+        "properties": {
+          "share": {
+            "type": "boolean",
+            "title": "Share"
+          },
+          "action": {
+            "type": "string",
+            "const": "upload",
+            "title": "Action"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "share",
+          "action",
+          "title",
+          "text"
+        ],
+        "title": "Upload"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Verify": {
+        "properties": {
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          },
+          "action": {
+            "type": "string",
+            "const": "verify",
+            "title": "Action"
+          },
+          "study": {
+            "$ref": "#/components/schemas/Ring"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "study"
+        ],
+        "title": "Verify"
+      },
+      "WebPermission": {
+        "properties": {
+          "value": {
+            "type": "boolean",
+            "title": "Value"
+          },
+          "action": {
+            "type": "string",
+            "const": "web",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "action"
+        ],
+        "title": "WebPermission"
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Access": {
+        "properties": {
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "projectId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projectid"
+          },
+          "writable": {
+            "title": "Writable",
+            "type": "boolean"
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "username",
+          "projectId",
+          "writable",
+          "writer",
+          "warnings"
+        ],
+        "title": "Access",
+        "type": "object"
+      },
+      "MemberSession": {
+        "properties": {
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "activeJob": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activejob"
+          },
+          "examples": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Examples",
+            "type": "object"
+          },
+          "studio": {
+            "$ref": "#/components/schemas/Access"
+          }
+        },
+        "required": [
+          "version",
+          "open",
+          "running",
+          "activeJob",
+          "examples",
+          "studio"
+        ],
+        "title": "MemberSession",
+        "type": "object"
+      },
+      "PublicInfo": {
+        "properties": {
+          "studio": {
+            "const": true,
+            "title": "Studio",
+            "type": "boolean"
+          },
+          "hosts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hosts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "studio",
+          "hosts"
+        ],
+        "title": "PublicInfo",
+        "type": "object"
+      },
+      "ProjectRow": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "revision",
+          "writer"
+        ],
+        "title": "ProjectRow",
+        "type": "object"
+      },
+      "Candidate": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "previousId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previousid"
+          },
+          "canUndo": {
+            "title": "Canundo",
+            "type": "boolean"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "title": "Evidence",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "changes",
+          "previousId",
+          "canUndo",
+          "evidence"
+        ],
+        "title": "Candidate",
+        "type": "object"
+      },
+      "PreviewFrame": {
+        "properties": {
+          "format": {
+            "enum": [
+              "Preview-1",
+              "PreviewDelta-1"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "snapshotId": {
+            "title": "Snapshotid",
+            "type": "string"
+          },
+          "objects": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Objects",
+            "type": "array"
+          },
+          "meshes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Meshes",
+            "type": "array"
+          },
+          "textures": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Textures",
+            "type": "array"
+          },
+          "materials": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Materials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "snapshotId",
+          "objects",
+          "meshes",
+          "textures",
+          "materials"
+        ],
+        "title": "PreviewFrame",
+        "type": "object"
+      },
+      "Matches": {
+        "properties": {
+          "hits": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hits",
+          "missing"
+        ],
+        "title": "Matches",
+        "type": "object"
+      },
+      "RegisteredAsset": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "assetRef": {
+            "title": "Assetref",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assetRef",
+          "name",
+          "slots",
+          "tool"
+        ],
+        "title": "RegisteredAsset",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "StudioSession": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "本人的工作室会话"
+      }
+    },
+    "responses": {
+      "Status400": {
+        "description": "JSON 格式错误",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Status401": {
+        "description": "会话无效",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Status403": {
+        "description": "来源不匹配",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Status409": {
+        "description": "业务条件不满足",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Status413": {
+        "description": "长度缺失或超限",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Status415": {
+        "description": "内容类型不符",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Status422": {
+        "description": "参数不符合契约",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Status500": {
+        "description": "操作失败",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Status503": {
+        "description": "本机资源不可用",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "StudioSession": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "用户管理子系统"
+    },
+    {
+      "name": "项目管理子系统"
+    },
+    {
+      "name": "场景创作子系统"
+    },
+    {
+      "name": "资源管理子系统"
+    }
+  ]
+}

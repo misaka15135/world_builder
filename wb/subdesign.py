@@ -79,6 +79,11 @@ def layout(
     # Fixed clearance for either stair repair pass. Access via south gallery.
     left, right = -half + 0.10 + 2.06 * west, half - 0.10 - 2.06 * (not west)
     bottom, top = -depth / 2 + 1.65, depth / 2 - 0.15
+    if wings := item.get("publicWings"):
+        left, bottom, right, top = interiors.space(
+            item["size"], plan["stairs"], plan["levels"]
+        )
+        bottom += wings["projectionM"]
 
     def visit(parent, anchor, key, goal, x0, x1, level):
         t = run.part(parent, anchor, key, goal)
@@ -160,6 +165,7 @@ def layout(
                         name=row["name"],
                         fixture=row["fixture"],
                         color=row["color"],
+                        **({"perimeter": "Facade-1"} if wings else {}),
                     )
                 )
             start = end
@@ -232,10 +238,17 @@ def furnish(c, rooms, z):
             and "altar" in [r["fixture"], *r.get("suite", [])]
         ):
             low_edge = next((v for v in (a, d) if abs(v) == 0.9), None)
+
+        def exterior(edge, room=r):
+            # The bar has a 0.32 m perimeter wall and a 0.12 m floor margin.
+            # Retained shells have their own margin. Never open the stair side.
+            margin = {"Daylight-1": 0.22, "Facade-1": 0.71}.get(room.get("perimeter"))
+            return room.get("wingSide") or (
+                margin is not None and abs(edge) >= c.size[0] / 2 - margin
+            )
+
         for edge in [a, d] if r.get("firstInRow", not i) else [d]:
-            if r.get("perimeter") == "Daylight-1" and abs(edge) >= c.size[0] / 2 - 0.22:
-                # The retained facade and its lining close this room. A second
-                # floor-to-ceiling partition here would blind the side window.
+            if exterior(edge):
                 continue
             if edge == d and r.get("sharedAisle"):
                 # Adjacent departments share a through route and a structural
@@ -292,7 +305,7 @@ def furnish(c, rooms, z):
         kind = r["fixture"]
         # Keep the doorway, stairs and side passages clear even in narrow rooms.
         for edge, u in ((a, a + 0.085), (d, d - 0.085)):
-            if r.get("perimeter") == "Daylight-1" and abs(edge) >= c.size[0] / 2 - 0.22:
+            if exterior(edge):
                 continue
             shared = (
                 r.get("sharedAisle")

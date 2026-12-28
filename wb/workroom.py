@@ -63,6 +63,9 @@ def options(room, study):
     if not kind or room.get("extras") or room.get("capacity") or "stations" in room:
         return None
     keys = [room["fixture"], *room["suite"]]
+    # A workstation grid doesn't know which wall the group must face.
+    if "desk" in keys and "chalkboard" in keys:
+        return None
     if keys.count(kind) != 1:
         return None
     a, b, d, e = room["boundsM"]
@@ -339,7 +342,7 @@ def build(c, room, z):
         for side in (-1, 1):
             u = x + side * 0.56
             extension = (
-                roofline.monitor_clearance(c, ceiling, abs(u) + 0.016, abs(y) + 0.016)
+                roofline.suspension(c, ceiling, u, y, 0.016, 0.016)
                 if choice.get("roofMount")
                 else 0
             )

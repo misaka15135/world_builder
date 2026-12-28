@@ -1,0 +1,27 @@
+@startuml
+!include theme.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+autonumber
+actor 成员
+participant 管理窗口
+participant 会话
+participant 个人配置
+participant 模型服务
+成员 -> 管理窗口 : 提交账号和口令
+管理窗口 -> 会话 ++ : 登录
+会话 -> 会话 : 校验口令，轮换票据
+会话 --> 管理窗口 -- : 票据与工作区标识
+成员 -> 管理窗口 : 填写模型参数和发送授权
+管理窗口 -> 个人配置 ++ : 校验主机与授权
+alt 参数有效
+个人配置 -> 个人配置 : 按成员保存设置，清除旧验证
+个人配置 -> 模型服务 ++ : 发起连接测试
+模型服务 --> 个人配置 -- : 响应或错误
+个人配置 -> 个人配置 : 成功时登记验证记录
+else 主机不在允许清单
+个人配置 -> 个人配置 : 拒绝外发
+end
+个人配置 --> 管理窗口 -- : 配置摘要或失败原因
+管理窗口 --> 成员 : 仅展示凭据状态
+@enduml

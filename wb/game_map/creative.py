@@ -6,7 +6,8 @@ landmarks, street ensembles and siting come from the brief at run time.
 
 import math
 import re
-from itertools import permutations
+from heapq import nsmallest
+from itertools import product
 
 from wb.common import fields, number, require, vector
 from wb.parametric.kit import COLORS
@@ -17,13 +18,17 @@ SITING = dict(
     south="南",
     east="东",
     west="西",
+    southwest="西南",
+    southeast="东南",
+    northwest="西北",
+    northeast="东北",
     center="中央",
     water="滨水",
     edge="外围",
     any="按动线",
 )
 BRIEF = """先判断列出的常规配件是否能完整表达题意。只要原文有自定义建筑、设施、环境、使用方式、指定方位、自然主题、年代或风格不适合常规分区，优先采用开放式方案 theme=custom。普通现代港城、未来都市、西部荒野的常规需求仍可选上述相应主题。
-custom 不受 cityRoles 或 countryRoles 限制。仍保留 size, time, water, density, viaduct, kind, name，增加 style（48字内的主题、气候、材质与时代）和 layout（blocks 需要城市街道、campus 独立设施与环形步道、valley 自然野外与起伏山路）。仅 blocks 可有高架。districts 是 3 到 6 个独立功能区，按先后每项严格为 {role:"zone1",name:"地点名",purpose:"48字内可辨认的主体造型与该区用途",siting:"any"}，第二项 role 为 zone2，以此递增。siting 仅从 north/south/west/east/center/water/edge/any 选，明确临水、岸边、码头等必须优先使用 water；没有方位时用 any。不要把路径本身、桥梁、行程拆成独立建筑分区，交通由路网负责。地标由各区独立建模，无需附会预制功能。避免擅加与需求冲突的地物。"""
+custom 不受 cityRoles 或 countryRoles 限制。仍保留 size, time, water, density, viaduct, kind, name，增加 style（48字内的主题、气候、材质与时代）和 layout（blocks 需要城市街道、campus 独立设施与环形步道、valley 自然野外与起伏山路）。仅 blocks 可有高架。districts 是 3 到 6 个独立功能区，按先后每项严格为 {role:"zone1",name:"地点名",purpose:"48字内可辨认的主体造型与该区用途",siting:"any"}，第二项 role 为 zone2，以此递增。siting 仅从 north/south/west/east/southwest/southeast/northwest/northeast/center/water/edge/any 选。保留复合方位，如明确从西南侧出发用 southwest。仅要求临水、岸边、码头时使用 water。没有方位时用 any。不要把路径本身、桥梁、行程拆成独立建筑分区，交通由路网负责。地标由各区独立建模，无需附会预制功能。避免擅加与需求冲突的地物。"""
 DESIGN = """根据用户原文重建目标区的具体使用逻辑、地标尺度和配套设施。返回 {sizeM:[宽,深,高],signature:材质键,feature:60字内地标的轮廓和组成,grouping:排布方式,objects:[周围地物键],intensity:密度}。地标由独立建模步骤原创。sizeM 为地标主体自身的实际米制外廓。先算门宽 1 米、檐高、开间数量和跨度，考虑使用人数、用途尺度。常见小型单体宽深约 6 到 12 米，高约 4 到 8 米；公共建筑每开间约4米，楼层高约4米；结构设备和标志塔按合理比例或用户要求单独计算，民用塔一般约20至35米。包含地标才是这一区域，sizeM 不得填写整个地块面积。objects 选择0至6个周围地物键，仅使用给出的 kinds 字典中的英文键，不用中文，不得另造词。不要放置与时代、环境、功能不符的配件。grouping 选 crescent 弧形、rows 成列、scatter 聚簇或 avenue 沿街。intensity 0.65至1.35。signature 从 palette 中选。
 住宅、营业和工作建筑要为后续室内建设留出完整首层。先推算主楼连续墙体的宽、深、檐高，再另加台阶、挑檐、附属设备和屋顶所占外廓。除非用户指定更小尺寸，单间小屋的主墙体宜至少6×6×3.5米，含屋顶门廊通常需要约8×9×5.5米。公共或多层建筑按用途另计。塔尖、烟囱、院落和设备不计入主楼净区。室外地物和纯设备按自身尺度。"""
 LIGHT = """为这个世界制定一致的美术风格，选材必须为给定的英文材质键。只交付 {accent:主色,counter:对比色,ground:主地表,soil:土石层,rock:山体颜色,cap:山顶颜色,surface:地面,trail:路面色,trees:植被种类,flora:[自然物键]}。trees 选 oak/pine/palm，flora 最多四种，从 nature 中选，可为空。无人荒漠或冰原不强制植树。材质应有明暗对比，颜色适合季节、用途与时段。"""
@@ -223,11 +228,14 @@ def envelope_plan(district, row, intent):
     )
 
 
-def assign(net, sites):
+def assign(net, sites, fixed=None):
     """Solve simultaneous siting requests on connected vertices of the network."""
     brief = {d["role"]: d["siting"] for d in net.plan["districts"]}
     rows = net.spec["order"]
-    sites = list(dict.fromkeys(sites))
+    fixed = fixed or {}
+    sites = list(dict.fromkeys([*sites, *fixed.values()]))
+    held = {rows.index(role): sites.index(slot) for role, slot in fixed.items()}
+    available = [i for i in range(len(sites)) if i not in held.values()]
     xy = [(net.nodes[k][0] / net.w, net.nodes[k][1] / net.d) for k in sites]
 
     def score(pt, s):
@@ -238,29 +246,74 @@ def assign(net, sites):
             south=y,
             east=1 - x,
             west=x,
+            southwest=math.hypot(x, y),
+            southeast=math.hypot(1 - x, y),
+            northwest=math.hypot(x, 1 - y),
+            northeast=math.hypot(1 - x, 1 - y),
             center=u,
             edge=0.75 - u,
-            water=abs(y - (0.45 if net.river else 0.11)),
+            water=abs(y - (net.river_y if net.river else 0.11)),
             any=0,
         )[s]
 
     costs = [
-        [score(pt, brief[role]) * 7 + abs(i - j) * 0.032 for j, pt in enumerate(xy)]
+        [
+            score(pt, brief[role]) * 7 + (0 if held else abs(i - j) * 0.032)
+            for j, pt in enumerate(xy)
+        ]
         for i, role in enumerate(rows)
     ]
     across = [(rows.index(a), rows.index(b)) for a, b in net.spec.get("crossWater", ())]
+    shore = [net.river and y > net.river_y for x, y in xy]
+    ends = {}
+    if net.river:
+        lookup = {k: i for i, k in enumerate(sites)}
+        for e in net.edges:
+            a, b = lookup.get(e["a"]), lookup.get(e["b"])
+            if a is not None and b is not None and shore[a] != shore[b]:
+                ends[a], ends[b] = b, a
 
-    def total(ids):
-        if any(
-            (xy[ids[a]][1] - 0.445) * (xy[ids[b]][1] - 0.445) >= 0 for a, b in across
-        ):
-            return math.inf
-        return sum(c[i] for c, i in zip(costs, ids)) + 0.36 * sum(
-            math.dist(xy[a], xy[b]) for a, b in zip(ids, ids[1:])
-        )
+    def candidates(i, bank):
+        if i in held:
+            return [held[i]] if shore[held[i]] == bank else []
+        pool = [j for j in available if shore[j] == bank]
+        shortlist = nsmallest(8, pool, key=costs[i].__getitem__)
+        return shortlist + [j for j in pool if j in ends and j not in shortlist]
 
-    best = min(permutations(range(len(sites)), len(rows)), key=total)
-    require(math.isfinite(total(best)), "多项跨河要求矛盾，无法把指定起终点放在两岸")
+    # Enumerate the bank of each stop first (at most 2**6). Keep each
+    # feasible pattern independent, so a mandatory crossing cannot be
+    # pruned by a cheap but geographically impossible prefix.
+    banks = (False, True) if net.river else (False,)
+    choices = [{b: candidates(i, b) for b in banks} for i in range(len(rows))]
+    best_cost, best = math.inf, None
+    for pattern in product(banks, repeat=len(rows)):
+        if any(pattern[a] == pattern[b] for a, b in across):
+            continue
+        beam = [(0, ())]
+        for i, bank in enumerate(pattern):
+            moves = []
+            for cost, ids in beam:
+                for j in choices[i][bank]:
+                    if j in ids:
+                        continue
+                    value = cost + costs[i][j]
+                    if ids:
+                        prev = ids[-1]
+                        value += math.dist(xy[prev], xy[j]) * (1.1 if held else 0.36)
+                        if shore[prev] != bank:
+                            requested = (i - 1, i) in across or (i, i - 1) in across
+                            if requested and ends:
+                                value += 0.85 if ends.get(prev) != j else 0
+                            elif across:
+                                value += 2.1
+                    if value < best_cost:
+                        moves.append((value, (*ids, j)))
+            beam = nsmallest(24, moves)
+            if not beam:
+                break
+        if beam:
+            best_cost, best = beam[0]
+    require(best is not None, "多项跨河要求矛盾，无法把指定起终点放在两岸")
     net.roles = {role: sites[i] for role, i in zip(rows, best)}
 
 

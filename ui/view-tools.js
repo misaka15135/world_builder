@@ -95,7 +95,11 @@ export function attachedTo(records, owner, path) {
       ids.add(node.id);
     else if (
       a &&
-      support.path.startsWith(level + "/") &&
+      // Only a shared floor relies on position. An explicit support in
+      // another room stays there even if its pivot crosses the partition.
+      (support.path === level ||
+        (support.path.startsWith(level + "/") &&
+          /^slab\d+$/.test(support.path.slice(level.length + 1)))) &&
       node.transform?.translationM
     ) {
       const [x, y] = node.transform.translationM;

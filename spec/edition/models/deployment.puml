@@ -1,0 +1,26 @@
+@startuml
+!include theme.iuml
+
+left to right direction
+actor "工作室成员" as A
+node "客户端" {
+component "浏览器工作台\n场景视图与编辑" as UI
+}
+node "工作室主机 · Windows" {
+component "HTTPS 接入\nFastAPI" as Web
+component "工作区\n四个子系统" as App
+database "正式项目\nWIR 与资产" as W
+database "共享资源库" as Lib
+component "凭据保管" as S
+component "Blender 进程" as B
+}
+cloud "获准的模型服务" as M
+A -- UI
+UI --> Web : 同源请求
+Web -down-> App : 已验证的操作
+App --> W : 读取或提交
+App --> Lib : 检索或登记
+App --> B : 参数与网格
+App --> S : 成员引用
+App -down-> M : HTTPS
+@enduml

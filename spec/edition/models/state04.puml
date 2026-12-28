@@ -1,0 +1,17 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 16
+left to right direction
+skinparam stateFontSize 14
+state "交付件 Deliverable" as Box {
+[*] --> 待生成 : 选定正式版本
+待生成 --> 待核对 : 编码或归档
+待核对 --> 可下载 : 通过检查
+待核对 --> 放弃 : 源变化或回读失败
+可下载 --> 已接收 : 取得文件
+可下载 --> 已失效 : 会话结束
+已接收 --> [*]
+已失效 --> [*]
+放弃 --> [*]
+}
+@enduml

@@ -1,0 +1,26 @@
+@startuml
+!include theme.iuml
+skinparam nodesep 13
+skinparam ranksep 20
+hide circle
+hide empty members
+class "成员 Member" as Member
+class "会话 Session" as Session
+class "项目 Project" as Project
+class "交付件 Deliverable" as Deliverable
+class "创作任务 CreationTask" as CreationTask
+class "候选 Candidate" as Candidate
+class "共享资源 SharedResource" as SharedResource
+class "资料 Material" as Material
+class "技能 Skill" as Skill
+class "资产 Asset" as Asset
+Member -- Session
+Session -- Project
+Project -- CreationTask
+CreationTask -- Candidate
+Project -- Deliverable
+Project -- SharedResource
+SharedResource -- Material
+SharedResource -- Skill
+SharedResource -- Asset
+@enduml

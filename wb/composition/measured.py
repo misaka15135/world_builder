@@ -52,7 +52,13 @@ def retained_floors(mesh):
             and pieces[0].startswith("level")
             and pieces[1].startswith("room")
         ):
-            key = "/".join(pieces[:2])
+            parent = nodes.get(nodes[path].get("parentId"), {})
+            address = parent.get("parentId")
+            key = (
+                address
+                if nodes.get(address, {}).get("kind") == "room"
+                else "/".join(pieces[:2])
+            )
             # Some Component-1 files bind leaves directly to a level. A path
             # prefix is still useful, but it need not be a named parent node.
             room = rooms.setdefault(
@@ -61,9 +67,10 @@ def retained_floors(mesh):
                     name=nodes.get(key, {}).get("name", key), groups={}, parts=Counter()
                 ),
             )
-            group = "/".join(pieces[:3])
-            if nodes.get(group, {}).get("kind", pieces[2]) != "fittings":
-                room["groups"][pieces[2]] = nodes.get(group, {}).get("name", pieces[2])
+            unit = path[len(key) + 1 :].partition("/")[0]
+            group = key + "/" + unit
+            if nodes.get(group, {}).get("kind", unit) != "fittings":
+                room["groups"][unit] = nodes.get(group, {}).get("name", unit)
                 room["parts"][kind] += 1
         if kind == "stair" and path.startswith("structure/stairs/"):
             xs = xyz[indices[start : start + length], 0]
@@ -86,6 +93,32 @@ def retained_floors(mesh):
             stairs["wallGapM"] = round(abs(limit - edge), 5)
         result["stairs"] = stairs
     return result
+
+
+def summarize_buildings(evidence):
+    """Send F measured activities, not repeated geometry and component lists."""
+    retained = evidence.pop("retainedFloors", {})
+    for building in evidence["buildings"].values():
+        measured = building["measured"]
+        measured.pop("tools", None)
+        if "interiorLevels" in measured:
+            measured["interiorLevels"] = {
+                level: {
+                    key: row[key]
+                    for key in ("use", "groups", "seats", "seatsByKit")
+                    if key in row
+                }
+                for level, row in measured["interiorLevels"].items()
+            }
+    if retained:
+        evidence["retainedFloors"] = {
+            owner: dict(
+                roomCount=len(data["rooms"]),
+                groups=sum(len(r["groups"]) for r in data["rooms"].values()),
+                stairs=data.get("stairs"),
+            )
+            for owner, data in retained.items()
+        }
 
 
 def facts(value, source, bounds=None):

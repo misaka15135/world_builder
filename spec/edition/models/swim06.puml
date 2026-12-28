@@ -1,0 +1,37 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+skinparam swimlaneWidth 130
+skinparam swimlaneTitleFontSize 17
+|工作室成员|
+start
+:输入查询词，或选择\n资料并设置外发许可;
+|资源管理|
+if (资料操作) then (检索)
+  :检索本地段落;
+  :仅在获准时\n上网补查缺项;
+  :列出命中片段\n及来源;
+else (维护)
+  :核对更新或移除请求;
+  if (编辑权和输入有效？) then (是)
+    :按标题更新\n或移除资料;
+  else (否)
+    :拒绝写入，\n说明原因;
+    stop
+  endif
+  |共享目录|
+  if (重建索引并保存成功？) then (是)
+    :提供新目录;
+  else (否)
+    :恢复原记录\n与索引;
+    stop
+  endif
+endif
+|工作室成员|
+:核对来源与外发许可;
+stop
+@enduml

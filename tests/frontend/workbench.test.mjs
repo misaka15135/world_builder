@@ -85,7 +85,7 @@ test("an interrupted POST resumes only the exact job without replay", async () =
     const calls = [];
     const api = async (action, args) => {
       calls.push(action);
-      if (action === "start") {
+      if (action === "job") {
         assert.ok(args.requestId);
         throw { status: 0 };
       }
@@ -96,8 +96,48 @@ test("an interrupted POST resumes only the exact job without replay", async () =
       submitJob(api, {}, () => {}, "other"),
       /核实/,
     );
-    assert.deepEqual(calls, ["start", "status", "start", "status"]);
+    assert.deepEqual(calls, ["job", "status", "job", "status"]);
   }
+});
+
+test("scene requests keep the selected scope and skill trials use a separate resource", async () => {
+  const calls = [];
+  const api = async (operation, params) => calls.push([operation, params]);
+  const common = { text: "调整", requestId: "draft" };
+  const study = {
+    ring_radius_m: 0.3,
+    tube_radius_m: 0.04,
+    drop_m: 1.8,
+    rib_count: 6,
+  };
+  for (const args of [
+    { text: common.text, target: null, component: null, source: null },
+    { text: common.text, target: "lamp", component: "arm", source: "previous" },
+    {
+      text: common.text,
+      locate: true,
+      target: null,
+      component: null,
+      source: "candidate",
+    },
+    { study },
+  ])
+    await submitJob(api, args, assert.fail, common.requestId);
+  assert.deepEqual(calls, [
+    ["job", { action: "generate", ...common }],
+    [
+      "job",
+      {
+        action: "edit",
+        target: "lamp",
+        component: "arm",
+        source: "previous",
+        ...common,
+      },
+    ],
+    ["job", { action: "locate", source: "candidate", ...common }],
+    ["skills", { action: "verify", study, requestId: "draft" }],
+  ]);
 });
 
 test("reusing vertex buffers never reuses stale overrides or texture bindings", async () => {
@@ -120,7 +160,7 @@ test("reusing vertex buffers never reuses stale overrides or texture bindings", 
   };
   const reused = await readScene(
     async (op, args) => {
-      assert.equal(op, "state");
+      assert.equal(op, "scene");
       assert.deepEqual(args.known.split(","), [key, first]);
       return {
         snap: {
@@ -243,10 +283,13 @@ test("transport keeps credentials out of paths, rejects unknown operations and r
       : Response.json({ error: "确认已过期" }, { status: 409 });
   });
   assert.equal(await client.request("status", { cursor: 3 }), 1);
-  await assert.rejects(client.request("confirm", { id: "task" }), /已过期/);
+  await assert.rejects(
+    client.request("job", { action: "confirm", id: "task", choiceId: "old" }),
+    /已过期/,
+  );
   await assert.rejects(client.request("constructor"), /未知操作/);
   assert.equal(calls.length, 2);
-  assert.equal(calls[0][0], "/api/v1/jobs/current?cursor=3");
+  assert.equal(calls[0][0], "/api/v2/jobs?cursor=3");
   assert.equal(calls[1][1].headers.Authorization, "Bearer fixture");
   assert.equal(JSON.parse(calls[1][1].body).id, "task");
 });

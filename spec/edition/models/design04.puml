@@ -1,0 +1,68 @@
+@startuml
+!include theme.iuml
+hide circle
+hide empty members
+skinparam nodesep 25
+skinparam ranksep 36
+class ResourceManagement {
+-projects: ProjectSession
++operations()
++verify_skill(**args)
++web(value)
++reset()
+}
+class KnowledgeService {
++list_items()
++import_utf8(title, text, share)
++remove(title)
++search(query)
++toggle(id)
+}
+class AssetService {
+-pending: Sample
++draft(**request)
++register(name)
++reset()
+-_resolve()
+}
+class Sample {
++asset: Asset
++slots: list
++kind: str
++registrable: bool
++preview()
+}
+class ProjectSession {
++catalog()
+}
+class JobController {
++start(projects, settings, args)
++stop(id)
+}
+class StudioResources {
+-_library: Library
++open(project)
++close()
+}
+class _WorkspaceLibrary {
++source(title, text, share)
++search(query, web, shared)
++register(name, a, slots, kind)
+}
+class Library {
++save()
++source(title, text, share)
++record(key, item, asset)
++register(name, a, slots, kind)
+}
+ResourceManagement *-- AssetService
+ResourceManagement *-- KnowledgeService
+ResourceManagement ..> JobController : 试做
+AssetService *-- "0..1" Sample
+AssetService --> ProjectSession
+KnowledgeService --> ProjectSession
+ProjectSession ..> _WorkspaceLibrary : catalog
+StudioResources ..> _WorkspaceLibrary : open
+StudioResources *-- Library
+_WorkspaceLibrary ..> Library
+@enduml

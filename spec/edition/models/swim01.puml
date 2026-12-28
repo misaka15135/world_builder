@@ -1,0 +1,40 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+skinparam swimlaneWidth 130
+skinparam swimlaneTitleFontSize 17
+|工作室成员|
+start
+:提交账号与密码;
+|用户管理|
+if (账号有效且口令正确？) then (是)
+  :签发票据，\n读取个人设置;
+else (否)
+  :提示重试或\n稍后登录;
+  stop
+endif
+|工作室成员|
+if (需要配置模型？) then (是)
+  :选择域名、模型\n和发送范围;
+  |用户管理|
+  if (服务域已登记？) then (是)
+    :按成员和域名\n保存凭据;
+    |模型服务|
+    :响应合成\n测量请求;
+    |用户管理|
+    :核对回执并\n报告检测结果;
+  else (否)
+    :拒绝保存，\n提示更换域名;
+  endif
+else (否)
+  |工作室成员|
+  :跳过模型配置;
+endif
+|工作室成员|
+:核对可用能力，\n进入项目清单;
+stop
+@enduml

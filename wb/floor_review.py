@@ -874,6 +874,7 @@ def revise(flow, task, ctx, room_id, study, initial, views, summary):
                 c.elevation,
                 dict(c.repeat_limits),
                 entry_design=entry,
+                public_profile=c.public_profile,
                 street_front=c.frontage,
             ).make()
             if overrides:

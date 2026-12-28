@@ -189,6 +189,64 @@ def lodging(bounds, limits, level):
     return dict(level=level, north=north, south=south)
 
 
+def _sport(profile, bounds, limits, level):
+    """Leave one uninterrupted playing area before adding service rooms."""
+    a, b, d, e = bounds
+    w, h = d - a, e - b
+    studio = profile["kind"] == "fitness"
+    games = not studio and profile["anchors"][0] == "badmintonCourt"
+    front = []
+    court = games and ((w >= 16.42 and h >= 9.7) or (h >= 16.42 and w >= 10.1))
+    if (
+        limits["doubleRow"]
+        and h >= (16.55 if court else 12.6)
+        and (not court or w >= 16.42)
+    ):
+        if limits["maxSouth"] >= 1:
+            front.append(
+                _room(
+                    "更衣与寄存",
+                    4,
+                    "maple",
+                    "perimeter",
+                    "door",
+                    changingBench=2,
+                    locker=2,
+                )
+            )
+        if limits["maxSouth"] >= 2:
+            front.append(
+                _room(
+                    "器材管理室", 4, "oak", "perimeter", "door", storageRack=2, locker=1
+                )
+            )
+    if court:
+        kits = dict(badmintonCourt=1)
+        if w >= 22.8:
+            kits["bleachers"] = 4 if w >= 25 and h >= 18 else 2
+        main = _room("室内羽毛球场", 9, "maple", "axial", "wide", **kits)
+    elif not studio and min(w, h) >= 4.55 and max(w, h) >= 6.4:
+        kits = dict(tableTennis=max(1, min(6, int(w * h / 38))))
+        if w >= 12 and h >= 9:
+            kits["bleachers"] = 1
+        main = _room("乒乓球训练厅", 9, "oak", "axial", "wide", **kits)
+    else:
+        n = max(1, min(6, int(w * h / 24)))
+        main = _room(
+            "体能训练区",
+            9,
+            "cobalt",
+            "paired",
+            "wide",
+            treadmill=n,
+            weightBench=max(1, n // 2),
+        )
+    result = dict(level=level, north=[main], south=front)
+    if front:
+        result["northShare"] = 0.74 if court else 0.65
+    return result
+
+
 def reference(profile, bounds, limits, level):
     """A feasible starting point for the planner, not a second set of user demands."""
     if not profile:
@@ -197,6 +255,8 @@ def reference(profile, bounds, limits, level):
         return bath(bounds, limits, level)
     if profile["kind"] == "hotel":
         return lodging(bounds, limits, level)
+    if profile["kind"] in ("gym", "fitness"):
+        return _sport(profile, bounds, limits, level)
     a, b, d, e = bounds
     w, h = d - a, e - b
     area = w * h
@@ -291,6 +351,22 @@ def reference(profile, bounds, limits, level):
     name, kits, side, extras = uses[kind]
     if kind == "theatre" and w < 6:
         kits = dict(stage=1, audienceRow=n)
+    if kind == "school" and w >= 24 and h >= 8 and limits["maxPerRow"] >= 3:
+        # This reference is used only for unprescribed teaching floors. Give
+        # each group its own presentation wall, entrance and central aisle.
+        groups = min(limits["maxPerRow"] - 1, limits["maxRooms"] - 1, int((w - 5) / 9))
+        from .interior_design import focal_rows, widths
+
+        for desks in (10, 8, 6, 4):
+            row = [
+                _room(name, 6, "oak", "paired", "door", chalkboard=1, desk=desks)
+                for _ in range(groups)
+            ] + [_room(side, 3, "walnut", "perimeter", "door", **extras)]
+            span = min(widths(row, w, limits["minRoomWidthM"])[:-1])
+            if focal_rows(
+                (0, 0, span, h), False, (("chalkboard", 1), ("desk", desks)), 16
+            ):
+                return dict(level=level, north=row, south=[])
     rooms = []
     if side and w >= 10 and h >= 4.8:
         rooms.append(
@@ -411,18 +487,34 @@ def recognizable(profile, proposed, example):
 
     placed = [placements(room, 16) for rooms in proposed.values() for room in rooms]
     actual = {k for row in placed for k, *_ in row}
+    for aggregate, function in (("readingRow", "reading"), ("diningRow", "dining")):
+        if aggregate in actual:
+            actual.add(function)
     baseline = {k for row in example["north"] + example["south"] for k in row[4]}
     pair = FOCAL_USE.get(profile["kind"])
     if pair and set(pair) <= baseline:
         focus, seat = pair
+        audience = {seat, "studyRow", "studyBank"} if seat == "desk" else {seat}
         for row in placed:
-            turns = {turn for k, _, _, turn in row if k == seat}
+            turns = {turn for k, _, _, turn in row if k in audience}
             if turns and any(
                 k == focus and turns == {(turn + 2) % 4} for k, _, _, turn in row
             ):
                 return True
         return False
     keys = profile["anchors"]
+    if profile["kind"] in ("gym", "fitness"):
+        essentials = baseline.intersection(
+            {"badmintonCourt", "tableTennis", "weightBench", "treadmill"}
+        )
+        if not essentials or not essentials <= actual:
+            return False
+        if "bleachers" in baseline and not actual.intersection(
+            {"bleachers", "audienceRow", "audienceBank"}
+        ):
+            return False
+        service = {"changingBench", "locker", "storageRack"}
+        return not (baseline & service) or bool(actual & service)
     if profile["kind"] == "bath":
         if not actual.intersection({"bathPool", "plungePool"}):
             return (

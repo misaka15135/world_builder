@@ -31,7 +31,19 @@ def sequence(spec, count):
     ]
 
 
-def assemble(data, available):
+def contact(built, l, f, r, t):
+    """Highest overlapping top face and the shortest bearing dimension, in mm."""
+    return max(
+        (
+            (z + q, min(min(r, c) - max(l, a), min(t, d) - max(f, b)), name)
+            for name, _, a, b, c, d, q, z in built
+            if l < c and r > a and f < d and t > b
+        ),
+        default=(0, 3, "台面"),
+    )
+
+
+def assemble(data, available, *, fit=False):
     if data == {"skip": True}:
         return None
     fields(data, "name parts stages")
@@ -79,25 +91,42 @@ def assemble(data, available):
             and 0 < len(label.strip()) <= 36
             and col in COLORS
             and all(type(v) is int for v in row[2:])
-            and 0 <= l <= r - 4 <= 896
-            and 0 <= f <= t - 4 <= 816
             and 4 <= h <= 720,
-            f"第{i}件核对色号与左前右后范围 900×820，边长及厚度至少4毫米",
+            f"第{i}件需有效名称及 colors 色号。坐标与厚度用整数毫米，厚度4至720。",
         )
-        supports = [
-            (z + q, min(r, c) - max(l, a), min(t, d) - max(f, b))
-            for _, _, a, b, c, d, q, z in built
-            if l < c and r > a and f < d and t > b
-        ]
-        base = max((z for z, _, _ in supports), default=0)
+        for left, right, lo, hi, limit in (
+            ("左", "右", l, r, 900),
+            ("前", "后", f, t, 820),
+        ):
+            require(
+                0 <= lo <= hi - 4 <= limit - 4,
+                f"第{i}件「{label}」{left}={lo}、{right}={hi}，跨度{hi - lo}毫米。"
+                f"两端是绝对坐标，须 0 ≤ {left} ≤ {limit - 4}，{left}+4 ≤ {right} ≤ {limit}。"
+                f"若保留{left}端，{right}端至少为{lo + 4}，超出范围则整体移入。检查所有同类构件。",
+            )
+        base, bearing, support = contact(built, l, f, r, t)
+        if fit and bearing < 3:
+            # A delegated prop may slide by at most 2 mm per axis. Preserve
+            # its dimensions, vertical datum and supporting part.
+            shifts = (0, -1, 1, -2, 2)
+            for _, dx, dy in sorted(
+                (x * x + y * y, x, y) for x in shifts for y in shifts
+            ):
+                rect = [l + dx, f + dy, r + dx, t + dy]
+                if rect[0] < 0 or rect[1] < 0 or rect[2] > 900 or rect[3] > 820:
+                    continue
+                z, overlap, below = contact(built, *rect)
+                if z == base and overlap >= 3 and below == support:
+                    row = [label, col, *rect, h]
+                    bearing = overlap
+                    break
         require(
             base + h <= 720,
             f"{label} 底高{base}再加{h}超过720毫米。检查相交投影，直角处只贴边不要交叉",
         )
         require(
-            not supports
-            or any(z == base and u >= 3 and v >= 3 for z, u, v in supports),
-            f"{label} 支承不足，需至少3×3毫米重叠",
+            bearing >= 3,
+            f"第{i}件「{label}」落在「{support}」顶面 {base} 毫米处，最短支承只有{bearing}毫米，需至少3×3毫米重叠。移动该件底面，或避开误搭的高件。",
         )
         built.append(row + [base])
     return dict(version=VERSION, name=name, parts=built, stages=counts)
@@ -119,6 +148,12 @@ def design(run, propose, parent, text, room):
         parent, next(iter(parent.scope)), "piece", room["name"] + " · 在制件装配"
     )
     groups = room.get("workroom", {}).get("groups", [])
+    scope = getattr(run, "intent", None) or {}
+    fit = bool(
+        scope.get("grounds")
+        and not scope.get("interior")
+        and not getattr(run, "approved_changes", None)
+    )
     piece = propose(
         run,
         "E",
@@ -142,7 +177,7 @@ def design(run, propose, parent, text, room):
                 for n in range(2, len(available) + 1)
             ],
         ),
-        lambda data: assemble(data, available),
+        lambda data: assemble(data, available, fit=fit),
         t,
         alternative=lambda exc: False,
     )

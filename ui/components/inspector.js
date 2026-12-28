@@ -10,6 +10,7 @@ import {
   refreshIcons,
 } from "../dom";
 import { displayMaterials, editable } from "../scene-index";
+import { canWrite } from "../studio-access";
 import {
   dimensions,
   instanceMetrics,
@@ -25,7 +26,7 @@ import {
   previewInterior,
   markFloor,
 } from "./interior";
-import { interiorOffer } from "../interior";
+import { interiorOffer, measuredSeats, roomSeats } from "../interior";
 
 function finishList(s, o) {
   const ids = s.snap
@@ -57,18 +58,24 @@ function finishList(s, o) {
   );
 }
 
-function roomButtons(level, items) {
+function roomButtons(level, items, structure) {
   return items
-    .map(
-      (r) =>
+    .map((r) => {
+      const label = level + "F · " + r.name;
+      const seats = roomSeats(structure, r);
+      return (
         '<button data-room="' +
         esc(r.id) +
         '" data-level="' +
         esc(level) +
+        '" data-room-name="' +
+        esc(label) +
         '">' +
-        esc(level + "F · " + r.name) +
-        "</button>",
-    )
+        esc(label) +
+        (seats !== undefined ? " · " + seats + " 席" : "") +
+        "</button>"
+      );
+    })
     .join("");
 }
 
@@ -82,7 +89,14 @@ function component(
   const parent = byId.get(o.parentId);
   const root = byId.get(o.owner);
   const floor = /^level(\d+)(?:\/|$)/.exec(o.component)?.[1];
-  const allow = editable(o) && (!s.candidate || s.view === "candidate");
+  const structure = root.geometry.architecture;
+  const seats = o.room
+    ? roomSeats(structure, o.room)
+    : floor && o.component === "level" + floor
+      ? measuredSeats(structure?.evidence?.interiorLevels?.[o.component])
+      : undefined;
+  const allow =
+    canWrite(s) && editable(o) && (!s.candidate || s.view === "candidate");
   p.innerHTML = section(
     "<small>" +
       esc(root.name) +
@@ -112,6 +126,9 @@ function component(
         选择范围: o.leaf
           ? "单个部件"
           : (branches.get(id)?.length || 0) + " 个直接子项",
+        ...(seats !== undefined
+          ? { [o.room ? "本区座位" : "本层座位"]: seats + " 席" }
+          : {}),
         ...(o.room
           ? roomMetrics(
               o.room,
@@ -132,14 +149,19 @@ function component(
       preview,
     );
     const rooms = root.geometry.architecture.subdivision?.["level" + floor];
-    if (allow && rooms?.length && o.component === "level" + floor)
+    if (
+      (allow || !canWrite(s)) &&
+      rooms?.length &&
+      o.component === "level" + floor
+    )
       p.innerHTML += section(
         "<b>本层房间</b>" +
           '<div class="levels roomList">' +
-          roomButtons(floor, rooms) +
+          roomButtons(floor, rooms, structure) +
           "</div>",
       );
   } else if (
+    canWrite(s) &&
     interiorOffer(root)?.available &&
     !root.geometry.architecture?.plan.rooms.length &&
     (!s.candidate || s.view === "candidate")
@@ -188,7 +210,8 @@ function component(
 function object(p, s, o, { setMode, preview }) {
   const a = o.params;
   const metrics = instanceMetrics(s.snap, o.id);
-  const allow = editable(o) && (!s.candidate || s.view === "candidate");
+  const allow =
+    canWrite(s) && editable(o) && (!s.candidate || s.view === "candidate");
   const inside = interiorPanel(s, o, metrics, allow, "", preview);
   if (inside) p.innerHTML += inside;
   const vals = {
@@ -368,8 +391,15 @@ function object(p, s, o, { setMode, preview }) {
       structure.evidence?.interiorLevels || {},
     ).flatMap(([level, record]) =>
       (record.spaces || []).map((room) => {
-        const missing = Object.values(room.missing).reduce((a, b) => a + b, 0);
-        const count = Object.values(room.placed).reduce((a, b) => a + b, 0);
+        const missing = Object.values(room.missing || {}).reduce(
+          (a, b) => a + b,
+          0,
+        );
+        const count = Object.values(room.placed || {}).reduce(
+          (a, b) => a + b,
+          0,
+        );
+        const seats = measuredSeats(room);
         return esc(
           level.slice(5) +
             "F · " +
@@ -377,9 +407,10 @@ function object(p, s, o, { setMode, preview }) {
             " · " +
             room.areaM2 +
             " m² · " +
+            (seats !== undefined ? seats + " 席 · " : "") +
             count +
             " 组 · " +
-            placedKits(room.placed) +
+            placedKits(room.placed || {}) +
             (missing ? " · 未放入 " + missing + " 组" : ""),
         );
       }),
@@ -407,16 +438,20 @@ function object(p, s, o, { setMode, preview }) {
           : ""),
     );
   }
+  if ((allow || !canWrite(s)) && structure?.subdivision) {
+    const rooms = Object.entries(structure.subdivision)
+      .map(([level, items]) => roomButtons(level.slice(5), items, structure))
+      .join("");
+    if (rooms)
+      p.innerHTML += section(
+        "<b>" +
+          (allow ? "选择房间修改" : "查看房间") +
+          '</b><div class="levels roomList">' +
+          rooms +
+          "</div>",
+      );
+  }
   if (allow) {
-    if (structure?.subdivision) {
-      const rooms = Object.entries(structure.subdivision)
-        .map(([level, items]) => roomButtons(level.slice(5), items))
-        .join("");
-      if (rooms)
-        p.innerHTML += section(
-          '<b>选择房间修改</b><div class="levels roomList">' + rooms + "</div>",
-        );
-    }
     p.innerHTML += section(
       '<button id="edit"><i data-lucide="pen-line"></i>文字修改</button>',
     );
@@ -440,7 +475,7 @@ function group(p, s, o, { sceneGroups, setMode }) {
         局部位置: "保持不变",
       }),
   );
-  if (!s.candidate || s.view === "candidate") {
+  if (canWrite(s) && (!s.candidate || s.view === "candidate")) {
     p.innerHTML += section('<button id="edit">文字修改</button>');
     bind("edit", () => {
       setMode("edit");
@@ -451,7 +486,8 @@ function group(p, s, o, { sceneGroups, setMode }) {
 export function inspect(id, o, s, actions) {
   const { pickNode, byId, setMode, fill } = actions;
   const root = o?.component ? byId.get(o.owner) : o;
-  const allow = editable(root) && (!s.candidate || s.view === "candidate");
+  const allow =
+    canWrite(s) && editable(root) && (!s.candidate || s.view === "candidate");
   const p = $("props");
   const choose = (floor, returning = false) => {
     const key = root.id + "::level" + floor;
@@ -477,10 +513,11 @@ export function inspect(id, o, s, actions) {
     if (room) {
       const key = root.id + "::" + room.dataset.room;
       if (byId.has(key)) pickNode(key);
+      if (!allow) return;
       setMode("edit");
       if (!byId.has(key) && !$("text").value)
         $("text").value =
-          "只把" + room.textContent + "（" + room.dataset.room + "）改为";
+          "只把" + room.dataset.roomName + "（" + room.dataset.room + "）改为";
       $("text").focus();
       if (!byId.has(key))
         actions.adapter?.port.floor(root.id, room.dataset.level);

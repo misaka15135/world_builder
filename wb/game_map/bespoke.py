@@ -22,6 +22,35 @@ from .building_parts import box, entrance, octagon, row
 
 VERSION = "MapBespoke-2"
 TRI_LIMIT = 8800
+_HISTORICAL = {
+    **{key: "ochre" for key in COLORS if key.startswith("neon_")},
+    "asphalt": "stone",
+    "road": "paving",
+    "steel": "walnut",
+    "zinc": "copper",
+    "midglass": "glass",
+    "work_light": "cream",
+}
+_AGRICULTURE = re.compile(
+    r"谷仓|粮仓|马厩|畜舍|农舍|农庄|农场|农家|农院|牧场|仓房|\b(?:barn|stables?|farm(?:house|stead)?|ranch|granary)\b",
+    re.I,
+)
+_CIVIC = re.compile(
+    r"市政厅|市政府|议事厅|议会|公所|法院|法庭|会堂|公会厅|大会堂|大礼堂|图书馆|博物馆|展览馆|文化馆|剧院|音乐厅|公共大厅|"
+    r"\b(?:(?:city|town|guild|concert) hall|courthouse|parliament|civic cent(?:er|re)|library|museum|opera house|theat(?:er|re))\b",
+    re.I,
+)
+_HOUSE = re.compile(
+    r"民房|民居|村舍|山舍|宅邸|小屋|旅店|旅馆|别墅|商住|公寓|宿舍|住宅|商业楼|连排|排屋|交易所|驿站|会所|\b(?:cottage|residence|inn|dormitory|villa|townhouse|lodge)\b",
+    re.I,
+)
+_HISTORIC_ROOF = re.compile(
+    r"坡顶|山墙|木骨架|瓦顶|斜顶|人字顶|gable|pitched|timber", re.I
+)
+_FLAT = re.compile(
+    r"平屋顶|平顶|玻璃幕墙|办公|研究|实验|宿舍|公寓|医院|教学|图书馆|flat roof|library|hospital|research|campus|dormitory|laboratory|apartment|office",
+    re.I,
+)
 TOOLS = {
     "box": "方体",
     "block": "八角削角体",
@@ -63,6 +92,7 @@ GUIDE = """你是地图设施建模师，单独设计 purpose 所述原创主体
 
 
 GUIDE += """
+第一条先做落地主体。后续每条都要产生可见的新轮廓或表面。重复指令、埋在主墙内的薄盒、同色叠盒不构成窗、翼楼或门廊。临街面的实际Y是主体中心Y减一半进深；正面窗、门廊和雨棚须跨过这条线。附翼的一侧须超出主体边缘，另一侧与主体搭接。历史场景用当地石木、灰泥、瓦或金属包边，避开现代路面和灯牌。
 附有 envelopePlan 表示本区需为进入和分层留足空间。mainSizeM 给出主楼米制目标，mainSize100 是落地可用主体在设计框内所需的宽深高，含所有楼层。选 building，先建足够大的连续实心主楼，底面Z0，不逐层堆叠有缝的盒子。允许相交的L形附翼、退台或多边形，保留由地面贯通顶层的主截面。圆形主体需放大直径补偿内接空间。负Y门前留通路，windowBandM 为每层楼板至窗台和窗顶的米数。系统会按实高和 levels 在墙面制作分层窗带，勿再用跨层大面板遮蔽。"""
 
 
@@ -284,6 +314,224 @@ def _parse(raw):
     return op
 
 
+def _repair_array(raw):
+    """Recover only arrays that describe exactly the same positions."""
+    # Some replies append a spare zero after the complete (axis,count,step)
+    # tuple. Accept exactly one redundant zero and revalidate the full prefix.
+    if isinstance(raw, str):
+        tokens = raw.split()
+        if (
+            len(raw) <= 140
+            and len(tokens) == 12
+            and tokens[8] in ("x", "y", "z", "orbit")
+            and re.fullmatch(r"[+-]?0(?:\.0+)?", tokens[-1])
+        ):
+            return _parse(" ".join(tokens[:-1])), "arraySuffix"
+    if (
+        isinstance(raw, list)
+        and len(raw) == 12
+        and raw[8] in ("x", "y", "z", "orbit")
+        and number(raw[-1], 0, 0)
+    ):
+        return _parse(raw[:-1]), "arraySuffix"
+    if (
+        isinstance(raw, list)
+        and len(raw) == 9
+        and isinstance(raw[-1], list)
+        and len(raw[-1]) == 4
+        and number(raw[-1][-1], 0, 0)
+    ):
+        return _parse([*raw[:8], raw[-1][:3]]), "arraySuffix"
+    op = instruction(raw)
+    if len(op) == 11:
+        op = [*op[:8], op[8:]]
+    require(
+        len(op) == 9 and isinstance(op[8], list) and len(op[8]) == 3, "阵列格式无效"
+    )
+    axis, n, step = op[8]
+    require(
+        axis in ("x", "y", "z")
+        and type(n) is int
+        and 1 <= n <= 24
+        and number(step, -110, 110),
+        "阵列参数无效",
+    )
+    start = _parse(op[:8])
+    if n == 1 or step == 0:
+        return start, "linearArray"
+    j = 2 + "xyz".index(axis)
+    require(step < 0 and start[j] + (n - 1) * step >= -20, "阵列范围无效")
+    start[j] += (n - 1) * step
+    return _parse([*start, [axis, n, -step]]), "linearArray"
+
+
+def _roof_is_flat(purpose, setting):
+    if _HISTORIC_ROOF.search(purpose) or setting == "preindustrial":
+        return False
+    return bool(_FLAT.search(purpose) or setting in ("contemporary", "futuristic"))
+
+
+def _building_subject(purpose):
+    """Disambiguate an individual agricultural building inside an open site."""
+    area, _, feature = purpose.partition("·")
+    first = re.split(r"[，,。；;]", area, maxsplit=1)[0]
+    if not re.search(
+        r"农田|果园|庄稼|田圃|牧地|农场|农庄|farmland|orchard|pasture", first, re.I
+    ):
+        return purpose
+    target = re.search(
+        r"谷仓|粮仓|马厩|农舍|畜舍|仓房|\b(?:barn|stable|farmhouse|granary)\b",
+        feature,
+        re.I,
+    )
+    if target and not re.search(
+        "远处|通往|旁边|附近|不要|不建", feature[: target.start()]
+    ):
+        return f"{target[0]} · {purpose}"
+    return purpose
+
+
+def _complete_mass(ops, purpose, palette, setting, size):
+    """Preserve the designer's occupied box and complete its street frontage."""
+    if not all(op[0] == "box" for op in ops) or not 4 <= len(ops) <= 96:
+        return None
+    single = [op for op in ops if len(op) == 8]
+    if not single:
+        return None
+    main = max(single, key=lambda op: math.prod(op[5:8]))
+    _, mat, x, y, z, w, d, h = main
+    front, top = y - d / 2, z + h / 2
+    if (
+        min(w, d, h) < 36
+        or max(w, d) > 110
+        or top > 108
+        or front < 0
+        or abs(z - h / 2) > 1
+    ):
+        return None
+    # Preserve real annexes and protrusions. A pile of opaque pieces fully
+    # inside the original box has no visible or structural effect.
+    low = np.array(main[2:5]) - np.array(main[5:8]) / 2
+    high = low + main[5:8]
+    result = [main]
+    for op in ops:
+        if op == main:
+            continue
+        a = np.array(op[2:5]) - np.array(op[5:8]) / 2
+        b = a + op[5:8]
+        if len(op) == 9:
+            axis, n, step = op[8]
+            if axis == "orbit":
+                result.append(op)
+                continue
+            b["xyz".index(axis)] += (n - 1) * step
+        if np.any(a < low) or np.any(b > high):
+            result.append(op)
+    if len(result) > 16:
+        return None
+    flat = _roof_is_flat(purpose, setting)
+    trim = (
+        {"teal", "steel", "slate", "cobalt", "mist"}
+        if flat
+        else {"walnut", "oak", "brick", "stone"}
+    )
+    edge = next(
+        (
+            k
+            for k in [*palette, "stone", "walnut", "steel", "slate"]
+            if k != mat and k in trim
+        ),
+        "stone",
+    )
+    if flat:
+        result.extend(
+            [
+                ["box", edge, x, y, top + 1, w + 3, d + 3, 2],
+                [
+                    "block",
+                    mat,
+                    x - w * 0.23,
+                    y + d * 0.13,
+                    top + 4,
+                    w * 0.33,
+                    d * 0.44,
+                    6,
+                ],
+            ]
+        )
+    else:
+        result.append(
+            [
+                "gable",
+                "slate" if mat != "slate" else "clay",
+                x,
+                y,
+                top + 8,
+                w + 4,
+                d + 4,
+                18,
+            ]
+        )
+    porch = min(h * 0.88, (top + (7 if flat else 17)) * 2.98 / size[2])
+    result.extend(
+        [
+            ["box", edge, x, front - 3, porch, w * 0.31, 8, 1.8],
+            [
+                "column",
+                edge,
+                x - w * 0.13,
+                front - 5,
+                porch / 2,
+                1.4,
+                1.4,
+                porch,
+                ["x", 2, w * 0.26],
+            ],
+        ]
+    )
+    if re.search(r"附翼|翼楼|侧翼|annex|wing", purpose, re.I):
+        s = -1 if re.search("西侧|西翼|左侧|west", purpose, re.I) else 1
+        u = x + s * w * 0.565
+        result.extend(
+            [
+                ["box", mat, u, y, h * 0.30, w * 0.21, d * 0.69, h * 0.6],
+                ["box", edge, u, y, h * 0.6, w * 0.22, d * 0.73, 2],
+            ]
+        )
+    return result
+
+
+def _prepare(lines, form, purpose, palette, setting, size):
+    """Normalise model replies only. Stored WIR operations remain strict."""
+    if not isinstance(lines, list) or not 4 <= len(lines) <= 96:
+        return lines, []
+    ops = []
+    repairs = []
+    for i, line in enumerate(lines, 1):
+        try:
+            op = _parse(line)
+        except Invalid:
+            try:
+                op, repair = _repair_array(line)
+            except Invalid:
+                # Retain original indices for the model's informed retry.
+                return lines, []
+            repairs.append(dict(type=repair, line=i))
+        if setting == "preindustrial" and op[1] in _HISTORICAL:
+            op = [op[0], _HISTORICAL[op[1]], *op[2:]]
+            repairs.append(dict(type="material", line=i, to=op[1]))
+        if op in ops:
+            repairs.append(dict(type="duplicate", line=i))
+        else:
+            ops.append(op)
+    if form == "building":
+        result = _complete_mass(ops, purpose, palette, setting, size)
+        if result:
+            ops = result
+            repairs.append(dict(type="completeMass"))
+    return ops, repairs
+
+
 def _expand(op):
     tool, mat = op[:2]
     if tool == "beam":
@@ -355,7 +603,7 @@ def _islands(parts):
     return groups, lo, hi
 
 
-def _bracket(mesh, size, parts, groups, lo, hi):
+def _bracket(mesh, size, parts, groups, lo, hi, material="steel"):
     """Fit a short strut only where a ray hits a real adjacent surface."""
     low = np.array([-size[0] / 2, -size[1] / 2, 0.0])
     high = low + size
@@ -401,7 +649,7 @@ def _bracket(mesh, size, parts, groups, lo, hi):
             pad[axis] = width * 0.14
             a = np.maximum(low, np.minimum(p, q) - pad)
             b = np.minimum(high, np.maximum(p, q) + pad)
-            mesh.box("steel", (a + b) / 2, b - a)
+            mesh.box(material, (a + b) / 2, b - a)
             return dict(
                 type="bracket", fromM=p.round(6).tolist(), toM=q.round(6).tolist()
             )
@@ -980,7 +1228,7 @@ def _detail(blocks, names, combined, size, form, changes, plan=None):
     return mesh
 
 
-def _compile(lines, size, form="auto", *, plan=None):
+def _compile(lines, size, form="auto", *, plan=None, setting=None):
     require(vector(size, 3, 0.1, 1600), "地图定制设施须有米制三维尺寸")
     if plan is not None:
         require(
@@ -1035,7 +1283,18 @@ def _compile(lines, size, form="auto", *, plan=None):
     combined = Mesh()
     for i, (src, block) in enumerate(zip(starts, blocks)):
         delta = geometry.bounds(block)[0] - src
-        require(abs(delta).max() <= 10, "构件相距过远，请添加实际承托")
+        # A small fitting can be snapped to its supporting face. A large
+        # detached mass may be a second building and must be redesigned.
+        thin = (
+            names[i] in ("panel", "frame", "facade", "grille", "rail", "box")
+            and min(geometry.bounds(block)[1] - geometry.bounds(block)[0]) <= 5
+        )
+        limit = (
+            18
+            if form == "building" and thin and np.count_nonzero(abs(delta) > 0.001) == 1
+            else 10
+        )
+        require(abs(delta).max() <= limit, "构件相距过远，请添加实际承托")
         if np.linalg.norm(delta) > 0.00001:
             changes.append(
                 dict(type="snap", part=i + 1, offset100=delta.round(6).tolist())
@@ -1047,6 +1306,13 @@ def _compile(lines, size, form="auto", *, plan=None):
         geometry.append_fit(mesh, combined, [0, 0, size[2] / 2], size)
     else:
         mesh = _detail(blocks, names, combined, size, form, changes, plan)
+    if setting == "preindustrial":
+        # Detail passes also choose trim, lintels, railings and foundation
+        # materials. Apply the period restriction to the complete prototype.
+        for old, new in _HISTORICAL.items():
+            if old in mesh.blocks:
+                mesh.blocks[new].extend(mesh.blocks.pop(old))
+                changes.append(dict(type="material", original=old, replacement=new))
     for attempt in range(5):
         parts, data = _bodies(mesh, size)
         groups, lo, hi = _islands(parts)
@@ -1061,19 +1327,69 @@ def _compile(lines, size, form="auto", *, plan=None):
         require(
             len(groups) <= 5 and attempt < 4, "主体存在过多分离部分，请把悬挑件接入主体"
         )
-        changes.append(_bracket(mesh, size, parts, groups, lo, hi))
+        changes.append(
+            _bracket(
+                mesh,
+                size,
+                parts,
+                groups,
+                lo,
+                hi,
+                "iron" if setting == "preindustrial" else "steel",
+            )
+        )
     raise Invalid("主体尚未连接")
 
 
-def _covered(purpose, palette, plan, size):
+def _covered(purpose, palette, plan, size, setting=None):
     """Keep a structural wall mass, street entry and a roof on occupied sites."""
-    wall = next((mat for mat in palette if mat in COLORS), "brick")
-    skin = "steel" if wall != "steel" else "slate"
+    historic = setting == "preindustrial"
+    farm = bool(_AGRICULTURE.search(re.split(r"[·，,。；;]", purpose, maxsplit=1)[0]))
+    walls = {
+        "white",
+        "cream",
+        "limestone",
+        "stone",
+        "brick",
+        "ivory",
+        "mist",
+        "oak",
+        "walnut",
+        "clay",
+        "paving",
+        "ash",
+        "gray",
+    }
+    wall = next(
+        (mat for mat in palette if mat in walls),
+        "cream" if historic or farm else "white",
+    )
+    skin = ("walnut" if wall != "walnut" else "oak") if historic or farm else "steel"
+    cover = next(
+        (
+            mat
+            for mat in palette
+            if mat in ("rust", "tile", "clay", "slate", "patina", "copper")
+        ),
+        "clay" if historic else "slate",
+    )
     height = max(78, plan["mainSize100"][2] if plan else 78)
     plinth = max(0.2, min(2, 14 / size[2]))
     base = f"box stone 50 50 {plinth / 2} 100 100 {plinth}"
     body = f"box {wall} 50 51 {height / 2} 91 87 {height}"
     subject = purpose.split("·", 1)[0]
+    if farm and not re.search(r"农舍|农家|farmhouse", subject, re.I):
+        return "木构农舍与侧披檐、双扇仓门", [
+            base,
+            f"box {wall} 44 51 {height / 2} 74 84 {height}",
+            f"gable {cover} 44 51 {(height + 100) / 2} 81 91 {100 - height}",
+            f"box {skin} 44 8 {height - 1} 78 4 3",
+            f"box {skin} 10 8 {height / 2} 3 4 {height} x 4 22.5",
+            f"box {skin} 35 7 {height * 0.26} 17 5 {height * 0.52} x 2 18",
+            f"cross oak 35 4 {height * 0.26} 16 2 {height * 0.46} x 2 18",
+            f"box {cover} 88 52 {height * 0.6} 22 73 3",
+            f"box {skin} 97 19 {height * 0.3} 2.7 3 {height * 0.6} y 4 22",
+        ]
     if re.search(
         "天文|观测|圆形|圆顶|穹顶|planetarium|observatory|dome", subject, re.I
     ):
@@ -1088,7 +1404,9 @@ def _covered(purpose, palette, plan, size):
             f"box glass 50 3 {drum * 0.77} 10 3 16 orbit 16 0",
         ]
     if re.search(
-        "锯齿|工厂|厂房|工坊|作坊|车间|仓库|sawtooth|workshop|factory", subject, re.I
+        "锯齿|工厂|厂房|工坊|作坊|车间|仓库|sawtooth|workshop|factory|warehouse",
+        subject,
+        re.I,
     ):
         roof = [
             [
@@ -1107,11 +1425,83 @@ def _covered(purpose, palette, plan, size):
             f"box glass 27 51 {(100 + height) / 2} 1 86 {(100 - height) * 0.78} x 3 23",
             f"box {skin} 4 51 {height - 1} 2 91 3 x 5 23",
         ]
+    if _CIVIC.search(subject):
+        # Leave a generous central approach and the original main-storey
+        # reservation. The tower sits off-axis, outside the entrance bay.
+        porch = min(height * 0.64, 405 / size[2])
+        public = [
+            base,
+            f"box {wall} 50 56 {height / 2} 89 80 {height}",
+            f"column limestone 20 8 {porch / 2} 5 5 {porch} x 4 20",
+            f"box limestone 50 12 {porch} 72 16 3",
+            f"gable {cover} 50 12 {porch + 5} 54 16 8",
+        ]
+        if _roof_is_flat(purpose, setting):
+            return "公共大厅、四柱门廊与屋顶采光带", [
+                *public,
+                f"box {skin} 50 56 {height} 94 83 3",
+                f"block glass 50 56 {(height + 98) / 2} 62 38 {98 - height}",
+                "box limestone 50 56 99 64 40 2",
+            ]
+        return "四柱门廊、山花与侧钟楼公共大厅", [
+            *public,
+            f"gable {cover} 50 56 {(height + 94) / 2} 95 84 {94 - height}",
+            "box limestone 78 24 45 19 26 90",
+            "clock brass 78 10 74 15 4 15",
+            "box stone 78 24 89 22 28 3",
+            "pyramid slate 78 24 95 23 29 10",
+        ]
+    if _roof_is_flat(purpose, setting):
+        accent = next(
+            (
+                mat
+                for mat in palette
+                if mat in ("teal", "steel", "cobalt", "slate", "mist") and mat != wall
+            ),
+            "steel",
+        )
+        floors = plan["levels"] if plan else max(1, min(16, round(size[2] / 3.7)))
+        height = max(90, height)
+        pitch = height / floors
+        porch = min(height * 0.8, 292 / size[2])
+        return "带窗、平屋顶、入口柱廊与退台附翼", [
+            base,
+            f"box {wall} 42 51 {height / 2} 78 83 {height}",
+            f"box {accent} 42 51 {height} 81 86 2",
+            f"block {wall} 28 63 {(height + 100) / 2} 29 29 {100 - height}",
+            f"box {wall} 87 58 {height * 0.31} 22 62 {height * 0.62}",
+            f"box {accent} 87 58 {height * 0.62} 24 65 2",
+            f"box {accent} 42 7 {porch} 27 11 1.3",
+            f"column {wall} 31 4 {porch / 2} 1.6 3 {porch} x 2 22",
+            *[
+                f"box glass {x} 9 {pitch * 0.51} 22 1.7 {pitch * 0.43}"
+                + (f" z {floors} {pitch}" if floors > 1 else "")
+                for x in (17, 67)
+            ],
+        ]
+    if _HOUSE.search(subject) or farm:
+        bays = (
+            min(5, max(1, round(size[0] / 8)))
+            if re.search("连排|成排|排屋|row house|terrace", purpose, re.I)
+            else 1
+        )
+        span = 96 / bays
+        chimney = min(96, height + 8)
+        return "山墙住宅与外露梁柱、砖砌烟囱", [
+            base,
+            body,
+            f"gable {cover} {2 + span / 2} 51 {(height + 100) / 2} {span} 92 {100 - height}"
+            + (f" x {bays} {span}" if bays > 1 else ""),
+            f"box {skin} 50 7 {height - 2} 94 4 4",
+            f"box {skin} 7 7 {height / 2} 2.5 4 {height} x 4 {86 / 3}",
+            f"box brick 79 68 {(height + chimney) / 2} 5 7 {chimney - height + 4}",
+            f"box stone 79 68 {chimney + 2} 6 8 2",
+        ]
     return "分层开窗的坡顶主楼", [
         base,
         body,
         f"box {skin} 50 51 {height} 95 90 2",
-        f"gable slate 50 51 {(height + 100) / 2} 98 93 {100 - height}",
+        f"gable {cover} 50 51 {(height + 100) / 2} 98 93 {100 - height}",
         f"box {skin} 79 70 {height + 2} 6 8 14",
     ]
 
@@ -1140,6 +1530,34 @@ def _fallback(purpose, size, palette):
             "stairs stone 50 9 8 27 16 6",
             "hoop steel 50 24 66 18 18 24",
         ]
+    if re.search(r"风车|风磨|windmill", purpose, re.I):
+        return "锥形磨坊与四臂风轮", [
+            base,
+            "taper limestone 50 54 42 52 57 76",
+            "cone clay 50 54 89 42 48 22",
+            "drum brass 50 27 61 11 18 11",
+            "beam walnut 13 20 26 87 20 96 4",
+            "beam walnut 13 20 96 87 20 26 4",
+        ]
+    if re.search(r"钟楼|钟塔|clock tower|belfry", purpose, re.I):
+        return "带钟面与檐廊的尖顶钟楼", [
+            base,
+            "box limestone 50 51 39 62 62 72",
+            "box walnut 50 51 75 78 77 5",
+            "clock brass 50 18 59 40 6 22",
+            "pyramid slate 50 51 88 72 72 24",
+            "panel walnut 50 19 17 18 4 24",
+        ]
+    if re.search(r"水塔|蓄水|储罐|水罐|水箱|water tower|tank|cistern", purpose, re.I):
+        return "梁架支承的圆形储罐", [
+            base,
+            "column iron 25 25 31 7 7 52 x 2 50",
+            "column iron 25 75 31 7 7 52 x 2 50",
+            "cross iron 50 25 31 51 4 50",
+            "cylinder stone 50 50 58 88 88 5",
+            f"cylinder {accent} 50 50 77 79 79 36",
+            "cone slate 50 50 97 84 84 6",
+        ]
     if re.search("塔|灯标|灯台|导航|beacon|tower", purpose, re.I) or size[
         2
     ] > 1.75 * max(size[:2]):
@@ -1162,15 +1580,34 @@ def _fallback(purpose, size, palette):
             "cylinder slate 37 63 84 20 19 32 x 2 30",
             "cylinder copper 37 63 94 24 23 4 x 2 30",
         ]
-    return "带台阶和檐廊的展示亭", [
+    if re.search(r"井台|水井|古井|辘轳|\bwell\b", purpose, re.I):
+        return "砌石井栏与双柱辘轳", [
+            base,
+            "ring stone 50 50 19 74 74 28",
+            "column walnut 12 50 41 6 6 70 x 2 76",
+            "beam oak 10 50 55 90 50 55 6",
+            "gable clay 50 50 87 100 73 26",
+        ]
+    if re.search(r"码头|栈桥|栈道|平台|看台|jetty|dock|deck|platform", purpose, re.I):
+        return "架空木平台与双侧护栏", [
+            "column stone 10 10 20 6 6 40 y 4 26",
+            "column stone 90 10 20 6 6 40 y 4 26",
+            "box walnut 50 50 43 100 100 8",
+            "box oak 50 5 48 98 5 3 y 12 8",
+            "box walnut 5 5 74 3 4 52 y 6 18",
+            "box walnut 95 5 74 3 4 52 y 6 18",
+            f"box {accent} 5 50 98 4 95 4 x 2 90",
+        ]
+    covered = bool(
+        re.search(r"棚|廊|市场|摊位|站台|canopy|shelter|market|stall", purpose, re.I)
+    )
+    return ("双列柱廊与连檐" if covered else "待细化的开放承重框架"), [
         base,
-        "block limestone 50 61 41 83 68 72",
-        "stairs stone 50 14 10 49 26 9",
-        "column stone 12 20 40 8 8 69 x 2 76",
-        "facade steel 50 27 40 65 6 49",
-        f"box {accent} 50 51 77 98 91 7",
-        "gable slate 50 51 90 97 88 20",
-        "box brass 50 5 77 48 4 4",
+        "column walnut 8 10 43 5 6 76 y 4 26",
+        "column walnut 92 10 43 5 6 76 y 4 26",
+        "box oak 50 10 81 96 6 5 y 4 26",
+        f"box {accent} 8 50 85 6 94 5 x 2 84",
+        *(["gable slate 50 50 93 100 98 14"] if covered else []),
     ]
 
 
@@ -1202,8 +1639,16 @@ def generate(run, task, context):
     palette = [
         k for k in context.get("palette", []) if isinstance(k, str) and k in COLORS
     ]
+    setting = context.get("setting")
+    historic = setting == "preindustrial"
+    allowed = COLORS.keys() - _HISTORICAL.keys() if historic else COLORS.keys()
+    if historic:
+        palette = list(dict.fromkeys(_HISTORICAL.get(k, k) for k in palette))
     route = street(purpose)
-    ctx = dict(context, palette=palette, materials=sorted(COLORS), tools=TOOLS)
+    ctx = dict(context, palette=palette, materials=sorted(allowed), tools=TOOLS)
+    original = purpose
+    if not route:
+        purpose = _building_subject(purpose)
     if route:
         ctx["subject"] = (
             "主体为室外街巷。用 structure，地面沿Y贯通，中央至少三分之一宽度留空，只在两侧布置沿街构件。不建封闭房屋。"
@@ -1215,6 +1660,7 @@ def generate(run, task, context):
     saved = cp.take(key) if cp else None
     guide = GUIDE
     omitted = None
+    repairs = []
     preserved = None
     fit = None
     plan = None if route else context.get("envelopePlan")
@@ -1266,17 +1712,31 @@ def generate(run, task, context):
                 form in ("building", "structure", "object", "auto"),
                 "form 必须为 building、structure 或 object",
             )
-            mesh, ops, changes, count, mesh_id = _compile(
+            lines, repairs = _prepare(
                 reply.get("parts", reply.get("ops")),
+                form,
+                purpose,
+                palette,
+                setting,
+                size,
+            )
+            if resumed:
+                repairs = reply.get("repairs", repairs)
+            mesh, ops, changes, count, mesh_id = _compile(
+                lines,
                 size,
                 form,
                 plan=plan if form == "building" else None,
+                setting=setting,
             )
             if route:
                 _clear_lane(mesh, size)
             feature = reply.get("feature", "")
             feature = feature[:180] if isinstance(feature, str) else ""
+            if any(r.get("type") == "completeMass" for r in repairs):
+                feature = "沿用原主体尺寸，补建门廊、屋顶和分层采光立面"
         except Invalid as exc:
+            repairs = []
             failures.append(str(exc)[:200])
             # Give the repair agent the failed coordinates, not only a generic error.
             previous = reply.get("parts") if isinstance(reply, dict) else None
@@ -1298,6 +1758,7 @@ def generate(run, task, context):
                         size,
                         form,
                         plan=plan if form == "building" else None,
+                        setting=setting,
                     )
                     if route:
                         _clear_lane(mesh, size)
@@ -1339,7 +1800,15 @@ def generate(run, task, context):
                 )
                 if not fit and not resumed and (attempt == 1 or preserved is not None):
                     if attempt == 1:
-                        preserved = (mesh, ops, changes, count, mesh_id, feature)
+                        preserved = (
+                            mesh,
+                            ops,
+                            changes,
+                            count,
+                            mesh_id,
+                            feature,
+                            repairs,
+                        )
                     note = (
                         "实测未找到容纳目标层数的封闭主楼。保留题材、风格和标志性构件，重新提交 form=building。"
                         f"主体使用一个落地 box，宽深高各至少 {target}（0到100坐标），底面 Z0。"
@@ -1349,16 +1818,19 @@ def generate(run, task, context):
                     ctx = dict(ctx, priorParts=ops, correction=note)
                     continue
         if cp and not resumed:
-            cp.save(key, dict(feature=feature, parts=ops, form=form))
+            cp.save(key, dict(feature=feature, parts=ops, form=form, repairs=repairs))
         break
     else:
         if preserved is not None:
             # Failed optional space repair must not discard the first valid design.
-            mesh, ops, changes, count, mesh_id, feature = preserved
+            mesh, ops, changes, count, mesh_id, feature, repairs = preserved
             form = "building"
             if cp:
-                cp.save(key, dict(feature=feature, parts=ops, form=form))
+                cp.save(
+                    key, dict(feature=feature, parts=ops, form=form, repairs=repairs)
+                )
         else:
+            repairs = []
             if route:
                 form = "structure"
                 feature, lines = (
@@ -1372,13 +1844,22 @@ def generate(run, task, context):
                         "gable slate 6 50 95 12 100 10 x 2 88",
                     ],
                 )
-            elif plan or occupied(purpose):
+            elif (
+                plan
+                or occupied(purpose)
+                or _AGRICULTURE.search(re.split(r"[·，,。；;]", purpose, maxsplit=1)[0])
+                or _HOUSE.search(re.split(r"[·，,。；;]", purpose, maxsplit=1)[0])
+                or _CIVIC.search(re.split(r"[·，,。；;]", purpose, maxsplit=1)[0])
+            ):
                 form = "building"
-                feature, lines = _covered(purpose, palette, plan, size)
+                feature, lines = _covered(purpose, palette, plan, size, setting)
             else:
                 form = "auto"
                 feature, lines = _fallback(purpose, size, palette)
-            mesh, ops, changes, count, mesh_id = _compile(lines, size, form, plan=plan)
+            lines, repairs = _prepare(lines, form, purpose, palette, setting, size)
+            mesh, ops, changes, count, mesh_id = _compile(
+                lines, size, form, plan=plan, setting=setting
+            )
             if hasattr(run, "warnings"):
                 run.warnings.append(
                     f"{purpose[:48]}的定制造型未通过，采用{feature}作为替代。原因是{failures[-1]}"
@@ -1388,13 +1869,24 @@ def generate(run, task, context):
     record = dict(
         version=VERSION,
         form=form,
-        source="fallback" if fallback else "partial" if omitted else "agent",
+        source="fallback"
+        if fallback
+        else "partial"
+        if omitted or any(r["type"] == "completeMass" for r in repairs)
+        else "agent",
         omitted=omitted,
         fallback=fallback,
         reason=failures[-1] if fallback else "",
         failures=failures,
+        **(dict(repairs=repairs) if repairs else {}),
+        **(dict(setting=setting) if historic else {}),
         attempts=attempt,
-        purpose=purpose,
+        purpose=purpose if form == "building" else original,
+        **(
+            dict(sitePurpose=original)
+            if form == "building" and original != purpose
+            else {}
+        ),
         feature=feature,
         **(dict(interiorFit=fit) if fit is not None else {}),
         **(dict(envelopePlan=plan) if plan and form == "building" else {}),
@@ -1408,7 +1900,7 @@ def generate(run, task, context):
         axes="RH ENU -Y front",
         limits="静态外观，指令按各轴百分数拟合。未建室内，未检查结构强度或设备功能。",
     )
-    if form == "building" and (fallback or omitted) and (plan or occupied(purpose)):
+    if form == "building" and (fallback or omitted):
         room = envelope(record, mesh=mesh.buffers()[0])
         fit = bool(room and (not plan or plan["levels"] in room["levels"]))
         record["interiorFit"] = fit
@@ -1428,7 +1920,11 @@ def restore(record):
     size = record.get("sizeM")
     form = record.get("form", "auto") if record["version"] == VERSION else "legacy"
     mesh, _, changes, count, mesh_id = _compile(
-        record.get("ops"), size, form, plan=record.get("envelopePlan")
+        record.get("ops"),
+        size,
+        form,
+        plan=record.get("envelopePlan"),
+        setting=record.get("setting"),
     )
     require(
         record.get("triangles") == count

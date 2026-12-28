@@ -1,0 +1,18 @@
+@startuml
+!include theme.iuml
+left to right direction
+skinparam nodesep 18
+skinparam ranksep 35
+skinparam packageStyle rectangle
+skinparam packageStyle folder
+
+actor "工作室成员" as A
+package "项目管理子系统" as P1 {
+  usecase "管理项目" as U2
+  usecase "交付成果" as U3
+}
+A -- U2
+A -- U3
+actor "成果接收者" as Viewer
+Viewer -- U3
+@enduml

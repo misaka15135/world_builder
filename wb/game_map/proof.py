@@ -148,6 +148,7 @@ class Surface:
         self.items = []
         self.keys = []
         self.overhead = []
+        self.gates = set()
         self.quantities = Counter()
         self.water = 0.0
         self.relief = []
@@ -179,6 +180,11 @@ class Surface:
                         (float(tri[slope, :, 2].min()), float(tri[slope, :, 2].max()))
                     )
             else:
+                if kind == "item_precinctGate":
+                    mesh = scene.assets[o["assetRef"]].mesh
+                    tri = points[np.reshape(mesh["indices"], (-1, 3))]
+                    self.overhead.append((key, tri))
+                    self.gates.add(len(self.keys))
                 self.keys.append(key)
                 box = (
                     bounds[key]
@@ -235,12 +241,16 @@ class Surface:
         ]:
             i, j = index.query(areas, predicate="intersects")
             bad = np.flatnonzero((hi[j, 2] > bot[i]) & (lo[j, 2] < top[i]))
+            if name is None and self.gates:
+                bad = [b for b in bad if j[b] not in self.gates]
             if len(bad):
                 return name or self.keys[j[bad[0]]]
         return None
 
 
 def inspect(value, vertices, *, bounds=None):
+    from .survey import survey
+
     cfg = value.data["settings"]
     game = cfg.get("gameMap")
     validate(game, cfg)
@@ -330,6 +340,7 @@ def inspect(value, vertices, *, bounds=None):
     )
     return dict(
         version="MapAccess-1",
+        **survey(value, vertices, game),
         routes=routes,
         places=stations,
         contacts=len(errors),

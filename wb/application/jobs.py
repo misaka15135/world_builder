@@ -1,6 +1,7 @@
 """Single active creation job, expiring choices and a recoverable task report."""
 
 import threading
+from copy import deepcopy
 from pathlib import Path
 from time import monotonic
 
@@ -24,6 +25,38 @@ class JobController:
         self.started = 0
         self.request = None
         self.dimensions = None
+
+    @property
+    def running(self):
+        return self.flow is not None
+
+    def session(self):
+        active = None
+        if self.running and self.request is not None:
+            active = dict(id=self.flow.run.id, args=deepcopy(self.request))
+        return dict(running=self.running, activeJob=active)
+
+    def reset(self):
+        require(not self.running, "请等待当前任务完成或停止")
+        self.completed = {}
+        self.dimensions = None
+
+    def shutdown(self, release):
+        """Release the project only after the cancelled worker has stopped."""
+        with self.lock:
+            self.stop()
+            worker = self.thread
+        if worker and worker.is_alive():
+            worker.join(timeout=3)
+        if worker and worker.is_alive():
+
+            def finish():
+                worker.join()
+                release()
+
+            threading.Thread(target=finish, daemon=True).start()
+        else:
+            release()
 
     def status(self, cursor=0, stream=False, brief=False):
         if not self.flow:

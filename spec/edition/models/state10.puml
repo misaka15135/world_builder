@@ -1,0 +1,15 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 16
+left to right direction
+skinparam stateFontSize 14
+state "资产 Asset" as Box {
+[*] --> 待预览
+待预览 --> 已预览 : 生成独立试样
+已预览 --> 已登记 : 命名并登记
+已预览 --> [*] : 切换项目或重新试做
+已登记 --> 已登记 : 重复复用
+已登记 --> 工程副本 : 固化所选资源
+工程副本 --> [*] : 交付
+}
+@enduml

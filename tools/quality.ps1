@@ -22,6 +22,7 @@ function Invoke-PythonModule([string]$Module, [string[]]$Options = @()) {
 Invoke-Checked ".venv/Scripts/ruff.exe" @("check","wb","tests","tools")
 Invoke-PythonModule "tools.api_contract" @("--check")
 Invoke-PythonModule "tools.check_trace"
+Invoke-PythonModule "tools.edition.check" @("--check")
 Invoke-Checked "npm.cmd" @("run","lint")
 Invoke-Checked "npm.cmd" @("test")
 Invoke-Checked "npm.cmd" @("run","build")
@@ -33,14 +34,13 @@ if ($Quick) {
 }
 Invoke-PythonModule pytest $Options
 if ($UI) {
-    foreach ($Suite in @("ui_check","ui_recovery","ui_refinement","ui_milestone","ui_parametric","ui_urban","window_check")) {
+    foreach ($Suite in @("ui_check","ui_recovery","ui_refinement","ui_milestone","ui_parametric","ui_urban","ui_studio","window_check")) {
         Invoke-PythonModule "tools.$Suite"
     }
     Invoke-PythonModule "tools.workbench_bench" @("--fly")
 }
 if ($Blender) { Invoke-PythonModule "tools.platform_check" }
 if ($Docs) {
-    Invoke-Checked $Python @("-B","-X","utf8","spec/tools/docs/publish.py")
-    Invoke-Checked "node.exe" @("spec/tools/docs/print.cjs")
+    Invoke-PythonModule "tools.edition.publish"
 }
 Write-Output "Quality checks passed. $Run"

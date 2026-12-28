@@ -1,0 +1,120 @@
+@startuml
+!include theme.iuml
+skinparam nodesep 18
+skinparam ranksep 45
+hide circle
+class Member {
+-memberId
+-name
+-enabled
+-modelHost
+-modelName
+-allowSend
+--
++authenticate()
++configure()
++revoke()
+}
+class Session {
+-sessionId
+-createdAt
+-lastActive
+-context
+--
++refresh()
++switchProject()
++close()
+}
+class Project {
+-projectId
+-name
+-revision
+-contentHash
+-writer
+--
++open()
++claim()
++release()
++commit()
+}
+class Deliverable {
+-format
+-revision
+-fileName
+-size
+--
++package()
++export()
++download()
+}
+class CreationTask {
+-taskId
+-prompt
+-stage
+-choiceId
+--
++start()
++confirm()
++stop()
++report()
+}
+class Candidate {
+-candidateId
+-baseRevision
+-targetId
+-previousId
+--
++compare()
++undo()
++accept()
++reject()
+}
+abstract class SharedResource {
+-resourceId
+-name
+-kind
+--
++find()
++inspect()
+}
+class Material {
+-text
+-allowSend
+-chunks
+--
++importText()
++search()
++remove()
+}
+class Skill {
+-sources
+-trials
+-enabled
+--
++study()
++verify()
++toggle()
+}
+class Asset {
+-assetRef
+-tool
+-parameters
+-slots
+--
++preview()
++register()
++reuse()
+}
+Member "1" -right- "0..1" Session : 当前会话
+Session "0..*" -right-> "0..1" Project : 选择项目
+
+Session "1" --> "0..1" CreationTask : 活动任务
+Project "1" o-- "0..*" CreationTask
+CreationTask "1" --> "0..1" Candidate
+Project "1" o-right- "0..*" Deliverable : 导出文件
+Project "0..*" --> "0..*" SharedResource : 使用
+SharedResource <|-- Material
+SharedResource <|-- Skill
+SharedResource <|-- Asset
+Skill .right.> Material : 引用依据
+@enduml

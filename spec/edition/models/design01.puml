@@ -1,0 +1,68 @@
+@startuml
+!include theme.iuml
+hide circle
+hide empty members
+skinparam nodesep 25
+skinparam ranksep 36
+class Studio {
++sessions: Sessions
++bind(token, context)
++close()
+}
+class MemberRequest {
+-expected: str
++execute(op, args)
+}
+class Sessions {
+-tickets: dict
++login(username, password, peer)
++lookup(token)
++logout(token)
++expire()
+}
+class Accounts {
+-rows: dict
++authenticate(name, password)
++disable(name)
+}
+class Ticket {
++member: Member
++issued: float
++last: float
+}
+class Member {
++account: Account
++workspace: Workspace
++execute(op, args)
++close()
+}
+class UserManagement {
+-settings: Settings
++operations()
++session()
++present(info)
++probe_builder(path)
++revoke()
+}
+class Settings {
+-owner
+-data: dict
++probe_model(model, key, send)
++save()
++revoke()
+}
+class Workspace {
++user: UserManagement
++execute(command, args)
+}
+Studio *-right- Sessions
+Studio ..> MemberRequest : bind
+MemberRequest ..> Sessions : lookup
+Sessions --> Accounts
+Sessions *-- "0..*" Ticket
+Ticket -right-> Member
+MemberRequest ..> Member : execute
+Member *-right- Workspace
+Workspace *-right- UserManagement
+UserManagement --> Settings
+@enduml

@@ -5,6 +5,7 @@
 <header>
   <strong><svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><path fill="#13766d" d="M1 9 15 17V33L1 25Z"/><path fill="#23a496" d="M17 17 31 9V25L17 33Z"/><path fill="#63c9aa" d="M2 7 16 0 30 7 16 15Z"/><path fill="white" d="M8 12 16 8 24 12 24 20 21 22 21 14 16 11 11 14 11 22 8 20Z"/></svg>World Builder</strong>
   <button id="projects"><i data-lucide="folder-open"></i><b id="name">项目</b><i data-lucide="chevron-down"></i></button>
+  <button id="access" hidden aria-label="账号与编辑权"></button>
   <span class="spacer"></span>
   <button id="knowledge" title="知识与技能" aria-label="知识与技能"><i data-lucide="book-open"></i><span>知识与技能</span></button>
   <button id="assets" title="资产库" aria-label="资产库"><i data-lucide="boxes"></i><span>资产库</span></button>
@@ -36,6 +37,11 @@
       <button id="stop">停止</button>
     </div>
     <div id="decision" hidden><div id="changes"></div><div class="decisionActions"><button id="undoEdit" hidden><i data-lucide="undo-2"></i>撤回上次修改</button><button id="evidence">差异与检查</button><button id="reject">放弃</button><button class="primary" id="accept">接受并保存</button><button class="primary" id="resumeCandidate" hidden>返回候选</button></div></div>
+    <div id="reader" hidden>
+      <div><b>只读模式</b><small id="readerName"></small></div>
+      <button id="refreshRead">刷新</button>
+      <button id="claim" class="primary">获取编辑权</button>
+    </div>
     <div id="compose">
       <div class="row scopeRow"><select id="mode" aria-label="创作范围"><option value="generate">生成整场</option><option value="edit">修改选中对象</option><option value="locate">按描述修改</option></select><small id="scope"></small><button id="locateNow" hidden title="自动定位要修改的物件"><i data-lucide="scan-search"></i>按描述修改</button><span class="spacer"></span><button id="recall" hidden title="本次打开项目后的输入记录" aria-label="最近输入"><i data-lucide="history"></i></button><button id="templates"><i data-lucide="images"></i>场景示例</button><button id="example" hidden>填入示例</button></div>
       <div class="row"><textarea rows="2" id="text" maxlength="4000" aria-label="创作描述"></textarea><button id="submit" class="primary" aria-label="提交文字要求" title="提交文字要求 (Ctrl + Enter)"><i data-lucide="arrow-up"></i></button></div>

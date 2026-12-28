@@ -54,20 +54,20 @@ function restore(snapshot, cache) {
 
 export async function readScene(api, params, visible) {
   const cache = held(visible);
-  if (!cache.size) return api("state", params);
+  if (!cache.size) return api("scene", params);
   const known = [...cache]
     .sort((a, b) => b[1].weight - a[1].weight)
     .slice(0, 48)
     .map(([id]) => id)
     .join(",");
-  const result = await api("state", { ...params, known });
+  const result = await api("scene", { ...params, known });
   if (
     result.snap?.format === "PreviewDelta-1" &&
     !restore(result.snap, cache)
   ) {
     // A missing reference never makes it into the renderer. Re-read the
     // whole scene, so a version change cannot mix old and new bindings.
-    return api("state", params);
+    return api("scene", params);
   }
   return result;
 }

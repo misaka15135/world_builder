@@ -126,6 +126,13 @@ def test_reject_overlap_bad_passage_unlocked_and_bad_mount():
     data["benches"][1][:2] = [1.3, 3]
     with pytest.raises(Invalid, match="参考点"):
         check(data)
+    resolved = studio.check(data, room, spec, fixed, "中间通路", fit=True)
+    assert resolved["processes"] == ["cut", "join"]
+    assert len(resolved["centersM"]) == 2
+    rebuilt = deepcopy(data)
+    for bench, center in zip(rebuilt["benches"], resolved["centersM"], strict=True):
+        bench[:2] = center
+    assert check(rebuilt)["centersM"] == resolved["centersM"]
     data = proposal()
     data["benches"][1][0] = spec["sizeM"][0] / 2
     with pytest.raises(Invalid, match="参考点"):
@@ -186,6 +193,25 @@ def test_assembly_bounds(change):
 
 def test_material_contract():
     assert set(bench_piece.COLORS) <= COLORS.keys()
+
+
+def test_reversed_edge_feedback_names_axis_and_minimum():
+    data = study()
+    data["parts"][2][4] = 300
+    with pytest.raises(Invalid, match="东柱.*左=580、右=300.*右端至少为584"):
+        bench_piece.assemble(data, {1, 2})
+
+
+def test_optional_model_uses_same_support_and_limited_horizontal_adjustment():
+    data = study()
+    data["parts"][2][2:6] = [599, 20, 619, 40]
+    with pytest.raises(Invalid, match="东柱.*底座.*只有1毫米"):
+        bench_piece.assemble(data, {1, 2})
+    fitted = bench_piece.assemble(data, {1, 2}, fit=True)
+    assert fitted["parts"][2][2:] == [597, 20, 617, 40, 140, 20]
+    assert data["parts"][2][2] == 599
+    exact = dict(data, parts=[p[:-1] for p in fitted["parts"]])
+    assert bench_piece.assemble(exact, {1, 2}) == fitted
     assert surface("work_light")["emissive"]
     assert not surface("opal").get("emissive")
 

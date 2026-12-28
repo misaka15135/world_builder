@@ -1,0 +1,29 @@
+@startuml
+!include theme.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+autonumber
+actor 成员
+participant 资产窗口
+participant 资产
+participant 共享资源库
+participant 项目
+成员 -> 资产窗口 : 选择构建参数或项目构件
+资产窗口 -> 资产 ++ : 制作试样
+opt 提取项目中的构件
+资产 -> 项目 ++ : 核对对象与网格引用
+项目 --> 资产 -- : 构件内容
+end
+资产 -> 资产 : 检验网格及材料槽
+资产 --> 资产窗口 -- : 当前试样与量测
+成员 -> 资产窗口 : 查看试样并命名
+资产窗口 -> 资产 ++ : 登记当前试样
+资产 -> 共享资源库 ++ : 请求写入本机受管库
+共享资源库 --> 资产 -- : 资产引用或错误
+资产 --> 资产窗口 -- : 登记结果
+资产窗口 --> 成员 : 更新可用资产
+opt 后续场景选用
+项目 -> 共享资源库 ++ : 按引用读取
+共享资源库 --> 项目 -- : 复制资产到项目
+end
+@enduml

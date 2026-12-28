@@ -7,8 +7,9 @@ import numpy as np
 from wb.common import require
 from wb.parametric.kit import Mesh
 
-from . import city_buildings, frontier_buildings, street_buildings
+from . import city_buildings, frontier_buildings, historic_buildings, street_buildings
 from .building_parts import ACCENTS
+from .streetscape import TRADITIONAL
 
 # Width and depth include all awnings, eaves, boardwalks and equipment.
 FOOTPRINTS = {
@@ -24,6 +25,12 @@ FOOTPRINTS = {
     "cabin": ((8, 7), (9, 8), (8, 8)),
     "barn": ((11, 13), (14, 15), (12, 14)),
     "mine": ((14, 12), (16, 13), (15, 12)),
+    "guildHouse": ((8, 12), (10, 13), (9, 14)),
+    "guildShop": ((9, 13), (11, 14), (10, 12)),
+    "guildHall": ((12, 15), (15, 17), (13, 16)),
+    "croft": ((8, 10), (10, 12), (9, 11)),
+    "terraceHouse": ((10, 12), (12, 14), (11, 13)),
+    "eaveHouse": ((12, 13), (15, 14), (13, 12)),
 }
 
 _BUILDERS = {
@@ -39,6 +46,7 @@ _BUILDERS = {
     "cabin": frontier_buildings.cabin,
     "barn": frontier_buildings.barn,
     "mine": frontier_buildings.mine,
+    **{k: partial(historic_buildings.front, kind=k) for k in TRADITIONAL},
 }
 
 

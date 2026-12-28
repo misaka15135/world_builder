@@ -1,0 +1,54 @@
+@startuml
+!include theme.iuml
+left to right direction
+skinparam nodesep 18
+skinparam ranksep 35
+skinparam packageStyle folder
+
+actor "工作室成员" as A
+rectangle "World Builder" as System {
+package "用户管理子系统" as P0 {
+  usecase "登录与个人设置" as U1
+}
+package "项目管理子系统" as P1 {
+  usecase "管理项目" as U2
+  usecase "交付成果" as U3
+}
+package "场景创作子系统" as P2 {
+  usecase "生成场景" as U4
+  usecase "修改场景" as U5
+}
+package "资源管理子系统" as P3 {
+  usecase "管理资料" as U6
+  usecase "验证技能" as U7
+  usecase "管理资产" as U8
+}
+}
+actor "主机管理员" as Admin
+actor "成果接收者" as Viewer
+Admin -- U1
+U3 -- Viewer
+actor "模型服务" as L
+actor "Blender" as B
+actor "外部资产库" as X
+A -- U1
+A -- U2
+A -- U3
+A -- U4
+A -- U5
+A -- U6
+A -- U7
+A -- U8
+U1 -- L
+U4 -- L
+U5 -- L
+U7 -- B
+U8 -- X
+actor "公共网页来源" as W
+U6 -- W
+U1 -- B
+U4 -- B
+U5 -- B
+U7 -- L
+U8 -- B
+@enduml

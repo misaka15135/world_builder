@@ -1,0 +1,14 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 16
+left to right direction
+skinparam stateFontSize 14
+state "资料 Material" as Box {
+[*] --> 待校验 : 提交文本
+待校验 --> 已索引 : 建立索引并保存
+待校验 --> [*] : 无效输入
+已索引 --> 已索引 : 更新内容与许可
+已索引 --> 已移除 : 确认删除
+已移除 --> [*]
+}
+@enduml

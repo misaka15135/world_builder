@@ -9,7 +9,7 @@ from wb.common import require, vector
 from wb.parametric import reading, town
 from wb.parametric.kit import EDIT_COLORS, PI, TAU, Mesh, X, Y, Z, cos, rot, sin
 
-from . import botany, fine, fixtures
+from . import botany, fine, fixtures, sports
 
 PRIMITIVES = {
     "box": "长方体",
@@ -94,6 +94,7 @@ def _scenery(name):
 PARTS = {
     **fine.TOOLS,
     **fixtures.TOOLS,
+    **sports.TOOLS,
     "seat": reading.chair,
     "desk": reading.desk,
     "plant": botany.plant,
@@ -341,7 +342,9 @@ def scenery_sizes(features):
     """Measured width, depth, height in metres for the selected models only."""
     sizes = {}
     for name in features:
-        if name in SCENERY:
+        if name in sports.DEFAULTS:
+            sizes[name] = list(sports.DEFAULTS[name])
+        elif name in SCENERY:
             low, high = bounds(prototype(name)[0])
             sizes[name] = (high - low).round(4).tolist()
     return sizes
@@ -539,6 +542,15 @@ def inspect_components(blocks, names, features):
 
 def assemble(ops, size, features=None):
     check_ops(ops)
+    if (
+        len(ops) == 1
+        and len(ops[0]) == 8
+        and ops[0][0] in sports.TOOLS
+        and features == {ops[0][0]: 1}
+    ):
+        # A reserved activity ground needs real hoop and net heights. Unqualified
+        # Shape-1 uses (including miniature models) retain ordinary design-box fit.
+        return sports.build(ops[0][0], size)
     blocks = []
     names = []
     for op in ops:

@@ -1,5 +1,7 @@
 # World Builder 软件工程工作产物
 
+当前交付见 [C2.121 工程档案](../edition/README.md)。本目录和 [C2.120 工作室档案](../studio/README.md) 保留历史基线及其验证范围。
+
 C2.110　2026-12-27　WIR-C2　HTTP v1　Preview-1 / PreviewDelta-1　GLB 2.0　OBJ-1
 
 [C2.110 里程碑说明](milestone-c2-110.md)介绍本版操作和验收范围。C2.109 的[自然语言建模与连续修改实测](experience-c2-109.md)记录场景对照、修改范围、等待时间、回归与限制。配置和交接见[操作手册](delivery.md)。下表四册和[基线验证报告](verification.md)保留 C2.108 记录。过程文档另有[离线阅读版](index.html)。

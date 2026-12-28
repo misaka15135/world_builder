@@ -209,15 +209,18 @@ def test_explicit_intent_takes_precedence():
 @pytest.mark.parametrize("ref", venue.compact_catalog(), ids=lambda d: d["kind"])
 def test_representative_measured_layout(ref):
     profile = venue.brief(ref["use"])
+    study = (
+        dict(STUDY, technology="modern") if ref["kind"] in ("gym", "fitness") else STUDY
+    )
     assert profile["kind"] == ref["kind"]
     assert set(profile["anchors"]) <= interiors.KITS.keys()
     for size in (ref["minM"], ref["targetM"]):
         bounds = interiors.space(size, "east", 1)
         spec = interiors.measured_example(
-            profile, 1, ref["use"], bounds, STUDY, venue_layout.budget(bounds, 1, STUDY)
+            profile, 1, ref["use"], bounds, study, venue_layout.budget(bounds, 1, study)
         )
         assert spec
-        rooms = interiors.divide(1, ref["use"], spec, bounds, STUDY)
+        rooms = interiors.divide(1, ref["use"], spec, bounds, study)
         assert all(interiors.groups(r, 16) for r in rooms)
         if ref["kind"] in venue_layout.FOCAL_USE:
             assert venue_layout.recognizable(profile, {"level1": rooms}, spec)

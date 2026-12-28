@@ -67,7 +67,7 @@ def test_props_round_trip_wir_and_export_glb(tmp_path):
             world.define(key, mesh)
             world.put(
                 key,
-                [i % 5 * 50 + 25, (i // 5 * 2 + variant) * 35 + 17, 0],
+                [i % 5 * 50 + 25, (i // 5 * 2 + variant) * 39 + 20, 0],
                 "world",
                 kind="item_prop",
             )

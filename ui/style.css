@@ -126,6 +126,113 @@ textarea:focus-visible {
   text-overflow: ellipsis;
   overflow: hidden;
 }
+#access {
+  color: #8b5a24;
+  background: #fff1dd;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#access.editing {
+  color: var(--accent);
+  background: var(--mint);
+}
+#access span {
+  max-width: 8vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1200px) {
+  #access span {
+    display: none;
+  }
+}
+#access:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+#reader,
+.studioProject {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#reader div,
+.studioProject div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#reader small,
+.studioProject small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+#refreshRead {
+  background: #edf3f4;
+}
+.studioProject {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.studioProject:last-child {
+  border-bottom: 0;
+}
+.studioList {
+  margin: 16px 0;
+  padding: 0 12px;
+  max-height: 43vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+#modal:has(.studioLogin) {
+  width: min(395px, 92vw);
+  padding: 30px;
+}
+#modal:has(.studioLogin)::backdrop {
+  background: #e8f0f1;
+}
+.studioLogin {
+  margin: 0 0 12px;
+}
+.studioLogin p {
+  margin: 6px 0 18px;
+}
+.studioLogin input,
+.studioLogin button,
+#sourceFile {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+}
+.studioLogin button {
+  margin-top: 20px;
+}
+.studioWarning {
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: #754812;
+  background: #fff2df;
+  font-size: 13px;
+}
+@media (max-width: 650px) {
+  header:has(#access:not([hidden])) #name {
+    max-width: 18vw;
+  }
+  #reader {
+    flex-wrap: wrap;
+  }
+  #reader div {
+    flex-basis: 100%;
+  }
+  #reader button {
+    flex: 1;
+  }
+  .studioProject button {
+    padding-inline: 9px;
+  }
+}
 main {
   position: relative;
   display: grid;

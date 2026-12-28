@@ -1,8 +1,9 @@
-"""Manage the current project's evidence, citations and skill availability."""
+"""Manage a workspace's evidence, citations and skill availability."""
 
+import ntpath
 from copy import deepcopy
 
-from ..common import require
+from ..common import Invalid, require
 from ..library import WebSearch
 from .projects import ProjectSession
 
@@ -13,16 +14,42 @@ class KnowledgeService:
 
     def list_items(self):
         lib = self.projects.catalog()
-        skills = deepcopy(lib.data["skills"])
-        for skill in skills.values():
-            for ref in skill["sources"].values():
-                ref["available"] = ref["id"] in lib.chunks if "url" not in ref else None
-        return dict(
-            sources=list(lib.data["sources"]), assets=lib.data["assets"], skills=skills
+        with lib.lock:
+            skills = deepcopy(lib.data["skills"])
+            for skill in skills.values():
+                for ref in skill["sources"].values():
+                    ref["available"] = (
+                        ref["id"] in lib.chunks if "url" not in ref else None
+                    )
+            return dict(
+                sources=list(lib.data["sources"]),
+                assets=deepcopy(lib.data["assets"]),
+                skills=skills,
+            )
+
+    def import_utf8(self, title, text, share):
+        """Import a bounded text value. The display name is never a file path."""
+        require(
+            isinstance(title, str)
+            and 1 <= len(title) <= 255
+            and title == title.strip()
+            and title.isprintable()
+            and ntpath.basename(title) == title
+            and not ntpath.isreserved(title)
+            and ntpath.splitext(title)[1].lower() in (".txt", ".md"),
+            "请提供不含路径的 .txt 或 .md 文件名",
         )
+        require(type(share) is bool, "请确认是否允许发送资料")
+        require(isinstance(text, str) and "\0" not in text, "请选择 UTF-8 文本")
+        try:
+            size = len(text.encode("utf-8"))
+        except UnicodeEncodeError:
+            raise Invalid("请选择 UTF-8 文本") from None
+        require(size <= 4_000_000, "资料超过 4 MB")
+        self.projects.catalog().source(title, text.removeprefix("\ufeff"), share)
 
     def import_text(self, share):
-        lib = self.projects.catalog()
+        self.projects.catalog()
         file = self.projects.picker.document(source=True)
         if file:
             require(
@@ -30,7 +57,7 @@ class KnowledgeService:
                 and file.stat().st_size <= 4_000_000,
                 "请选择不超过 4 MB 的文本",
             )
-            lib.source(file.name, file.read_text(encoding="utf-8-sig"), share)
+            self.import_utf8(file.name, file.read_text(encoding="utf-8-sig"), share)
 
     def remove(self, title):
         return self.projects.catalog().source(title)
@@ -41,11 +68,12 @@ class KnowledgeService:
 
     def toggle(self, id):
         lib = self.projects.catalog()
-        item = deepcopy(lib.data["skills"][id])
-        item["enabled"] = not item["enabled"]
-        return lib.record("skills", item)
+        with lib.lock:
+            require(id in lib.data["skills"], "找不到技能")
+            item = deepcopy(lib.data["skills"][id])
+            item["enabled"] = not item["enabled"]
+            return lib.record("skills", item)
 
     def allow_web(self, value):
-        lib = self.projects.catalog()
-        lib.data["web"] = value
-        lib.save()
+        require(type(value) is bool, "请确认是否允许网页检索")
+        self.projects.catalog().allow_web(value)

@@ -317,7 +317,7 @@ class _Relief:
                     _WALL,
                     self.seed + i * 137,
                     min(113, breadth * (0.64 if i == 0 else 0.52)),
-                    n.levels[1:3],
+                    n.levels[1:-1],
                 )
         # Keep the southern skyline lower to frame the valley from the road.
         for i, (y, sign) in enumerate(((0.28, 1), (d - 0.28, -1))):
@@ -360,7 +360,12 @@ class _Relief:
                 if water.is_empty:
                     continue
                 origin = water.bounds[3 if sign > 0 else 1] + sign * 0.6
-                depth = self.free_depth(0, a, b, origin, sign, min(n.d * 0.036, 48))
+                limit = min(n.d * 0.036, 48)
+                if sign > 0:
+                    limit = min(limit, n.levels[1] - origin - 0.2)
+                    if limit < 6:
+                        continue
+                depth = self.free_depth(0, a, b, origin, sign, limit)
                 if depth < 6 or b - a < 10:
                     continue
                 if (
@@ -439,9 +444,10 @@ class _Relief:
 
 def build(f):
     """Place registered, editable ridge meshes after the landmarks and yards."""
-    if not f.wild:
+    if not f.wild and not f.net.plan.get("summit"):
         return
     relief = _Relief(f)
-    relief.walls()
+    if f.wild:
+        relief.walls()
     relief.banks()
     relief.foothills()

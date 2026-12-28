@@ -1,13 +1,21 @@
-# 安装、操作与交付手册
+# World Builder C2.121 桌面安装、操作与交付手册
 
-WB-DEL　C2.116　Windows 11 x64　2026-12-27
+WB-DEL　Windows 11 x64　2026-12-28　[本版工程档案](../edition/README.md) · [工作室安装、交接与维护](../studio/operations.md)
+
+本册适用于个人桌面和本机独立浏览器。C2.121 使用 HTTP v2。多人局域网工作室另行启动 `WorldBuilderStudio.exe` 或使用源码服务。C2.120 课程档案和下文早期专题实测仅作历史参考，当前需求、架构、接口和用例见本版工程档案。
 
 ## 1 便携版
 
 1. 将 ZIP 和对应的 .sha256 保存在本机。用 `Get-FileHash -Algorithm SHA256 文件名.zip` 与校验文件比较。完整解压到可写目录，保留同级的 _internal 目录。
-2. 启动 WorldBuilder-C2.116.exe。若为重复构建，文件名可能有时间戳。桌面需要 WebView2 Evergreen 和 .NET Framework 4.8.1，首次加载本机数据可能稍慢。退出窗口后服务一并退出。
+2. 启动 WorldBuilder-C2.121.exe。若为重复构建，文件名可能有时间戳。桌面需要 WebView2 Evergreen 和 .NET Framework 4.8.1，首次加载本机数据可能稍慢。退出窗口后服务一并退出。
 3. 从项目菜单选择主卧、两层书店或研究室等示例，检查对象树、属性和画面。按 V 切换大画面，按 / 搜索层级，按 F 聚焦，按 R 重置。左键旋转、滚轮缩放，自由视角支持 WASD、空格、Ctrl、Shift 和 Esc。先在副本试用。示例首次选择时复制，此后重新打开本机副本。
 4. 在无模型、无 Blender 的情况下仍可操作已有场景和导出。需要创作时再配置实际服务。
+
+选择楼层后，可点击具体分区核对其外窗和实建座位。选择整层时，人数中包含附属房间的座位。详见[楼翼、外窗与实建座位](volumes-c2-119.md)。
+
+整座园区可只写场所名称。若不需要楼内细节，注明「只做外观」。确认草案时检查各栋用途、场地大小和运动设施。生成后可点「园区入口」查看主路，选楼后用右上角的楼层选择器检查室内。详见[园区与短提示实测](grounds-c2-118.md)。
+
+城镇可直接描述出发地、沿途活动和终点。确认草案时检查时代、主建筑群所在区、院落进数和高台。选择地图中的主楼或侧楼后，再描述要改建的楼层。详见[建筑群与路线实测](map-program-c2-117.md)。
 
 大型地标建议同时说明所在街区、楼层用途与固定边界。可写「在河岸街区建一座大型会展中心，一层展览，二层会议，三层实验室和工坊，入口与街道连通」。在规划确认时核对整栋尺寸与分层活动。只需外形时写「只做外观」，日后选择该栋再展开。可指定通高中庭、上下行扶梯、深门廊或层层退台。精建大型室内可能需要几分钟。选中建成的地标，在右侧「Blender 建筑」下点击「进入中庭」或「俯看中庭」查看交通和洞口。配套设施库随程序提供，已有共享库无需切换。能力及实测见随包 spec/process/landmark-c2-113.md。
 
@@ -67,9 +75,9 @@ npm.cmd run build
 ```powershell
 & ./tools/quality.ps1 -Workers 8 -UI -Blender -Docs
 & ./tools/package.ps1
-& ./tools/deliver.ps1 -Folder ./dist/WorldBuilder-C2.116
+& ./tools/deliver.ps1 -Folder ./dist/WorldBuilder-C2.121
 ```
 
 如构建输出目录带时间戳，使用实际目录。`quality.ps1` 的 UI 与 Docs 需要 Chrome，Blender 选项需要可检出的 Blender 4.5。打印可通过 CHROME 环境变量指定路径。打包先编译前端、检查契约，再用 PyInstaller 建可执行目录并运行隐藏窗口检查。deliver 脚本创建便携 ZIP 与工程档案 ZIP，生成 SHA-256，解压便携包后再次执行 --smoke。若已有同名 ZIP，使用新的构建目录。
 
-安装升级和失败回退见[维护说明](maintenance.md)。平台复测按[验收手册](acceptance.md)进行。
+`-Docs` 生成本版四册规约。请按[本版工程档案](../edition/README.md)准备 Word、课程原模板、PlantUML 及文档依赖。[维护说明](maintenance.md)与[验收手册](acceptance.md)保留早期流程，使用时请按当前交付包、版本和接口核对。

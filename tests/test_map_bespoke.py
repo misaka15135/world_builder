@@ -313,3 +313,147 @@ def test_malformed_accessory_after_retry_preserves_verified_primary_mesh():
     )
     assert not record["fallback"] and run.warnings
     _verify(mesh, size, record)
+
+
+def test_model_duplicates_and_linear_reversals_are_repaired_before_retry():
+    parts = [
+        *HALL,
+        HALL[0],
+        "box slate 50 52 45 8 70 6 x 2 0",
+        "box oak 71 52 51 8 70 6 x 3 -21",
+    ]
+    run = Session(dict(form="building", parts=parts))
+    mesh, size, record = bespoke.generate(run, "local", CONTEXT)
+    assert record["attempts"] == 1
+    assert [r["type"] for r in record["repairs"]] == [
+        "duplicate",
+        "linearArray",
+        "linearArray",
+    ]
+    assert record["ops"][-1][8] == ["x", 3, 21]
+    assert record["ops"][-1][2] == 29
+    _verify(mesh, size, record)
+
+
+def test_occupied_mass_with_buried_boxes_preserves_section_and_adds_visible_work():
+    from wb.game_map import bespoke_rooms, creative
+
+    row = dict(sizeM=[36, 14, 24], levels=6, pitchM=3.6, feature="平屋顶和东侧低附翼")
+    purpose = "宿舍楼"
+    plan = creative.envelope_plan(dict(purpose=purpose), row, "")
+    parts = [
+        "box white 50 50 40.5 76 76 81",
+        *[f"box white 50 44 {z} 76 10 10" for z in range(8, 77, 5)],
+    ]
+    run = Session(dict(form="building", parts=parts))
+    mesh, size, record = bespoke.generate(
+        run,
+        "local",
+        dict(
+            CONTEXT,
+            purpose=purpose + " · " + row["feature"],
+            sizeM=row["sizeM"],
+            envelopePlan=plan,
+            setting="contemporary",
+            palette=["white", "teal"],
+        ),
+    )
+    assert record["source"] == "partial" and record["attempts"] == 1
+    assert record["ops"][0] == bespoke._parse(parts[0])
+    assert {op[0] for op in record["ops"]} >= {"box", "block", "column"}
+    assert {"glass", "white", "teal"} <= set(record["materials"])
+    room = bespoke_rooms.envelope(record)
+    assert room["entrance"] and room["recommended"] == 6
+    _verify(mesh, size, record)
+
+
+def test_historical_farm_building_has_its_own_use_on_an_open_estate():
+    from wb.game_map import bespoke_rooms
+
+    run = Session(Invalid("模型响应被截断"), Invalid("模型响应被截断"))
+    context = dict(
+        CONTEXT,
+        setting="preindustrial",
+        purpose="露天果园与农田 · 南端木构谷仓",
+        palette=["neon_gold", "steel", "asphalt", "tile"],
+        sizeM=[9, 12, 6.5],
+    )
+    mesh, size, record = bespoke.generate(run, "local", context)
+    assert record["sitePurpose"] == context["purpose"]
+    assert "仓门" in record["feature"] and record["interiorFit"]
+    assert bespoke_rooms.envelope(record)["entrance"]
+    assert not set(record["materials"]).intersection(bespoke._HISTORICAL)
+    assert not set(run.calls[0][1]["materials"]).intersection(bespoke._HISTORICAL)
+    _verify(mesh, size, record)
+
+
+@pytest.mark.parametrize(
+    "purpose,tool",
+    [
+        ("红瓦联排住宅", "gable"),
+        ("风车", "beam"),
+        ("老钟塔", "clock"),
+        ("高架水塔", "cylinder"),
+        ("水井", "ring"),
+        ("栈桥", "column"),
+        ("露天摊位", "gable"),
+        ("室外构件", "column"),
+    ],
+)
+def test_semantic_fallback_shapes_are_connected_and_replayable(purpose, tool):
+    run = Session(Invalid("模型响应被截断"), Invalid("模型响应被截断"))
+    result = bespoke.generate(
+        run, "local", dict(CONTEXT, setting="preindustrial", purpose=purpose)
+    )
+    assert tool in {op[0] for op in result[2]["ops"]}
+    _verify(*result)
+
+
+def test_civic_colonnade_keeps_all_columns_after_one_redundant_zero():
+    prefix = "column limestone 32 12 42 8 8 84 x 4 12"
+    parts = [
+        "box stone 50 52 41 76 76 82",
+        "box limestone 50 50 3 84 84 6",
+        "gable rust 50 52 88 80 80 24",
+        "box limestone 50 14 42 44 8 84",
+        prefix + " 0",
+        "box limestone 50 10 86 52 10 8",
+        "pyramid slate 50 10 94 36 12 12",
+        "drum brass 50 16 60 18 4 18",
+    ]
+    run = Session(dict(form="building", parts=parts))
+    output = bespoke.generate(
+        run, "local", dict(CONTEXT, purpose="市政厅主楼", setting="preindustrial")
+    )
+    record = output[2]
+    assert not record["fallback"] and record["attempts"] == 1
+    assert record["ops"][4] == bespoke._parse(prefix)
+    assert record["repairs"] == [dict(type="arraySuffix", line=5)]
+    _verify(*output)
+    for suffix in (" 1", " 0 0", " not-a-number"):
+        with pytest.raises(Invalid):
+            bespoke._repair_array(prefix + suffix)
+
+
+@pytest.mark.parametrize(
+    "purpose,setting,detail",
+    [
+        ("市政厅主楼", "preindustrial", "clock"),
+        ("旧城博物馆", "contemporary", "block"),
+        ("town hall", "preindustrial", "clock"),
+    ],
+)
+def test_public_buildings_never_degrade_to_a_house(purpose, setting, detail):
+    from wb.game_map import bespoke_rooms
+
+    run = Session(Invalid("模型响应被截断"), Invalid("模型响应被截断"))
+    output = bespoke.generate(
+        run,
+        "local",
+        dict(CONTEXT, setting=setting, purpose=purpose, sizeM=[14, 11, 15]),
+    )
+    record = output[2]
+    assert "公共大厅" in record["feature"]
+    assert {detail, "column"} <= {op[0] for op in record["ops"]}
+    assert bespoke_rooms.envelope(record)["entrance"]
+    _verify(*output)

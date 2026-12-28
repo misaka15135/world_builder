@@ -14,6 +14,13 @@ def eligible(text):
             re.I,
         )
     )
+    if not primary:
+        # Natural map-scale briefs can name an itinerary without using the
+        # game's technical vocabulary. Preserve explicit indoor, infrastructure
+        # and small-site requests for their more specialised planners.
+        from .program import settlement
+
+        primary = settlement(text)
     return primary and not re.search(
         r"(?i)\b(?:board game|dungeon|indoor|map poster)\b|(?:桌上|墙上|挂|张纸质|一幅|绘制|海报|展示柜里|桌游|桌面).{0,6}(?:游戏地图|开放世界)|(?:不要|无需|不做|不需要)(?:游戏地图|开放世界)|(?:室内|房间|地下城|迷宫)(?:游戏)?(?:地图|关卡)|(?:游戏地图|开放世界).{0,30}(?:建筑内部|能进入楼内|室内分层|室内关卡)|(?:游戏地图|开放世界)(?:中|里面?|上的?)(?:的)?(?:一座|一栋|一件|一间|一个|一辆|一把)|(?:游戏地图|开放世界).{0,15}(?:海报|沙盘|缩略图)",
         text,

@@ -1,0 +1,15 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 15
+[*] --> 核验 : Sessions.login()
+核验 --> [*] : authenticate() 失败
+核验 --> 清理 : authenticate() 成功
+清理 --> 复用成员 : expire() 后存在票据
+清理 --> 创建成员 : 无旧票据 / factory()
+复用成员 --> 活动 : 轮换 Ticket
+创建成员 --> 活动 : 签发 Ticket
+活动 --> 活动 : lookup() 更新访问时间
+活动 --> 清理 : 再次登录
+活动 --> 关闭 : logout() 或 expire()
+关闭 --> [*] : Member.close()
+@enduml

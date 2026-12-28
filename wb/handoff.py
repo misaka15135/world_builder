@@ -250,6 +250,7 @@ def construct(c, key, stock, site=None, kit=None):
         c.elevation,
         dict(c.repeat_limits),
         entry_design=c.arrival,
+        public_profile=c.public_profile,
         street_front=c.frontage,
     ).make()
     diff = components.difference(c, trial)

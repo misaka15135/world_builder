@@ -494,6 +494,7 @@ def design_trial(c, key, offers, proposal):
         c.elevation,
         dict(c.repeat_limits),
         entry_design=c.arrival,
+        public_profile=c.public_profile,
         street_front=c.frontage,
     ).make()
     path = key + "/assembly1"

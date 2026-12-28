@@ -254,11 +254,13 @@ def preflight(c):
                     and c.cells[i][1] == "stem"
                     and room.get("workroom", {}).get("roofMount")
                 ):
-                    ceiling += roofline.monitor_clearance(
+                    ceiling += roofline.suspension(
                         c,
                         ceiling,
-                        max(abs(lo[0]), abs(hi[0])),
-                        max(abs(lo[1]), abs(hi[1])),
+                        (lo[0] + hi[0]) / 2,
+                        (lo[1] + hi[1]) / 2,
+                        (hi[0] - lo[0]) / 2,
+                        (hi[1] - lo[1]) / 2,
                     )
                     require(abs(hi[2] - ceiling) < 2e-6, "吊杆须接顶 " + path)
                 require(

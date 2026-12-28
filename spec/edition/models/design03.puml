@@ -1,0 +1,60 @@
+@startuml
+!include theme.iuml
+hide circle
+hide empty members
+skinparam nodesep 25
+skinparam ranksep 36
+class Workspace {
+-operations: Mapping
++execute(command, args)
+}
+class Operation {
++handler: Callable
++editor: bool
++interactive: bool
++refresh: bool
+}
+class SceneCreation {
+-jobs: JobController
++operations()
++state(candidate, previous, known)
++start(**args)
++reject(id)
++undo(id)
+}
+class JobController {
+-flow: CreationFlow
+-plan: dict
++start(projects, settings, args)
++status(cursor, stream, brief)
++confirm(id, choiceId, revision, choice)
++wait_for_choice(plan)
++stop(id)
+-_execute(flow, args)
+}
+class CreationFlow {
++project: Project
++execute(text, target, study, source, component)
++cancel()
+}
+class ProjectManagement {
++prepare(operation)
++accept(id, base)
+}
+class Project {
++candidate
++previous
++accept(id, base)
++reject(id)
++undo_edit(id)
+}
+Workspace *-right- Operation
+Workspace *-- SceneCreation
+SceneCreation ..> Operation
+SceneCreation --> JobController
+SceneCreation --> ProjectManagement
+JobController --> "0..1" CreationFlow
+CreationFlow --> Project
+ProjectManagement ..> Project
+SceneCreation ..> Project
+@enduml

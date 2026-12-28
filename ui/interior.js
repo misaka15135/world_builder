@@ -73,13 +73,57 @@ const uses = {
   empty: "空房",
 };
 
+// Older proposals sometimes name a planned sport that changed when the
+// floor was fitted. Read the assembled equipment for navigation and search.
+export function courtLabel(structure, key) {
+  const groups = structure?.evidence?.interiorLevels?.[key]?.groups;
+  if (!groups || structure.landmark) return "";
+  const courts = [];
+  if (groups.badmintonCourt) courts.push("羽毛球场");
+  if (groups.tableTennis) courts.push("乒乓球台");
+  if (
+    !courts.length ||
+    (!groups.bleachers && structure.interiorStudy?.venue?.kind !== "gym")
+  )
+    return "";
+  if (groups.bleachers) courts.push("看台");
+  return courts.join("、");
+}
+
+// Counts come from measured components. Legacy WIR only recorded furniture
+// groups, which can represent anything from a shelf to a bank of seats.
+export function measuredSeats(record) {
+  const n = record?.seats;
+  return Number.isSafeInteger(n) && n >= 0 ? n : undefined;
+}
+
+export function roomSeats(structure, room) {
+  if (!room?.id) return;
+  const level = room.id.split("/")[0];
+  const spaces = structure?.evidence?.interiorLevels?.[level]?.spaces || [];
+  const match = spaces.find((r) => r.roomId === room.id);
+  if (match) return measuredSeats(match);
+  // Only use a legacy name match when unambiguous in both collections.
+  const rooms = structure?.subdivision?.[level] || [];
+  const named = spaces.filter((r) => r.room === room.name);
+  if (
+    named.length === 1 &&
+    !named[0].roomId &&
+    rooms.filter((r) => r.name === room.name).length === 1
+  )
+    return measuredSeats(named[0]);
+}
+
 export function interiorFloors(object, scale = [1, 1, 1]) {
   const structure = object?.geometry?.architecture;
   return (structure?.plan.rooms || []).map((use, index) => {
     const key = "level" + (index + 1);
     const rooms = structure.subdivision?.[key] || [];
-    const spaces = structure.evidence?.interiorLevels?.[key]?.spaces || [];
+    const record = structure.evidence?.interiorLevels?.[key];
+    const spaces = record?.spaces || [];
+    const seats = measuredSeats(record);
     const label =
+      courtLabel(structure, key) ||
       rooms[0]?.purpose ||
       structure.landmark?.floors?.[index]?.name ||
       (rooms.length === 1 ? rooms[0].name : null) ||
@@ -90,6 +134,7 @@ export function interiorFloors(object, scale = [1, 1, 1]) {
       level: String(index + 1),
       label,
       count,
+      ...(seats !== undefined ? { seats } : {}),
       area:
         spaces.reduce((sum, r) => sum + (r.areaM2 || 0), 0) *
         scale[0] *

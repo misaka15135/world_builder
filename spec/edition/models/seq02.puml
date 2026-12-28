@@ -1,0 +1,29 @@
+@startuml
+!include theme.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+autonumber
+actor 成员
+participant 项目清单
+participant 会话
+participant 项目
+participant 正式目录
+成员 -> 项目清单 : 选择项目和编辑方式
+项目清单 -> 会话 ++ : 切换目标
+会话 -> 会话 : 检查任务与未决候选
+会话 -> 项目 ++ : 打开项目
+opt 申请编辑
+项目 -> 正式目录 ++ : 在目录锁内申请编辑权
+正式目录 --> 项目 -- : 授权或报告占用
+end
+alt 允许打开
+项目 -> 正式目录 ++ : 读取 WIR 和引用资产
+正式目录 --> 项目 -- : 项目内容
+项目 -> 项目 : 核验清单并装载
+else 编辑权冲突
+项目 --> 会话 : 保留原项目
+end
+项目 --> 会话 -- : 装载结果
+会话 --> 项目清单 -- : 成功后更新上下文
+项目清单 --> 成员 : 当前项目与可用操作
+@enduml

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from ..common import decode, digest, inside, require, uid
+from ..common import require, uid
 from ..creation import SLOTS, attach, empty_object
 from ..geometry import PALETTE, Asset, basic, check_input, material
 from ..parametric.kit import surface
@@ -43,6 +43,9 @@ class AssetService:
         self.settings = settings
         self.pending: Sample | None = None
 
+    def reset(self):
+        self.pending = None
+
     def register(self, name):
         sample = self.pending
         require(sample, "请先制作并预览")
@@ -74,10 +77,7 @@ class AssetService:
         lib = self.projects.catalog()
         if trial:
             evidence = lib.data["skills"][skill]["verified"][trial]
-            ref = evidence["asset"]
-            data = inside(lib.root, "samples/" + ref + ".json").read_bytes()
-            require(digest(data) == ref, "样件证据损坏")
-            mesh = Asset(decode(data), "hanging_ring", evidence["parameters"])
+            mesh = lib.load_sample(evidence)
             return Sample(mesh, ["brass", "bronze"], "hanging_lamp", registrable=False)
         if target:
             _, scene = self.projects.project().formal()

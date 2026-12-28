@@ -1,0 +1,36 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+start
+:说明用途、范围与限制;
+if (编辑权和运行条件齐备？) then (是)
+  :规划对象、尺度与动线;
+else (否)
+  :列出缺少的条件;
+  stop
+endif
+if (核对并确认方案？) then (是)
+  :检索可用资料与资产;
+  :分配任务，建造并装配对象;
+else (否)
+  :停止本次建造;
+  stop
+endif
+if (实测尺度和通行合格？) then (是)
+  :展示候选和复核结果;
+  if (接受候选？) then (是)
+    :核对基准，保存正式修订;
+    stop
+  else (否)
+    :继续修改或放弃候选;
+    stop
+  endif
+else (否)
+  :指出冲突，保留正式稿;
+  stop
+endif
+@enduml

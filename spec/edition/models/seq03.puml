@@ -1,0 +1,29 @@
+@startuml
+!include theme.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+autonumber
+actor 成员
+participant 交付窗口
+participant 项目
+participant 交付件
+participant 导出适配器
+成员 -> 交付窗口 : 选择交付格式
+交付窗口 -> 项目 ++ : 读取正式修订
+项目 -> 项目 : 核验版本与资产
+alt WIR 源包
+项目 -> 交付件 ++ : 收集清单与引用网格
+交付件 --> 项目 -- : ZIP 字节流
+else GLB 或 OBJ
+项目 -> 交付件 ++ : 指定正式修订及格式
+交付件 -> 导出适配器 ++ : 写出目标文件
+导出适配器 --> 交付件 -- : 导出结果
+交付件 --> 项目 -- : 下载标识与文件名
+end
+项目 --> 交付窗口 -- : 返回文件或下载地址
+opt 派生文件
+交付窗口 -> 交付件 ++ : 凭当前会话下载
+交付件 --> 交付窗口 -- : 文件或失效提示
+end
+交付窗口 --> 成员 : 保存交付结果
+@enduml

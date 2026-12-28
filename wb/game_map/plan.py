@@ -2,7 +2,7 @@
 
 from wb.common import fields, number, require, vector
 
-from . import creative
+from . import creative, program
 
 ROLES = {
     "port": ("码头", ("crane", "warehouse")),
@@ -54,12 +54,14 @@ def title(t):
 def proposal(p):
     """Canonicalise optional briefing notes before opening the editable plan."""
     require(isinstance(p, dict), "需要一份地图方案")
+    if p.get("compound") is None:
+        p.pop("compound", None)
     if p.get("theme") in ("frontier", "neon", "harbor") and isinstance(
         p.get("districts"), list
     ):
         # Some models repeat the free-form branch's descriptions on stock roles.
         # Only the declared, validated fields can reach the compiler.
-        for k in ("style", "layout"):
+        for k in ("style", "layout", "setting"):
             if isinstance(p.get(k), str):
                 p.pop(k)
         for d in p["districts"]:
@@ -84,6 +86,14 @@ def proposal(p):
                 )
             ]
             if 3 <= len(sites) < len(ds):
+                c = p.get("compound")
+                if isinstance(c, dict):
+                    for i, d in enumerate(sites, 1):
+                        if d.get("role") == c.get("role"):
+                            c["role"] = "zone" + str(i)
+                            break
+                    else:
+                        p.pop("compound")
                 p["districts"] = [
                     dict(d, role="zone" + str(i)) for i, d in enumerate(sites, 1)
                 ]
@@ -95,7 +105,12 @@ def check_plan(p):
     fields(
         p,
         "kind name theme size time water viaduct density districts"
-        + (" style layout" if custom else ""),
+        + (
+            " style layout"
+            + "".join(" " + k for k in ("setting", "compound") if k in p)
+            if custom
+            else ""
+        ),
     )
     require(
         p["kind"] == "gameMap"
@@ -115,7 +130,7 @@ def check_plan(p):
         "时段、密度、水体或高架格式不符",
     )
     if custom:
-        return creative.validate(p, title)
+        return program.validate(creative.validate(p, title))
     rural = p["theme"] == "frontier"
     require(not rural or not p["viaduct"], "边地使用地面道路和过河桥梁")
     choices = COUNTRY if rural else CITY
@@ -147,6 +162,7 @@ def summary(p):
             p,
             description={
                 "世界主题": p["style"],
+                **program.description(p),
                 "组织方式": creative.LAYOUTS[p["layout"]],
                 "地表": ZH[p["water"]],
                 "时段": ZH[p["time"]],
@@ -196,7 +212,7 @@ def site(p, row):
 
 
 def road_bounds(p):
-    if p.get("layout") in ("campus", "valley"):
+    if p.get("layout") in ("campus", "valley") or p.get("setting") == "preindustrial":
         return (4, 12), (40, 160)
     if p["theme"] == "frontier":
         return (5, 9), (85, 142)
@@ -261,7 +277,9 @@ def traffic(p, row):
 
 def palette(p):
     if p["theme"] == "custom":
-        return dict(palette=creative.PALETTE, nature=list(creative.NATURE))
+        return dict(
+            palette=program.palette(p, creative.PALETTE), nature=list(creative.NATURE)
+        )
     return dict(
         accents={
             "harbor": [

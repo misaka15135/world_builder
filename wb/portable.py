@@ -511,6 +511,7 @@ def realize_source(c, kit):
         c.elevation,
         dict(c.repeat_limits),
         entry_design=c.arrival,
+        public_profile=c.public_profile,
         street_front=c.frontage,
     ).make()
     require(

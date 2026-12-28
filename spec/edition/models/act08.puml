@@ -1,0 +1,30 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 14
+skinparam ConditionStyle hexagon
+skinparam activityFontSize 16
+skinparam activityDiamondFontSize 15
+skinparam ArrowFontSize 14
+start
+:指定制作参数或选择已有实物;
+if (样件来源) then (工具制作)
+  :核对参数，生成样件;
+else (已有实物)
+  :提取正式对象或读取库内资产;
+endif
+:查看独立预览，核对比例和原点;
+if (需要登记？) then (否)
+  :结束预览，不改动目录;
+  stop
+else (是)
+  :确认样件并命名;
+  if (有编辑权且预览有效？) then (是)
+    :写入目录，清除待登记项;
+  else (否)
+    :说明原因，拒绝登记;
+    stop
+  endif
+endif
+:接受场景时保存所用资产副本;
+stop
+@enduml

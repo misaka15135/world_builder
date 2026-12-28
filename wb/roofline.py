@@ -77,6 +77,31 @@ def monitor_clearance(c, ceiling, extent_x, extent_y):
     return 0
 
 
+def suspension(c, ceiling, x, y, half_w, half_d):
+    """Measure a vertical hanger against the roof in final building coordinates."""
+    if not (
+        getattr(c, "wings", None)
+        or (getattr(c, "public_profile", None) or {}).get("roof")
+    ):
+        return monitor_clearance(c, ceiling, abs(x) + half_w, abs(y) + half_d)
+    if abs(ceiling - c.pitch * c.p["levels"]) > 1e-5:
+        return 0
+    # The bar has moved north after generating the front wings. At this point
+    # all supports are in building space, including ledges over the openings.
+    base = min(
+        (
+            row[5] - row[8] / 2
+            for row in c.cells
+            if row[0] == "roof"
+            and abs(x - row[3]) < row[6] / 2 + half_w - 1e-6
+            and abs(y - row[4]) < row[7] / 2 + half_d - 1e-6
+            and row[5] - row[8] / 2 >= ceiling - 2e-6
+        ),
+        default=ceiling,
+    )
+    return max(0, base - ceiling)
+
+
 def monitor(c, z):
     w, d, _ = c.size
     trim, roof = c.p["accent"], c.p["roofColor"]

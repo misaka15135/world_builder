@@ -23,6 +23,12 @@ LEVELS = {
     "saloon": (2, 2, 2),
     "cabin": (1, 1, 1),
     "barn": (1, 1, 1),
+    "guildHouse": (2, 3, 2),
+    "guildShop": (2, 2, 3),
+    "guildHall": (1, 2, 1),
+    "croft": (1, 1, 1),
+    "terraceHouse": (1, 3, 2),
+    "eaveHouse": (1, 2, 2),
 }
 
 
@@ -127,7 +133,18 @@ def test_entrance_uses_true_parent_heading_and_off_centre_gate():
 
 
 @pytest.mark.parametrize(
-    ("kind", "v"), [("cabin", 2), ("station", 0), ("neonTower", 1)]
+    ("kind", "v"),
+    [
+        ("cabin", 2),
+        ("station", 0),
+        ("neonTower", 1),
+        ("guildHouse", 1),
+        ("guildShop", 2),
+        ("guildHall", 0),
+        ("croft", 0),
+        ("eaveHouse", 2),
+        ("terraceHouse", 1),
+    ],
 )
 def test_cut_retains_full_exterior_dimensions_and_the_front_threshold(kind, v):
     obj, asset, size = example(kind, v)

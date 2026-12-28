@@ -71,6 +71,7 @@ def _furniture_links(c, candidates):
         street_front=c.frontage,
         sky_ports=c.sky_ports,
         entry_design=c.arrival,
+        public_profile=c.public_profile,
     )
     replay = Construction(**deepcopy(inputs))
     replay.index = Trace()

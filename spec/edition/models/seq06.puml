@@ -1,0 +1,27 @@
+@startuml
+!include theme.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+autonumber
+actor 成员
+participant 资料窗口
+participant 资料
+participant 共享资源库
+成员 -> 资料窗口 : 选择文本与摘录许可
+资料窗口 -> 资料 ++ : 上传文本
+资料 -> 资料 : 检查标题、长度与编码
+资料 -> 共享资源库 ++ : 按标题更新来源
+共享资源库 -> 共享资源库 : 重建片段索引，写入记录
+alt 保存成功
+共享资源库 --> 资料 : 返回片段数量
+else 保存失败
+共享资源库 -> 共享资源库 : 恢复记录与索引
+共享资源库 --> 资料 : 返回失败原因
+end
+deactivate 共享资源库
+资料 --> 资料窗口 -- : 刷新来源清单
+成员 -> 资料窗口 : 输入检索词
+资料窗口 -> 共享资源库 ++ : 搜索相关片段
+共享资源库 --> 资料窗口 -- : 摘录、来源与匹配结果
+资料窗口 --> 成员 : 显示可引用内容
+@enduml

@@ -1,0 +1,18 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 16
+left to right direction
+skinparam stateFontSize 14
+state "成员 Member" as Box {
+[*] --> 待登录
+待登录 --> 已认证 : 身份有效
+已认证 --> 已配置 : 保存域和模型
+已配置 --> 已验证 : 检测成功
+已验证 --> 已配置 : 更换模型
+已验证 --> 已撤权 : 撤销发送
+已撤权 --> 已配置 : 重新设置
+已认证 --> [*] : 注销
+已配置 --> [*] : 注销
+已验证 --> [*] : 注销
+}
+@enduml

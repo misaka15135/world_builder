@@ -1,14 +1,29 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "World Builder",
-    "version": "C2.116"
+    "title": "World Builder · HTTP v2",
+    "version": "C2.121"
   },
   "paths": {
-    "/api/v1/session": {
+    "/api/v2/session": {
       "get": {
-        "summary": "Session",
+        "tags": [
+          "用户管理子系统"
+        ],
+        "summary": "连接工作台或读取本人会话",
         "operationId": "session",
+        "parameters": [
+          {
+            "name": "info",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Info"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -20,11 +35,57 @@
                     "data"
                   ],
                   "properties": {
-                    "data": {}
+                    "data": {
+                      "properties": {
+                        "version": {
+                          "title": "Version",
+                          "type": "string"
+                        },
+                        "open": {
+                          "title": "Open",
+                          "type": "boolean"
+                        },
+                        "running": {
+                          "title": "Running",
+                          "type": "boolean"
+                        },
+                        "activeJob": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "title": "Activejob"
+                        },
+                        "examples": {
+                          "additionalProperties": {
+                            "type": "string"
+                          },
+                          "title": "Examples",
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "open",
+                        "running",
+                        "activeJob",
+                        "examples"
+                      ],
+                      "title": "Session",
+                      "type": "object"
+                    }
                   }
                 }
               }
             }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
           },
           "400": {
             "$ref": "#/components/responses/Status400"
@@ -44,8 +105,107 @@
           "415": {
             "$ref": "#/components/responses/Status415"
           },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      }
+    },
+    "/api/v2/settings": {
+      "post": {
+        "tags": [
+          "用户管理子系统"
+        ],
+        "summary": "设置个人模型、外发与检测",
+        "operationId": "settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SetModel"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CheckLocal"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WebPermission"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Revoke"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LibraryConnection"
+                  }
+                ],
+                "title": "Data",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "model": "#/components/schemas/SetModel",
+                    "blender": "#/components/schemas/CheckLocal",
+                    "web": "#/components/schemas/WebPermission",
+                    "revoke": "#/components/schemas/Revoke",
+                    "attach": "#/components/schemas/LibraryConnection",
+                    "detach": "#/components/schemas/LibraryConnection"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
           "422": {
             "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
           },
           "500": {
             "$ref": "#/components/responses/Status500"
@@ -56,10 +216,181 @@
         }
       }
     },
-    "/api/v1/scene": {
+    "/api/v2/projects": {
+      "post": {
+        "tags": [
+          "项目管理子系统"
+        ],
+        "summary": "新建或打开本机项目",
+        "operationId": "project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NewProject"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Example"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OpenLocal"
+                  }
+                ],
+                "title": "Data",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "new": "#/components/schemas/NewProject",
+                    "example": "#/components/schemas/Example",
+                    "open": "#/components/schemas/OpenLocal"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      }
+    },
+    "/api/v2/delivery": {
+      "post": {
+        "tags": [
+          "项目管理子系统"
+        ],
+        "summary": "从正式 WIR 导出静态文件",
+        "operationId": "export",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Export"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/LocalFile"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ExistingFile"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      }
+    },
+    "/api/v2/scene": {
       "get": {
-        "summary": "State",
-        "operationId": "state",
+        "tags": [
+          "场景创作子系统"
+        ],
+        "summary": "读取正式稿、候选和预览",
+        "operationId": "scene",
         "parameters": [
           {
             "name": "candidate",
@@ -107,7 +438,177 @@
                     "data"
                   ],
                   "properties": {
-                    "data": {}
+                    "data": {
+                      "properties": {
+                        "name": {
+                          "title": "Name",
+                          "type": "string"
+                        },
+                        "base": {
+                          "$ref": "#/components/schemas/Revision"
+                        },
+                        "view": {
+                          "enum": [
+                            "formal",
+                            "candidate",
+                            "previous"
+                          ],
+                          "title": "View",
+                          "type": "string"
+                        },
+                        "formalCount": {
+                          "title": "Formalcount",
+                          "type": "integer"
+                        },
+                        "candidate": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Candidate"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "objects": {
+                          "items": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "title": "Objects",
+                          "type": "array"
+                        },
+                        "snap": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/PreviewFrame"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "cfg": {
+                          "additionalProperties": true,
+                          "title": "Cfg",
+                          "type": "object"
+                        },
+                        "ready": {
+                          "title": "Ready",
+                          "type": "boolean"
+                        },
+                        "blenderReady": {
+                          "title": "Blenderready",
+                          "type": "boolean"
+                        },
+                        "web": {
+                          "title": "Web",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "base",
+                        "view",
+                        "formalCount",
+                        "candidate",
+                        "objects",
+                        "snap",
+                        "cfg",
+                        "ready",
+                        "blenderReady",
+                        "web"
+                      ],
+                      "title": "Scene",
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "场景创作子系统"
+        ],
+        "summary": "接受、放弃或撤回候选",
+        "operationId": "decision",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Accept"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Previous"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "accept": "#/components/schemas/Accept",
+                    "reject": "#/components/schemas/Previous",
+                    "undo": "#/components/schemas/Previous"
+                  }
+                },
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Revision"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
                   }
                 }
               }
@@ -143,9 +644,12 @@
         }
       }
     },
-    "/api/v1/jobs/current": {
+    "/api/v2/jobs": {
       "get": {
-        "summary": "Status",
+        "tags": [
+          "场景创作子系统"
+        ],
+        "summary": "观察当前任务与阶段帧",
         "operationId": "status",
         "parameters": [
           {
@@ -190,7 +694,209 @@
                     "data"
                   ],
                   "properties": {
-                    "data": {}
+                    "data": {
+                      "properties": {
+                        "running": {
+                          "default": false,
+                          "title": "Running",
+                          "type": "boolean"
+                        },
+                        "id": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Id"
+                        },
+                        "requestId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Requestid"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Stage"
+                        },
+                        "plan": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Plan"
+                        },
+                        "elapsedMs": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Elapsedms"
+                        },
+                        "frames": {
+                          "items": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "title": "Frames",
+                          "type": "array"
+                        },
+                        "report": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": true,
+                              "type": "object"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Report"
+                        },
+                        "error": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "default": null,
+                          "title": "Error"
+                        }
+                      },
+                      "title": "Progress",
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Status413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Status415"
+          },
+          "500": {
+            "$ref": "#/components/responses/Status500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "场景创作子系统"
+        ],
+        "summary": "生成、局改、答复或停止任务",
+        "operationId": "job",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Generate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Edit"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Locate"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Confirm"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Stop"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "generate": "#/components/schemas/Generate",
+                    "edit": "#/components/schemas/Edit",
+                    "locate": "#/components/schemas/Locate",
+                    "confirm": "#/components/schemas/Confirm",
+                    "stop": "#/components/schemas/Stop"
+                  }
+                },
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
                   }
                 }
               }
@@ -226,10 +932,13 @@
         }
       }
     },
-    "/api/v1/library": {
+    "/api/v2/resources": {
       "get": {
-        "summary": "Library",
-        "operationId": "library",
+        "tags": [
+          "资源管理子系统"
+        ],
+        "summary": "读取资料、技能与资产目录",
+        "operationId": "resources",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -241,7 +950,40 @@
                     "data"
                   ],
                   "properties": {
-                    "data": {}
+                    "data": {
+                      "properties": {
+                        "sources": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "title": "Sources",
+                          "type": "array"
+                        },
+                        "assets": {
+                          "additionalProperties": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "title": "Assets",
+                          "type": "object"
+                        },
+                        "skills": {
+                          "additionalProperties": {
+                            "additionalProperties": true,
+                            "type": "object"
+                          },
+                          "title": "Skills",
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "sources",
+                        "assets",
+                        "skills"
+                      ],
+                      "title": "Catalogue",
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -277,15 +1019,37 @@
         }
       }
     },
-    "/api/v1/projects": {
+    "/api/v2/sources": {
       "post": {
-        "summary": "Submit",
-        "operationId": "new",
+        "tags": [
+          "资源管理子系统"
+        ],
+        "summary": "维护与检索资料",
+        "operationId": "sources",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Named"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ImportLocal"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Remove"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Find"
+                  }
+                ],
+                "title": "Data",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "import": "#/components/schemas/ImportLocal",
+                    "remove": "#/components/schemas/Remove",
+                    "search": "#/components/schemas/Find"
+                  }
+                }
               }
             }
           },
@@ -302,7 +1066,16 @@
                     "data"
                   ],
                   "properties": {
-                    "data": {}
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Matches"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
                   }
                 }
               }
@@ -338,15 +1111,37 @@
         }
       }
     },
-    "/api/v1/projects/open": {
+    "/api/v2/skills": {
       "post": {
-        "summary": "Submit",
-        "operationId": "open",
+        "tags": [
+          "资源管理子系统"
+        ],
+        "summary": "验证技能、查看试样或切换启用状态",
+        "operationId": "skills",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Payload"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Verify"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Trial"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Toggle"
+                  }
+                ],
+                "title": "Data",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "verify": "#/components/schemas/Verify",
+                    "preview": "#/components/schemas/Trial",
+                    "toggle": "#/components/schemas/Toggle"
+                  }
+                }
               }
             }
           },
@@ -363,7 +1158,19 @@
                     "data"
                   ],
                   "properties": {
-                    "data": {}
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/PreviewFrame"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
                   }
                 }
               }
@@ -399,79 +1206,44 @@
         }
       }
     },
-    "/api/v1/projects/examples": {
+    "/api/v2/assets": {
       "post": {
-        "summary": "Submit",
-        "operationId": "example",
+        "tags": [
+          "资源管理子系统"
+        ],
+        "summary": "制作、提取、预览或登记资产",
+        "operationId": "assets",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Identified"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Make"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Extract"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Preview"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Register"
+                  }
+                ],
+                "title": "Data",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "make": "#/components/schemas/Make",
+                    "extract": "#/components/schemas/Extract",
+                    "preview": "#/components/schemas/Preview",
+                    "register": "#/components/schemas/Register"
                   }
                 }
               }
             }
           },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/candidates/accept": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "accept",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Acceptance"
-              }
-            }
-          },
           "required": true
         },
         "responses": {
@@ -485,1105 +1257,16 @@
                     "data"
                   ],
                   "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/candidates/reject": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "reject",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Identified"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/candidates/undo": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "undoEdit",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Identified"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/jobs": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "start",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Start"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/jobs/confirm": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "confirm",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Confirmation"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/jobs/stop": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "stop",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Identified"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/settings/model": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "testModel",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Probe"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/settings/blender": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "testBlender",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Blender"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/settings/assets/attach": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "chooseAssetLibrary",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Payload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/settings/assets/detach": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "detachAssetLibrary",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Payload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/settings/web": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "web",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Authorization"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/settings/revoke": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "revoke",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Payload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/library/sources": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "import",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Share"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/library/sources/remove": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "remove",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Source"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/library/search": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "search",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Search"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/library/skills/toggle": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "toggle",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Identified"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/assets/preview": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "draft",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Draft"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/assets": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "register",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Named"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
-                  }
-                }
-              }
-            }
-          },
-          "422": {
-            "$ref": "#/components/responses/Status422"
-          },
-          "400": {
-            "$ref": "#/components/responses/Status400"
-          },
-          "401": {
-            "$ref": "#/components/responses/Status401"
-          },
-          "403": {
-            "$ref": "#/components/responses/Status403"
-          },
-          "409": {
-            "$ref": "#/components/responses/Status409"
-          },
-          "413": {
-            "$ref": "#/components/responses/Status413"
-          },
-          "415": {
-            "$ref": "#/components/responses/Status415"
-          },
-          "500": {
-            "$ref": "#/components/responses/Status500"
-          },
-          "503": {
-            "$ref": "#/components/responses/Status503"
-          }
-        }
-      }
-    },
-    "/api/v1/exports": {
-      "post": {
-        "summary": "Submit",
-        "operationId": "export",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Export"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data"
-                  ],
-                  "properties": {
-                    "data": {}
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/PreviewFrame"
+                        },
+                        {
+                          "$ref": "#/components/schemas/RegisteredAsset"
+                        }
+                      ]
+                    }
                   }
                 }
               }
@@ -1622,7 +1305,7 @@
   },
   "components": {
     "schemas": {
-      "Acceptance": {
+      "Accept": {
         "properties": {
           "id": {
             "type": "string",
@@ -1632,15 +1315,21 @@
           },
           "base": {
             "$ref": "#/components/schemas/Revision"
+          },
+          "action": {
+            "type": "string",
+            "const": "accept",
+            "title": "Action"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "id",
-          "base"
+          "base",
+          "action"
         ],
-        "title": "Acceptance"
+        "title": "Accept"
       },
       "Amendment": {
         "properties": {
@@ -1663,37 +1352,29 @@
         ],
         "title": "Amendment"
       },
-      "Authorization": {
-        "properties": {
-          "value": {
-            "type": "boolean",
-            "title": "Value"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "value"
-        ],
-        "title": "Authorization"
-      },
-      "Blender": {
+      "CheckLocal": {
         "properties": {
           "path": {
             "type": "string",
             "maxLength": 1024,
             "minLength": 1,
             "title": "Path"
+          },
+          "action": {
+            "type": "string",
+            "const": "blender",
+            "title": "Action"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "path"
+          "path",
+          "action"
         ],
-        "title": "Blender"
+        "title": "CheckLocal"
       },
-      "Confirmation": {
+      "Confirm": {
         "properties": {
           "id": {
             "type": "string",
@@ -1729,32 +1410,54 @@
                 "type": "null"
               }
             ]
+          },
+          "action": {
+            "type": "string",
+            "const": "confirm",
+            "title": "Action"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "id",
-          "choiceId"
+          "choiceId",
+          "action"
         ],
-        "title": "Confirmation"
+        "title": "Confirm"
       },
-      "Draft": {
+      "Edit": {
         "properties": {
-          "target": {
+          "requestId": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 1024,
-                "minLength": 1
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
               },
               {
                 "type": "null"
               }
             ],
+            "title": "Requestid"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "pattern": "\\S",
+            "title": "Text"
+          },
+          "action": {
+            "type": "string",
+            "const": "edit",
+            "title": "Action"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
             "title": "Target"
           },
-          "asset": {
+          "component": {
             "anyOf": [
               {
                 "type": "string",
@@ -1765,9 +1468,9 @@
                 "type": "null"
               }
             ],
-            "title": "Asset"
+            "title": "Component"
           },
-          "skill": {
+          "source": {
             "anyOf": [
               {
                 "type": "string",
@@ -1778,63 +1481,39 @@
                 "type": "null"
               }
             ],
-            "title": "Skill"
-          },
-          "trial": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 1024,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trial"
-          },
-          "tool": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 1024,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tool"
-          },
-          "parameters": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parameters"
-          },
-          "color": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 1024,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Color"
+            "title": "Source"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "Draft"
+        "required": [
+          "text",
+          "action",
+          "target"
+        ],
+        "title": "Edit"
+      },
+      "Example": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "const": "example",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "action"
+        ],
+        "title": "Example"
       },
       "Export": {
         "properties": {
@@ -1857,6 +1536,84 @@
         "type": "object",
         "title": "Export"
       },
+      "Extract": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "extract",
+            "title": "Action"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Target"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "target"
+        ],
+        "title": "Extract"
+      },
+      "Find": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "action": {
+            "type": "string",
+            "const": "search",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query",
+          "action"
+        ],
+        "title": "Find"
+      },
+      "Generate": {
+        "properties": {
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "pattern": "\\S",
+            "title": "Text"
+          },
+          "action": {
+            "type": "string",
+            "const": "generate",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "action"
+        ],
+        "title": "Generate"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1870,45 +1627,352 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
-      "Identified": {
+      "ImportLocal": {
         "properties": {
-          "id": {
+          "share": {
+            "type": "boolean",
+            "title": "Share"
+          },
+          "action": {
             "type": "string",
-            "maxLength": 1024,
-            "minLength": 1,
-            "title": "Id"
+            "const": "import",
+            "title": "Action"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "id"
+          "share",
+          "action"
         ],
-        "title": "Identified"
+        "title": "ImportLocal"
       },
-      "Named": {
+      "LibraryConnection": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "attach",
+              "detach"
+            ],
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "LibraryConnection"
+      },
+      "Locate": {
+        "properties": {
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "pattern": "\\S",
+            "title": "Text"
+          },
+          "action": {
+            "type": "string",
+            "const": "locate",
+            "title": "Action"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "action"
+        ],
+        "title": "Locate"
+      },
+      "Make": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "make",
+            "title": "Action"
+          },
+          "tool": {
+            "type": "string",
+            "enum": [
+              "box",
+              "cylinder",
+              "shelf",
+              "desk",
+              "chair",
+              "hanging_ring"
+            ],
+            "title": "Tool"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ring"
+              },
+              {
+                "$ref": "#/components/schemas/Size"
+              }
+            ],
+            "title": "Parameters"
+          },
+          "color": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Color"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "tool",
+          "parameters",
+          "color"
+        ],
+        "title": "Make"
+      },
+      "NewProject": {
         "properties": {
           "name": {
             "type": "string",
             "maxLength": 1024,
             "minLength": 1,
             "title": "Name"
+          },
+          "action": {
+            "type": "string",
+            "const": "new",
+            "title": "Action"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "name"
+          "name",
+          "action"
         ],
-        "title": "Named"
+        "title": "NewProject"
       },
-      "Payload": {
-        "properties": {},
+      "OpenLocal": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "open",
+            "title": "Action"
+          }
+        },
         "additionalProperties": false,
         "type": "object",
-        "title": "Payload"
+        "required": [
+          "action"
+        ],
+        "title": "OpenLocal"
       },
-      "Probe": {
+      "Preview": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "preview",
+            "title": "Action"
+          },
+          "asset": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Asset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "asset"
+        ],
+        "title": "Preview"
+      },
+      "Previous": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "reject",
+              "undo"
+            ],
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "action"
+        ],
+        "title": "Previous"
+      },
+      "Register": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "action": {
+            "type": "string",
+            "const": "register",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "action"
+        ],
+        "title": "Register"
+      },
+      "Remove": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "action": {
+            "type": "string",
+            "const": "remove",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "action"
+        ],
+        "title": "Remove"
+      },
+      "Revision": {
+        "additionalProperties": false,
+        "properties": {
+          "projectId": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Projectid",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "contentHash": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Contenthash",
+            "type": "string"
+          },
+          "commitId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commitid"
+          }
+        },
+        "required": [
+          "projectId",
+          "revision",
+          "contentHash",
+          "commitId"
+        ],
+        "title": "Revision",
+        "type": "object"
+      },
+      "Revoke": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "revoke",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "Revoke"
+      },
+      "Ring": {
+        "properties": {
+          "ring_radius_m": {
+            "type": "number",
+            "title": "Ring Radius M"
+          },
+          "tube_radius_m": {
+            "type": "number",
+            "title": "Tube Radius M"
+          },
+          "drop_m": {
+            "type": "number",
+            "title": "Drop M"
+          },
+          "rib_count": {
+            "type": "integer",
+            "title": "Rib Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ring_radius_m",
+          "tube_radius_m",
+          "drop_m",
+          "rib_count"
+        ],
+        "title": "Ring"
+      },
+      "SetModel": {
         "properties": {
           "model": {
             "type": "string",
@@ -1937,183 +2001,113 @@
             "type": "boolean",
             "title": "Vision",
             "default": false
+          },
+          "action": {
+            "type": "string",
+            "const": "model",
+            "title": "Action"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "model",
-          "send"
+          "send",
+          "action"
         ],
-        "title": "Probe"
+        "title": "SetModel"
       },
-      "Revision": {
+      "Size": {
         "properties": {
-          "projectId": {
+          "size": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Size"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "size"
+        ],
+        "title": "Size"
+      },
+      "Stop": {
+        "properties": {
+          "id": {
             "type": "string",
             "maxLength": 1024,
             "minLength": 1,
-            "title": "Projectid"
+            "title": "Id"
           },
-          "revision": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Revision"
-          },
-          "contentHash": {
+          "action": {
+            "type": "string",
+            "const": "stop",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "action"
+        ],
+        "title": "Stop"
+      },
+      "Toggle": {
+        "properties": {
+          "id": {
             "type": "string",
             "maxLength": 1024,
             "minLength": 1,
-            "title": "Contenthash"
+            "title": "Id"
           },
-          "commitId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Commitid"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "projectId",
-          "revision",
-          "contentHash",
-          "commitId"
-        ],
-        "title": "Revision"
-      },
-      "Search": {
-        "properties": {
-          "query": {
+          "action": {
             "type": "string",
-            "maxLength": 4000,
-            "minLength": 1,
-            "title": "Query"
+            "const": "toggle",
+            "title": "Action"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "query"
+          "id",
+          "action"
         ],
-        "title": "Search"
+        "title": "Toggle"
       },
-      "Share": {
+      "Trial": {
         "properties": {
-          "share": {
-            "type": "boolean",
-            "title": "Share"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "share"
-        ],
-        "title": "Share"
-      },
-      "Source": {
-        "properties": {
-          "title": {
+          "action": {
+            "type": "string",
+            "const": "preview",
+            "title": "Action"
+          },
+          "skill": {
             "type": "string",
             "maxLength": 1024,
             "minLength": 1,
-            "title": "Title"
+            "title": "Skill"
+          },
+          "trial": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Trial"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "title"
+          "action",
+          "skill",
+          "trial"
         ],
-        "title": "Source"
-      },
-      "Start": {
-        "properties": {
-          "text": {
-            "type": "string",
-            "maxLength": 4000,
-            "title": "Text",
-            "default": ""
-          },
-          "requestId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9_-]{1,64}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requestid"
-          },
-          "locate": {
-            "type": "boolean",
-            "title": "Locate",
-            "default": false
-          },
-          "target": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 1024,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target"
-          },
-          "component": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 1024,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Component"
-          },
-          "source": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 1024,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source"
-          },
-          "study": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Study"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "Start"
+        "title": "Trial"
       },
       "ValidationError": {
         "properties": {
@@ -2155,6 +2149,57 @@
         ],
         "title": "ValidationError"
       },
+      "Verify": {
+        "properties": {
+          "requestId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requestid"
+          },
+          "action": {
+            "type": "string",
+            "const": "verify",
+            "title": "Action"
+          },
+          "study": {
+            "$ref": "#/components/schemas/Ring"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "study"
+        ],
+        "title": "Verify"
+      },
+      "WebPermission": {
+        "properties": {
+          "value": {
+            "type": "boolean",
+            "title": "Value"
+          },
+          "action": {
+            "type": "string",
+            "const": "web",
+            "title": "Action"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "action"
+        ],
+        "title": "WebPermission"
+      },
       "Problem": {
         "type": "object",
         "required": [
@@ -2165,6 +2210,214 @@
             "type": "string"
           }
         }
+      },
+      "ExistingFile": {
+        "properties": {
+          "existing": {
+            "title": "Existing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "existing"
+        ],
+        "title": "ExistingFile",
+        "type": "object"
+      },
+      "LocalFile": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "scope",
+          "verified",
+          "sha256",
+          "path"
+        ],
+        "title": "LocalFile",
+        "type": "object"
+      },
+      "Candidate": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "previousId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previousid"
+          },
+          "canUndo": {
+            "title": "Canundo",
+            "type": "boolean"
+          },
+          "evidence": {
+            "additionalProperties": true,
+            "title": "Evidence",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "changes",
+          "previousId",
+          "canUndo",
+          "evidence"
+        ],
+        "title": "Candidate",
+        "type": "object"
+      },
+      "PreviewFrame": {
+        "properties": {
+          "format": {
+            "enum": [
+              "Preview-1",
+              "PreviewDelta-1"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "snapshotId": {
+            "title": "Snapshotid",
+            "type": "string"
+          },
+          "objects": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Objects",
+            "type": "array"
+          },
+          "meshes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Meshes",
+            "type": "array"
+          },
+          "textures": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Textures",
+            "type": "array"
+          },
+          "materials": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Materials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "snapshotId",
+          "objects",
+          "meshes",
+          "textures",
+          "materials"
+        ],
+        "title": "PreviewFrame",
+        "type": "object"
+      },
+      "Matches": {
+        "properties": {
+          "hits": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hits",
+          "missing"
+        ],
+        "title": "Matches",
+        "type": "object"
+      },
+      "RegisteredAsset": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "assetRef": {
+            "title": "Assetref",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assetRef",
+          "name",
+          "slots",
+          "tool"
+        ],
+        "title": "RegisteredAsset",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -2270,6 +2523,20 @@
   "security": [
     {
       "LocalSession": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "用户管理子系统"
+    },
+    {
+      "name": "项目管理子系统"
+    },
+    {
+      "name": "场景创作子系统"
+    },
+    {
+      "name": "资源管理子系统"
     }
   ]
 }

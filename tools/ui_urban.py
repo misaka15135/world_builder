@@ -59,5 +59,5 @@ if __name__ == "__main__":
         try:
             check(browser.new_page(viewport=dict(width=1440, height=900)), workbench)
         finally:
-            workbench._stop()
+            workbench.close()
             browser.close()

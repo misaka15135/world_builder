@@ -1,0 +1,14 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 16
+left to right direction
+skinparam stateFontSize 14
+state "技能 Skill" as Box {
+[*] --> 待试做
+待试做 --> 已核验 : 测量与来源通过
+待试做 --> 待试做 : 调整参数重试
+已核验 --> 停用 : 关闭
+停用 --> 已核验 : 恢复且依据有效
+已核验 --> 待试做 : 新组合需补验
+}
+@enduml

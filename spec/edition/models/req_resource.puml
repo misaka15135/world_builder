@@ -1,0 +1,27 @@
+@startuml
+!include theme.iuml
+left to right direction
+skinparam nodesep 18
+skinparam ranksep 35
+skinparam packageStyle rectangle
+skinparam packageStyle folder
+
+actor "工作室成员" as A
+package "资源管理子系统" as P3 {
+  usecase "管理资料" as U6
+  usecase "验证技能" as U7
+  usecase "管理资产" as U8
+}
+A -- U6
+A -- U7
+A -- U8
+actor "模型服务" as M
+actor "Blender" as B
+actor "外部资产库" as S
+U7 -- M
+U7 -- B
+U8 -- S
+actor "公共网页来源" as W
+U6 -- W
+U8 -- B
+@enduml

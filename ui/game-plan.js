@@ -8,11 +8,21 @@ export const gameOptions = {
     custom: "自定义题材",
   },
   layout: { blocks: "街巷网络", valley: "山野路径", campus: "园区环线" },
+  setting: {
+    preindustrial: "前工业时代",
+    contemporary: "近现代",
+    futuristic: "未来",
+    mixed: "跨时代",
+  },
   siting: {
     north: "北侧",
     south: "南侧",
     east: "东侧",
     west: "西侧",
+    northeast: "东北",
+    northwest: "西北",
+    southeast: "东南",
+    southwest: "西南",
     center: "中心",
     water: "临水",
     edge: "边缘",
@@ -38,10 +48,29 @@ export const gameOptions = {
   },
 };
 
+export const buildingGroups = {
+  fortified: "防御城塞",
+  palace: "宫殿建筑群",
+  cloister: "围合院落",
+  campus: "开放组团",
+};
+
 export function mapDetails(map, plan = {}) {
   return {
     主题: gameOptions.theme[map.theme],
     ...(plan.style ? { 风格: plan.style } : {}),
+    ...(plan.setting ? { 时代: gameOptions.setting[plan.setting] } : {}),
+    ...(plan.compound
+      ? {
+          主建筑群: [
+            buildingGroups[plan.compound.style],
+            plan.compound.courts + " 进院落",
+            plan.compound.high ? "高台" : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        }
+      : {}),
     ...(plan.layout ? { 布局: gameOptions.layout[plan.layout] } : {}),
     时段: gameOptions.time[map.time],
     ...(plan.water ? { 地表: gameOptions.water[plan.water] } : {}),

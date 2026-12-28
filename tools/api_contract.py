@@ -1,4 +1,4 @@
-"""Generate the v1 browser route map and OpenAPI description without user data."""
+"""Generate both current HTTP v2 contracts and their shared browser route map."""
 
 import argparse
 import json
@@ -7,20 +7,34 @@ from tempfile import TemporaryDirectory
 
 from wb.app import ROOT
 from wb.application.workbench import Workspace
-from wb.http.api import PREFIX, create_api
-from wb.http.contracts import GET, POST
+from wb.http.api import CURRENT, create_api
 from wb.pickers import DesktopPicker
 
 
+def browser_routes(schema):
+    routes = {}
+    for path, operations in schema["paths"].items():
+        assert path.startswith(CURRENT)
+        for verb, operation in operations.items():
+            name = operation["operationId"]
+            assert name not in routes
+            routes[name] = [verb.upper(), path]
+    return routes
+
+
 def documents():
-    routes = {k: ["GET", PREFIX + v] for k, v in GET.items()}
-    routes.update({k: ["POST", PREFIX + v] for k, (v, _) in POST.items()})
     with TemporaryDirectory() as home:
         workspace = Workspace(Path(home), ROOT / "examples", DesktopPicker())
-        assert set(routes) == workspace.idle.keys() | workspace.interactive.keys()
         api = create_api(workspace, ROOT / "ui", "127.0.0.1", "unused")
         schema = api.openapi()
-    return {"ui/routes.json": routes, "spec/openapi.json": schema}
+    shared = create_api(None, ROOT / "ui", "localhost", "", studio=True, scheme="https")
+    routes = browser_routes(shared.openapi())
+    assert all(routes[name] == pair for name, pair in browser_routes(schema).items())
+    return {
+        "ui/routes.json": routes,
+        "spec/openapi.json": schema,
+        "spec/studio/openapi.json": shared.openapi(),
+    }
 
 
 def main():
@@ -33,6 +47,7 @@ def main():
             if json.loads(path.read_text("utf8")) != doc:
                 raise SystemExit(f"陈旧的接口契约 {name}")
         else:
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(
                 json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
             )

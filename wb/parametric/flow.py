@@ -581,6 +581,17 @@ def compact_review(value, evidence, changes, target):
                     ),
                 )
         compact.update(measured.facts(value, source, evidence["bounds"]))
+        if record := source.get("campusSite"):
+            compact["grounds"] = {
+                k: record[k]
+                for k in ("version", "gateM", "reached", "missing", "counts", "limits")
+            }
+            compact["grounds"]["lengthsM"] = [r["lengthM"] for r in record["paths"]]
+        if (
+            len(str(compact["buildings"])) + len(str(compact.get("retainedFloors", {})))
+            > 16000
+        ):
+            measured.summarize_buildings(compact)
     targets = []
     for o in objs:
         if o["id"] != target:

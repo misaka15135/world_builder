@@ -10,6 +10,7 @@ import { plazaLighting, roomLighting } from "./room-light";
 import { GameMap, isGameMap } from "./game-map.js";
 import { sceneWalker } from "./scene-walk.js";
 import { sectionWalls } from "./interior-section.js";
+import { roomSection } from "./room-section.js";
 import { interiorExposure } from "./game-render.js";
 import { interiorLight } from "./interior-light.js";
 
@@ -275,7 +276,8 @@ export class PreviewPort {
         hit.userData.parts
       ) {
         const index = hit.userData.parts;
-        const leaf = index.byVertex[contact.face.a];
+        const local = hit.geometry.userData.roomVertices;
+        const leaf = (local || index.byVertex)[contact.face.a];
         let chain = [],
           key = leaf;
         while (key) {
@@ -283,7 +285,10 @@ export class PreviewPort {
           key = index.nodes.get(key)?.parentId;
         }
         const at = chain.indexOf(this.selectedPart);
-        component = chain[at + 1] || leaf;
+        component =
+          local && at < 0 && /\/window\d+$/.test(leaf)
+            ? leaf
+            : chain[at + 1] || leaf;
       }
       this.event({
         ...identity(s),
@@ -521,14 +526,19 @@ export class PreviewPort {
     const raw = this.snapshot.meshes.find(
       (m) => m.meshId === item.userData.meshId,
     );
-    const indices = [],
-      parts = [];
-    const room = this.records?.get(id + "::" + path)?.room;
+    const node = this.records?.get(id + "::" + path);
+    const room = node?.room;
+    const local =
+      !context && !nearby && room && roomSection(raw, room, node.windows);
+    const indices = local?.indices || [],
+      parts = local?.parts || [];
     const level = path?.split("/")[0];
     const section = nearby && /^level\d+\//.test(path) ? level : null;
     this.inContext = context || !!section;
     const selected = [];
-    if (path && raw.components) {
+    if (local) {
+      this.selectedPart = path;
+    } else if (path && raw.components) {
       this.selectedPart = path;
       const spans = Object.entries(raw.components.spans)
         .filter(
@@ -575,7 +585,8 @@ export class PreviewPort {
       item.userData.whole = item.geometry;
       item.userData.lit = item.material;
       item.material = item.userData.normal;
-      item.geometry = geometry({ ...raw, indices, parts });
+      item.geometry = geometry(local || { ...raw, indices, parts });
+      if (local) item.geometry.userData.roomVertices = local.byVertex;
       this.isolated = item;
       if (plate) {
         this.sectionWalls = sectionWalls(raw, architecture, levelIndex);
@@ -625,6 +636,18 @@ export class PreviewPort {
         around.intersect(box.clone().expandByScalar(radius));
       }
       this.frameScene(around, new T.Vector3(0.26, -0.85, 0.74), 1.25);
+    } else if (local && !retain) {
+      // Approach from inside, keeping linked windows in the background.
+      const [x0, y0, x1, y1] = room.boundsM;
+      const across = y1 - y0 > x1 - x0 === this.camera.aspect > 1;
+      const dir = new T.Vector3(
+        (local.sides.has(2) && !local.sides.has(0) ? -1 : 1) *
+          (across ? 0.61 : 0.23),
+        (local.sides.has(1) && !local.sides.has(3) ? 1 : -1) *
+          (across ? 0.23 : 0.61),
+        1,
+      ).transformDirection(item.matrix);
+      this.frameScene(box, dir, 1.14);
     } else if (plate && !retain && !attached.size) {
       // Fit the oriented floor, not the larger world-axis bounds of a
       // diagonal plot. Keep its long edge along the wider screen axis.
@@ -639,8 +662,19 @@ export class PreviewPort {
         1.15,
         item.matrix,
       );
-    } else if (!retain && !context)
-      this.frameScene(box, new T.Vector3(0.22, -0.57, 0.84), 1.16);
+    } else if (!retain && !context) {
+      // Tall partitions hide the furniture and playing surface behind them.
+      const pitch = architecture?.evidence?.pitchM;
+      const angle =
+        levelIndex && pitch >= 5
+          ? new T.Vector3(
+              0.05,
+              -Math.max(0.08, 1.25 / pitch),
+              1,
+            ).transformDirection(item.matrix)
+          : new T.Vector3(0.22, -0.57, 0.84);
+      this.frameScene(box, angle, 1.16);
+    }
     this.draw();
   }
   street(city) {
@@ -1083,7 +1117,13 @@ export class PreviewPort {
     this.reframe = !retain;
     this.scene = scene;
     if (game) {
-      this.interiorLight = interiorLight(this.renderer, s, this.items, keep, sun);
+      this.interiorLight = interiorLight(
+        this.renderer,
+        s,
+        this.items,
+        keep,
+        sun,
+      );
       this.game = new GameMap(this, game, sun, keep);
       scene.userData.interiorExposure = interiorExposure(s, this.items);
     } else if (night) {

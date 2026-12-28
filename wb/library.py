@@ -1,4 +1,4 @@
-"""Project-local knowledge, evidence and immutable named assets."""
+"""Knowledge, evidence and immutable named assets in one managed directory."""
 
 import http.client
 import ipaddress
@@ -7,6 +7,7 @@ import socket
 import sqlite3
 import threading
 import weakref
+from copy import deepcopy
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlsplit
 
@@ -165,8 +166,11 @@ class WebSearch:
 
 
 class Library:
-    def __init__(self, project):
-        self.root = inside(project.file.root, "library")
+    def __init__(self, project=None, *, directory=None):
+        require((project is None) != (directory is None), "请指定一个资源目录")
+        self.root = inside(
+            project.file.root if directory is None else directory, "library"
+        )
         self.root.mkdir(exist_ok=True)
         self.file = inside(self.root, "records.json")
         self.lock = threading.RLock()
@@ -196,7 +200,18 @@ class Library:
             self._release()
 
     def save(self):
-        atomic(self.file, canonical(self.data))
+        with self.lock:
+            atomic(self.file, canonical(self.data))
+
+    def allow_web(self, value):
+        with self.lock:
+            previous = self.data["web"]
+            self.data["web"] = value
+            try:
+                self.save()
+            except Exception:
+                self.data["web"] = previous
+                raise
 
     def reindex(self):
         db = self.index
@@ -231,18 +246,26 @@ class Library:
     def source(self, title, text=None, share=False):
         require(title and title != "内置构件", "资料名称不合法")
         with self.lock:
+            before = self.data["sources"]
+            sources = before.copy()
             if text is None:
-                self.data["sources"].pop(title)
+                sources.pop(title)
             else:
                 require(0 < len(text.strip()) <= 1000000, "资料为空或超过一百万字符")
-                self.data["sources"][safe_text(title)] = dict(
+                sources[safe_text(title)] = dict(
                     body=safe_text(text),
                     share=share,
                     version=digest(text.encode())[:12],
                     at=now(),
                 )
-            self.save()
-            self.reindex()
+            self.data["sources"] = sources
+            try:
+                self.reindex()
+                self.save()
+            except Exception:
+                self.data["sources"] = before
+                self.reindex()
+                raise
 
     def search(self, query, web=None, shared=False):
         missing = set(terms(query))
@@ -250,6 +273,7 @@ class Library:
         found = []
         seen = set()
         with self.lock:
+            require(self._release.alive, "资源库已关闭")
             for ref, body in self.index.execute(
                 "SELECT id,body FROM chunks ORDER BY rowid"
             ):
@@ -270,7 +294,31 @@ class Library:
     def record(self, key, item, asset=None, active=lambda: True, sample=None):
         with self.lock:
             require(active(), "任务取消")
+            previous = self.data[key]
+            old = previous.get(item["id"])
+            item = deepcopy(item)
+            if key == "skills" and old and sample:
+                # A trial may finish after another workspace has verified a
+                # different parameter set or disabled this skill. Never lose
+                # the first receipt or silently reactivate the skill.
+                require(old["enabled"], "技能已停用，未登记迟到的试样")
+                require(
+                    all(
+                        old.get(k) == item.get(k)
+                        for k in ("version", "toolVersion", "rules")
+                    ),
+                    "技能规则已更新，请按新版本重新试做",
+                )
+                verified = old["verified"].copy()
+                for trial, receipt in item["verified"].items():
+                    require(
+                        trial not in verified or verified[trial] == receipt,
+                        "该参数已验证，请复用已有试样",
+                    )
+                    verified[trial] = receipt
+                item = dict(old, verified=verified)
             if sample:
+                require(re.fullmatch("[0-9a-f]{64}", sample.id), "样件摘要无效")
                 path = inside(self.root, "samples/" + sample.id + ".json")
                 if not path.exists():
                     atomic(path, sample.data, replace=False)
@@ -278,6 +326,11 @@ class Library:
             if asset:
                 from .parametric.kit import COLORS
 
+                require(
+                    re.fullmatch("[0-9a-f]{64}", asset.id)
+                    and item["assetRef"] == asset.id,
+                    "资产摘要无效",
+                )
                 palette = (
                     COLORS
                     if asset.tool.startswith(("showcase.", "compose."))
@@ -290,15 +343,12 @@ class Library:
                     atomic(path, asset.data, replace=False)
                 require(digest(path.read_bytes()) == asset.id, "库资产损坏")
             require(active(), "任务取消")
-            old = self.data[key].get(item["id"])
-            self.data[key][item["id"]] = item
+            # Iterators in an active creation flow retain the earlier catalog.
+            self.data[key] = previous | {item["id"]: item}
             try:
                 self.save()
             except Exception:
-                if old is None:
-                    del self.data[key][item["id"]]
-                else:
-                    self.data[key][item["id"]] = old
+                self.data[key] = previous
                 raise
 
     def register(self, name, a, slots, kind):
@@ -324,6 +374,16 @@ class Library:
 
     def load_asset(self, item):
         k = item["assetRef"]
+        require(re.fullmatch("[0-9a-f]{64}", k), "资产摘要无效")
         data = inside(self.root, k + ".json").read_bytes()
         require(digest(data) == k, "资产库摘要不符")
-        return Asset(decode(data), item["tool"], item["parameters"], item["version"])
+        return Asset(
+            decode(data), item["tool"], deepcopy(item["parameters"]), item["version"]
+        )
+
+    def load_sample(self, evidence):
+        ref = evidence["asset"]
+        require(re.fullmatch("[0-9a-f]{64}", ref), "样件摘要无效")
+        data = inside(self.root, "samples/" + ref + ".json").read_bytes()
+        require(digest(data) == ref, "样件证据损坏")
+        return Asset(decode(data), "hanging_ring", deepcopy(evidence["parameters"]))

@@ -108,7 +108,7 @@ def envelope(slot):
     )
 
 
-def check(data, room, spec, fixed, text=""):
+def check(data, room, spec, fixed, text="", *, fit=False):
     data.setdefault("passage", "")
     fields(data, "benches racks reason passage")
     passage = data["passage"]
@@ -260,7 +260,7 @@ def check(data, room, spec, fixed, text=""):
         else:
             stores.append([row[2], *world[1:3]])
     require(
-        not conflicts,
+        not conflicts or (fit and len(spots) == len(benches) + len(racks)),
         "；".join(conflicts) + "。后项按前面第一参考点测算。自行调整并完整重交。",
     )
     if not accessible(w, h, blocks):
@@ -315,7 +315,15 @@ def design(run, propose, parent, text, room, study, tools):
 
     def validate(data):
         try:
-            return check(data, room, spec, fixed, text)
+            scope = getattr(run, "intent", None) or {}
+            # An autonomous site brief delegates positions to us. Use the
+            # measured alternative only when *all* mounts and clearances pass.
+            fit = bool(
+                scope.get("grounds")
+                and not scope.get("interior")
+                and not getattr(run, "approved_changes", None)
+            )
+            return check(data, room, spec, fixed, text, fit=fit)
         except Invalid:
             if (
                 isinstance(data.get("racks"), list)

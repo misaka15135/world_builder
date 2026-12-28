@@ -53,9 +53,14 @@ function windowReport(object, active, allow) {
 
 function floorList(floors, active, court) {
   const rows = floors
-    .map(({ level, label, count, area }) => {
+    .map(({ level, label, count, area, seats }) => {
       const usage = label + (count ? " · " + count + " 区" : "");
-      const line = area > 0 ? Math.round(area) + " m²" : "";
+      const line = [
+        area > 0 ? Math.round(area) + " m²" : "",
+        seats !== undefined ? seats + " 席" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
       return (
         '<button data-floor="' +
         level +
@@ -119,6 +124,10 @@ export function interiorPanel(
   if (!offer) return "";
   const structure = o.geometry.architecture;
   const floors = interiorFloors(o, metrics?.scale);
+  const totalSeats =
+    floors.length && floors.every((r) => r.seats !== undefined)
+      ? " · " + floors.reduce((n, r) => n + r.seats, 0) + " 席"
+      : "";
   const core =
     offer.coreM ||
     (metrics &&
@@ -128,7 +137,7 @@ export function interiorPanel(
     '<div class="interiorHead"><b>建筑内部</b><span>' +
     (candidate ? "候选 · " : "") +
     (offer.built
-      ? floors.length + " 层"
+      ? floors.length + " 层" + totalSeats
       : offer.available
         ? (structure?.plan.levels ? structure.plan.levels + " 层 · " : "") +
           "仅外观"
@@ -158,6 +167,9 @@ export function interiorPanel(
       (offer.entrance ? "外墙入口已贯通。" : "通过分层剖视查看室内。") +
       (structure.infill ? "灰蓝色为外墙剖面。" : "") +
       (floors.some((r) => r.area > 0) ? "面积为分区合计。" : "") +
+      (floors.some((r) => r.seats !== undefined)
+        ? "席位按实建家具统计。"
+        : "") +
       "</small>";
   } else if (offer.available && allow) {
     body +=
@@ -228,8 +240,14 @@ export function previewInterior(o, snap, allow, choose, enter) {
       '<i data-lucide="layers"></i><select id="interiorFloor" aria-label="切换建筑楼层"></select>';
     const select = box.querySelector("select");
     select.add(new Option("完整建筑", "all"));
-    for (const floor of interiorFloors(o))
-      select.add(new Option(floor.level + "F · " + floor.label, floor.level));
+    for (const floor of interiorFloors(o)) {
+      const line =
+        floor.level +
+        "F · " +
+        floor.label +
+        (floor.seats !== undefined ? " · " + floor.seats + " 席" : "");
+      select.add(new Option(line, floor.level));
+    }
     if (o.geometry.architecture.landmarkMassing?.courtM) {
       select.add(new Option("进入中庭", "court"));
       select.add(new Option("俯看中庭", "overlook"));

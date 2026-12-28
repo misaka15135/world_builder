@@ -4,10 +4,12 @@ import math
 import re
 from collections import Counter
 
+from . import seating
 from .common import fields, require
 
 # Number of independently usable places in one delivered group.
 PLACES = dict(
+    **seating.PLACES,
     desk=1,
     screen=1,
     workbench=1,
@@ -17,8 +19,10 @@ PLACES = dict(
     dining=4,
     reading=6,
     bed=1,
+    singleBed=1,
     audienceRow=4,
     audienceBank=8,
+    bleachers=12,
     billiardTable=2,
     boothDining=4,
     pew=3,
@@ -130,7 +134,14 @@ def parse(reply, text, levels, kits):
 
 def shared_tables(rows):
     """When two numbers describe the same tables, bind seats and groups once."""
-    table_kits = {"pair", "meeting", "dining", "reading", "boothDining"}
+    table_kits = {
+        "pair",
+        "meeting",
+        "dining",
+        "reading",
+        "boothDining",
+        *seating.SHARED,
+    }
     remaining = list(rows)
     for people in rows:
         if people["unit"] != "people" or people["kit"] not in table_kits:
@@ -257,14 +268,15 @@ def audit(c, needs, units):
             continue
         parts = [c.cells[i] for i in c.index.members(u["path"])]
         components = Counter(part[1] for part in parts)
-        if k in ("pew", "waitingBench", "changingBench"):
-            # The nominal three places require actual uninterrupted seating width.
-            width = max(
-                (max(p[6:8]) for p in parts if p[1] in ("seat", "seatRail")), default=0
-            )
-            seats = int(width / 0.60)
-        elif k in ("audienceRow", "audienceBank"):
-            seats = min(components["seat"], components["seatBack"])
+        if k in (
+            "pew",
+            "waitingBench",
+            "changingBench",
+            "audienceRow",
+            "audienceBank",
+            "bleachers",
+        ):
+            seats = seating.count(k, parts)
         elif k == "billiardTable":
             if not components["tableFelt"] or components["pocket"] != 6:
                 continue
@@ -273,22 +285,15 @@ def audit(c, needs, units):
             seats = min(components["basin"], components["tap"])
         elif k == "examBed":
             seats = int(components["frame"] and components["seatPad"] >= 2)
+        elif k in ("bed", "singleBed", "lab", "workbench"):
+            seats = 1
+            if not components["bed" if k in ("bed", "singleBed") else "top"]:
+                continue
         else:
-            seats = (
-                components["seat"]
-                if k
-                in (
-                    "desk",
-                    "screen",
-                    "pair",
-                    "meeting",
-                    "reading",
-                    "dining",
-                    "boothDining",
-                )
-                else 1
-            )
-            if not components["bed" if k == "bed" else "top"]:
+            seats = seating.count(k, parts)
+            if k in ("studyRow", "studyBank"):
+                seats = min(seats, components["top"])
+            elif not components["top"]:
                 continue
         capacities[u["path"]] = min(seats, PLACES[k])
     for req in sorted(needs, key=lambda r: not r["room"]):

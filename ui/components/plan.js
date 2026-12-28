@@ -1,5 +1,5 @@
 import { $, pairs, names, section, esc, detail, pretty } from "../dom";
-import { gameOptions } from "../game-plan";
+import { buildingGroups, gameOptions } from "../game-plan";
 
 const changes = {
   color: "主材质",
@@ -153,7 +153,9 @@ export function planFields(draft, changed) {
   const game = draft.kind === "gameMap";
   const custom = game && draft.theme === "custom";
   const permitsViaduct = () =>
-    custom ? draft.layout === "blocks" : draft.theme !== "frontier";
+    custom
+      ? draft.layout === "blocks" && draft.setting !== "preindustrial"
+      : draft.theme !== "frontier";
   const labels = {
     name: "名称",
     style: "风格",
@@ -189,6 +191,10 @@ export function planFields(draft, changed) {
           0: "东西宽度 (m)",
           1: "南北长度 (m)",
           theme: "地图主题",
+          setting: "时代",
+          compound: "主建筑群",
+          courts: "院落进数（1 或 2）",
+          high: "位于高台",
           purpose: "分区用途",
           layout: "道路布局",
           siting: "所在方位",
@@ -224,7 +230,8 @@ export function planFields(draft, changed) {
       for (const [key, value] of Object.entries(obj)) {
         if (["kind", "problem", "lampAsset"].includes(key) || value == null)
           continue;
-        if (custom && key === "role") continue;
+        const compound = custom && obj === draft.compound;
+        if (custom && key === "role" && !compound) continue;
         if (typeof value === "object") {
           const group = add(parent, "fieldset", "");
           add(group, "legend", labels[key] || key);
@@ -261,12 +268,21 @@ export function planFields(draft, changed) {
           } else fields(group, value);
           continue;
         }
-        const line = add(parent, "label", (labels[key] || key) + " ");
+        const title =
+          compound && key === "role" ? "所在分区" : labels[key] || key;
+        const line = add(parent, "label", title + " ");
         line.style.display = "block";
         const zone =
           ["region", "zone"].includes(key) && Object.hasOwn(directions, value);
-        const options = zone ? directions : game && gameOptions[key];
-        const prose = custom && ["style", "purpose"].includes(key);
+        const options =
+          compound && key === "role"
+            ? Object.fromEntries(draft.districts.map((d) => [d.role, d.name]))
+            : compound && key === "style"
+              ? buildingGroups
+              : zone
+                ? directions
+                : game && gameOptions[key];
+        const prose = custom && !compound && ["style", "purpose"].includes(key);
         const input = add(
           line,
           options ? "select" : prose ? "textarea" : "input",
@@ -297,6 +313,11 @@ export function planFields(draft, changed) {
           if (typeof value === "number") {
             input.type = "number";
             input.step = "any";
+            if (compound && key === "courts") {
+              input.min = "1";
+              input.max = "2";
+              input.step = "1";
+            }
             if (game && obj === draft.size) {
               input.min = "320";
               input.max = "1600";
@@ -311,7 +332,10 @@ export function planFields(draft, changed) {
               : typeof value === "number"
                 ? input.valueAsNumber
                 : input.value;
-          if (game && (key === "theme" || key === "layout")) {
+          if (
+            game &&
+            (key === "theme" || key === "layout" || key === "setting")
+          ) {
             if (!permitsViaduct()) draft.viaduct = false;
             draw();
           }

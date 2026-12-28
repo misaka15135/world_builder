@@ -6,7 +6,7 @@ from math import ceil
 
 import shapely as sh
 
-from . import venue_fixtures
+from . import seating, venue_fixtures
 from .common import fields, require
 
 # Independent design exercises. No copied measurements, assets or runtime requests.
@@ -222,8 +222,36 @@ def accessible(width, depth, footprints):
             # Cue strokes reserve clear floor against *other* fixtures. A
             # player can walk through that floor and approach all four rails.
             l, f, r, t = l + 1.4, f + 1.4, r - 1.4, t - 1.4
+        elif kind == "tableTennis":
+            # Walkable player clearances still exclude other furniture.
+            dx, dy = (0.82, 1.34) if abs(turn) == 1 else (1.34, 0.82)
+            l, f, r, t = l + dx, f + dy, r - dx, t - dy
         obstacles.append(sh.box(l - radius, f - radius, r + radius, t + radius))
-        if kind == "billiardTable" or kind in DOUBLE_SIDED:
+        if kind in seating.PLACES:
+            # Reach behind *each* individual chair. Students face -Y in
+            # kit-local coordinates. Shared tables have users on both sides.
+            sides = (-1, 1) if kind in ("readingRow", "diningRow") else (1,)
+            n = seating.PLACES[kind] // len(sides)
+            for side in sides:
+                for i in range(n):
+                    frac = (i + 0.5) / n
+                    if abs(turn) == 1:
+                        targets.append(
+                            sh.Point(l if side == turn else r, f + frac * (t - f))
+                        )
+                    else:
+                        targets.append(
+                            sh.Point(
+                                l + frac * (r - l),
+                                t if (side == 1) == (turn == 0) else f,
+                            )
+                        )
+        elif kind == "tableTennis":
+            if abs(turn) == 1:
+                targets.extend(sh.Point((l + r) / 2, y) for y in (f, t))
+            else:
+                targets.extend(sh.Point(x, (f + t) / 2) for x in (l, r))
+        elif kind == "billiardTable" or kind in DOUBLE_SIDED:
             if kind == "billiardTable" or abs(turn) == 1:
                 targets.extend([sh.Point(x, (f + t) / 2) for x in (l, r)])
             if kind == "billiardTable" or abs(turn) != 1:
@@ -280,6 +308,52 @@ def _placements(room, cap):
     # Do not let a speculative link turn one chair away from its stage.
     # Explicit directions, quoted links and prescribed lines keep their solver.
     kinds = (room["fixture"], *room["suite"])
+    if "singleBed" in kinds and not (
+        any(side != "any" for _, side in room.get("anchors", ()))
+        or any(q for *_, q in room.get("relations", ()))
+        or line_kinds(room)
+    ):
+        from .lodging_layout import arrange
+
+        if poses := arrange(room):
+            return poses[:cap]
+    if seating.PLACES.keys() & set(kinds) and not (
+        any(side != "any" for _, side in room.get("anchors", ()))
+        or any(q for *_, q in room.get("relations", ()))
+        or line_kinds(room)
+    ):
+        from .seating_layout import arrange
+
+        quantities = room.get("quantities") or (1,) * len(kinds)
+        poses = arrange(
+            tuple(room["boundsM"]),
+            room["northDoor"],
+            tuple(zip(kinds, quantities)),
+            16,
+            tuple(room.get("spatialPlan", {}).get("daylightEdges", ())),
+        )
+        if poses:
+            return list(poses[:cap])
+    if ("badmintonCourt" in kinds or "tableTennis" in kinds) and not (
+        room.get("anchors")
+        or any(q for *_, q in room.get("relations", ()))
+        or line_kinds(room)
+    ):
+        from .sport_fixtures import playing_area
+
+        quantities = room.get("quantities") or (1,) * len(kinds)
+        request = Counter()
+        for kind, quantity in zip(kinds, quantities):
+            request[kind] += quantity
+        result = playing_area(
+            room["boundsM"],
+            room["northDoor"],
+            request,
+            cap,
+            accessible,
+        )
+        if result:
+            return result
     if (
         (room.get("galleryLayout") or room.get("spatialPlan"))
         and not line_kinds(room)

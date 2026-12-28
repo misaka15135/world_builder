@@ -1,12 +1,14 @@
 # World Builder
 
-World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言描述场景，工作台生成可检查、可继续修改的 WIR 工程。当前版本 **C2.116** 在实测外墙上开窗，按入口、采光面和可用面积安排房间与陈设。先打开「河口 · 双层商店」「旧厂 · 设计学院」或「海岸 · 临海宿舍」。在左下角「传送到地标」的「已建室内」中选楼，右上角可换层。旧版已建室内可选中整栋，输入「补窗，保留房间和家具」。
+World Builder 是面向 Windows 的多代理三维场景工作台。用户用自然语言描述场景，工作台生成可检查、可继续修改的 WIR 工程。当前版本 **C2.121** 可从一句场所描述规划成组建筑、步行入口和室外设施，并按各栋用途生成可编辑楼层。楼翼和内院在确认场地前预留，工作台可查看房间外窗、家具和实建座位。在城镇中，系统先于街路规划预留主建筑群、院落和入口，并按年代选择街屋与配景。选中主楼或侧翼后，可以在实测外墙上开窗，按入口、采光面和可用面积安排房间与陈设。先打开「河口 · 双层商店」「旧厂 · 设计学院」或「海岸 · 临海宿舍」。在左下角「传送到地标」的「已建室内」中选楼，右上角可换层。旧版已建室内可选中整栋，输入「补窗，保留房间和家具」。
 
-[工程档案](spec/process/index.html) · [四册规约与工作产品](spec/process/README.md) · [接口契约](spec/openapi.json) · [验证报告](spec/process/verification.md) · [验收手册](spec/process/acceptance.md) · [交付与维护](spec/process/delivery.md)
+**C2.121 局域网工作室**　[安装与账号](spec/studio/operations.md) · [四册规约与可编辑建模源](spec/edition/README.md) · [工作室 API](spec/studio/openapi.json) · [迭代与验收追踪](spec/edition/plan.md)。一台主机保存共享项目、资产、知识和技能。成员在浏览器配置自己的模型，同一项目只允许一人编辑。桌面入口仍可独立使用。
+
+**历史基线**　[工程档案](spec/process/index.html) · [四册规约与工作产品](spec/process/README.md) · [旧版接口快照](spec/studio/legacy/desktop.json) · [验证报告](spec/process/verification.md) · [验收手册](spec/process/acceptance.md) · [交付与维护](spec/process/delivery.md)
 
 本机前端和后端通过 HTTP v1 交互。桌面窗口和独立浏览器连接到同一套应用服务。正式提交由项目领域对象控制，三维画面只消费预览快照。
 
-[C2.116 室内、窗景与实测](spec/process/daylight-c2-116.md) · [C2.115 选楼建室内与实测](spec/process/interiors-c2-115.md) · [C2.114 游戏地图与实测](spec/process/game-map-c2-114.md) · [C2.113 中庭与退台](spec/process/landmark-c2-113.md) · [配套设施库](spec/fixture-stock.md) · [C2.112 大型地标与街区](spec/process/landmark-c2-112.md) · [C2.111 建筑尺度与功能空间](spec/process/venue-c2-111.md) · [C2.110 里程碑说明](spec/process/milestone-c2-110.md) · [离线示例与快捷键](spec/process/index.html#milestone-c2-110)
+[C2.119 楼翼、外窗与实建座位](spec/process/volumes-c2-119.md) · [C2.118 园区与短提示实测](spec/process/grounds-c2-118.md) · [C2.117 城镇与建筑群实测](spec/process/map-program-c2-117.md) · [C2.116 室内、窗景与实测](spec/process/daylight-c2-116.md) · [C2.115 选楼建室内与实测](spec/process/interiors-c2-115.md) · [C2.114 游戏地图与实测](spec/process/game-map-c2-114.md) · [C2.113 中庭与退台](spec/process/landmark-c2-113.md) · [配套设施库](spec/fixture-stock.md) · [C2.112 大型地标与街区](spec/process/landmark-c2-112.md) · [C2.111 建筑尺度与功能空间](spec/process/venue-c2-111.md) · [C2.110 里程碑说明](spec/process/milestone-c2-110.md) · [离线示例与快捷键](spec/process/index.html#milestone-c2-110)
 
 ![C2.110 主卧离线示例](spec/image/v110/bedroom.png)
 
@@ -45,7 +47,7 @@ npm.cmd run build
 
 ## 使用指南
 
-以下步骤保留早期研究室操作截图。C2.116 的配置和导出选项见[操作手册](spec/process/delivery.md)。
+以下步骤保留早期研究室操作截图。C2.121 的配置和导出选项见[操作手册](spec/process/delivery.md)。
 
 1. **打开或新建项目**　单击左上角项目名。可先离线打开 [研究室](examples/lab/scene.wir.json)，或浏览 [离线 3D 展示](showcases/Explore.html)。测试时使用项目副本。复制、归档和交接请保留整个目录，尤其是 `scene.wir.json`、`assets` 和 `library`。
 
@@ -98,20 +100,21 @@ world_builder/
 
 ## 版本更新手册
 
-1. **建立基线**　保留当前工作和用户数据。阅读 [AGENTS.md](AGENTS.md)、[设计索引](spec/design/README.md)与[维护手册](spec/process/maintenance.md)，登记变更动机、影响需求、复现输入、风险及回退点。
+1. **建立基线**　保留当前工作和用户数据。阅读 [AGENTS.md](AGENTS.md)、[设计索引](spec/edition/README.md)与[维护手册](spec/process/maintenance.md)，登记变更动机、影响需求、复现输入、风险及回退点。
 2. **更新实现与规约**　版本常量在 [wb/__init__.py](wb/__init__.py)。数据格式变化另标协议版本、单位、轴向、限制和迁移办法。修改 HTTP 契约后运行 `.venv/Scripts/python -m tools.api_contract`，核对 `ui/routes.json` 和 `spec/openapi.json`。
 3. **执行验证**　首次运行按快速启动安装开发依赖。快速检查含新边界测试，全量检查还需本机 Chrome 与 Blender。报告写入独立的 .lab/quality-* 目录。
 
 ```powershell
 & ./tools/quality.ps1 -Quick
-& ./tools/quality.ps1 -Workers 8 -UI -Blender -Docs
+& ./tools/quality.ps1 -Workers 8 -UI -Blender
+# 按 spec/edition/README.md 准备模板、Word 与 PlantUML 后可增加 -Docs
 ```
 
 4. **交付**　构建后核对窗口检查、独立导入、离线工作台与平台差异。重复构建时将 Folder 指向脚本实际输出目录。
 
 ```powershell
 & ./tools/package.ps1
-& ./tools/deliver.ps1 -Folder ./dist/WorldBuilder-C2.116
+& ./tools/deliver.ps1 -Folder ./dist/WorldBuilder-C2.121
 ```
 
 5. **交接和版本管理**　比对 [需求追踪](spec/process/trace.md) 与 [验收表](spec/process/acceptance.md)。未取得授权时不运行计费模型。审批与分发由项目负责人决定。以下为历史协作流程，分支名仅作示例。

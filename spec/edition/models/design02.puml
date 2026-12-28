@@ -1,0 +1,67 @@
+@startuml
+!include theme.iuml
+hide circle
+hide empty members
+skinparam nodesep 25
+skinparam ranksep 36
+interface FilePicker {
++folder()
++document(source)
+}
+class ServerFiles
+class ProjectSession {
+-current: Project
++ensure_switchable()
++project()
++open(path, create)
++close()
+}
+class ProjectManagement {
+-active: ProjectEntry
+-context: str
++select(id, write)
++lease(write)
++accept(id, base)
++pack(stream)
++prepare(operation)
+}
+class StudioProjects {
++entry(key)
++claim(entry, member)
++release(entry, member)
++committed(entry, member, revision)
+}
+class ProjectEntry {
++key: str
++path: Path
++writer
++summary()
+}
+class WirTransfer {
+{static} +unpack(stream, target)
+{static} +pack(project, destination)
+}
+class ExportService {
++export(format, overwrite)
++reset()
++close()
+}
+class StudioDelivery {
++export(format, overwrite)
++download(id)
+}
+interface Exporter {
++write(project, path, expected)
+}
+ProjectManagement --> StudioProjects
+ProjectManagement --> ProjectSession
+ProjectManagement --> ExportService
+ProjectManagement ..> WirTransfer
+StudioProjects *-- "0..*" ProjectEntry
+StudioProjects ..> WirTransfer
+ProjectSession --> FilePicker
+FilePicker <|.. ServerFiles
+ExportService <|-- StudioDelivery
+ExportService ..> Exporter
+StudioDelivery ..> ProjectSession
+@enduml

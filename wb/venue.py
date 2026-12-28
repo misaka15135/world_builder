@@ -47,11 +47,29 @@ _PROFILES = (
     (
         "library",
         "图书馆",
-        r"图书馆|藏书阁|阅览室|藏书楼|library",
+        r"图书馆|图书.{0,4}(?:楼|中心)|藏书阁|阅览室|藏书楼|library",
         (10, 9, 3.4),
         (19, 15, 4.2),
         "入口借还与咨询，书架沿周边成组，阅览席靠光且远离入口。",
         "archive reading reception",
+    ),
+    (
+        "fitness",
+        "健身房",
+        r"健身房|健身馆|健身中心|健身室|体能训练|力量训练|健身俱乐部|fitness (?:club|centre|center|studio)|weight room|workout room",
+        (9, 9, 3.5),
+        (19, 14, 4.2),
+        "器械区分开有氧与力量训练。跑步机前向一致，卧推区留出保护和配重更换空间。更衣与寄存放在入口两侧。",
+        "treadmill weightBench changingBench locker",
+    ),
+    (
+        "gym",
+        "体育馆",
+        r"体育馆|体育中心|运动馆|综合球馆|训练馆|室内球场|羽毛球馆|乒乓球馆|文体馆|风雨操场|gymnasium|sports? (?:centre|center|hall|arena)|(?:badminton|table tennis) (?:hall|court|room)|\bgym\b",
+        (20, 15, 6.5),
+        (32, 23, 9),
+        "主厅保持连续大跨度，按净空安排羽毛球场或乒乓球台，观众席在场外面向比赛区。两侧布置器材库及更衣寄存区，运动路径与看台通道分离。",
+        "badmintonCourt tableTennis bleachers changingBench storageRack",
     ),
     (
         "school",
@@ -214,6 +232,10 @@ def brief(name):
         return None
     for kind, use, pattern, small, target, flow, kits in _PROFILES:
         if name == use or re.search(pattern, name or "", re.I):
+            if kind == "gym" and re.search(r"乒乓|table tennis", name, re.I):
+                kits = "tableTennis bleachers changingBench storageRack"
+                flow = "乒乓球台两端留挥拍区域，观众与更衣、器材服务设在训练区之外。"
+                small, target = (11, 9, 3.8), (20, 15, 5.5)
             return dict(
                 version=VERSION,
                 kind=kind,
@@ -270,6 +292,18 @@ def explicit_size(text):
 
 def for_item(item, text):
     """The selected building owns its use unless the user asks for a conversion."""
+    if item.get("publicSite"):
+        # A campus title is context, not the programme for each of its buildings.
+        # Never pick a use from an incidental room or a neighbouring building.
+        name = item["name"]
+        for _, _, pattern, *_ in _PROFILES:
+            if match := re.search(pattern, text, re.I):
+                prefix = match[0]
+                if name.lower().startswith(prefix.lower()) and len(name) > len(prefix):
+                    suffix = name[len(prefix) :].strip()
+                    if brief(suffix):
+                        return brief(suffix)
+        return brief(name)
     conversion = re.search(
         r"(?:改成|改为|改造为|改造成|变成|做成|用作|转为|作为|convert .{0,24} (?:to|into) )([^，。；]{1,48})",
         text,

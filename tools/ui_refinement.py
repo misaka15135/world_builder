@@ -1,4 +1,4 @@
-"""C2.109 offline Chrome checks with real WIR changes and lost HTTP responses."""
+"""C2.121 offline Chrome checks with real WIR changes and lost HTTP responses."""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -38,11 +38,11 @@ def exercise(page, app, url):
         # Let the worker commit once, drop the acknowledgement only.
         response = route.fetch()
         assert response.ok
-        writes.append(route.request.url.split("/")[-1])
+        writes.append(route.request.post_data_json["action"])
         route.abort("failed")
 
     page.route("**/jobs", lose_response, times=1)
-    page.route("**/jobs/current*", lambda r: r.abort("failed"), times=1)
+    page.route("**/jobs?*", lambda r: r.abort("failed"), times=1)
     click("#submit")
     page.wait_for_selector("#okPlan")
     job_id = app._job.run.id
@@ -111,7 +111,7 @@ def exercise(page, app, url):
     expect(field).to_have_value("")
     page.select_option("#mode", "locate")
     expect(field).to_have_value("这把椅子的第二次修改")
-    page.route("**/candidates/undo", lose_response, times=1)
+    page.route("**/scene", lose_response, times=1)
     click("#undoEdit")
     expect(page.locator("#changes")).to_contain_text("椅背")
     expect(page.locator("#undoEdit")).to_be_enabled()
@@ -128,7 +128,7 @@ def exercise(page, app, url):
     submit("把木椅的椅背都改成墨绿色")
     confirm()
     cid = app._project.candidate.id
-    page.route("**/candidates/accept", lose_response, times=1)
+    page.route("**/scene", lose_response, times=1)
     click("#accept")
     expect(page.locator("#decision")).to_be_hidden()
     expect(page.locator("#notice")).to_contain_text("已保存正式版本")
@@ -136,7 +136,7 @@ def exercise(page, app, url):
     assert saved.doc["commitId"] == cid and not app._project.candidate
     selected = table(saved.value.data["objects"])["item_wood_chair_0003"]
     assert set(selected["geometry"]["partColors"].values()) == {"pine"}
-    assert writes == ["jobs", "undo", "accept"]
+    assert writes == ["generate", "undo", "accept"]
     verify_export(page, app, saved)
     assert not errors, errors
     print(
@@ -212,6 +212,6 @@ if __name__ == "__main__":
             page.screenshot(path=".lab/refine-failure.png")
             raise
         finally:
-            app._stop()
-            app.projects.close()
+            app.close()
+
             browser.close()

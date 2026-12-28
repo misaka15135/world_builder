@@ -18,10 +18,12 @@ from . import (
     alignment,
     bank_walk,
     block,
+    campus_site,
     courts,
     entry_court,
     fixtures,
     forecourt,
+    grounds,
     landscape,
     lounge,
     measured,
@@ -30,6 +32,7 @@ from . import (
     recovery,
     seating,
     skywalk,
+    sports,
     upland,
 )
 from .geometry import PARTS, PRIMITIVES, TOOLS, assemble, check_ops, scenery_sizes
@@ -542,9 +545,11 @@ def rearrange(run, value, error, text):
         from . import street_edge
 
         return street_edge.recover(run, value, error)
-    if "entryCourt" in cfg.get("design", {}) or cfg.get("design", {}).get(
-        "version"
-    ) in (block.VERSION, skywalk.VERSION):
+    if (
+        "campus" in design
+        or "entryCourt" in cfg.get("design", {})
+        or cfg.get("design", {}).get("version") in (block.VERSION, skywalk.VERSION)
+    ):
         # A matrix relocation would detach the gates from their graded plots.
         raise error
     plan = cfg["plan"]
@@ -608,6 +613,7 @@ def environment(run, p, text):
                 getattr(run.model, "terrain_protocol", None) == "Site-1"
                 and "riverService" not in p
                 and "publicSpace" not in p
+                and "grounds" not in p
                 and upland.applies(p, text)
             ):
                 seed = run.site_seed
@@ -789,7 +795,9 @@ def generate(flow, text, p):
     p = size_site(p, specs)
     from wb.review import review
 
-    choice = skywalk.decide(flow.run, p, text, specs, propose)
+    choice = (
+        None if p.get("grounds") else skywalk.decide(flow.run, p, text, specs, propose)
+    )
 
     def describe(candidate):
         info = skywalk.describe(candidate, choice, summary)
@@ -815,6 +823,8 @@ def generate(flow, text, p):
     flow.support_transfers = assetlib_support.active(flow, p)
     specs = validate(p)
     run = flow.run
+    campus = grounds.brief(p, specs) if p.get("grounds") else None
+    overview = bool(campus and not (run.intent or {}).get("interior"))
     from . import guidance
 
     book = guidance.prepare(flow, p, text, specs)
@@ -833,7 +843,9 @@ def generate(flow, text, p):
         if court:
             linked[0]["forecourt"] = court
         run.log("skywalk_layout", network=linked[0])
-    street = None if linked else block.plan(run, p, site, specs, text, propose)
+    street = (
+        None if linked or campus else block.plan(run, p, site, specs, text, propose)
+    )
     if not street and "terrain" in site:
         if getattr(run.model, "terrain_protocol", None) == "Site-1":
             site = landscape.seed_banks(site, run.site_seed)
@@ -851,7 +863,9 @@ def generate(flow, text, p):
         guide_ctx["regionalProposals"] = regional
         book.data["regionalProposals"] = regional
 
-    entries = not (street or linked) and entry_court.eligible(run, p, site, specs)
+    entries = not (street or linked or campus) and entry_court.eligible(
+        run, p, site, specs
+    )
     seated = (
         p["environment"] == "indoor"
         and any(seating.TABLES.intersection(s["features"]) for s in specs.values())
@@ -928,6 +942,7 @@ def generate(flow, text, p):
                 else ""
             )
             + (public_space.LAYOUT if p.get("publicSpace") else "")
+            + (grounds.LAYOUT if campus else "")
             + (entry_court.GUIDE if entries else "")
             + (
                 " regionalProposals 是各区偏好，须核对场地、通道和跨区冲突。"
@@ -954,6 +969,8 @@ def generate(flow, text, p):
     if fitted["size"] != initial_size:
         run.log("site_expanded", initialM=initial_size, finalM=fitted["size"])
     p = fitted
+    if campus:
+        design = dict(design, campus=campus)
     for result in alignment.align(p, specs, positions, site.get("window")):
         run.log("wall_placement", **result)
         if not result["fitted"]:
@@ -976,6 +993,8 @@ def generate(flow, text, p):
         p["size"],
         "室外 · 沿街台地"
         if street
+        else "室外 · 公共园地"
+        if campus
         else "室外 · 公共步行空间"
         if p.get("publicSpace")
         else "室内 · 南面开放"
@@ -992,7 +1011,14 @@ def generate(flow, text, p):
         "lighting",
         "reading" if w.presentation == "room" else site.get("lighting", "day"),
     )
-    if street:
+    if campus:
+        grounds_record = campus_site.add(w, p, site, palette, specs, positions, campus)
+        run.log("campus_site", **grounds_record)
+        if grounds_record["missing"]:
+            run.warnings.append(
+                "以下入口未能接入园区步道 " + "、".join(grounds_record["missing"])
+            )
+    elif street:
         network = courts.add(w, design, site)
     else:
         add_site(w, p, site, palette, grid)
@@ -1046,6 +1072,7 @@ def generate(flow, text, p):
         ]
         if ids
         and not flow.fitted_set
+        and not overview
         and not (street or linked)
         and (
             not regional or (len(specs) == 1 and len(next(iter(by_key.values()))) == 1)
@@ -1104,7 +1131,7 @@ def generate(flow, text, p):
 
     groups = (
         guidance.jobs(specs, network)
-        if regional or street
+        if regional or street or campus
         else propose(
             run,
             "E",
@@ -1163,6 +1190,17 @@ def generate(flow, text, p):
         if "building" in item["features"]:
             require(flow.builder is not None, "Blender 未检测，精细建筑暂不可用")
             local_text, rooms = site_briefs.get(k, (text, []))
+            if campus:
+                item = dict(
+                    item,
+                    publicSite=p["style"],
+                    siteOverview=overview,
+                    wingBrief=campus.get("wings", {}).get(k),
+                    siteExterior=not campus["fitout"],
+                    requireInterior=bool(
+                        campus["fitout"] and min(item["size"][:2]) >= 9
+                    ),
+                )
             if linked:
                 local_text, params = skywalk.brief(text, k, design)
                 item = dict(item, **params)
@@ -1264,6 +1302,11 @@ def generate(flow, text, p):
                 run.deliver(scope, scope.brief(), {owner: result[1][0].id}, uid())
             return result
         tool = next(iter(item["features"]))
+        if tool in sports.TOOLS:
+            programs, shapes = compile_group(
+                {"parts": sports.program(tool)}, part, run.check
+            )
+            return programs[k], shapes[k]
         if item["features"] == {tool: 1} and (
             tool in fixtures.TOOLS
             or (p.get("publicSpace") and tool in ("tree", "streetlight", "fountain"))
@@ -1433,6 +1476,9 @@ def generate(flow, text, p):
         substitutions=[e for e in run.events if e["event"] == "substitution"],
     )
     cfg.update(generator=VERSION, parametric=recipe, layoutRef=ref, aisleM=p["aisle"])
+    if campus:
+        recipe["campusSite"] = grounds_record
+        cfg["limits"] = grounds_record["limits"]
     if site.get("lighting"):
         cfg["lighting"] = w.lighting
     if space := p.get("publicSpace"):

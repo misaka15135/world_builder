@@ -146,5 +146,9 @@ def exercise(page, app, url):
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         b = pw.chromium.launch(channel="chrome", args=["--enable-unsafe-swiftshader"])
-        check(b.new_page(viewport=dict(width=1440, height=900)), Workbench(tmp))
-        b.close()
+        app = Workbench(tmp)
+        try:
+            check(b.new_page(viewport=dict(width=1440, height=900)), app)
+        finally:
+            app.close()
+            b.close()

@@ -1,0 +1,32 @@
+@startuml
+!include theme.iuml
+hide footbox
+skinparam sequenceMessageAlign center
+autonumber
+actor 成员
+participant 工作台
+participant 创作任务
+participant 候选
+participant 项目
+成员 -> 工作台 : 输入局部修改要求
+工作台 -> 创作任务 ++ : 定位目标
+opt 有多个匹配对象
+创作任务 --> 工作台 : 列出可选对象
+成员 -> 工作台 : 选择高亮对象
+工作台 -> 创作任务 : 提交选择编号
+end
+创作任务 --> 工作台 -- : 待确认范围
+成员 -> 工作台 : 确认修改
+工作台 -> 创作任务 ++ : 继续任务
+创作任务 -> 候选 ++ : 校验范围，保存新版本
+候选 --> 创作任务 -- : 差异与上一步编号
+创作任务 --> 工作台 -- : 更新预览
+alt 撤回本次修改
+工作台 -> 候选 ++ : 核对编号并撤回
+候选 --> 工作台 -- : 上一步内容
+else 接受结果
+工作台 -> 项目 ++ : 提交当前候选
+项目 --> 工作台 -- : 正式修订
+end
+工作台 --> 成员 : 更新当前版本
+@enduml

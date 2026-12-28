@@ -1,0 +1,15 @@
+@startuml
+!include theme.iuml
+skinparam roundcorner 15
+[*] --> 检查 : select(id, write)
+检查 --> 获取目录 : ensure_switchable() 通过
+检查 --> [*] : 有任务或候选
+获取目录 --> 申请写入 : entry() / 需要编辑
+申请写入 --> 保留原项目 : claim() 冲突
+申请写入 --> 装载 : 获得编辑权
+获取目录 --> 装载 : 只读
+装载 --> 保留原项目 : _load() 失败 / 释放新增权
+装载 --> 切换 : open() 成功 / _reset()
+切换 --> [*] : 更新 context / 按需 release()
+保留原项目 --> [*]
+@enduml
