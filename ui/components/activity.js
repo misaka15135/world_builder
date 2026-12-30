@@ -55,6 +55,28 @@ export function showActivity(status) {
       ].filter(Boolean),
     ),
   );
+  const resilience = report.resilience;
+  const resilienceHtml =
+    resilience && resilience.version === "Resilience-1"
+      ? "<h3>容错门禁与回溯摘要</h3>" +
+        pairs({
+          阶段门禁:
+            resilience.gatesTotal +
+            " 次检查 · " +
+            resilience.gatesBlocked +
+            " 次前置拦截",
+          分级纠错:
+            "L1 自愈 " +
+            (resilience.escalations?.L1_RETRY || 0) +
+            " · L2 归因回退 " +
+            (resilience.escalations?.L2_BACKTRACK || 0) +
+            " · L3 降级占位 " +
+            (resilience.escalations?.L3_DEGRADE_PLACEHOLDER || 0),
+          冲突占位: (resilience.placeholders?.length || 0) + " 个",
+          阶段快照: (resilience.snapshots?.length || 0) + " 个",
+          估算拦截无效调用: (resilience.savedLlmCallsEstimate || 0) + " 次",
+        })
+      : "";
   modal(
     "最近一次任务",
     '<p class="requestQuote">' +
@@ -90,6 +112,7 @@ export function showActivity(status) {
           " tokens" +
           (missing ? "，另有 " + missing + " 次未知" : ""),
       }) +
+      resilienceHtml +
       (timing
         ? "<small>模型、建模工具和资源调用分别累计，并发时可能重叠，不能相加推算总用时。</small>"
         : "") +

@@ -7,8 +7,10 @@ from typing import Protocol
 
 from ..common import require, uid
 from ..export import GlbExporter, signature
+from ..minecraft import MinecraftExporter
 from ..obj import ObjExporter
 from ..project import Project
+from ..unity_bundle import UnityBundleExporter
 from .projects import ProjectSession
 
 
@@ -31,7 +33,12 @@ class ExportService:
         self, projects: ProjectSession, formats: dict[str, Exporter] | None = None
     ):
         self.projects = projects
-        self.formats = formats or {"glb": GlbExporter(), "obj": ObjExporter()}
+        self.formats = formats or {
+            "glb": GlbExporter(),
+            "obj": ObjExporter(),
+            "unity_bundle": UnityBundleExporter(),
+            "minecraft": MinecraftExporter(),
+        }
         self.pending: PendingExport | None = None
 
     def reset(self):

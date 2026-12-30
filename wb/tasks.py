@@ -11,6 +11,7 @@ from . import VERSION
 from .common import canonical, digest, require, uid
 from .library import check_references, now
 from .model import NETWORK_ERRORS
+from .resilience import ResilienceController
 
 
 @dataclass
@@ -116,7 +117,20 @@ class Scheduler:
         self.conclusion = None
         self.repairs = 0
         self.retry_limit = 48
+        self.resilience = ResilienceController()
         self._choice_lock = threading.Lock()
+
+    def record_gate(self, gate_result, prevented_downstream_calls=0):
+        self.resilience.record_gate(
+            gate_result, prevented_downstream_calls=prevented_downstream_calls
+        )
+        self.log(
+            "stage_gate",
+            stage=gate_result.stage,
+            passed=gate_result.passed,
+            issues=len(gate_result.counterexamples),
+        )
+        return gate_result
 
     def alternative(self, title, reason, options, **info):
         self.check()
@@ -431,6 +445,7 @@ class Scheduler:
             timing=self.timing.snapshot(),
             calls=self.calls,
             events=self.events,
+            resilience=self.resilience.summary(),
             cancelled=not self.active(),
         )
 

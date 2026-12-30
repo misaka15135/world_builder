@@ -70,7 +70,7 @@ export function exportDialog(state, render) {
   modal(
     "导出正式场景",
     `<p>项目 · ${esc(state.name)}</p><p id="exportBase">打开窗口时的正式版本 ${state.base.revision}，共 ${state.formalCount} 个节点。${studio && !studio.writable ? "下载以服务端最新正式版本为准。" : ""}${state.candidate ? "不包含待确认的变更。" : ""}请保留 WIR-C2 源项目。</p>
-    <label>目标格式 <select id="format"><option value="glb">GLB 2.0</option><option value="obj">Wavefront OBJ</option></select></label>
+    <label>目标格式 <select id="format"><option value="glb">GLB 2.0</option><option value="unity_bundle">Unity 语义装配包 (ZIP)</option><option value="minecraft">Minecraft Java (.schem)</option><option value="obj">Wavefront OBJ</option></select></label>
     <p id="scopeNote"></p>${buttons(studio ? { choose: "导出并下载", downloadWIR: "下载 WIR 源项目（ZIP）" } : { choose: "选择输出目录" })}
     <section id="deliveryReceipt" aria-live="polite"></section>`,
   );
@@ -83,6 +83,10 @@ export function exportDialog(state, render) {
   }
   const descriptions = {
     glb: "静态网格、层级和基础材质，米制，右手 Y 向上。无脚本、物理行为或烘焙灯光。",
+    unity_bundle:
+      "Unity 语义装配包 (.zip)：含 GLB 2.0、scene.semantics.json（房间/碰撞/导航/地标/冲突占位与稳定 objectId）及一键自动挂碰撞与增量同步脚本 WorldBuilderAutoSetup.cs。",
+    minecraft:
+      "Minecraft Java Sponge v3 (.schem)：默认 1 米 = 1 方块，含方块调色板映射、体素化净空检测与按 objectId 反查的损失报告。",
     obj: "仅三角网格和对象分组，米制，右手 Z 向上。展开实例，省略材质、贴图和层级。",
   };
   $("format").onchange = () => {
