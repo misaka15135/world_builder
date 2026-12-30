@@ -83,25 +83,25 @@ flowchart TB
 
 ```mermaid
 stateDiagram-v2
-    [*] --> A_INTENT: 用户自然语言需求
-    A_INTENT --> GateA: 零LLM硬门禁(尺寸/通道/面积上限)
-    GateA --> A_INTENT: 拦截并指出具体数值矛盾
-    GateA --> B_SITE: 通过 + 写阶段快照 S_A
+    [*] --> A_INTENT: 自然语言需求
+    A_INTENT --> GateA: 零LLM门禁(尺寸/面积)
+    GateA --> A_INTENT: 拦截重写
+    GateA --> B_SITE: 通过 + 快照 S_A
 
-    B_SITE --> D_LAYOUT: 地形/水陆/高程约束 + 快照 S_B
-    D_LAYOUT --> GateD: 零LLM硬门禁(地块容量/水陆分离/通道/不重叠)
-    GateD --> D_LAYOUT: L1 同层受限自愈 (<=2次)
-    GateD --> B_SITE: L2 根因回退(WATER_LAND_CONFLICT, 锁定已通过对象)
-    GateD --> E_BUILD: 通过 + 写阶段快照 S_D
+    B_SITE --> D_LAYOUT: 场地/水陆 + 快照 S_B
+    D_LAYOUT --> GateD: 零LLM门禁(容量/水陆/通道)
+    GateD --> D_LAYOUT: L1 同层自愈(<=2次)
+    GateD --> B_SITE: L2 回退 B_SITE(锁已通过项)
+    GateD --> E_BUILD: 通过 + 快照 S_D
 
-    E_BUILD --> GateE: 几何包络/三维净空/覆盖校验
-    GateE --> E_BUILD: L1 同层自愈 (<=2次, 振荡检测)
-    GateE --> D_LAYOUT: L2 跨层归因回退(OUTSIDE_ENVELOPE, 锁定已通过对象)
-    GateE --> L3_PLACEHOLDER: L3 熔断降级(重复振荡/预算耗尽 -> WIR合法白模占位)
-    GateE --> F_REVIEW: 通过 + 写阶段快照 S_E
-    L3_PLACEHOLDER --> F_REVIEW: 保留其余80%+有效场景 + 冲突清单交付人工裁决
+    E_BUILD --> GateE: 包络/净空/覆盖校验
+    GateE --> E_BUILD: L1 自愈(<=2次)
+    GateE --> D_LAYOUT: L2 回退 D_LAYOUT(锁已通过项)
+    GateE --> L3_PLACEHOLDER: L3 熔断降级(WIR白模占位)
+    GateE --> F_REVIEW: 通过 + 快照 S_E
+    L3_PLACEHOLDER --> F_REVIEW: 保留80%+场景交付人工裁决
 
-    F_REVIEW --> [*]: 用户确认 -> 提交 WIR-C2 正式修订
+    F_REVIEW --> [*]: 用户确认 -> 提交 WIR-C2
 ```
 
 ### 2.3 Deployment & Technology Architecture / 部署与技术架构

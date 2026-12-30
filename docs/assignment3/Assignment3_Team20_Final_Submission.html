@@ -4,28 +4,41 @@
 <meta charset="utf-8">
 <title>Assignment 3 — World Builder (C2.122) · Team 20</title>
 <style>
-  body { font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif; line-height: 1.65; color: #1e293b; max-width: 960px; margin: 32px auto; padding: 0 28px; }
-  h1 { font-size: 24px; color: #0f172a; border-bottom: 2px solid #0d9488; padding-bottom: 8px; margin-top: 24px; }
-  h2 { font-size: 19px; color: #0f766e; border-left: 4px solid #0d9488; padding-left: 10px; margin-top: 28px; page-break-after: avoid; }
-  h3 { font-size: 15.5px; color: #1e293b; margin-top: 18px; page-break-after: avoid; }
-  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 13px; }
-  th, td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; vertical-align: top; }
-  th { background: #f1f5f9; font-weight: 600; }
-  code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; font-size: 0.9em; }
-  pre { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 6px; overflow-x: auto; font-size: 12.5px; }
-  pre code { background: none; color: inherit; padding: 0; }
-  blockquote { border-left: 3px solid #94a3b8; margin: 12px 0; padding: 6px 12px; background: #f8fafc; color: #475569; }
+  body { font-family: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; line-height: 1.65; color: #1e293b; max-width: 960px; margin: 28px auto; padding: 0 24px; -webkit-font-smoothing: antialiased; }
+  h1 { font-size: 22px; color: #0f172a; border-bottom: 2px solid #0d9488; padding-bottom: 8px; margin-top: 22px; font-weight: 700; }
+  h2 { font-size: 17.5px; color: #0f766e; border-left: 4px solid #0d9488; padding-left: 10px; margin-top: 24px; page-break-after: avoid; font-weight: 700; }
+  h3 { font-size: 14.5px; color: #1e293b; margin-top: 16px; page-break-after: avoid; font-weight: 700; }
+  p, li { font-size: 13.5px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 12.2px; table-layout: auto; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; overflow-wrap: break-word; word-break: normal; }
+  th { background: #f1f5f9; font-weight: 600; white-space: nowrap; }
+  td:first-child { min-width: 72px; }
+  code { background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-family: "Consolas", "Microsoft YaHei UI", "Microsoft YaHei", monospace; font-size: 0.88em; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 11px 13px; border-radius: 6px; white-space: pre-wrap; word-break: break-all; overflow-x: visible; font-size: 11.8px; line-height: 1.5; }
+  pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+  blockquote { border-left: 3px solid #94a3b8; margin: 10px 0; padding: 6px 12px; background: #f8fafc; color: #475569; font-size: 12.8px; }
   .mermaid { text-align: center; margin: 12px 0; page-break-inside: avoid; }
-  .mermaid svg { max-width: 100% !important; max-height: 700px !important; height: auto !important; }
-  hr { border: none; border-top: 1px solid #e2e8f0; margin: 22px 0; }
+  .mermaid svg { max-width: 100% !important; max-height: 680px !important; height: auto !important; font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif !important; }
+  hr { border: none; border-top: 1px solid #e2e8f0; margin: 18px 0; }
   @media print {
-    body { margin: 0; max-width: none; font-size: 12px; }
+    @page { size: A4; margin: 14mm 12mm; }
+    body { margin: 0; max-width: none; padding: 0; font-size: 12px; }
+    p, li { font-size: 12px; }
+    table { font-size: 11.2px; }
+    pre { font-size: 10.8px; }
     table, pre, .mermaid { page-break-inside: avoid; }
   }
 </style>
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-  mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'neutral',
+    themeVariables: {
+      fontFamily: '"Microsoft YaHei UI", "Microsoft YaHei", sans-serif',
+      fontSize: '13px'
+    }
+  });
 </script>
 </head>
 <body>
@@ -69,25 +82,25 @@ flowchart TB
     S2 --&gt; GLB &amp; OBJ &amp; UNITY &amp; MC
 </div><h3>2.2 Fault-Tolerant State Machine (Addressing Cascade Failure) / 防误差级联容错状态机</h3><p>针对答辩中老师指出的“先做这个再做那个，出错了就会一直出错”问题，C2.122 将原有的单向串行流水线重构为<strong>带前置门禁、归因回退与熔断降级的状态机</strong>（实现于 <code>wb/resilience.py</code> 并接入 <code>wb/tasks.py</code> 与 <code>wb/checkpoint.py</code>）：</p><div class="mermaid">
 stateDiagram-v2
-    [*] --&gt; A_INTENT: 用户自然语言需求
-    A_INTENT --&gt; GateA: 零LLM硬门禁(尺寸/通道/面积上限)
-    GateA --&gt; A_INTENT: 拦截并指出具体数值矛盾
-    GateA --&gt; B_SITE: 通过 + 写阶段快照 S_A
+    [*] --&gt; A_INTENT: 自然语言需求
+    A_INTENT --&gt; GateA: 零LLM门禁(尺寸/面积)
+    GateA --&gt; A_INTENT: 拦截重写
+    GateA --&gt; B_SITE: 通过 + 快照 S_A
 
-    B_SITE --&gt; D_LAYOUT: 地形/水陆/高程约束 + 快照 S_B
-    D_LAYOUT --&gt; GateD: 零LLM硬门禁(地块容量/水陆分离/通道/不重叠)
-    GateD --&gt; D_LAYOUT: L1 同层受限自愈 (&lt;=2次)
-    GateD --&gt; B_SITE: L2 根因回退(WATER_LAND_CONFLICT, 锁定已通过对象)
-    GateD --&gt; E_BUILD: 通过 + 写阶段快照 S_D
+    B_SITE --&gt; D_LAYOUT: 场地/水陆 + 快照 S_B
+    D_LAYOUT --&gt; GateD: 零LLM门禁(容量/水陆/通道)
+    GateD --&gt; D_LAYOUT: L1 同层自愈(&lt;=2次)
+    GateD --&gt; B_SITE: L2 回退 B_SITE(锁已通过项)
+    GateD --&gt; E_BUILD: 通过 + 快照 S_D
 
-    E_BUILD --&gt; GateE: 几何包络/三维净空/覆盖校验
-    GateE --&gt; E_BUILD: L1 同层自愈 (&lt;=2次, 振荡检测)
-    GateE --&gt; D_LAYOUT: L2 跨层归因回退(OUTSIDE_ENVELOPE, 锁定已通过对象)
-    GateE --&gt; L3_PLACEHOLDER: L3 熔断降级(重复振荡/预算耗尽 -&gt; WIR合法白模占位)
-    GateE --&gt; F_REVIEW: 通过 + 写阶段快照 S_E
-    L3_PLACEHOLDER --&gt; F_REVIEW: 保留其余80%+有效场景 + 冲突清单交付人工裁决
+    E_BUILD --&gt; GateE: 包络/净空/覆盖校验
+    GateE --&gt; E_BUILD: L1 自愈(&lt;=2次)
+    GateE --&gt; D_LAYOUT: L2 回退 D_LAYOUT(锁已通过项)
+    GateE --&gt; L3_PLACEHOLDER: L3 熔断降级(WIR白模占位)
+    GateE --&gt; F_REVIEW: 通过 + 快照 S_E
+    L3_PLACEHOLDER --&gt; F_REVIEW: 保留80%+场景交付人工裁决
 
-    F_REVIEW --&gt; [*]: 用户确认 -&gt; 提交 WIR-C2 正式修订
+    F_REVIEW --&gt; [*]: 用户确认 -&gt; 提交 WIR-C2
 </div><h3>2.3 Deployment &amp; Technology Architecture / 部署与技术架构</h3><div class="mermaid">
 flowchart LR
     subgraph Client[&quot;Client Machines (Windows / Any WebGL2 Browser)&quot;]
