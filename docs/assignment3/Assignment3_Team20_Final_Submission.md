@@ -1,11 +1,11 @@
 # System Analysis and Design — Group Project Assignment 3
 # World Builder (C2.122): Design Refinement, Implementation & Final Submission
 
-- **Course**: System Analysis and Design (2026–2027, 1st Semester)
-- **Team**: Team 20 — 张昊 (2452770)、吴承宪 (2450452)、冉晋臣 (2452775)、宋博文 (2453953)
+- **Course**: System Analysis and Design (2026–2027, 1st Semester) — Part III: Design Refinement and Implementation
+- **Team**: Team 20 — 张昊 (2452770)、冉晋臣 (2452775)、宋博文 (2453953)
 - **Repository**: <https://github.com/misaka15135/world_builder>
-- **Baseline & Refined Branch**: `simplification4class` (C2.121) → `feat/c2-122-resilience-downstream` (**C2.122**)
-- **Submission Date**: 2026-12-31 (Deadline: 2027/01/01 19:00)
+- **Evolution Baseline**: Part II / Assignment 2 (`4dcebc9`) → Part III Presentation (`simplification4class`, C2.121) → Post-Presentation Refinement (`feat/c2-122-resilience-downstream`, **C2.122**)
+- **Submission Date**: 2026-12-31 (Canvas Deadline: 2027/01/01 19:00)
 
 ---
 
@@ -13,21 +13,21 @@
 
 ### English Summary
 
-**World Builder** is a natural-language-driven, multi-agent 3D scene authoring workbench that converts high-level spatial descriptions into editable, verifiable 3D worlds stored in a unified source format (**WIR-C2**, right-handed East-North-Up meters) and exports them to downstream game engines. Since Part II—where our architecture consisted of an idealized single-user linear pipeline (`A → B → C → D → E → F`) targeting basic building studies—our team has substantially refined both the software architecture and the working implementation through **C2.121** and the post-presentation **C2.122** release.
+**World Builder** is a natural-language-driven, multi-agent 3D scene authoring system that translates spatial descriptions into editable, geometrically verified 3D scenes stored in a unified source representation (**WIR-C2**, right-handed East-North-Up meters) and exports them to real downstream game environments. Since **Part II (Assignment 2)**—where our design centered on a fixed single-user `A → B → C → D → E → F` pipeline (`4dcebc9`) demonstrated on small style studies—Team 20 has continuously refined the architecture and working prototype through our class presentation (**C2.121**) and our post-presentation engineering release (**C2.122**).
 
-Between Part II and our class presentation (C2.121), we evolved the system into a four-subsystem modular platform (**User Management, Project Management, Scene Creation, and Resource Management**) served over a typed **HTTP v2 API** (`spec/openapi.json` and `spec/studio/openapi.json`), supporting both a local Windows desktop workbench and a multi-member LAN **Studio mode** with per-member credential isolation, single-writer project leases, 33 offline examples, walkable multi-storey interiors, and campus-scale scene generation. Automated regression coverage scaled to 3,700+ Python checks and 59 frontend tests, alongside verified Unity 6000.3.24f1 glTFast import of a 145-node generated school scene.
+Between Part II and our Week 15/16 presentation (**C2.121**), we refactored the system into four modular application services (**User Management, Project Management, Scene Creation, and Resource Management**) behind a strictly typed **HTTP v2 API** (`spec/openapi.json` and `spec/studio/openapi.json`), supporting both a local Windows desktop workbench and a LAN/Tailscale-accessible **Studio mode** with per-member API credential isolation and single-writer project leases. We validated the working system on multi-turn bookstore refinement with live **Unity 6000.3.24f1 (glTFast 6.20.0)** import/reopen (`16.000 × 8.773 × 14.000 m`), campus-scale site planning (**青禾综合学校**, entry-first siting with 8 walkways), and multi-storey library interior retrofitting.
 
-During our class presentation, the instructor highlighted two critical architectural limitations: (1) an idealized sequential pipeline suffers from **error cascading** when upstream mistakes propagate downstream, and (2) exporting only static meshes leaves the system disconnected from **downstream game workflows** rather than landing as a practical production tool. In **C2.122**, we directly engineered and verified solutions for both gaps:
-- **Fault-Tolerant State Machine (`wb/resilience.py`)**: We replaced blind linear execution with zero-LLM deterministic **Stage Gates** (`A_INTENT`, `D_LAYOUT`, `E_BUILD`), stage-level rollback snapshots, and a bounded **L1/L2/L3 escalation policy** (same-stage retry ≤ 2 → root-cause upstream backtrack with locked passed objects → oscillation circuit breaker degrading unsolvable local items into valid `Manifold3D`-verified WIR conflict placeholders). In a 4-case offline fault-injection benchmark, C2.122 raised usable scene rate from **0% to 100%**, cut wasted LLM calls by **92.5%** (40 → 3), and preserved **92.86%** of valid objects.
-- **Dual Real Game Downstream Exporters (`wb/unity_bundle.py`, `wb/minecraft.py`)**: Beyond static GLB/OBJ, the same WIR-C2 source now exports (a) a **Unity Semantic Assembly Bundle (`.zip`)** containing `scene.glb`, `scene.semantics.json` (rooms, colliders, NavMesh roles, spawn points, placeholders), and an auto-generated Unity Editor script (`WorldBuilderAutoSetup.cs`) supporting **non-destructive incremental sync by `objectId`**, and (b) a **Minecraft Java Sponge v3 (`.schem`)** voxelized schematic with automatic post-voxelization doorway/aisle clearance checks and `objectId` loss reverse-mapping.
+During the in-class Q&A, the instructor pointed out two structural weaknesses in our architecture: (1) an idealized sequential pipeline suffers from **error cascading** when an upstream mistake propagates silently down the chain, and (2) exporting only static meshes leaves the system disconnected from **downstream game workflows** rather than operating as a practical tool. Before final submission, we engineered and verified **C2.122** to directly address both points:
+- **Fault-Tolerant State Machine (`wb/resilience.py`)**: We introduced zero-LLM deterministic **Stage Gates** (`A_INTENT`, `D_LAYOUT`, `E_BUILD`), stage rollback snapshots, and a bounded **L1/L2/L3 escalation policy** (bounded local retry ≤ 2 → root-cause upstream backtrack locking passed objects → oscillation circuit breaker degrading unsolvable local items into `Manifold3D`-valid WIR conflict placeholders). In a 4-case offline fault-injection benchmark modeled on our real failures (including the `t12` oscillation case), C2.122 raised usable scene rate from **0% to 100%**, cut wasted LLM calls by **92.5%** (40 → 3), and preserved **92.86%** of valid objects.
+- **Dual Real Game Downstream Exporters (`wb/unity_bundle.py`, `wb/minecraft.py`)**: From the same WIR-C2 source, users can now export (a) a **Unity Semantic Assembly Bundle (`.zip`)** pairing `scene.glb` with `scene.semantics.json` (rooms, colliders, NavMesh roles, spawn points, placeholders) and an auto-generated Unity Editor script (`WorldBuilderAutoSetup.cs`) supporting **non-destructive incremental sync by `objectId`**, and (b) a **Minecraft Java Sponge v3 (`.schem`)** schematic with vectorized voxelization, automatic doorway/aisle clearance checks, and `objectId` loss reverse-mapping.
 
-Currently, World Builder C2.122 is a working, locally and LAN-runnable prototype with reproducible offline PoC evidence and clear productionization boundaries. Our central lesson from Part III is that reliable agentic systems rely less on longer LLM chains and more on **deterministic harnesses, invariant gates, graceful partial degradation, and semantic contracts** bridging into real downstream tools.
+Today, World Builder C2.122 is a working, locally runnable (plus Windows portable `.exe` smoke-tested) prototype backed by reproducible PoC evidence. Our key takeaway from Part III is that reliable agentic systems depend not on deeper LLM chains, but on **deterministic harnesses, explicit stage invariants, graceful partial degradation, and semantic downstream contracts**.
 
 ### 中文核心摘要
 
-**World Builder** 是一个面向自然语言驱动的多智能体三维场景工作台，以 **WIR-C2**（右手东-北-上米制）作为唯一可编辑源数据，并向真实游戏下游输出可验证资产。自 Part II 以来，系统经历了两轮关键跃升：
-1. **Part II → C2.121（工程化与协作化）**：将单机线性原型演进为四大应用子系统（用户、项目、场景创作、资源管理）+ 强类型 HTTP v2 契约，支持桌面与局域网工作室双模式（成员凭据隔离、单写者编辑权交接）、33 个离线示例、多层可步行室内与校园级生成，并完成 Unity 6000.3.24f1 实机导入读回。
-2. **答辩后 → C2.122（针对老师两条核心反馈落地实装）**：针对“串联架构误差级联”与“缺少下游工具化闭环”两大短板，实装了**带确定性门禁、L1/L2/L3 归因回退与白模降级占位的容错状态机**（故障注入 PoC 显示场景可用率 0% → 100%、无效模型调用减少 92.5%），并打通了 **Unity 语义装配包（含按 `objectId` 非破坏性增量同步脚本）** 与 **Minecraft Java Sponge v3 (`.schem`)（含体素化净空检测与损失反查）** 一源双端真实下游。
+**World Builder** 是一个自然语言驱动的多智能体三维场景创作工具，以 **WIR-C2**（右手东-北-上米制）作为唯一可编辑源数据，并面向真实游戏生态交付可用场景。自 **Part II（Assignment 2）** 的固定单机 A–F 线性原型（`4dcebc9`）以来，Team 20 经历了两阶段关键演进：
+1. **Part II → 课堂答辩（C2.121）**：重构为四大应用服务与强类型 HTTP v2 接口，落地单主机桌面 / Tailscale 私有组网工作室双模式（成员凭据隔离、单写者编辑权租约），并完成了书店三轮连续修改与 Unity 6000.3.24f1 实机导入读回、青禾综合学校校园规划（先留入口、再排 8 条步道）及图书馆分层室内改造实测。
+2. **答辩反馈落地 → 最终提交（C2.122）**：直接响应课堂答辩老师指出的“线性串联易误差级联”与“缺少真实下游工具闭环”两大问题，实装了**带确定性门禁、L1/L2/L3 归因回退与白模降级占位的容错状态机**（故障注入对比显示场景可用率 `0% → 100%`、无效模型调用减少 `92.5%`），并打通 **Unity 语义装配包（含按 `objectId` 非破坏性增量同步脚本）** 与 **Minecraft Java Sponge v3 (`.schem`)（含体素化通道净空检测与损失反查）** 一源双端真实下游。
 
 ---
 
@@ -35,7 +35,7 @@ Currently, World Builder C2.122 is a working, locally and LAN-runnable prototype
 
 ### 2.1 Updated Logical Architecture / 逻辑架构（含 C2.122 容错状态机与双下游适配层）
 
-系统采用“四子系统应用服务 + 确定性容错调度内核 + WIR-C2 单一事实源 + 多端语义适配器”的分层逻辑架构：
+系统采用“四子系统应用服务 + 确定性容错调度内核 + WIR-C2 单一权威源 + 多端语义适配器”的分层逻辑架构：
 
 ```mermaid
 flowchart TB
@@ -47,16 +47,16 @@ flowchart TB
         API["/api/v2/session · settings · projects · delivery · scene · jobs · resources · sources · skills · assets"]
     end
 
-    subgraph APP["Four Application Subsystems (wb/application/)"]
-        S1["S1 UserManagement\n(Session, Model/Blender Probe, Per-Member Secrets)"]
-        S2["S2 ProjectManagement\n(Catalog, Single-Writer Lease, Delivery Service)"]
-        S3["S3 SceneCreation\n(JobController, CreationFlow, Candidate Diff/Undo)"]
-        S4["S4 ResourceManagement\n(Knowledge RAG, Skill Verification, Asset Library)"]
+    subgraph APP["Four Application Services (wb/application/)"]
+        S1["UserManagement\n(Session, Model/Blender Probe, Per-Member Secrets)"]
+        S2["ProjectManagement\n(Catalog, Single-Writer Lease, Delivery Service)"]
+        S3["SceneCreation\n(JobController, CreationFlow, Candidate Diff/Undo)"]
+        S4["ResourceManagement\n(Knowledge RAG, Skill Verification, Asset Library)"]
     end
 
     subgraph CORE["C2.122 Deterministic Kernel & WIR Authority"]
         RES["ResilienceController & GateValidator (wb/resilience.py)\nStage Gates · L1/L2/L3 Escalation · Snapshots · Placeholders"]
-        MAS["MAS Agents (A/B/C/D/E/Q/F)\nLLM Reasoning + Tool Schemas"]
+        MAS["MAS Agents (A/B/C/D/E/Q/F)\nLLM Reasoning + Typed Tool Actions"]
         WIR["WIR-C2 Authoritative Store + Manifold3D SceneCheck\n(RH ENU Meters, Immutable Revision Commits)"]
     end
 
@@ -79,7 +79,7 @@ flowchart TB
 
 ### 2.2 Fault-Tolerant State Machine (Addressing Cascade Failure) / 防误差级联容错状态机
 
-针对答辩中老师指出的“先做这个再做那个，出错了就会一直出错”问题，C2.122 将原有的单向串行流水线重构为**带前置门禁、归因回退与熔断降级的状态机**（实现于 `wb/resilience.py` 并接入 `wb/tasks.py` 与 `wb/checkpoint.py`）：
+针对课堂答辩老师指出的“先做这个再做那个，出错了就会一直出错”问题，C2.122 将原本的单向串行流水线重构为**带前置确定性门禁、跨层归因回退与熔断降级的状态机**（实现于 `wb/resilience.py` 并集成至 `wb/tasks.py` 与 `wb/checkpoint.py`）：
 
 ```mermaid
 stateDiagram-v2
@@ -106,69 +106,74 @@ stateDiagram-v2
 
 ### 2.3 Deployment & Technology Architecture / 部署与技术架构
 
+沿用课堂展示的 **Windows 单主机 + 浏览器客户端 + Tailscale 私有组网** 轻量部署模式（免去租用云 GPU/应用服务器成本，成员电脑无需安装 Blender 即可通过 WebGL2 浏览器访问），并在主机侧统一维护项目、凭据与下游导出：
+
 ```mermaid
 flowchart LR
-    subgraph Client["Client Machines (Windows / Any WebGL2 Browser)"]
+    subgraph Client["Member Devices (WebGL2 Browser)"]
         B1["Member A Browser (Writer Lease)"]
         B2["Member B Browser (Read-Only Viewer)"]
     end
 
-    subgraph Host["Single-Process Studio / Desktop Host (Windows 11 x64)"]
-        SRV["FastAPI + Uvicorn (HTTP localhost / LAN HTTPS :8443)"]
-        AUTH["Session & Workspace Context Guard (Bearer + X-WB-Context)"]
-        FS["Local Authoritative Storage\n(WIR Projects, Assets, Knowledge, Stage Snapshots)"]
-        CRED["Windows Credential Manager\n(Per-Member & Per-Host Isolated API Keys)"]
-        BLD["Optional Local Blender 4.5 Process (Sandboxed Subprocess)"]
+    subgraph Net["Private Overlay Network"]
+        TS["Tailscale / LAN HTTPS\n(Direct P2P or Relay)"]
     end
 
-    subgraph Ext["External Services & Downstream Game Tools"]
+    subgraph Host["Single-Process Studio / Desktop Host (Windows 11 x64)"]
+        SRV["FastAPI + Uvicorn (HTTP localhost / HTTPS :8443)"]
+        AUTH["Session & Workspace Guard (Bearer + X-WB-Context)"]
+        FS["Authoritative Storage\n(WIR-C2 Projects, Assets, Knowledge, Snapshots)"]
+        CRED["Windows Credential Manager\n(Per-Member & Per-Host API Keys)"]
+        BLD["Optional Local Blender 4.5 (Sandboxed Subprocess)"]
+    end
+
+    subgraph Ext["External Model API & Downstream Game Engines"]
         LLM["DeepSeek / OpenAI-Compatible HTTPS API"]
         UE["Unity 6000.3+ (glTFast + WorldBuilderAutoSetup.cs)"]
         MCJ["Minecraft Java 1.21+ (WorldEdit / Axiom .schem)"]
     end
 
-    B1 -- "HTTPS JSON / Binary ZIP" --> SRV
-    B2 -- "HTTPS Read-Only" --> SRV
+    B1 & B2 --> TS --> SRV
     SRV --> AUTH --> FS
     SRV --> CRED
     SRV --> BLD
-    SRV -- "Explicitly Authorized Prompts" --> LLM
-    SRV -- "Download Verified Bundle" --> UE & MCJ
+    SRV -- "Authorized Prompts" --> LLM
+    SRV -- "Verified Bundles" --> UE & MCJ
 ```
 
-- **技术栈选型**：后端 Python 3.12/3.13 + FastAPI + Pydantic v2（严格封闭模型）+ NumPy + Manifold3D（闭合实体与精确 CSG 碰撞验证）；前端 ES Modules + Three.js（WebGL 2）+ esbuild；数据契约 OpenAPI 3.1（自动同步 `ui/routes.json`）；下游适配器纯 Python 实现（GLB 2.0 二进制编码、Sponge v3 Gzip+NBT 编码、Unity C# 脚本模板生成），**无需下游重型引擎即可完成导出与离线读回校验**。
+- **技术栈选型与权衡**：后端采用 Python 3.12/3.13 + FastAPI + Pydantic v2（严格封闭输入模型）+ NumPy + Manifold3D（闭合实体与精确几何校验）；前端采用 ES Modules + Three.js（WebGL 2 本地交互预览）+ esbuild；接口契约由 OpenAPI 3.1 自动同步至前端 `ui/routes.json`；所有下游导出器（GLB 2.0、OBJ-1、Unity 语义包、Minecraft Sponge v3 `.schem`）均为纯 Python 实现，**服务端零重型引擎依赖即可完成转换与离线读回校验**。
 
 ### 2.4 Key Design Decisions, Rationale & Alternatives (ADR) / 关键设计决策与权衡
 
 | 编号 | 关键决策 | 采纳方案 | 备选方案与放弃原因 | 架构权衡（NFR） |
 |---|---|---|---|---|
-| **ADR-1** | 源数据与下游解耦 | 以 **WIR-C2** 为唯一权威源数据，所有引擎产物通过独立验证适配器派生 | 直接让 LLM 输出 GLB/Blender 脚本或 Unity Prefab（放弃：无法跨平台复用、局部修改易破坏全局、难以做几何真值校验） | 牺牲一次格式转换耗时（70ms–1.8s），换取可编辑性、版本审计与一源多端扩展性 |
-| **ADR-2** | 应对 MAS 误差级联 | **确定性 Stage Gate + L1/L2/L3 分级容错状态机 + WIR 白模降级占位** | ① 增加更多反思 LLM 轮次（放弃：成本高且如 t12 实测易陷入振荡死循环）；② 遇错直接整体回滚失败（放弃：单个物件失败导致整场作废，用户挫败感极强） | 容忍局部冲突以“带标记的白模占位”交付给用户裁决，大幅提升端到端可用率与成本可控性 |
-| **ADR-3** | 下游工具化落地方式 | **双真实下游**：Unity 语义装配包（`GLB + semantics.json + 非破坏性按 objectId 增量同步 C#`）+ Minecraft Sponge v3 (`.schem` + 通道净空反查) | ① 仅做静态 GLB/OBJ（放弃：丢失房间/碰撞/通道语义，无法融入真实游戏开发）；② 自研简易网页游戏引擎（放弃：无法替代真实生态，复用价值低） | 保持服务端纯 Python 零外部重依赖，把引擎装配职责通过标准元数据 + 轻脚本桥接到真实引擎 |
-| **ADR-4** | 协作并发与部署模型 | 单进程本地桌面 / 局域网 HTTPS 工作室 + 单项目单写者编辑权租约（`X-WB-Context` 防旧页误写） | 云端分布式微服务 + 多人 CRDT 实时协同编辑（放弃：3D 网格与 Manifold CSG 并发合并复杂度超出课程与小团队需求，且带来云端部署和密钥托管风险） | 牺牲同项目多人同时写入，换取极高的工程一致性、零数据损坏与个人 API 密钥本地隔离安全 |
+| **ADR-1** | 源数据与平台解耦 | 以 **WIR-C2** 为唯一权威源数据，通过独立验证适配器派生下游文件 | 让 LLM 直接生成 GLB/Blender 脚本或 Unity Prefab（放弃：无法跨引擎复用、局部修改极易破坏全局、难以进行确定性几何检验） | 增加一次快速格式转换开销（70ms–1.8s），换取可编辑性、修订回溯与一源多端扩展性 |
+| **ADR-2** | 应对 MAS 误差级联 | **确定性 Stage Gate + L1/L2/L3 分级容错状态机 + WIR 白模降级占位** | ① 增加更多反思 LLM 轮次（放弃：成本线性增长且如 `t12` 实测仍可能振荡死循环）；② 单件报错直接中断整场（放弃：已完成的 80%+ 场景作废，工具可用性极差） | 允许不可解局部以“带冲突说明的合法白模占位”交付人工裁决，换取端到端高可用率与成本可控 |
+| **ADR-3** | 下游工具化落地 | **双真实游戏下游**：Unity 语义装配包（`GLB + semantics.json + 按 objectId 非破坏性增量同步 C#`）+ Minecraft `.schem`（含通道净空反查） | ① 仅导出静态 GLB/OBJ（放弃：丢失房间/碰撞/通道语义，下游仍需大量手工装配）；② 自研简易网页游戏引擎（放弃：无法替代真实游戏生态，难以落地为生产力工具） | 服务端保持轻量零引擎依赖，通过语义清单 + 极轻 Editor 脚本把装配自动化桥接到真实引擎 |
+| **ADR-4** | 协作并发与组网部署 | 单进程 Windows 主机 + Tailscale/LAN HTTPS + 单项目单写者编辑权租约（`X-WB-Context` 防旧页误写） | 云端分布式微服务 + 多人实时 CRDT 协同（放弃：3D 网格与 Manifold CSG 并发合并复杂度超出当前阶段，且增加云主机运维与密钥托管风险） | 牺牲同项目多人同时写入，换取强一致性、零云端硬件成本与成员 API 密钥本地隔离安全 |
 
-### 2.5 Change Log Since Part II / 自 Part II 以来的设计演进记录
+### 2.5 Change Log Since Part II / 自 Part II (Assignment 2) 以来的设计演进日志
 
-| 阶段 / 版本 | 核心演进内容 | 驱动原因 |
+| 阶段 / 版本 | 核心演进内容 | 驱动原因与决策依据 |
 |---|---|---|
-| **Part II 基线 (`4dcebc9`)** | 固定 A–F 流程、单栋/小场景原型、初版 WIR 0.1 与文档 | 完成系统分析与初步可行性验证 |
-| **C2.21 (`7033d88`)** | 空间关系前置分析、确认修改共享、分组建造与逐项复核、断点恢复 | 解决多题材混用模板、单栋中断导致整场停止问题 |
-| **C2.110 (`6da6cc3`)** | 自然语言限定范围局部精修、候选对比与撤回、新版工作台 | 支持连续迭代修改而非一锤子买卖 |
-| **C2.116 (`313f0af`)** | 多层建筑、选楼建室内、窗景采光改造、可步行地图与 33 个离线示例 | 覆盖从外部体量到可进入室内的完整空间尺度 |
-| **C2.121 (`78323cd`)** | 重构为 HTTP v2 四大应用子系统、上线局域网多人工作室模式、校园级生成、四册规约与 3700+ 测试 | 满足小团队协作与完整软件工程可追溯性 |
-| **C2.122（答辩后精化，本提交）** | **① 实装防级联容错状态机**（Stage Gate + L1/L2/L3 归因回退与 WIR 白模占位 + 阶段快照 + 故障注入 PoC）；**② 实装一源多端双真实下游**（Unity 语义装配增量同步包 + Minecraft `.schem` 体素化净空/损失反查 + API/UI 集成） | **直接响应课堂答辩老师指出的“流水线误差级联”与“缺少真实下游工具闭环”两条核心反馈** |
+| **Part II / Assignment 2 (`4dcebc9`)** | 固定 A–F 流程、单栋/风格样例（`style042_delivery`）、初版任务图与 WIR 0.1 | 验证自然语言到结构化三维表示的可行性 |
+| **C2.21 (`7033d88`)** | 空间关系前置分析、确认修改共享、分组建造与逐项复核、断点恢复 | 解决多题材模板错配、单栋失败导致整场中断问题 |
+| **C2.110 (`6da6cc3`)** | 自然语言限定范围局部精修、候选对比与撤回、响应式新版工作台 | 从“一次性生成”演进为“可连续局部迭代修改” |
+| **C2.116 (`313f0af`)** | 多层建筑、选楼建室内、窗景采光改造、可步行地图与 33 个内置示例 | 从外部体量拓展至可进入、可漫游的分层室内空间 |
+| **C2.121 (`78323cd`，答辩演示版)** | 重构为 HTTP v2 四大应用服务、上线局域网/Tailscale 工作室模式、校园级规划（青禾综合学校）与 Unity 6000.3.24f1 实机导入 | 支撑多成员协作、大尺度场景验证与接口强契约约束 |
+| **C2.122（答辩后精化，本提交）** | **① 实装防级联容错状态机**（Stage Gate + L1/L2/L3 归因回退与 WIR 白模占位 + 阶段快照 + 故障注入 PoC）；**② 实装双真实下游**（Unity 语义装配增量同步包 + Minecraft `.schem` 体素化净空/损失反查 + API/UI 集成 + UI 混合字体修复 + 便携可执行打包） | **直接响应课堂答辩老师指出的“串联架构误差级联”与“缺少真实下游工具闭环”两条核心意见** |
 
 ---
 
 ## 3. Prototype and PoC / 原型与概念验证说明
 
-### 3.1 Repository & Quick Run Instructions / 仓库与运行指南
+### 3.1 Repository, Portable Build & Run Instructions / 仓库、便携包与运行指南
 
 - **GitHub 仓库**：<https://github.com/misaka15135/world_builder>
-- **最新工作分支**：`feat/c2-122-resilience-downstream`（基于 `simplification4class` @ `78323cd`）
-- **环境要求**：Windows 11 x64、Python 3.12/3.13 x64、Node.js 22+（浏览内置 33 个示例、运行容错 PoC、导出 GLB/OBJ/Unity 语义包/Minecraft `.schem` **均无需配置 API 密钥或安装 Blender/Unity**）。
+- **最终分支与 PR**：`feat/c2-122-resilience-downstream`（PR #2 → `simplification4class`，基于 C2.121 `78323cd`）
+- **Windows 便携可执行包**：`WorldBuilder-C2.122-win64.zip`（143.90 MB，已通过 `--smoke` 窗口冒烟测试退出码 `0`；完整解压保留 `_internal` 目录后双击 `WorldBuilder-C2.122.exe` 即可离线运行，**无需安装 Python、Node.js、Blender 或配置模型 API 密钥**即可体验 33 个内置示例与全部四种下游导出）。
 
-#### 方式 1：启动交互式工作台（桌面 / 浏览器）
+#### 源码启动工作台（桌面 / 浏览器 / 工作室试用）
 ```powershell
 git fetch origin
 git switch feat/c2-122-resilience-downstream
@@ -177,54 +182,47 @@ python -m venv .venv
 npm.cmd ci
 npm.cmd run build
 
-# 启动个人版工作台（浏览器模式，本机免装额外运行时）
+# 1) 个人浏览器模式（本机访问，无需额外桌面运行时）
 .\Start.cmd --browser
-# 或直接启动 Python 服务：
-.\.venv\Scripts\python.exe -X utf8 -m wb
-```
-打开浏览器工作台后，可在左上角项目菜单直接打开“研究室示例”等 33 个内置场景，点击右上角 **导出** 即可体验 `GLB 2.0`、`Unity 语义装配包 (ZIP)`、`Minecraft Java (.schem)`、`Wavefront OBJ` 四种下游格式，并在左侧 **任务记录** 中查看容错门禁摘要。
 
-#### 方式 2：启动局域网工作室模式（多人协作试账号）
-```powershell
+# 2) 工作室多人试用模式（创建两个试用账号，浏览器访问 http://127.0.0.1:8443/）
 $Root = Join-Path $env:LOCALAPPDATA 'WorldBuilderStudio-Trial'
 .\tools\Start-Studio.ps1 -DataRoot $Root -Action add-user -Username demo_writer
 .\tools\Start-Studio.ps1 -DataRoot $Root -Action add-user -Username demo_viewer
 .\tools\Start-Studio.ps1 -DataRoot $Root
-# 浏览器访问 http://127.0.0.1:8443/ 使用上述试用账号登录体验编辑权交接与下载
 ```
 
-#### 方式 3：一键复现 C2.122 两项核心离线 PoC 与自动化测试
+#### 一键复现 C2.122 两项核心离线 PoC 与自动化测试
 ```powershell
-# 1. 复现防级联容错状态机 4 组故障注入对比实验（输出 spec/reviews/C2.122-resilience-poc.json）
+# 1. 防误差级联容错状态机 4 组故障注入对比实验（生成 spec/reviews/C2.122-resilience-poc.json）
 .\.venv\Scripts\python.exe -X utf8 -m tools.resilience_poc
 
-# 2. 复现 4 个真实场景的一源四端下游导出与方块净空反查实验（输出 spec/reviews/C2.122-downstream-poc.json）
+# 2. 一源四端双真实下游导出与通道反查实验（生成 spec/reviews/C2.122-downstream-poc.json）
 .\.venv\Scripts\python.exe -X utf8 -m tools.downstream_poc
 
-# 3. 运行核心回归与契约一致性校验
-.\.venv\Scripts\python.exe -m pytest tests/test_resilience.py tests/test_downstream_export.py tests/system/test_http_v2.py tests/unit/test_workspace_boundaries.py tests/unit/test_edition_alignment.py -q
+# 3. 核心回归测试与接口契约检查
+.\.venv\Scripts\python.exe -m pytest tests/test_resilience.py tests/test_downstream_export.py tests/system/test_http_v2.py tests/unit/test_workspace_boundaries.py -q
 .\.venv\Scripts\python.exe -X utf8 -m tools.api_contract --check
-.\.venv\Scripts\python.exe -X utf8 -m tools.edition.check --check
 npm.cmd test
 ```
 
-### 3.2 Implementation Coverage & Explicit Boundaries / 已覆盖与未覆盖边界
+### 3.2 Implementation Coverage & Explicit Boundaries / 实现覆盖范围与明确边界
 
-| 维度 | 当前版本已实现覆盖（Covered） | 明确未覆盖范围（Left Out / Scope Boundary） |
+| 维度 | 当前实现已覆盖（Covered） | 明确未覆盖范围（Left Out / Boundaries） |
 |---|---|---|
-| **场景生成与局改** | 自然语言整场生成（单室/多层建筑/校园/聚落）、按选区或自然语言定位局改、候选对比/撤回/正式提交 | 不覆盖实时交通流、流体力学、物理破坏或 NPC AI 行为脚本生成 |
-| **容错与防级联 (C2.122)** | 确定性 A/D/E 阶段门禁、L1 限次自愈、L2 根因跨层回退（带锁）、L3 振荡熔断与合法 WIR 白模占位、阶段快照、任务报告可视化 | 尚未在前端提供 D 阶段白盒的鼠标拖拽直接编辑（目前白盒修改仍通过确认弹窗/表单进行） |
-| **多端下游交付 (C2.122)** | WIR-C2 ZIP 迁移、GLB 2.0、OBJ-1、**Unity 语义装配包（含自动挂碰撞/NavMesh/按 `objectId` 增量同步 C# 脚本）**、**Minecraft Java Sponge v3 `.schem`（含体素化通道检测与损失反查）** | 暂不支持 Unreal Engine 原生 `.uasset` 或实时 Socket 双向同步；无 Minecraft 客户端自动化粘贴测试（以标准 Sponge v3 NBT 解码读回为界） |
-| **协作与安全** | 本地桌面与单进程局域网 HTTPS 工作室、成员凭据隔离（Windows 凭据管理器）、单写者编辑权锁、`X-WB-Context` 防旧页误写 | 暂不支持跨多台物理服务器的集群同步或同项目多人并发 CRDT 实时编辑 |
+| **场景生成与连续局改** | 自然语言整场规划（单室/多层建筑/校园/聚落）、选区或描述定位修改、候选对比/撤回/正式提交 | 不覆盖交通流、水流物理、结构破坏或 NPC 行为逻辑模拟 |
+| **容错与防级联 (C2.122)** | 确定性 A/D/E 阶段门禁、L1 限次自愈、L2 根因跨层回退（带锁）、L3 振荡熔断与合法 WIR 白模占位、阶段快照、任务报告可视化及离线故障注入基准 | 容错内核已接入 `Scheduler` / `Checkpoint` 与报告界面，但尚未全面替换 `wb/creation.py` 及 `urban/`/`composition/` 下全部历史子流程分支；尚无 D 阶段鼠标拖拽白盒编辑 |
+| **真实下游工具链 (C2.122)** | WIR-C2 ZIP 迁移、GLB 2.0、OBJ-1、**Unity 语义装配包（自动挂碰撞/NavMesh/按 `objectId` 增量同步 C# 脚本）**、**Minecraft Sponge v3 `.schem`（体素化通道净空检测与 `objectId` 损失反查）** | 暂不支持 Unreal 原生 `.uasset` 或实时 Socket 双向同步；C2.122 两项新下游目前完成二进制/NBT/ZIP/GLB/JSON 离线读回校验，未在 CI 本机启动 Minecraft 客户端自动粘贴实走 |
+| **协作与部署** | 本地桌面、单进程局域网 HTTPS 工作室、成员凭据隔离、单写者编辑权租约、`X-WB-Context` 防旧页误写 | Tailscale 跨异机完整业务联调、多机集群部署与同项目多人并发实时编辑暂未覆盖 |
 
 ---
 
 ## 4. PoC Evaluation / 概念验证与实测评估
 
-### 4.1 PoC-1（C2.122 新增）：防误差级联容错状态机故障注入对比实验
+### 4.1 PoC-1（C2.122 答辩后新增）：防误差级联容错状态机故障注入对比
 
-- **验证的设计假设**：将单向串行 MAS 流水线改造为“零 LLM 确定性 Stage Gate + L1/L2/L3 归因回退与白模降级占位”后，能否在不增加模型成本的前提下阻断级联失败、消除振荡死循环，并在局部不可解时保底交付绝大部分可用场景？
-- **评估方法**：基于项目历史真实故障（C2.13 古罗马引水渠地块溢出、漂浮城市四轮水陆错位、C2.118 实验楼 `t12` 反复振荡、研究室低垂吊灯通道冲突），通过 `tools/resilience_poc.py` 在确定性离线环境中对比 **Baseline（原线性串联无门禁流程）** 与 **C2.122 容错状态机**，并在用例 C4 中对降级生成的真实 WIR-C2 白模占位场景执行完整 `Manifold3D SceneCheck` 验证。
+- **核心设计问题与假设**：引入“零 LLM 确定性 Stage Gate + L1/L2/L3 归因回退与白模占位”后，能否在不依赖昂贵多轮 LLM 反思的前提下阻断上游误差级联、消除振荡循环（如 `t12`），并在不可解冲突下保留 80%+ 可用场景？
+- **评估方法**：通过 `tools/resilience_poc.py` 构造 4 组对应项目真实历史故障的离线注入用例，对比 **Baseline（原线性串联无门禁流程）** 与 **C2.122 容错状态机**；在用例 C4 中对降级物化的真实 WIR-C2 占位场景运行完整 `Manifold3D SceneCheck` 验证几何合法性。
 - **实测结果**（证据文件：`spec/reviews/C2.122-resilience-poc.json`）：
 
 | 故障注入场景 | Baseline（原线性流）结果 | Baseline 无效调用 | C2.122 拦截/处理动作 | C2.122 无效调用 | 对象保留率 | 场景可用 |
@@ -235,12 +233,12 @@ npm.cmd test
 | **C4 不可解局部冲突** (`partial_degradation_wir`) | 单一吊灯净空冲突导致整个研究室构建作废 | 6 | L1 自愈 1 次后触发 **L3 降级**，物化合法 `item_placeholder` 并通过 `SceneCheck` | **1** | 16/17 (94.1%) | ✅ |
 | **汇总指标（4 案合计）** | **场景可用率 0.0% / 对象保留率 0.0%** | **40 次** | **场景可用率 100.0% / 全部阻断级联** | **3 次 (−92.5%)** | **92.86%** | **4/4** |
 
-- **对最终方案的启示**：确定性门禁把本应消耗数十次 LLM 请求的空间冲突压缩到了 **< 0.1 ms** 的本地计算中；而 L3 白模占位把“全有或全无”的脆弱体验改造成了“保底可用 + 精准定位人工修补”的工程工具体验。
+- **对架构决策的启示**：把空间容量、水陆与净空约束下沉为 `< 0.1 ms` 的确定性本地门禁，远比依赖 LLM 自我反思更稳健、更省钱；L3 白模占位则将失败体验从“整场崩盘”转变为“局部告警 + 人工精准微调”。
 
-### 4.2 PoC-2（C2.122 新增）：一源多端双真实游戏下游验证
+### 4.2 PoC-2（C2.122 答辩后新增）：一源多端双真实游戏下游验证
 
-- **验证的设计假设**：同一份 WIR-C2 正式工程能否在零重型引擎依赖下，同时导出 **Unity 可装配语义包** 与 **Minecraft Java Sponge v3 (`.schem`)**，实现 100% 离线读回核验，并自动识别体素离散化导致的通道侵入反例？
-- **评估方法**：通过 `tools/downstream_poc.py` 对 4 个不同复杂度内置场景（研究室 `lab`、景观 `landscape`、精细建筑 `architecture`、206 对象星港 `parametric_aster`）执行四格式并发导出与读回校验，并向 `lab` 的南门通道注入一盏过低吊灯（`lamp_low_counterexample`）测试反查精度。
+- **核心设计问题与假设**：同一份 WIR-C2 源文件能否在无重型引擎依赖下，稳定导出 **Unity 语义装配包** 与 **Minecraft Java `.schem`**，实现 100% 离线读回核验，并精准反查体素离散化引起的通道遮挡？
+- **评估方法**：通过 `tools/downstream_poc.py` 对 4 个不同复杂度的真实内置场景（研究室 `lab`、河谷景观 `landscape`、精细建筑 `architecture`、206 对象星港 `parametric_aster`）执行四格式导出与读回校验，并向 `lab` 南门通道注入低垂吊灯反例（`lamp_low_counterexample`）。
 - **实测结果**（证据文件：`spec/reviews/C2.122-downstream-poc.json`）：
 
 | 内置 WIR-C2 场景 | 对象数 | GLB 2.0 (耗时) | Unity 语义包 `.zip` (节点/出生点/耗时) | Minecraft `.schem` (方块尺寸/非空方块/调色板/耗时) | 四端读回校验 |
@@ -250,15 +248,16 @@ npm.cmd test
 | **architecture**（精细建筑） | 13 | 12.40 MB (1.28 s) | 1.35 MB · 13 节点 / 1 出生点 (1.88 s) | 76×17×66 · 12,021 方块 / 4 类 (1.61 s) | ✅ 全部通过 |
 | **parametric_aster**（星港） | 206 | 2.72 MB (638.2 ms) | 495 KB · 206 节点 / 70 室 (797.8 ms) | 14×10×20 · 1,509 方块 / 9 类 (793.2 ms) | ✅ 全部通过 |
 
-- **关键发现（反查实证）**：
-  1. 在 `lab` 注入 `lamp_low_counterexample` 后，Minecraft 体素化检测精准定位到其侵入 `south_door_aisle` 共 **8 格** 并给出具体方块坐标 `[3,1,3]..[4,2,3]`；更令人意外的是，检测器还真实发现了原 `lab` 中 `chair_02` 在 1 米取整后边缘擦入通道 **2 格**（`[5,1,3]`、`[5,1,4]`）——这直接证明了**导出侧显式损失与通道反查**在跨平台工具链中的真实价值。
-  2. 性能调优发现：初版纯 Python 逐体素 VarInt 编码与逐三角形采样在大场景上耗时超 30 秒，经 NumPy 分桶向量化与 `palette < 128` 单字节快速路径优化后，32 万三角面的 `architecture` 场景体素化 + NBT 读回降至 **1.6 秒**。
+- **关键发现**：
+  1. 通道反查检测器不仅精准定位到注入的 `lamp_low_counterexample` 侵入 `south_door_aisle` 共 **8 格**（方块坐标 `[3,1,3]..[4,2,3]`），还真实捕获了原 `lab` 中 `chair_02` 在 1 米方块取整后边缘擦入通道 **2 格**，直接印证了导出侧显式损失反查的工程价值。
+  2. 性能实测发现初版纯 Python 逐体素 VarInt 编码在大场景上耗时超 30s，经 NumPy 分桶向量化与 `palette < 128` 单字节快速路径优化后，32 万三角面的 `architecture` 场景体素化 + NBT 读回降至 **1.61 s**。
 
-### 4.3 PoC-3（C2.121 基线验证）：校园级生成、真实 Unity 导入与工作室迁移
+### 4.3 PoC-3（C2.121 课堂演示验证）：书店连续修改、校园规划、室内改造与 Unity 实机导入
 
-- **校园级生成与 Unity 实机读回**（`spec/reviews/C2.121-UC04/results.json`、`C2.121-修正与回归复核.md`）：自然语言提示“帮我设计一所学校”在 193×144 m 场地建成 7 栋建筑、2 处运动场与 9 条步道；导出的 GLB 在 **Unity 6000.3.24f1 (glTFast 6.20.0)** 中完成导入、保存与重开，145 个节点和 134 个网格实例核验通过；迁入工作室后再导出 GLB 与原文件逐字节一致。
-- **工作室迁移与 F 代理越界拦截**（`spec/reviews/C2.121-工作室迁移与浏览器实录.md`）：Windows 主机与 VMware 浏览器双账号完成停机恢复、编辑权交接与重启读回；在校园屋顶改色测试中，因改动意外波及入口雨篷，审查代理 F 成功识别并驳回修改。
-- **自动化回归基线**：C2.122 合并后，核心 Python 测试（含新增容错与双下游套件共 71 项专项回归 + 原有 3,700+ 回归基础）、59 项前端测试、`ruff` 静态检查、`tools.api_contract --check` 与 `tools.edition.check --check` 均通过。
+- **书店连续修改与 Unity 6000.3.24f1 实机导入**：在工作台完成一次 DeepSeek 生成与三次连续局部修改后，使用 Unity 6000.3.24f1 + glTFast 6.20.0 导入同一 GLB，展开层级、保存并重开，场景包围尺寸 `16.000 × 8.773 × 14.000 m` 及渲染器数量前后完全一致。
+- **大型场景与室内改造验证**：以“帮我设计一所学校”生成 **青禾综合学校**（193×144 m，7 栋建筑、2 处运动场、8–9 条步道，边界计算容差 1 mm，并复核 Unity 145 节点 / 134 网格实例导入）；选中校园图书馆完成一、二层室内改造与实际座位落位核对。
+- **工作室迁移与 F 代理越界拦截**：Windows 主机与 VMware 浏览器双账号完成停机恢复与编辑权交接；校园屋顶改色意外波及入口雨篷时，审查代理 F 成功识别并驳回该候选。
+- **便携可执行冒烟与自动回归**：`WorldBuilder-C2.122.exe --smoke` 退出码 `0`（Windows 凭据 / WebView2 / WIR-C2 / Components-1 / Relief-1 GEOS / FixtureStock-1 全部通过）；新增容错与双下游单测、HTTP v2 系统测试、59 项前端测试及 `ruff` 全部通过。
 
 ---
 
@@ -266,80 +265,72 @@ npm.cmd test
 
 ### 5.1 Current Maturity Matrix / 当前完成度评估
 
-| 生产级能力域 | 当前状态 | 已完成内容 | 距离生产级的主要差距 |
+| 生产级能力域 | 当前成熟度 | 已完成能力 | 迈向生产系统的核心缺口 |
 |---|---|---|---|
-| **核心场景数据与几何校验** | 85% | WIR-C2 格式、Manifold3D 闭合/碰撞校验、版本修订与快照 | 缺少大场景流式分块（Chunk Streaming）与增量几何缓存持久化 |
-| **容错多代理调度 (MAS)** | 70% | A–F 分工、HTTP v2 任务控制、Stage Gate + L1/L2/L3 容错引擎、断点恢复 | Stage Gate 需全量接管所有旧子流程（如 `urban/`、`composition/` 全部内部分支）；尚缺可视化 D 阶段白盒直接拖拽 |
-| **下游游戏工具链** | 65% | GLB/OBJ + Unity 语义装配增量脚本 + Minecraft `.schem` 通道反查 | 需要独立打包发布的 Unity UPM Package / Blender Add-on 实时桥接，以及物理/灯光烘焙参数映射 |
-| **团队协作与运维** | 60% | 单主机 HTTPS 工作室、单写者租约、成员凭据隔离、WIR ZIP 迁移 | 需补充企业级 SSO/RBAC、跨物理机对象存储、自动化备份监控与并发项目隔离 |
-| **代码库可维护性** | 50% | 清晰的应用服务层 (`wb/application/`) 与 HTTP 契约 (`wb/http/`) | 根目录 `wb/` 平铺 160+ 模块（快速迭代产生大量场景特化补丁），亟需收敛重构 |
+| **源数据与几何真值校验** | 85% | WIR-C2 权威模型、Manifold3D 闭合/碰撞校验、修订与阶段快照 | 大尺度世界分块流式加载（Chunk Streaming）与持久化几何缓存 |
+| **容错多代理编排 (MAS)** | 70% | A–F 角色分工、HTTP v2 异步任务、C2.122 容错状态机与离线故障注入验证 | 将 `GateValidator` 统一接管 `wb/creation.py` 及所有历史子流程；新增 D 阶段可视化白盒拖拽编辑 |
+| **真实游戏下游工具链** | 65% | GLB/OBJ + Unity 语义装配增量同步包 + Minecraft `.schem` 通道反查 | 封装为可发布的 Unity UPM Package / Blender Add-on 实时桥接，补充光照烘焙与动态触发器契约 |
+| **协作部署与运维** | 60% | 单主机 HTTPS / Tailscale 组网架构、单写者租约、凭据隔离、便携 `.exe` 打包 | 跨物理设备真实网络联调、企业级认证/RBAC、可水平扩展的 Worker 任务队列 |
+| **代码库架构卫生** | 50% | 清晰的应用服务层 (`wb/application/`) 与封闭 HTTP v2 契约 (`wb/http/`) | `wb/` 根目录平铺 160+ 场景特化模块，需按统一约束原语与 Skill 插件注册表收敛重构 |
 
-### 5.2 Practical Plan toward Production / 务实演进路线图
+### 5.2 Practical Plan toward Production / 分阶段工程演进计划
 
-1. **Phase 1（1–2 个月：架构收敛与白盒交互）**：
-   - 将 `wb/` 根目录下 160+ 特化文件按领域收敛为插件化的 `Skill Registry + Constraint Primitives`，并将 `GateValidator` 设为所有生成流程的统一强制前置入口。
-   - 在前端增加 **D 阶段 2D/3D 白盒拖拽编辑器**，让用户先手动微调地块与道路再触发 E 精细建模，把人机协同前移。
-2. **Phase 2（2–3 个月：真实引擎双向 Live Bridge）**：
-   - 将 `WorldBuilderAutoSetup.cs` 封装为标准 **Unity UPM 插件** 与 **Godot 4 Add-on**，支持通过本地 HTTP v2 拉取修订并一键热更新，同时暴露 **MCP Server / CLI** 供外部自动化管线调用。
-3. **Phase 3（3–6 个月：多机协作与资产生态）**：
-   - 引入外部资产元数据索引与增量同步存储，将单进程工作室拆分为无状态 Web 网关 + 可水平扩展的建模/校验 Worker 队列，支持外部 CC0/团队自建资产库热挂载与动态场景逻辑钩子。
+1. **Phase 1（1–2 个月：架构收敛与容错全量接入）**：将 `wb/` 下 160+ 平铺模块收敛为 `Constraint Primitives + Skill Registry`，把 C2.122 `ResilienceController` 设为所有生成流程的统一调度门禁，并在前端补齐 D 阶段 2D/3D 白盒拖拽交互。
+2. **Phase 2（2–3 个月：游戏引擎 Live Bridge 与无头工具化）**：将 `WorldBuilderAutoSetup.cs` 打包为标准 Unity UPM 插件（支持从本地 HTTP v2 拉取修订一键热更新），并暴露标准 CLI / MCP Server 接口让外部游戏研发管线或 Agent 可无头调用。
+3. **Phase 3（3–6 个月：多机协作与实机闭环验收）**：完成跨物理机 Tailscale/LAN 联调、引入对象存储与独立建模 Worker，并在 CI 节点补齐 Unity / Minecraft Java 实机自动加载回归。
 
 ---
 
 ## 6. Agentic Development Reflection / 智能体辅助开发与 Harness Engineering 反思
 
-### 6.1 How Agentic Development Was Used / 开发实践回顾
-从 Part II 到 C2.122，整个项目本身就是一次高强度的 **Agentic Development** 实战（不仅构建了一个多代理系统，而且用 Codex、Antigravity 等编码代理完成了大量架构原型、几何校验、UI 组件、四册规约与自动化测试的迭代）：
-- **原型与实验加速**：通过 AI 编码代理快速探索了参数化建模、Blender 进程隔离、Three.js 自由漫游与多层剖切、HTTP v2 强类型重构以及 C2.122 的 Sponge v3 NBT 编码器与容错状态机。
-- **审查与验证闭环（Review & Verification）**：我们坚持“**绝不轻信 AI 生成代码或口头结论，一切以确定性校验为准**”的原则——每次变更必须通过 `ruff` 静态检查、`pytest` 单元测试、前端 `node --test`、`tools.api_contract --check`（锁死后端 Pydantic 模型、OpenAPI 规范与前端 `routes.json` 的一致性）以及 `tools.edition.check --check`（校验代码与规约对齐）。
+### 6.1 How Agentic Development Was Used / 开发与验证实践
+整个 Part III 的实现本身就是一次完整的 **Agentic Development** 实践：我们利用编码代理完成了从 Part II 原型到 C2.121/C2.122 的多轮演进（参数化建造、多层室内、Three.js 交互预览、HTTP v2 重构、C2.122 容错状态机与双真实下游导出），并建立了严格的审查与自动化验证闭环（`ruff` + `pytest` + 前端 `node --test` + `tools.api_contract --check` + `Manifold3D` 几何校验 + Windows 便携版 `--smoke` 启动验收）。
 
-### 6.2 What Worked vs. What Did Not / 有效经验与踩坑教训
+### 6.2 What Worked vs. What Did Not / 有效经验与真实教训
 - **有效做法（What Worked）**：
-  1. **契约先行（Contract-First）**：封闭的 Pydantic 请求模型 + 自动生成的 `openapi.json` / `routes.json` 让编码代理在跨前后端改动时极少出现字段漂移。
-  2. **离线可复现测试样例**：用固定 WIR 示例和合成故障注入验证几何、导出和容错逻辑，避免了每次调试都烧模型额度且结果不可复现的困境。
-  3. **显式状态交接文档（如 `HANDOFF_C2_122.md`）**：在多代理/长周期迭代中把阶段状态、文件清单和实测指标持久化到仓库，实现了跨工具（Antigravity ↔ Codex）无缝接力。
-- **踩坑教训（What Did Not Work）**：
-  1. **“按具体故障打补丁”导致模块膨胀**：在 C2.21 → C2.121 的高频冲刺中，为了快速修复特定题材（山城、浮台、采光、座位等）的视觉问题，编码代理倾向于每次新建独立的 `.py` 文件，最终造成 `wb/` 根目录下堆积了 160+ 文件，增加了长期维护认知负担。
-  2. **运行时环境隐性假设**：AI 生成代码使用了 Python 3.13 新增的 `ntpath.isreserved`，在 Python 3.12 环境下触发了 500 错误（C2.122 中已补充向后兼容兜底）。
-  3. **长串行 Prompt 无法根治几何错位**：早期试图靠不断加长系统提示词让 LLM 自我纠错，结果仍然出现如 `t12` 的反复振荡，证明必须用程序级门禁替代自然语言叮嘱。
+  1. **强契约防漂移**：封闭的 Pydantic 请求模型自动生成 OpenAPI 与前端 `ui/routes.json`，编码代理修改前后端接口时不会出现隐性字段错位。
+  2. **离线可复现测试集与故障注入**：用固定 WIR 示例与离线 PoC 脚本验证几何、导出和容错逻辑，大幅缩短反馈周期并避免无谓消耗模型 API 费用。
+  3. **阶段状态交接文档（`HANDOFF_C2_122.md`）**：在跨工具（Codex ↔ Antigravity）协作时，每完成一个阶段即落盘实测指标与文件清单，实现零上下文丢失的接力开发。
+- **踩坑与教训（What Did Not Work）**：
+  1. **测试条件不等于真实业务场景（课堂展示核心反思）**：Codex 能极快写出通过率 100% 的自动化测试，但**团队仍必须审视测试假设本身**——例如脚本校验了校园 8 条步道的**中心线**全部绕开了建筑，但要判断真人能否真正通行，还必须把**路宽**也算进去。
+  2. **高频打补丁导致模块膨胀**：C2.21 → C2.121 迭代期间，面对具体题材缺陷倾向于不断新建独立 `.py` 文件，造成 `wb/` 根目录膨胀至 160+ 模块，增加了后续统一接入新机制（如全局 Stage Gate）的成本。
+  3. **隐性环境与字体假设**：AI 代码引入了 Python 3.13 才有的 `ntpath.isreserved`（导致 Python 3.12 便携版启动报错，后经 `--smoke` 捕获并修复），以及 90 KB 子集字体在新增 UI 中文文案后产生混排回退（C2.122 已在 `ui/style.css` 修复）。
 
-### 6.3 Harness Engineering Experience / Harness 工程心得
-本项目最深刻的收获之一是 **Harness Engineering（脚手架/护栏工程）**：无论对于**开发期编码代理**还是**运行期 MAS 场景代理**，系统上限往往不取决于模型本身，而取决于围绕模型搭建的确定性护栏：
-- **开发期 Harness**：`tools/quality.ps1` + `api_contract` + `edition.check` + `Manifold3D` 几何真值校验，把 AI 产出的不确定性关进可自动判定对错的笼子里。
-- **运行期 Harness**：C2.122 的 `ResilienceController`（零 LLM Stage Gate、签名级振荡检测、结构化冲突反例路由、L3 合法白模降级）本质上就是面向运行时多代理系统的 Harness——**让代码负责不变量与止损，让 LLM 只负责创造性语义决策**。
+### 6.3 Harness Engineering Experience / Harness 工程体会
+本项目最大的收获是：**无论开发期还是运行期，Harness（确定性护栏/脚手架）决定了智能体系统的下限与上限**。
+- **开发期 Harness**：`api_contract` 契约锁、`Manifold3D` 实体真值检查与 `--smoke` 打包冒烟，让我们在 30 秒内抓住 AI 生成代码里的版本兼容错误和性能瓶颈，而不靠肉眼祈祷。
+- **运行期 Harness**：C2.122 的 `ResilienceController` 本质上是面向多智能体运行时的 Harness——用零 LLM 硬门禁拦截脏数据、用签名去重掐断 `t12` 式振荡、用合法白模占位实现优雅降级，把“概率性的 LLM”包裹在“确定性的软件工程不变量”之中。
 
 ---
 
 ## 7. Open Issues and Risks / 未决问题与潜在风险
 
-| 类别 | 问题描述 | 影响等级 | 现状与缓解措施 |
+| 类别 | 问题描述 | 风险等级 | 现状与缓解措施 |
 |---|---|---|---|
-| **架构债务** | `wb/` 根目录存在 160+ 平铺模块，各子流程尚未全部统一接入 C2.122 `GateValidator` 入口 | 高 | 新建核心已解耦在 `wb/resilience.py`，后续按 Phase 1 逐步将旧流程收敛到统一状态机 |
-| **主观质量验证** | 几何与净空可通过代码强验证，但建筑时代感、产业辨识度与美术审美仍高度依赖人工复核 | 中 | 保留正式/候选同视角对比与 Q 视觉复查，并将定位聚焦于“可玩语义白盒工具”而非替代专业美术 |
-| **下游实机边界** | 本机 CI 环境未安装 Minecraft 客户端与 Unity 编辑器，C2.122 两个新下游目前通过严格 NBT/ZIP/GLB 读回与 C# 静态契约校验验证，尚未在 Minecraft 1.21 实机中自动化粘贴实走 | 中 | 已提供完整导入指南与合法标准格式文件，答辩后可直接在装有 Unity/MC 的队友电脑完成一键实机复验 |
-| **静态世界限制** | 当前输出聚焦静态空间与语义标记，不含动态水流、交通、物理破坏或可交互门动画 | 中 | 通过 Unity `semantics.json` 暴露房间/门洞/通道标签，由下游引擎脚本按需挂载动态逻辑 |
-| **模型与成本风险** | 外部 LLM 服务的限流、延迟、格式漂移及计费波动直接影响端到端生成体验 | 中 | 已实现凭据隔离、人工确认前不盲目消耗、断点恢复与 C2.122 门禁前置止损（减少 92.5% 无效调用） |
-| **单进程扩展瓶颈** | 工作室模式采用单进程管理会话与写锁，并发团队规模扩大时存在内存与磁盘 I/O 瓶颈 | 低（当前目标场景为小团队） | 明确文档边界（单进程单写者），中长期通过无状态网关 + Worker 队列演进 |
+| **容错全流程接入与代码收敛** | C2.122 容错状态机已接入 `Scheduler`/`Checkpoint` 并通过离线 PoC 验证，但 `wb/` 根目录下 160+ 历史模块尚未全部迁移到统一门禁入口 | 高 | 核心引擎已解耦在 `wb/resilience.py`，后续按 Phase 1 逐步统一接入并收敛旧模块 |
+| **系统方位推断误判** | 课堂展示遗留风险：系统偶发将代理自行设定的方位误作用户硬性要求 | 中 | 在 `spatialPlan` 中区分用户原文要求与代理建议，并用完整场景回归复测规则 |
+| **主观美术与语义验收** | 几何尺寸与净空可由代码强验证，但建筑时代感、产业辨识度与审美仍需人工观察 | 中 | 保留正式/候选同视角对比与 Q 视觉复查，将产品定位收敛为“可玩语义白盒工具” |
+| **下游实机自动化验证缺口** | 本机环境未装 Minecraft 客户端与 Unity 编辑器，C2.122 新下游验证止步于 NBT/ZIP/GLB/C# 读回校验 | 中 | 提供完整标准导入产物与指引，待在装有双引擎的机器上补充端到端实机录屏验收 |
+| **跨设备组网与外部模型波动** | Tailscale 异机业务联调尚未完整执行；外部 LLM 限流、截断与计费波动影响生成稳定性 | 中 | 已做成员凭据隔离、人工确认门与 C2.122 门禁前置止损（−92.5% 无效调用） |
 
 ---
 
-## 8. AI Tools Reflection / AI 工具反思与批判性评估
+## 8. AI Tools Reflection / AI 工具使用与批判性评估
 
-| AI 工具 | 在项目中的角色与主要贡献 | 优势 | 局限性与实际踩坑 | 批判性评价（质量/可靠性/可用性） |
+| AI 工具 | 在项目中的角色与贡献 | 优势 | 局限性与实际踩坑 | 批判性评估（质量/可靠性/可用性） |
 |---|---|---|---|---|
-| **DeepSeek API（运行期模型）** | 驱动 World Builder 内部 A–F 多智能体完成需求拆解、布局规划、局部修改与证据复核 | 性价比极高、中文场景理解好、支持结构化 JSON 输出，适合学生与个人创作者低预算试错 | 复杂空间几何推理易漂移，长串联调用存在格式截断或参数振荡（如 `t12`），且纯文本模型无法做视觉校验 | **可用性高但不可单靠自身保证正确性**：必须配合本地确定性几何校验与 Stage Gate 才能达到工程可用 |
-| **Codex（开发期编码代理）** | 承担了 C2.21 → C2.121 的高频功能迭代、大量场景规则模块、工作台前端、3700+ 测试用例及四册规约同步 | 长链路工程执行力强，能快速打通端到端功能并补齐配套测试与文档 | 在高密度迭代中容易走“遇错加补丁文件”的局部最优路径，导致 `wb/` 模块数量膨胀；偶尔引入仅限特定 Python 小版本的 API | **生产力倍增器，但需要人类做架构收口**：适合执行清晰工单，架构边界和重构节奏必须由人把关 |
-| **Antigravity / Gemini（架构评审与 C2.122 精化）** | 参与答辩反馈根因诊断、`/grill-me` 决策收敛、C2.122 容错状态机与双下游导出实现、故障注入 PoC 基准及 Assignment 3 最终交付整理 | 擅长全局架构分析、多维度权衡对比与跨模块快速原型验证，能结合真实运行报错迅速定位并做 5000x 向量化性能优化 | 初次编写陌生代码库集成代码时易对内部辅助函数签名产生假设（如 `material()` / `basic()` 入参格式），必须靠立即运行测试拦截 | **高价值的架构搭档与实现加速工具**：与自动化测试 + 阶段交接文档结合后，可靠性高且可无缝与 Codex 协同 |
+| **DeepSeek API（运行期模型）** | 驱动 World Builder 内置 A–F 多智能体执行需求拆解、场地/建筑规划、局部精修与证据复核 | 性价比极高、中文空间意图理解好、支持结构化 JSON，适合低预算多轮试错 | 复杂几何空间推理易漂移，长串联调用易出现截断或如 `t12` 的参数振荡；纯文本模型缺少视觉反馈 | **可用性高，但绝不能替代确定性校验**：必须由本地几何引擎与 Stage Gate 兜底才能可靠交付 |
+| **Codex（开发期编码代理）** | 承担 Part II → C2.121 的核心功能开发、工作台前端、3,700+ 自动化测试及多轮实测迭代 | 端到端工程实现速度极快，能同步补齐单测、脚本与文档 | 高频迭代中易产生“按案例堆补丁模块”的结构膨胀；自动编写的测试容易遗漏真实物理语义（如只测步道中心线忽略路宽） | **极强的实现加速器，但架构边界与测试有效性必须由人类团队把关** |
+| **Antigravity / Gemini（架构精化与 C2.122 冲刺）** | 负责答辩反馈根因分析、`/grill-me` 决策收敛、C2.122 容错状态机与双下游导出实装、故障注入 PoC、便携打包排障及 Assignment 3 最终交付整合 | 擅长系统级权衡分析、跨模块快速原型与性能定位（如将体素导出由 >30s 优化至 1.6s） | 首次接入陌生内部模块时易对内部函数签名产生假设（如 `material()`/`basic()` 入参），需靠即时运行测试拦截 | **高价值的架构搭档与精化工具**：配合确定性验证脚本与交接文档后，产出可靠且可与 Codex 无缝接力 |
 
 ---
 
 ## 9. Team Member Contributions / 团队成员分工与贡献
 
-> **说明（Draft for Team Sign-Off）**：以下贡献表依据仓库 Git 提交记录、四册软件工程规约署名与答辩材料整理生成，**请在最终上传 Canvas 前由团队四位成员核对并确认各自具体占比与细节**。
+> **Team 20（System Analysis and Design）**：共 3 名成员。以下分工依据仓库 Git 历史、课堂答辩演示包及 Part III 实际工作整理，供最终核对确认。
 
-| 成员（学号） | GitHub 账号 / 标识 | 主要负责领域与核心贡献 | 关键交付与代表工作 |
+| 成员（学号） | GitHub 账号 | 在设计、开发、评估与交付中的核心贡献 | 代表性成果与分支 |
 |---|---|---|---|
-| **张昊** (`2452770`) | `misaka15135` / `张昊` / `misaka` | **总架构设计与核心引擎主程**：主导 WIR-C2 核心数据模型、MAS 调度器、多层室内/校园/城建生成器、HTTP v2 局域网工作室服务端、四册软件工程规约体系与 3,700+ 自动化测试体系搭建 | 主导 `simplification4class` 主线迭代（C2.21→C2.121），Unity 6000.3.24f1 与 VMware 工作室迁移实测验收 |
-| **宋博文** (`2453953`) | `SupexVoid` | **前端渲染创新、GIS 场景拓展与答辩后 C2.122 架构精化**：主导真实 GIS 同济嘉定校区 PBR 生成与物理天空/动态水面渲染升级分支；针对答辩反馈牵头落地 C2.122 防级联容错状态机、Minecraft `.schem` 与 Unity 语义装配双下游导出、离线 PoC 基准测试及 Assignment 3 最终交付整合 | `feat/gis-multitarget-innovation` 分支、`feat/c2-122-resilience-downstream`（C2.122 代码与 PoC）、Assignment 3 最终报告 |
-| **冉晋臣** (`2452775`) | `Rejoice-11` | **场景规划修复、实测评估与系统验证**：主导 DeepSeek 在线实测评估分支（`codex/deepseek-live-eval`）及 C2.21 空间规划、局部断点恢复与清单校验修复 PR（`simplification4class-fixes` / PR #1），参与四册规约编审与多题材场景验收 | `codex/deepseek-live-eval`、`simplification4class-fixes` (PR #1)、多题材回归与验收 |
-| **吴承宪** (`2450452`) | `ChengxianWu` | **需求工程、系统建模与演示整合**：参与前期需求调研、功能与行为建模及四册软件工程规约联合编审，协助整理 Team 20 课堂答辩演示包与场景交互可用性复核 | 四册规约联合编审、Team 20 答辩演示材料与交互体验复核 |
+| **张昊** (`2452770`) | `misaka15135` / `张昊` | **总体架构设计与核心系统主程**：主导 WIR-C2 数据模型、MAS 调度与多层室内/校园/城建生成器、HTTP v2 局域网工作室架构、自动化测试体系、书店 Unity 6000.3.24f1 实机导入及 Team 20 课堂答辩交互演示包制作 | `simplification4class` 主线迭代（C2.21 → C2.121）、`WorldBuilder-Team20-Presentation`、Unity 实机与校园/室内实测 |
+| **冉晋臣** (`2452775`) | `Rejoice-11` | **规划修复、在线模型实测与质量验证**：主导 DeepSeek 在线实测评估（`codex/deepseek-live-eval`）及 C2.21 空间规划、局部断点恢复与清单复核修复（`simplification4class-fixes` / PR #1），负责多题材场景对比测试与设计评审 | `codex/deepseek-live-eval`、PR #1 (`simplification4class-fixes`)、多题材生成评估与复测记录 |
+| **宋博文** (`2453953`) | `SupexVoid` | **渲染创新拓展与答辩后 C2.122 架构精化交付**：探索真实 GIS 校园生成与 PBR/物理天空/动态水面渲染分支；针对课堂答辩老师反馈牵头落地 C2.122 防误差级联容错状态机、Unity 语义装配包与 Minecraft `.schem` 双真实下游导出、离线故障注入与导出 PoC 评估、Windows 便携版打包冒烟及 Assignment 3 最终报告整合 | `feat/gis-multitarget-innovation`、PR #2 (`feat/c2-122-resilience-downstream`)、`WorldBuilder-C2.122-win64.zip`、Assignment 3 最终提交包 |
