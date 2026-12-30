@@ -134,6 +134,7 @@ class WirTransfer:
                 require(ASSET_FILE.fullmatch(name), "正式项目引用的资产路径无效")
                 z.write(inside(project.file.root, name), name)
         require(project.file.current() == header, "下载期间正式项目有变更，请重试")
+        return header
 
 
 @dataclass

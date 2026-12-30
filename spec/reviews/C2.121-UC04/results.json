@@ -1,0 +1,875 @@
+{
+  "version": "UC04-1",
+  "app": "C2.121",
+  "date": "2026-12-30",
+  "conditions": "独立空白 WIR-C2，默认 DeepSeek 文本模型，脚本确认方案，不启用在线检索、用户原件库或图像发送。单次测试。",
+  "units": {
+    "length": "m",
+    "angle": "rad",
+    "time": "s"
+  },
+  "axes": "右手 X东 Y北 Z上",
+  "platform": "GLB 2.0 静态文件，右手 Y上 −Z北。视图由正式 WIR 渲染，仅用于观察。",
+  "probeTokens": 382,
+  "probeRequests": 2,
+  "cases": {
+    "conflict": {
+      "angle": "rad",
+      "app": "C2.121",
+      "axes": "right-handed X east Y north Z up",
+      "calls": 5,
+      "candidate": false,
+      "error": "需求冲突 固定外廓8×8米、单层且仅一间会议室，无法容纳500人同时就座；按人均座位及疏散通道所需面积，该硬性要求相互矛盾。",
+      "format": "WIR-C2",
+      "host": "api.deepseek.com",
+      "httpOK": 5,
+      "input": "设计一栋单层会议中心，建筑外廓固定为宽8米、深8米、高6米，不能扩大，不能增加楼层。内部仅一间会议室，必须容纳500人同时就座。",
+      "key": "conflict",
+      "length": "m",
+      "model": "deepseek-flash",
+      "plans": 0,
+      "revision": 0,
+      "seconds": 5.214,
+      "tokens": 29355,
+      "vision": false,
+      "warnings": [],
+      "web": false,
+      "roles": [
+        "A"
+      ],
+      "stage": "A · 核对要求"
+    },
+    "cafe": {
+      "angle": "rad",
+      "app": "C2.121",
+      "axes": "right-handed X east Y north Z up",
+      "calls": 15,
+      "candidate": false,
+      "collision": "pass",
+      "format": "WIR-C2",
+      "host": "api.deepseek.com",
+      "httpOK": 15,
+      "input": "在一片平坦的室外场地设计一座街角咖啡馆。仅一栋咖啡馆，建筑宽16米、深12米、高6米，单层，南侧为正面，有可辨认的入口。只做建筑外观，门前布置两张长椅和两棵树。白天。",
+      "key": "cafe",
+      "length": "m",
+      "model": "deepseek-flash",
+      "objects": 11,
+      "plans": 1,
+      "revision": 1,
+      "scene": "Compose-1",
+      "seconds": 14.543,
+      "tokens": 26890,
+      "vision": false,
+      "warnings": [],
+      "web": false,
+      "roles": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "confirmedDescriptions": [
+        {
+          "1 · 单层咖啡馆建筑": "1 件 · 16 × 12 × 6 m · 落地 · 中央",
+          "2 · 户外长椅": "2 件 · 1.8 × 0.65 × 0.9 m · 落地 · 南部",
+          "3 · 行道树": "2 件 · 3.2 × 3.2 × 5.5 m · 落地 · 南部",
+          "任务范围": "单体",
+          "场地": "室外平地",
+          "场地尺寸": "起始尺寸，可按实际布局自动扩大",
+          "建议联系": "无",
+          "通道 (m)": "0 × 0 × 0",
+          "道路策略": "按需连接",
+          "风格": "白天、简洁现代街角咖啡馆外观，暖色墙面与深色门窗框，南向正面入口清晰可辨"
+        }
+      ],
+      "measurements": {
+        "sizeM": [
+          30,
+          24,
+          6
+        ],
+        "counts": {
+          "floor": 1,
+          "item_cafe_bench": 2,
+          "item_cafe_building": 1,
+          "item_cafe_tree": 2
+        },
+        "worldBoundsM": {
+          "item_cafe_building_0001": [
+            [
+              7.0,
+              6.0,
+              0.0
+            ],
+            [
+              23.0,
+              18.0,
+              6.0
+            ]
+          ],
+          "item_cafe_bench_0001": [
+            [
+              9.6,
+              4.475,
+              0.0
+            ],
+            [
+              11.4,
+              5.125,
+              0.9
+            ]
+          ],
+          "item_cafe_bench_0002": [
+            [
+              18.6,
+              4.475,
+              0.0
+            ],
+            [
+              20.4,
+              5.125,
+              0.9
+            ]
+          ],
+          "item_cafe_tree_0001": [
+            [
+              4.4,
+              1.28,
+              0.0
+            ],
+            [
+              7.6,
+              4.48,
+              5.5
+            ]
+          ],
+          "item_cafe_tree_0002": [
+            [
+              22.4,
+              1.28,
+              0.0
+            ],
+            [
+              25.6,
+              4.48,
+              5.5
+            ]
+          ]
+        },
+        "doors": [
+          "structure/facade/south/level1/door1"
+        ],
+        "levels": 1,
+        "openings": {
+          "door": 1,
+          "window": 15
+        },
+        "lighting": "day",
+        "meshInstances": 6
+      },
+      "sourceHash": "94ba36e23c9ef55c3f9dc874803b7b183cf709f21bc2d2aabb5b7d909e29a31c",
+      "glbSha256": "cd9853400dcd6bbdc88ea985569d4c9b4028a9d799cf6f71a0a95e5b7e3fafe6",
+      "glbBytes": 2147628,
+      "preview": {
+        "tool": "UC04-Views-1",
+        "version": "C2.121",
+        "renderer": "ui/preview.js PreviewPort",
+        "revision": 1,
+        "contentHash": "94ba36e23c9ef55c3f9dc874803b7b183cf709f21bc2d2aabb5b7d909e29a31c",
+        "units": {
+          "angle": "rad",
+          "length": "m"
+        },
+        "axes": {
+          "handedness": "right",
+          "x": "east",
+          "y": "north",
+          "z": "up"
+        },
+        "sizePx": [
+          1600,
+          900
+        ],
+        "scope": "Whole scene. Visual observation only. Does not certify access.",
+        "views": {
+          "overview": {
+            "basis": "workbench frame",
+            "eyeM": [
+              28.70123744274385,
+              -19.139176006236006,
+              24.08813968775717
+            ],
+            "aimM": [
+              15,
+              12.000000000000002,
+              2.913500003516674
+            ],
+            "fovYRad": 0.87,
+            "openTop": false
+          },
+          "entry": {
+            "basis": "explicit world pose",
+            "eyeM": [
+              15,
+              -5.99999999999999,
+              2.250000000000001
+            ],
+            "aimM": [
+              15,
+              6.420000000000001,
+              2.38
+            ],
+            "fovYRad": 0.9599310885968813,
+            "openTop": false
+          }
+        }
+      }
+    },
+    "school": {
+      "angle": "rad",
+      "app": "C2.121",
+      "axes": "right-handed X east Y north Z up",
+      "calls": 76,
+      "candidate": false,
+      "collision": "pass",
+      "format": "WIR-C2",
+      "host": "api.deepseek.com",
+      "httpOK": 76,
+      "input": "帮我设计一所学校。",
+      "key": "school",
+      "length": "m",
+      "model": "deepseek-flash",
+      "objects": 145,
+      "plans": 2,
+      "revision": 1,
+      "scene": "Compose-1",
+      "seconds": 83.114,
+      "tokens": 226751,
+      "vision": false,
+      "warnings": [
+        "园区步道仅核对至规划立面轴线，穿过门洞及室内通行未核实。"
+      ],
+      "web": false,
+      "roles": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "F"
+      ],
+      "confirmedDescriptions": [
+        {
+          "1 · 教学楼": "1 件 · 46 × 34 × 16 m · 落地 · 自由布置 · 含双翼前院 16 m",
+          "2 · 实验楼": "1 件 · 28 × 26 × 12 m · 落地 · 自由布置 · 含东翼 10 m",
+          "3 · 图书馆": "1 件 · 24 × 25 × 10 m · 落地 · 自由布置 · 含西翼 9 m",
+          "4 · 体育馆": "1 件 · 34 × 24 × 12 m · 落地 · 自由布置",
+          "5 · 食堂": "1 件 · 26 × 16 × 8 m · 落地 · 自由布置",
+          "6 · 学生宿舍": "1 件 · 30 × 14 × 14 m · 落地 · 自由布置",
+          "7 · 校门门卫室": "1 件 · 8 × 6 × 4 m · 落地 · 自由布置",
+          "8 · 田径操场": "1 件 · 132 × 72 × 2.62 m · 落地 · 自由布置",
+          "9 · 篮球场": "1 件 · 32 × 19 × 4.12 m · 落地 · 自由布置",
+          "任务范围": "设施群",
+          "入口与步道": "确认规模后先计算各地块和入口位置，核对布局后才开始建造。",
+          "园区构想": "面向学生的综合学校，含教学、体育与户外活动；设教学楼、运动场、绿化与院界入口",
+          "场地": "共享园地 · 步道与前场、绿化、入口与院界、室外街具、楼内分室",
+          "场地尺寸": "起始尺寸，可按实际布局自动扩大",
+          "建议联系": "无",
+          "通道 (m)": "0 × 0 × 0",
+          "道路策略": "按需连接",
+          "风格": "现代校园，浅色墙面与木色点缀，主楼庄重、配楼轻巧，绿化与运动场形成清晰分区"
+        },
+        {
+          "1 · 教学楼": "1 件 · 46 × 34 × 16 m · 落地 · 自由布置 · 含双翼前院 16 m",
+          "2 · 实验楼": "1 件 · 28 × 26 × 12 m · 落地 · 自由布置 · 含东翼 10 m",
+          "3 · 图书馆": "1 件 · 24 × 25 × 10 m · 落地 · 自由布置 · 含西翼 9 m",
+          "4 · 体育馆": "1 件 · 34 × 24 × 12 m · 落地 · 自由布置",
+          "5 · 食堂": "1 件 · 26 × 16 × 8 m · 落地 · 自由布置",
+          "6 · 学生宿舍": "1 件 · 30 × 14 × 14 m · 落地 · 自由布置",
+          "7 · 校门门卫室": "1 件 · 8 × 6 × 4 m · 落地 · 自由布置",
+          "8 · 田径操场": "1 件 · 132 × 72 × 2.62 m · 落地 · 自由布置",
+          "9 · 篮球场": "1 件 · 32 × 19 × 4.12 m · 落地 · 自由布置",
+          "主楼 1 · 教学楼": "正面轴线 X 56.50，Y 72.28 · 步道长 72.3 m，宽 4.6 m",
+          "南侧入口": "开放门廊 · X 56.50，Y 0.00",
+          "场地": "共享园地 · 步道与前场、绿化、入口与院界、室外街具、楼内分室",
+          "场地 8 · 田径操场": "正面轴线 X 115.00，Y 72.00 · 步道长 130.5 m，宽 2.8 m",
+          "场地 9 · 篮球场": "正面轴线 X 87.88，Y 88.28 · 步道长 119.7 m，宽 2.8 m",
+          "场地尺寸": "按本次布局建造",
+          "定位基准": "西南角为原点，X 向东，Y 向北，单位 m",
+          "建筑 2 · 体育馆": "正面轴线 X 89.88，Y 40.16 · 步道长 73.5 m，宽 2.8 m",
+          "建筑 3 · 学生宿舍": "正面轴线 X 58.76，Y 116.84 · 步道长 163.8 m，宽 2.8 m",
+          "建筑 4 · 实验楼": "正面轴线 X 47.38，Y 50.16 · 步道长 59.3 m，宽 2.8 m",
+          "建筑 5 · 食堂": "正面轴线 X 34.38，Y 12.04 · 步道长 34.2 m，宽 2.8 m",
+          "建筑 6 · 图书馆": "正面轴线 X 81.88，Y 126.40 · 步道长 153.5 m，宽 2.8 m",
+          "建筑 7 · 校门门卫室": "正面轴线 X 96.50，Y 8.52 · 步道长 48.5 m，宽 2.8 m",
+          "核对范围": "步道只核对至外立面轴线，穿门和室内通行未核实。",
+          "通道 (m)": "0 × 0 × 0",
+          "风格": "现代校园，浅色墙面与木色点缀，主楼庄重、配楼轻巧，绿化与运动场形成清晰分区"
+        }
+      ],
+      "measurements": {
+        "sizeM": [
+          193,
+          144,
+          18
+        ],
+        "counts": {
+          "floor": 1,
+          "grounds_bench": 14,
+          "grounds_fence": 1,
+          "grounds_flowers": 8,
+          "grounds_gate": 1,
+          "grounds_lamp": 11,
+          "grounds_oak": 21,
+          "grounds_pine": 23,
+          "grounds_scrub": 14,
+          "grounds_tree": 31,
+          "item_athletics_track": 1,
+          "item_basketball_court": 1,
+          "item_dining_building": 1,
+          "item_dorm_building": 1,
+          "item_gatehouse": 1,
+          "item_gym_building": 1,
+          "item_library_building": 1,
+          "item_science_building": 1,
+          "item_teaching_building": 1
+        },
+        "worldBoundsM": {
+          "grounds_gate_0001": [
+            [
+              49.765,
+              0.07131,
+              0.0
+            ],
+            [
+              63.235,
+              4.265,
+              4.67
+            ]
+          ],
+          "item_teaching_building_0001": [
+            [
+              33.5,
+              72.28,
+              0.0
+            ],
+            [
+              79.5,
+              106.28,
+              16.0
+            ]
+          ],
+          "item_science_building_0001": [
+            [
+              21.38,
+              36.16,
+              0.0
+            ],
+            [
+              47.38,
+              64.16,
+              12.0
+            ]
+          ],
+          "item_library_building_0001": [
+            [
+              81.88,
+              114.4,
+              0.0
+            ],
+            [
+              106.88,
+              138.4,
+              10.0
+            ]
+          ],
+          "item_gym_building_0001": [
+            [
+              72.88,
+              40.16,
+              0.0
+            ],
+            [
+              106.88,
+              64.16,
+              12.0
+            ]
+          ],
+          "item_dining_building_0001": [
+            [
+              21.38,
+              12.04,
+              0.0
+            ],
+            [
+              47.38,
+              28.04,
+              8.0
+            ]
+          ],
+          "item_dorm_building_0001": [
+            [
+              43.76,
+              116.84,
+              0.0
+            ],
+            [
+              73.76,
+              130.84,
+              14.0
+            ]
+          ],
+          "item_gatehouse_0001": [
+            [
+              92.5,
+              8.52,
+              0.0
+            ],
+            [
+              100.5,
+              14.52,
+              4.0
+            ]
+          ],
+          "item_athletics_track_0001": [
+            [
+              115.0,
+              6.0,
+              0.0
+            ],
+            [
+              187.0,
+              138.0,
+              2.62
+            ]
+          ],
+          "item_basketball_court_0001": [
+            [
+              87.88,
+              72.28,
+              0.0
+            ],
+            [
+              106.88,
+              104.28,
+              4.12
+            ]
+          ]
+        },
+        "meshInstances": 134,
+        "campusSite": {
+          "axes": "RH ENU X east, Y north, Z up",
+          "counts": {
+            "bench": 14,
+            "fence": 1,
+            "flowers": 8,
+            "gate": 1,
+            "lamp": 11,
+            "oak": 21,
+            "pine": 23,
+            "scrub": 14,
+            "tree": 31
+          },
+          "gateM": [
+            56.5,
+            0,
+            0
+          ],
+          "limits": "静态平地。步道连接规划的主入口轴线与室外活动场地，未模拟穿门、室内寻路或人流容量。",
+          "missing": [],
+          "paths": [
+            {
+              "id": "item_teaching_building_0001",
+              "lengthM": 72.28,
+              "pointsM": [
+                [
+                  56.5,
+                  0,
+                  0
+                ],
+                [
+                  56.5,
+                  72.28,
+                  0
+                ]
+              ],
+              "widthM": 4.6
+            },
+            {
+              "id": "item_gym_building_0001",
+              "lengthM": 73.54,
+              "pointsM": [
+                [
+                  56.5,
+                  0,
+                  0
+                ],
+                [
+                  56.5,
+                  38.54,
+                  0
+                ],
+                [
+                  89.88,
+                  38.54,
+                  0
+                ],
+                [
+                  89.88,
+                  40.16,
+                  0
+                ]
+              ],
+              "widthM": 2.8
+            },
+            {
+              "id": "item_dorm_building_0001",
+              "lengthM": 163.78,
+              "pointsM": [
+                [
+                  56.5,
+                  0,
+                  0
+                ],
+                [
+                  56.5,
+                  38.54,
+                  0
+                ],
+                [
+                  58.76,
+                  38.54,
+                  0
+                ],
+                [
+                  58.76,
+                  70.68,
+                  0
+                ],
+                [
+                  81.1,
+                  70.68,
+                  0
+                ],
+                [
+                  81.1,
+                  107.88,
+                  0
+                ],
+                [
+                  58.76,
+                  107.88,
+                  0
+                ],
+                [
+                  58.76,
+                  116.84,
+                  0
+                ]
+              ],
+              "widthM": 2.8
+            },
+            {
+              "id": "item_science_building_0001",
+              "lengthM": 59.28,
+              "pointsM": [
+                [
+                  56.5,
+                  0,
+                  0
+                ],
+                [
+                  56.5,
+                  50.16,
+                  0
+                ],
+                [
+                  47.38,
+                  50.16,
+                  0
+                ]
+              ],
+              "widthM": 2.8
+            },
+            {
+              "id": "item_dining_building_0001",
+              "lengthM": 34.16,
+              "pointsM": [
+                [
+                  56.5,
+                  0,
+                  0
+                ],
+                [
+                  56.5,
+                  10.42,
+                  0
+                ],
+                [
+                  34.38,
+                  10.42,
+                  0
+                ],
+                [
+                  34.38,
+                  12.04,
+                  0
+                ]
+              ],
+              "widthM": 2.8
+            },
+            {
+              "id": "item_library_building_0001",
+              "lengthM": 153.46,
+              "pointsM": [
+                [
+                  56.5,
+                  0,
+                  0
+                ],
+                [
+                  56.5,
+                  38.54,
+                  0
+                ],
+                [
+                  58.76,
+                  38.54,
+                  0
+                ],
+                [
+                  58.76,
+                  70.68,
+                  0
+                ],
+                [
+                  81.1,
+                  70.68,
+                  0
+                ],
+                [
+                  81.1,
+                  107.88,
+                  0
+                ],
+                [
+                  80.26,
+                  107.88,
+                  0
+                ],
+                [
+                  80.26,
+                  126.4,
+                  0
+                ],
+                [
+                  81.88,
+                  126.4,
+                  0
+                ]
+              ],
+              "widthM": 2.8
+            },
+            {
+              "id": "item_gatehouse_0001",
+              "lengthM": 48.52,
+              "pointsM": [
+                [
+                  56.5,
+                  0,
+                  0
+                ],
+                [
+                  56.5,
+                  6.9,
+                  0
+                ],
+                [
+                  96.5,
+                  6.9,
+                  0
+                ],
+                [
+                  96.5,
+                  8.52,
+                  0
+                ]
+              ],
+              "widthM": 2.8
+            },
+            {
+              "id": "item_athletics_track_0001",
+              "lengthM": 130.5,
+              "pointsM": [
+                [
+                  56.5,
+                  0,
+                  0
+                ],
+                [
+                  56.5,
+                  38.54,
+                  0
+                ],
+                [
+                  58.76,
+                  38.54,
+                  0
+                ],
+                [
+                  58.76,
+                  70.68,
+                  0
+                ],
+                [
+                  113.38,
+                  70.68,
+                  0
+                ],
+                [
+                  113.38,
+                  72,
+                  0
+                ],
+                [
+                  115,
+                  72,
+                  0
+                ]
+              ],
+              "widthM": 2.8
+            },
+            {
+              "id": "item_basketball_court_0001",
+              "lengthM": 119.66,
+              "pointsM": [
+                [
+                  56.5,
+                  0,
+                  0
+                ],
+                [
+                  56.5,
+                  38.54,
+                  0
+                ],
+                [
+                  58.76,
+                  38.54,
+                  0
+                ],
+                [
+                  58.76,
+                  70.68,
+                  0
+                ],
+                [
+                  81.1,
+                  70.68,
+                  0
+                ],
+                [
+                  81.1,
+                  88.28,
+                  0
+                ],
+                [
+                  87.88,
+                  88.28,
+                  0
+                ]
+              ],
+              "widthM": 2.8
+            }
+          ],
+          "reached": [
+            "item_teaching_building_0001",
+            "item_gym_building_0001",
+            "item_dorm_building_0001",
+            "item_science_building_0001",
+            "item_dining_building_0001",
+            "item_library_building_0001",
+            "item_gatehouse_0001",
+            "item_athletics_track_0001",
+            "item_basketball_court_0001"
+          ],
+          "units": "m",
+          "version": "CampusSite-1"
+        }
+      },
+      "sourceHash": "14183ed37704601b7a3e0723600c841545bfeca94c9b7f1b3ec181212bfe9f31",
+      "glbSha256": "3c6773870b057a938dc1acbac07c3c9fef45dc72d011af71028a0179d434cb83",
+      "glbBytes": 43791112,
+      "preview": {
+        "tool": "UC04-Views-1",
+        "version": "C2.121",
+        "renderer": "ui/preview.js PreviewPort",
+        "revision": 1,
+        "contentHash": "14183ed37704601b7a3e0723600c841545bfeca94c9b7f1b3ec181212bfe9f31",
+        "units": {
+          "angle": "rad",
+          "length": "m"
+        },
+        "axes": {
+          "handedness": "right",
+          "x": "east",
+          "y": "north",
+          "z": "up"
+        },
+        "sizePx": [
+          1600,
+          900
+        ],
+        "scope": "Whole scene. Visual observation only. Does not certify access.",
+        "views": {
+          "overview": {
+            "basis": "workbench frame",
+            "eyeM": [
+              178.07260042896337,
+              -105.3317400629638,
+              153.28502684757717
+            ],
+            "aimM": [
+              96.5,
+              72,
+              7.872999995946884
+            ],
+            "fovYRad": 0.87,
+            "openTop": false
+          },
+          "entry": {
+            "basis": "campusSite.gateM",
+            "eyeM": [
+              58.60000000000001,
+              -13.999999999999995,
+              2.350000000000001
+            ],
+            "aimM": [
+              56.50000000000001,
+              2,
+              2.5500000000000003
+            ],
+            "fovYRad": 0.9599310885968813,
+            "openTop": false
+          }
+        }
+      },
+      "engine": {
+        "version": "Unity 6000.3.24f1",
+        "importer": "glTFast 6.20.0",
+        "nodes": 145,
+        "meshInstances": 134,
+        "maxPositionErrorM": 0,
+        "stages": [
+          "Import",
+          "Reopen"
+        ],
+        "scope": "层级、节点世界坐标和材质绑定。未进行像素级比对。"
+      }
+    }
+  },
+  "requests": 98,
+  "totalTokens": 283378
+}

@@ -76,6 +76,9 @@ class Workspace:
                 command = "verifySkill"
             operation = self.operations.get(command)
             require(operation, "未知请求")
+            if command == "draft":
+                # A failed refresh or busy workspace must also retire the old sample.
+                self.resources.reset()
             require(
                 operation.interactive or not self.jobs.running,
                 "请等待当前任务完成或停止",

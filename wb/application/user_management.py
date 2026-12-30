@@ -1,7 +1,7 @@
 """Session information and settings for a desktop user or a studio member."""
 
 from .. import VERSION
-from ..common import require
+from ..common import Invalid, require
 from .operations import Operation
 from .projects import EXAMPLES
 
@@ -41,6 +41,7 @@ class UserManagement:
         )
         if self.account:
             result["studio"] = self.capabilities()
+            result.update(self.settings.status())
         return result
 
     def present(self, info):
@@ -48,8 +49,6 @@ class UserManagement:
         if self.account:
             entry = self.project.active
             info.update(path="工作室 / " + entry.name, name=entry.name)
-            info["cfg"]["blender"] = "server" if self.blender else ""
-            info["assetLibrary"].pop("path", None)
             info["studio"] = self.capabilities()
         return info
 
@@ -57,10 +56,20 @@ class UserManagement:
         if self.account:
             require(
                 path == "server" and self.blender,
-                "请由管理员配置服务端 Blender",
+                "服务器未配置 Blender，请联系管理员。仍可查看和导出正式稿。",
             )
             path = str(self.blender)
-        return self.settings.probe_builder(path)
+        try:
+            return self.settings.probe_builder(path)
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            action = (
+                "请联系管理员检查服务端 Blender 的安装和运行权限"
+                if self.account
+                else "请核对 Blender 可执行文件路径和运行权限后重新检测"
+            )
+            raise Invalid(
+                f"Blender 1 m 标尺试建或读回失败，{action}。仍可查看和导出正式稿。"
+            ) from None
 
     def revoke(self):
         self.jobs.stop()

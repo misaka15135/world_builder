@@ -105,7 +105,14 @@ def summarize_buildings(evidence):
             measured["interiorLevels"] = {
                 level: {
                     key: row[key]
-                    for key in ("use", "groups", "seats", "seatsByKit")
+                    for key in (
+                        "use",
+                        "groups",
+                        "seats",
+                        "independentSeats",
+                        "estimatedSeats",
+                        "seatsByKit",
+                    )
                     if key in row
                 }
                 for level, row in measured["interiorLevels"].items()

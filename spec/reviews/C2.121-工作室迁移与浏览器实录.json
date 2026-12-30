@@ -1,0 +1,1073 @@
+{
+  "app": "World Builder C2.121",
+  "date": "2026-12-30",
+  "timezone": "UTC+08:00",
+  "host": "Windows 11 Pro 10.0.26300 / 192.168.157.1",
+  "guest": "VMware Linux x86_64, Chromium, VMnet1 host only",
+  "mode": "本机服务器，虚拟机浏览器自动操作。两套独立数据的停机迁移与一轮恢复后写入复验。",
+  "limitations": "同一物理主机，更换目录、进程和端口。未测试 Tailscale、公网、跨主机凭据、实际服务器或 Windows 来宾机。",
+  "units": "WIR-C2，m，rad，右手 +X 东 +Y 北 +Z 上。GLB 2.0 静态网格与 PBR，m，右手 +Y 上、北为 −Z。OBJ-1 静态三角网格，m，右手东、北、上，无材质、纹理、层级或行为。",
+  "live": {
+    "provider": "api.deepseek.com",
+    "model": "deepseek-flash",
+    "pid": 36460,
+    "client": "192.168.157.27",
+    "port": 18443,
+    "generatedPrompt": "设计一所漂亮的现代中学。要有一栋名为教学楼的教学楼、一座图书馆、一座体育馆、带跑道的操场和绿树成荫的校园步道。建筑采用浅米色外墙和石板灰屋顶。",
+    "editPrompt": "仅将选中教学楼的屋顶改成橙红色瓦片，保留墙面、楼层和其他建筑。",
+    "http200": 55,
+    "reportedTokens": 153522,
+    "connectionChecks": 2,
+    "creation": 50,
+    "edit": 3,
+    "modelRoles": {
+      "连接检测": 2,
+      "A": 6,
+      "C": 8,
+      "B": 1,
+      "D": 1,
+      "E": 35,
+      "F": 2
+    },
+    "clientApiResponses": {
+      "200": 193
+    },
+    "r1": {
+      "projectId": "7f2e0d4b1a00464badf9c5cc744fb064",
+      "commitId": "9f954dab5cbe4ab1ba408e23b7434104",
+      "revision": 1,
+      "contentHash": "c22b44ca7cfc25cfa6582dc89679363da75ebc17c6b9fc8d028c6f8fafbbed24"
+    },
+    "F": "未通过，自动流程关闭后未保存修改。保留 r1，在副本中重放 A、E、F 原始回复，选择保留为带提示的候选，比较后接受为 r2。",
+    "replayedResponsesIdentical": true,
+    "changedObject": "item_teaching_building_0001",
+    "otherObjectsUnchanged": 155,
+    "meshVerticesUnchanged": true,
+    "normalsUnchanged": true,
+    "indicesUnchanged": true,
+    "componentTreeUnchanged": true,
+    "changedMaterialGroups": [
+      {
+        "before": "roof/slate",
+        "after": "roof/tile",
+        "triangles": 284,
+        "components": [
+          "structure/roof/ceiling1",
+          "structure/roof/ceiling2",
+          "structure/roof/cornice2",
+          "structure/roof/cornice4",
+          "structure/roof/cornice6"
+        ]
+      },
+      {
+        "before": "shell/slate",
+        "after": "shell/tile",
+        "triangles": 44,
+        "components": [
+          "structure/facade/forecourt/canopy1"
+        ]
+      }
+    ],
+    "colorsSRGB": {
+      "slate": "#485865",
+      "tile": "#C76945"
+    },
+    "metadata": "教学楼几何证据、资产引用与材质槽变化，重建后不再带 guidanceRef。",
+    "verdict": "屋顶着色生效，入口雨篷连带变色，局部修改范围未完全满足。"
+  },
+  "liveProjectRecovery": {
+    "project": "晴川中学",
+    "protocol": "HTTPS",
+    "env": {
+      "kernel": "7.0.0-14-generic",
+      "platform": "x86_64",
+      "browser": "161.0.8219.4",
+      "viewport": {
+        "width": 1600,
+        "height": 900
+      },
+      "client": "192.168.157.27",
+      "webgl": true,
+      "secure": true,
+      "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "stage": {
+      "source": {
+        "port": 18443,
+        "pid": 41116,
+        "startedAt": "2026-12-30T13:35:21.961",
+        "endedAt": "2026-12-30T13:37:59.373",
+        "clientApiCount": 76,
+        "clientResponses": {
+          "200": 76
+        },
+        "clientRoutes": {
+          "GET /api/v2/session": 6,
+          "POST /api/v2/session": 1,
+          "GET /api/v2/projects": 2,
+          "POST /api/v2/settings": 2,
+          "POST /api/v2/projects": 2,
+          "GET /api/v2/scene": 6,
+          "POST /api/v2/jobs": 3,
+          "GET /api/v2/jobs": 47,
+          "POST /api/v2/scene": 1,
+          "GET /api/v2/delivery": 3,
+          "POST /api/v2/delivery": 2,
+          "DELETE /api/v2/session": 1
+        },
+        "validationResponses": {
+          "200": 43
+        },
+        "clientSteps": [
+          {
+            "login": 0.287
+          },
+          {
+            "catalog": 2.291
+          },
+          {
+            "connect": 4.307
+          },
+          {
+            "blender": 9.595
+          },
+          {
+            "reopen": 19.811
+          },
+          {
+            "claim": 27.054
+          },
+          {
+            "select": 29.262
+          },
+          {
+            "edit": 32.53
+          },
+          {
+            "confirmEdit": 34.781
+          },
+          {
+            "recovery": 47.136
+          },
+          {
+            "edited": 61.396
+          },
+          {
+            "compare": 65.38
+          },
+          {
+            "editedAgain": 68.311
+          },
+          {
+            "savedEdit": 76.545
+          },
+          {
+            "export": 80.112
+          },
+          {
+            "wir": 83.4
+          },
+          {
+            "glb": 89.371
+          },
+          {
+            "obj": 108.787
+          },
+          {
+            "overview": 110.766
+          },
+          {
+            "logout": 113.134
+          }
+        ],
+        "verification": {
+          "catalogCount": 2,
+          "revision": 2,
+          "confirmations": [
+            "确认修改范围"
+          ],
+          "target": "item_teaching_building_0001",
+          "recheckedRoof": null,
+          "roofColor": "tile",
+          "files": {
+            "wir": {
+              "bytes": 5211259,
+              "sha256": "d599619979dd02150b7584af07fe7c34f3b090e0f190c214e36404aeafb73862"
+            },
+            "glb": {
+              "bytes": 28071356,
+              "sha256": "ece5f4ec6163e2cbc988f05f8b129fbf85b6ccf367cabd5e5add1ffac9dd99cd"
+            },
+            "obj": {
+              "bytes": 70054000,
+              "sha256": "5d10380de1adb21298de43f68efdc3aa3e77c7918f9755a6088973e06156fae3"
+            }
+          },
+          "manifestSha256": "b729a7837079b6e02c8293a16312ae7fc9df240d2de4ce5ae9435a46b34edca4"
+        }
+      },
+      "destination": {
+        "port": 19443,
+        "pid": 47868,
+        "startedAt": "2026-12-30T13:38:01.955",
+        "endedAt": "2026-12-30T13:39:23.868",
+        "clientApiCount": 13,
+        "clientResponses": {
+          "200": 13
+        },
+        "clientRoutes": {
+          "GET /api/v2/session": 3,
+          "POST /api/v2/session": 1,
+          "GET /api/v2/projects": 1,
+          "POST /api/v2/projects": 1,
+          "GET /api/v2/scene": 1,
+          "GET /api/v2/delivery": 3,
+          "POST /api/v2/delivery": 2,
+          "DELETE /api/v2/session": 1
+        },
+        "validationResponses": {
+          "200": 28
+        },
+        "clientSteps": [
+          {
+            "login": 0.255
+          },
+          {
+            "catalog": 2.179
+          },
+          {
+            "reopen": 11.23
+          },
+          {
+            "recheck": 14.261
+          },
+          {
+            "roof": 17.282
+          },
+          {
+            "export": 21.746
+          },
+          {
+            "wir": 24.511
+          },
+          {
+            "glb": 29.706
+          },
+          {
+            "obj": 46.548
+          },
+          {
+            "overview": 48.48
+          },
+          {
+            "logout": 50.796
+          }
+        ],
+        "verification": {
+          "catalogCount": 2,
+          "revision": 2,
+          "confirmations": [],
+          "target": "item_teaching_building_0001",
+          "recheckedRoof": [
+            "stone",
+            "tile",
+            "linen",
+            "glass",
+            "steel",
+            "leaf"
+          ],
+          "roofColor": "tile",
+          "files": {
+            "wir": {
+              "bytes": 5211259,
+              "sha256": "8cc26b208bb064ab9d01327b3ed30d2ec16b1e3fb2099a3b79e746f1040ae55d"
+            },
+            "glb": {
+              "bytes": 28071356,
+              "sha256": "ece5f4ec6163e2cbc988f05f8b129fbf85b6ccf367cabd5e5add1ffac9dd99cd"
+            },
+            "obj": {
+              "bytes": 70054000,
+              "sha256": "5d10380de1adb21298de43f68efdc3aa3e77c7918f9755a6088973e06156fae3"
+            }
+          },
+          "manifestSha256": "b729a7837079b6e02c8293a16312ae7fc9df240d2de4ce5ae9435a46b34edca4"
+        }
+      }
+    },
+    "serverTests": {
+      "identicalWIRMembers": 22,
+      "unchangedPlatformFiles": true,
+      "backupFiles": 44,
+      "sourceClosed": true,
+      "resources": {
+        "version": "VM-Resources-1",
+        "units": {
+          "length": "m",
+          "angle": "rad"
+        },
+        "axes": {
+          "handedness": "right",
+          "x": "east",
+          "y": "north",
+          "z": "up"
+        },
+        "source": "环灯试做说明.md",
+        "sourceSha256": "5cbc06fc5ca87158acfb3f44944b1b8db33ebf3ed8d7a304998908e3bf128aa3",
+        "skill": "brass_ring@1",
+        "trialId": "20360a4ac54743f59099a937296dc44c",
+        "parameters": {
+          "drop_m": 1.8,
+          "rib_count": 6,
+          "ring_radius_m": 0.3,
+          "tube_radius_m": 0.04
+        },
+        "blender": "4.5.18 LTS",
+        "ring": {
+          "origin": "挂点",
+          "sizeM": [
+            0.68,
+            0.68,
+            1.8
+          ],
+          "parts": 12,
+          "triangles": 4676,
+          "meshId": "b48f50ee8caaef6d2c4a6a68345a7c77b6d2dcd93e6404c51c0c3c81552f92b8",
+          "slots": [
+            "brass",
+            "bronze"
+          ],
+          "previewSha256": "680d8db1468aa8a5222fcc883f2241ec82d4c7173e8c5f6b8beea7573f344c6f"
+        },
+        "namedAsset": "验收用橡木书桌",
+        "desk": {
+          "origin": "底面中心",
+          "sizeM": [
+            1.5,
+            0.78,
+            0.78
+          ],
+          "parts": 5,
+          "triangles": 60,
+          "meshId": "0a43200b4232ac0e7131e7182775a6a5bbc6b1da93da1283cf193ee75162c456",
+          "slots": [
+            "oak",
+            "ink"
+          ],
+          "previewSha256": "3e0a554bece4d66d1482818150f79055ef41308a668408778bb14b3ba8f6ee44"
+        },
+        "scope": "离线模型，实际 Blender 试样，命名资产取自修改前的 desk_01。"
+      },
+      "independentWIR": true,
+      "importAsThirdProject": true,
+      "emptyLeases": true,
+      "offlineIntervalSeconds": 3.067
+    },
+    "events": [
+      {
+        "event": "beforeOK",
+        "at": "2026-12-30T13:37:59.255",
+        "nodes": 156,
+        "revision": 2
+      },
+      {
+        "event": "sourceOffline",
+        "at": "2026-12-30T13:38:00.335"
+      },
+      {
+        "event": "backup",
+        "at": "2026-12-30T13:38:00.592",
+        "files": 44,
+        "totalBytes": 74737141
+      },
+      {
+        "event": "restored",
+        "at": "2026-12-30T13:38:00.751",
+        "files": 44,
+        "elapsedS": 0.415
+      },
+      {
+        "event": "resourceCheck",
+        "at": "2026-12-30T13:38:03.402",
+        "success": true
+      },
+      {
+        "event": "afterOK",
+        "at": "2026-12-30T13:39:15.978",
+        "nodes": 156,
+        "revision": 2
+      },
+      {
+        "event": "sourceImportOK",
+        "at": "2026-12-30T13:39:23.655"
+      },
+      {
+        "event": "PASS",
+        "at": "2026-12-30T13:39:40.101",
+        "app": "C2.121"
+      }
+    ],
+    "scene": {
+      "source": {
+        "projectId": "7f2e0d4b1a00464badf9c5cc744fb064",
+        "revision": 2,
+        "contentHash": "1f9f2e394be1178e005e7bbe25bc6fa32e9fd328bdf458150e0c4d5aa57412c6",
+        "commitId": "7e178ce215ac466c83c0f005eab0597d"
+      },
+      "nodes": 156,
+      "assets": 21,
+      "files": {
+        "glb": {
+          "bytes": 28071356,
+          "sha256": "ece5f4ec6163e2cbc988f05f8b129fbf85b6ccf367cabd5e5add1ffac9dd99cd",
+          "scope": "GLB 2.0，静态网格与 PBR，米，右手 Y 向上"
+        },
+        "obj": {
+          "bytes": 70054000,
+          "sha256": "5d10380de1adb21298de43f68efdc3aa3e77c7918f9755a6088973e06156fae3",
+          "scope": "OBJ-1，静态三角网格，米，右手 X 东 Y 北 Z 上。展开实例，不含材质、纹理、层级和行为。"
+        }
+      }
+    }
+  },
+  "offlineMigration": {
+    "project": "春和中学",
+    "protocol": "HTTPS",
+    "env": {
+      "kernel": "7.0.0-14-generic",
+      "platform": "x86_64",
+      "browser": "161.0.8219.4",
+      "viewport": {
+        "width": 1600,
+        "height": 900
+      },
+      "client": "192.168.157.27",
+      "webgl": true,
+      "secure": true,
+      "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "stage": {
+      "source": {
+        "port": 18443,
+        "pid": 35512,
+        "startedAt": "2026-12-30T13:22:31.664",
+        "endedAt": "2026-12-30T13:27:24.650",
+        "clientApiCount": 162,
+        "clientResponses": {
+          "200": 162
+        },
+        "clientRoutes": {
+          "GET /api/v2/session": 8,
+          "POST /api/v2/session": 1,
+          "GET /api/v2/projects": 2,
+          "POST /api/v2/settings": 2,
+          "POST /api/v2/projects": 1,
+          "GET /api/v2/scene": 7,
+          "POST /api/v2/jobs": 5,
+          "GET /api/v2/jobs": 128,
+          "POST /api/v2/scene": 2,
+          "GET /api/v2/delivery": 3,
+          "POST /api/v2/delivery": 2,
+          "DELETE /api/v2/session": 1
+        },
+        "validationResponses": {
+          "200": 33
+        },
+        "clientSteps": [
+          {
+            "login": 0.285
+          },
+          {
+            "catalog": 2.258
+          },
+          {
+            "connect": 4.308
+          },
+          {
+            "blender": 8.839
+          },
+          {
+            "new": 10.771
+          },
+          {
+            "create": 12.917
+          },
+          {
+            "confirm": 15.393
+          },
+          {
+            "layout": 18.416
+          },
+          {
+            "candidate": 97.205
+          },
+          {
+            "saved": 110.464
+          },
+          {
+            "select": 114.419
+          },
+          {
+            "edit": 117.937
+          },
+          {
+            "confirmEdit": 120.629
+          },
+          {
+            "edited": 145.817
+          },
+          {
+            "compare": 150.532
+          },
+          {
+            "editedAgain": 153.702
+          },
+          {
+            "savedEdit": 163.637
+          },
+          {
+            "export": 168.396
+          },
+          {
+            "wir": 172.539
+          },
+          {
+            "glb": 180.02
+          },
+          {
+            "obj": 201.758
+          },
+          {
+            "overview": 203.792
+          },
+          {
+            "logout": 206.254
+          }
+        ],
+        "verification": {
+          "catalogCount": 1,
+          "revision": 2,
+          "confirmations": [
+            "确认要求",
+            "核对园区入口与步行路线",
+            "确认修改范围"
+          ],
+          "target": "item_teaching_building_0001",
+          "recheckedRoof": null,
+          "roofColor": null,
+          "files": {
+            "wir": {
+              "bytes": 8209657,
+              "sha256": "1d3453ee6d7552108a0c03d05305d724f140ab5d5376030fd6be5aacdbbb5a56"
+            },
+            "glb": {
+              "bytes": 43791112,
+              "sha256": "8b587e28a71d9080fe55ffc1febf06d89babc4a9b1f45197eacc6609ced7fe9b"
+            },
+            "obj": {
+              "bytes": 100230950,
+              "sha256": "88c169a1f6c586dcce0a11e38d56abafd2099b98394c958372836c5816917507"
+            }
+          },
+          "manifestSha256": "fcb1e7c000f9620f1519186f0ae9dcf5d6209ce839f82967aacaf6748de9f4d8"
+        }
+      },
+      "destination": {
+        "port": 19443,
+        "pid": 6160,
+        "startedAt": "2026-12-30T13:27:27.597",
+        "endedAt": "2026-12-30T13:29:03.676",
+        "clientApiCount": 13,
+        "clientResponses": {
+          "200": 13
+        },
+        "clientRoutes": {
+          "GET /api/v2/session": 3,
+          "POST /api/v2/session": 1,
+          "GET /api/v2/projects": 1,
+          "POST /api/v2/projects": 1,
+          "GET /api/v2/scene": 1,
+          "GET /api/v2/delivery": 3,
+          "POST /api/v2/delivery": 2,
+          "DELETE /api/v2/session": 1
+        },
+        "validationResponses": {
+          "200": 28
+        },
+        "clientSteps": [
+          {
+            "login": 0.264
+          },
+          {
+            "catalog": 2.113
+          },
+          {
+            "reopen": 13.122
+          },
+          {
+            "export": 18.736
+          },
+          {
+            "wir": 21.98
+          },
+          {
+            "glb": 28.351
+          },
+          {
+            "obj": 48.824
+          },
+          {
+            "overview": 50.955
+          },
+          {
+            "logout": 53.517
+          }
+        ],
+        "verification": {
+          "catalogCount": 2,
+          "revision": 2,
+          "confirmations": [],
+          "target": "item_teaching_building_0001",
+          "recheckedRoof": null,
+          "roofColor": null,
+          "files": {
+            "wir": {
+              "bytes": 8209657,
+              "sha256": "aca43bb92c4fb73ed45f94709803560be0c48370ded2a98602c510970a235b71"
+            },
+            "glb": {
+              "bytes": 43791112,
+              "sha256": "8b587e28a71d9080fe55ffc1febf06d89babc4a9b1f45197eacc6609ced7fe9b"
+            },
+            "obj": {
+              "bytes": 100230950,
+              "sha256": "88c169a1f6c586dcce0a11e38d56abafd2099b98394c958372836c5816917507"
+            }
+          },
+          "manifestSha256": "fcb1e7c000f9620f1519186f0ae9dcf5d6209ce839f82967aacaf6748de9f4d8"
+        }
+      }
+    },
+    "serverTests": {
+      "identicalWIRMembers": 28,
+      "unchangedPlatformFiles": true,
+      "backupFiles": 49,
+      "sourceClosed": true,
+      "resources": {
+        "version": "VM-Resources-1",
+        "units": {
+          "length": "m",
+          "angle": "rad"
+        },
+        "axes": {
+          "handedness": "right",
+          "x": "east",
+          "y": "north",
+          "z": "up"
+        },
+        "source": "环灯试做说明.md",
+        "sourceSha256": "5cbc06fc5ca87158acfb3f44944b1b8db33ebf3ed8d7a304998908e3bf128aa3",
+        "skill": "brass_ring@1",
+        "trialId": "de143d816c8447eb86f602ca3cd69684",
+        "parameters": {
+          "ring_radius_m": 0.3,
+          "tube_radius_m": 0.04,
+          "drop_m": 1.8,
+          "rib_count": 6
+        },
+        "blender": "4.5.18 LTS",
+        "ring": {
+          "origin": "挂点",
+          "sizeM": [
+            0.68,
+            0.68,
+            1.8
+          ],
+          "parts": 12,
+          "triangles": 4676,
+          "meshId": "b48f50ee8caaef6d2c4a6a68345a7c77b6d2dcd93e6404c51c0c3c81552f92b8",
+          "slots": [
+            "brass",
+            "bronze"
+          ],
+          "previewSha256": "680d8db1468aa8a5222fcc883f2241ec82d4c7173e8c5f6b8beea7573f344c6f"
+        },
+        "namedAsset": "验收用橡木书桌",
+        "desk": {
+          "origin": "底面中心",
+          "sizeM": [
+            1.5,
+            0.78,
+            0.78
+          ],
+          "parts": 5,
+          "triangles": 60,
+          "meshId": "0a43200b4232ac0e7131e7182775a6a5bbc6b1da93da1283cf193ee75162c456",
+          "slots": [
+            "oak",
+            "ink"
+          ],
+          "previewSha256": "3e0a554bece4d66d1482818150f79055ef41308a668408778bb14b3ba8f6ee44"
+        },
+        "scope": "离线模型，实际 Blender 试样，命名资产取自修改前的 desk_01。"
+      },
+      "independentWIR": true,
+      "importAsThirdProject": true,
+      "emptyLeases": true,
+      "offlineIntervalSeconds": 3.212
+    },
+    "events": [
+      {
+        "event": "beforeOK",
+        "at": "2026-12-30T13:27:24.532",
+        "nodes": 145,
+        "revision": 2
+      },
+      {
+        "event": "sourceOffline",
+        "at": "2026-12-30T13:27:25.722"
+      },
+      {
+        "event": "backup",
+        "at": "2026-12-30T13:27:26.046",
+        "files": 49,
+        "totalBytes": 102185223
+      },
+      {
+        "event": "restored",
+        "at": "2026-12-30T13:27:26.253",
+        "files": 49,
+        "elapsedS": 0.531
+      },
+      {
+        "event": "resourceCheck",
+        "at": "2026-12-30T13:27:28.934",
+        "success": true
+      },
+      {
+        "event": "afterOK",
+        "at": "2026-12-30T13:28:51.237",
+        "nodes": 145,
+        "revision": 2
+      },
+      {
+        "event": "sourceImportOK",
+        "at": "2026-12-30T13:29:03.536"
+      },
+      {
+        "event": "PASS",
+        "at": "2026-12-30T13:29:29.593",
+        "app": "C2.121"
+      }
+    ],
+    "scene": {
+      "source": {
+        "projectId": "1b3dfea5276646488cf399eeadaaddc4",
+        "revision": 2,
+        "contentHash": "75ccc1eda05f761e862b4b7cbfeccb857e6f909a7018ae46e964919cdc69a2f0",
+        "commitId": "0398a071f6bc4fad9b94c88dd04e5f26"
+      },
+      "nodes": 145,
+      "assets": 27,
+      "files": {
+        "glb": {
+          "bytes": 43791112,
+          "sha256": "8b587e28a71d9080fe55ffc1febf06d89babc4a9b1f45197eacc6609ced7fe9b",
+          "scope": "GLB 2.0，静态网格与 PBR，米，右手 Y 向上"
+        },
+        "obj": {
+          "bytes": 100230950,
+          "sha256": "88c169a1f6c586dcce0a11e38d56abafd2099b98394c958372836c5816917507",
+          "scope": "OBJ-1，静态三角网格，米，右手 X 东 Y 北 Z 上。展开实例，不含材质、纹理、层级和行为。"
+        }
+      }
+    }
+  },
+  "offlineRestart": {
+    "project": "春和中学",
+    "protocol": "HTTPS",
+    "env": {
+      "kernel": "7.0.0-14-generic",
+      "platform": "x86_64",
+      "browser": "161.0.8219.4",
+      "viewport": {
+        "width": 1600,
+        "height": 900
+      },
+      "client": "192.168.157.28",
+      "webgl": true,
+      "secure": true,
+      "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "stage": {
+      "source": {
+        "port": 20443,
+        "pid": 22960,
+        "startedAt": "2026-12-30T13:33:05.090",
+        "endedAt": "2026-12-30T13:36:40.837",
+        "clientApiCount": 67,
+        "clientResponses": {
+          "200": 67
+        },
+        "clientRoutes": {
+          "GET /api/v2/session": 6,
+          "POST /api/v2/session": 1,
+          "GET /api/v2/projects": 2,
+          "POST /api/v2/settings": 2,
+          "POST /api/v2/projects": 2,
+          "GET /api/v2/scene": 6,
+          "POST /api/v2/jobs": 2,
+          "GET /api/v2/jobs": 39,
+          "POST /api/v2/scene": 1,
+          "GET /api/v2/delivery": 3,
+          "POST /api/v2/delivery": 2,
+          "DELETE /api/v2/session": 1
+        },
+        "validationResponses": {
+          "200": 23,
+          "409": 1
+        },
+        "clientSteps": [
+          {
+            "login": 0.428
+          },
+          {
+            "catalog": 2.236
+          },
+          {
+            "connect": 4.234
+          },
+          {
+            "blender": 8.763
+          },
+          {
+            "reopen": 27.464
+          },
+          {
+            "claim": 38.049
+          },
+          {
+            "select": 40.034
+          },
+          {
+            "edit": 42.826
+          },
+          {
+            "confirmEdit": 45.612
+          },
+          {
+            "edited": 66.932
+          },
+          {
+            "compare": 70.775
+          },
+          {
+            "editedAgain": 74.065
+          },
+          {
+            "savedEdit": 83.475
+          },
+          {
+            "export": 86.595
+          },
+          {
+            "wir": 89.967
+          },
+          {
+            "glb": 96.477
+          },
+          {
+            "obj": 115.914
+          },
+          {
+            "overview": 117.839
+          },
+          {
+            "logout": 120.18
+          }
+        ],
+        "verification": {
+          "catalogCount": 2,
+          "revision": 3,
+          "confirmations": [
+            "确认修改范围"
+          ],
+          "target": "item_teaching_building_0001",
+          "recheckedRoof": null,
+          "roofColor": "slate",
+          "files": {
+            "wir": {
+              "bytes": 8209638,
+              "sha256": "34bc9db82e87cad51c5ce15b4dc5eac20f834d7331f88d33e3c7c6ff0a044c9a"
+            },
+            "glb": {
+              "bytes": 43791112,
+              "sha256": "7dc1fa9045e7e32a220cd8edb49f3ef971dd1a415c8b4f1cda5f328bcbc74a61"
+            },
+            "obj": {
+              "bytes": 100230950,
+              "sha256": "120d073b2c3675c213f72044ff4a8c3c56c06b805a1ef6f52026dbd43c741316"
+            }
+          },
+          "manifestSha256": "86bed2cc51e4a60d10d1c95e6b29b65d22f55b106de51dcf6b307d488930abf8"
+        }
+      },
+      "destination": {
+        "port": 20443,
+        "pid": 2964,
+        "startedAt": "2026-12-30T13:36:43.532",
+        "endedAt": "2026-12-30T13:38:32.143",
+        "clientApiCount": 14,
+        "clientResponses": {
+          "200": 14
+        },
+        "clientRoutes": {
+          "GET /api/v2/session": 4,
+          "POST /api/v2/session": 1,
+          "GET /api/v2/projects": 1,
+          "POST /api/v2/projects": 1,
+          "GET /api/v2/scene": 1,
+          "GET /api/v2/delivery": 3,
+          "POST /api/v2/delivery": 2,
+          "DELETE /api/v2/session": 1
+        },
+        "validationResponses": {
+          "401": 1,
+          "200": 11
+        },
+        "clientSteps": [
+          {
+            "login": 0.391
+          },
+          {
+            "catalog": 2.504
+          },
+          {
+            "reopen": 17.882
+          },
+          {
+            "recheck": 21.334
+          },
+          {
+            "roof": 25.005
+          },
+          {
+            "export": 32.098
+          },
+          {
+            "wir": 36.502
+          },
+          {
+            "glb": 43.72
+          },
+          {
+            "obj": 70.677
+          },
+          {
+            "overview": 72.621
+          },
+          {
+            "logout": 74.958
+          }
+        ],
+        "verification": {
+          "catalogCount": 2,
+          "revision": 3,
+          "confirmations": [],
+          "target": "item_teaching_building_0001",
+          "recheckedRoof": [
+            "oak",
+            "slate",
+            "ivory",
+            "steel",
+            "stone",
+            "leaf"
+          ],
+          "roofColor": "slate",
+          "files": {
+            "wir": {
+              "bytes": 8209638,
+              "sha256": "c0c2795ca9d16465ae6647364e07f33749305bf5bda77e29f11b7d9af6d342fe"
+            },
+            "glb": {
+              "bytes": 43791112,
+              "sha256": "7dc1fa9045e7e32a220cd8edb49f3ef971dd1a415c8b4f1cda5f328bcbc74a61"
+            },
+            "obj": {
+              "bytes": 100230950,
+              "sha256": "120d073b2c3675c213f72044ff4a8c3c56c06b805a1ef6f52026dbd43c741316"
+            }
+          },
+          "manifestSha256": "86bed2cc51e4a60d10d1c95e6b29b65d22f55b106de51dcf6b307d488930abf8"
+        }
+      }
+    },
+    "serverTests": {
+      "identicalWIRMembers": 28,
+      "unchangedPlatformFiles": true,
+      "changed": [
+        "item_teaching_building_0001"
+      ],
+      "claimConflict": 409,
+      "handOff": true,
+      "expiredSession": 401,
+      "copyOf": "春和中学 r2 的完整停机备份，重设临时口令后测试"
+    },
+    "events": [
+      {
+        "event": "writeOK",
+        "at": "2026-12-30T13:35:59.526",
+        "revision": 3,
+        "changed": [
+          "item_teaching_building_0001"
+        ]
+      },
+      {
+        "event": "handoverOK",
+        "at": "2026-12-30T13:36:40.619"
+      },
+      {
+        "event": "restarting",
+        "at": "2026-12-30T13:36:41.983"
+      },
+      {
+        "event": "expiredSessionRejected",
+        "at": "2026-12-30T13:36:44.317"
+      },
+      {
+        "event": "restartOK",
+        "at": "2026-12-30T13:38:31.979",
+        "revision": 3
+      },
+      {
+        "event": "PASS",
+        "at": "2026-12-30T13:38:33.048",
+        "app": "C2.121"
+      }
+    ],
+    "scene": {
+      "source": {
+        "projectId": "1b3dfea5276646488cf399eeadaaddc4",
+        "revision": 3,
+        "contentHash": "81ee5dd0250530dfc830ab97875f6b6d76135c4146b08cacd4921e52570bdb07",
+        "commitId": "5cbbab95cc714ddba4dbfb1746b76886"
+      },
+      "nodes": 145,
+      "assets": 27,
+      "files": {
+        "glb": {
+          "bytes": 43791112,
+          "sha256": "7dc1fa9045e7e32a220cd8edb49f3ef971dd1a415c8b4f1cda5f328bcbc74a61",
+          "scope": "GLB 2.0，静态网格与 PBR，米，右手 Y 向上"
+        },
+        "obj": {
+          "bytes": 100230950,
+          "sha256": "120d073b2c3675c213f72044ff4a8c3c56c06b805a1ef6f52026dbd43c741316",
+          "scope": "OBJ-1，静态三角网格，米，右手 X 东 Y 北 Z 上。展开实例，不含材质、纹理、层级和行为。"
+        }
+      }
+    }
+  },
+  "initialRetry": "首次离线写入补测的临时客户端停在 Blender 检查后，尚未提交修改。换为另一个无盘客户端，从未修改过的备份重跑成功。",
+  "result": "迁移与重启通过，真实模型复核和局部修改范围未通过。"
+}

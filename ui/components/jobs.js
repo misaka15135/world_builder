@@ -1,4 +1,5 @@
 import { api } from "../client";
+import { beginViewTiming } from "../job-timing";
 import {
   elapsedText,
   observeJob,
@@ -20,6 +21,7 @@ import {
 } from "../dom";
 import { editSummary, groupSummary, planFields } from "./plan";
 import { showScale, hideScale } from "./scale";
+import { revokeCreation } from "./settings";
 import { PreviewPort, PreviewAdapter } from "../preview";
 
 export async function monitorJob(id, args, workbench) {
@@ -42,6 +44,14 @@ export async function monitorJob(id, args, workbench) {
     cursor = 0,
     streamActive = workbench.preview;
   let observed = performance.now();
+  const local = beginViewTiming(id);
+  function bindRevoke() {
+    bind("revokePlan", async () => {
+      await revokeCreation();
+      workbench.adapter?.port.pinChoices();
+      close();
+    });
+  }
   const clock = setInterval(() => {
     $("elapsed").textContent = elapsedText(performance.now() - observed);
   }, 500);
@@ -63,6 +73,7 @@ export async function monitorJob(id, args, workbench) {
   };
   async function drawProgress(frames) {
     if (!frames?.length || !workbench.preview || !streamActive) return;
+    const drawStart = performance.now();
     const latest = frames.at(-1);
     for (const f of frames) {
       if (f.step <= cursor) continue;
@@ -165,6 +176,8 @@ export async function monitorJob(id, args, workbench) {
     } catch (e) {
       notice("阶段预览已暂停，任务继续构建。" + e.message);
       streamActive = false;
+    } finally {
+      local.preview(performance.now() - drawStart);
     }
   }
   try {
@@ -193,7 +206,11 @@ export async function monitorJob(id, args, workbench) {
         const target = focus.component
           ? focus.target + "::" + focus.component
           : focus.target;
-        await observeJob(() => render(true, false, target), interrupted, pause);
+        await observeJob(
+          () => render(true, false, target, local.result),
+          interrupted,
+          pause,
+        );
         if (args.locate && !r.result) setMode("locate");
         if (r.error) {
           if (r.report?.cancelled || args.study) notice(r.error);
@@ -259,6 +276,9 @@ export async function monitorJob(id, args, workbench) {
       $("stageText").title = r.stage;
       $("progressDetail").textContent = [
         r.count + " 次请求",
+        r.plan || r.humanWaitMs
+          ? "人工等待 " + elapsedText(r.humanWaitMs || 0)
+          : "",
         r.inFlight ? r.inFlight + " 次等待响应" : "",
         r.repairs ? "已修正 " + r.repairs + " 次" : "",
         !streamActive && workbench.preview ? "已暂停阶段预览" : "",
@@ -307,10 +327,11 @@ export async function monitorJob(id, args, workbench) {
                 .join("") +
               '</div><button id="cancelPlan">' +
               (p.locating ? "取消定位" : "停止本次构建") +
-              "</button>",
+              '</button><button id="revokePlan">停止并关闭外发</button>',
             true,
           );
           $("modal").classList.toggle("locating", !!p.locating);
+          bindRevoke();
           for (const b of document.querySelectorAll("[data-fix]")) {
             const match = p.matches?.[b.dataset.fix];
             if (match) {
@@ -405,7 +426,11 @@ export async function monitorJob(id, args, workbench) {
           workbench.adapter?.highlight(target);
         }
         modal(
-          p.target ? "确认修改范围" : "确认要求",
+          p.target
+            ? "确认修改范围"
+            : p.campusLayout
+              ? "核对园区入口与步行路线"
+              : "确认要求",
           (args.text
             ? '<p class="requestQuote">' + esc(args.text) + "</p>"
             : "") +
@@ -445,12 +470,18 @@ ${buttons({ revisePlan: "提交修改并复核" })}</details>`
               : "") +
             '<div class="confirmActions">' +
             buttons({
+              revokePlan: "停止并关闭外发",
               cancelPlan: "取消",
-              okPlan: p.target ? "确认修改" : "确认并构建",
+              okPlan: p.target
+                ? "确认修改"
+                : p.grounds && !p.campusLayout
+                  ? "确认规模并规划布局"
+                  : "确认并构建",
             }) +
             "</div>",
           true,
         );
+        bindRevoke();
         if (p.draft) {
           const dirty = () => {
             $("okPlan").disabled = true;

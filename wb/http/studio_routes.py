@@ -103,7 +103,7 @@ async def upload(request: Request):
 def wir(request: Request):
     stream = SpooledTemporaryFile(max_size=4 * 1024 * 1024)
     try:
-        request.state.workspace.execute("wir", dict(stream=stream))
+        source = request.state.workspace.execute("wir", dict(stream=stream))
         stream.seek(0)
     except Exception:
         stream.close()
@@ -112,7 +112,11 @@ def wir(request: Request):
         iter(lambda: stream.read(262144), b""),
         media_type="application/zip",
         background=BackgroundTask(stream.close),
-        headers={"Content-Disposition": 'attachment; filename="WorldBuilder-WIR.zip"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="WorldBuilder-WIR.zip"',
+            "X-WB-Revision": str(source["revision"]),
+            "X-WB-Content-Hash": source["contentHash"],
+        },
     )
 
 

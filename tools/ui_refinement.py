@@ -1,6 +1,7 @@
 """C2.121 offline Chrome checks with real WIR changes and lost HTTP responses."""
 
 from pathlib import Path
+from shutil import copytree
 from tempfile import TemporaryDirectory
 from threading import Event
 from types import SimpleNamespace
@@ -77,6 +78,11 @@ def exercise(page, app, url):
     expect(page.locator("#changes")).to_contain_text("椅背 · 橡木 → 墨绿 × 4")
     group = app._project.candidate.id
     assert group != base
+    click("#reject")
+    expect(page.locator("#content")).to_contain_text("无法恢复")
+    expect(page.locator("#content")).to_contain_text("1 步历史")
+    click("#keepCandidate")
+    assert app._project.candidate.id == group and app._project.undo_depth == 1
 
     words = "把一把木椅的座面改成米白色"
     submit(words)
@@ -150,19 +156,32 @@ def verify_export(page, app, saved):
     click = page.click
     gate = Event()
     choices = [None, output, output, output]
+    original = saved.file.root
+    copy = copytree(original, original.parent / "同源副本")
+    folders = iter((None, copy))
 
     def pick():
         if not gate.wait(12):
             raise TimeoutError("选目录超时")
         return choices.pop(0)
 
-    app.projects.picker = SimpleNamespace(
-        folder=pick, document=lambda *, source: saved.file.path
-    )
+    app.projects.picker = SimpleNamespace(folder=folders.__next__)
+    click('[data-id="item_wood_chair_0003"]')
+    page.fill("#text", "保留在原项目的草稿")
+    click("#projects")
+    click("#open")
+    expect(page.locator("#open")).to_be_enabled()
+    click("#close")
+    expect(page.locator("#text")).to_have_value("保留在原项目的草稿")
+    assert app._project.file.root == original
     click("#projects")
     click("#open")
     expect(page.locator("#modal")).to_be_hidden()
-    assert app._project.base == saved.base
+    assert app._project.file.root == copy and app._project.base == saved.base
+    expect(page.locator("#text")).to_have_value("")
+    expect(page.locator("#tree .active")).to_have_count(0)
+    expect(page.locator("#recall")).to_be_hidden()
+    app.projects.picker = SimpleNamespace(folder=pick)
     click("#export")
     click("#choose")
     try:

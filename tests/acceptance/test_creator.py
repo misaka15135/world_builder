@@ -15,9 +15,9 @@ from wb.project import Project
 
 @pytest.fixture
 def creator(tmp_path):
+    selections = iter([tmp_path / "home/研究室示例"])
     picker = SimpleNamespace(
-        folder=lambda: tmp_path,
-        document=lambda **_: tmp_path / "home/研究室示例/scene.wir.json",
+        folder=lambda: next(selections, tmp_path),
     )
     app = Workbench(tmp_path / "home", picker)
     app.settings.model = Replay()
@@ -77,6 +77,10 @@ def test_edit_accept_reopen_export(creator):
             report["source"] == base
             and report["verified"]
             and report["sha256"] == digest(path.read_bytes())
+            and report["bytes"] == path.stat().st_size
+            and 0 <= report["conversionMs"] <= report["deliveryMs"]
+            and report["sourceReadMs"] >= 0
+            and report["writeAndVerifyMs"] >= 0
         )
         assert user.call("exports", dict(format=fmt))["existing"] == str(path)
         path.write_bytes(b"external update")

@@ -8,6 +8,7 @@ from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from .. import VERSION
 from ..application.identity import Unauthorized
@@ -51,6 +52,25 @@ CSP = (
 
 def problem(status, message):
     return JSONResponse({"error": message}, status_code=status)
+
+
+async def input_problem(request, status, message, body=None):
+    """Retire an old preview even if a replacement never reached AssetService."""
+    route = request.url.path
+    action = body.get("action") if isinstance(body, dict) else None
+    if request.method == "POST" and (
+        route == PREFIX + "assets/preview"
+        or route == CURRENT + "assets"
+        and action != "register"
+        or route == CURRENT + "skills"
+        and action == "preview"
+    ):
+        try:
+            await run_in_threadpool(request.state.workspace.execute, "discardDraft", {})
+        except Invalid:
+            # A stale tab must never change the next workspace's preview.
+            pass
+    return problem(status, message)
 
 
 def result(data):
@@ -241,7 +261,7 @@ def create_api(
                     headers.get("content-type", "").split(";")[0].strip()
                     != "application/json"
                 ):
-                    return problem(415, "需要 JSON 请求")
+                    return await input_problem(request, 415, "需要 JSON 请求")
                 length = headers.get("content-length", "")
                 limit = (
                     24_001_024
@@ -249,11 +269,11 @@ def create_api(
                     else MAX_BYTES
                 )
                 if not length.isdecimal() or len(length) > 8 or int(length) > limit:
-                    return problem(413, "缺少长度或请求过大")
+                    return await input_problem(request, 413, "缺少长度或请求过大")
                 try:
                     body = await request.body()
                     if len(body) != int(length):
-                        return problem(413, "请求长度不符")
+                        return await input_problem(request, 413, "请求长度不符")
                     payload = decode(body)
                     if (
                         path == CURRENT + "sources"
@@ -265,7 +285,9 @@ def create_api(
                     ):
                         return problem(413, "请求过大")
                 except (ValueError, RecursionError, OverflowError):
-                    return problem(400, "无效 JSON、重复字段或非有限数值")
+                    return await input_problem(
+                        request, 400, "无效 JSON、重复字段或非有限数值"
+                    )
         response = await call_next(request)
         if studio and getattr(
             getattr(request.state, "workspace", None), "context", None
@@ -283,7 +305,9 @@ def create_api(
 
     @app.exception_handler(RequestValidationError)
     async def malformed(request, exc):
-        return problem(422, "参数缺失、类型错误或含未声明字段")
+        return await input_problem(
+            request, 422, "参数缺失、类型错误或含未声明字段", exc.body
+        )
 
     @app.exception_handler(Invalid)
     async def conflict(request, exc):

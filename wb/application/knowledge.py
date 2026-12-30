@@ -4,7 +4,7 @@ import ntpath
 from copy import deepcopy
 
 from ..common import Invalid, require
-from ..library import WebSearch
+from ..library import WebSearch, check_skill, check_trial
 from .projects import ProjectSession
 
 
@@ -18,14 +18,38 @@ class KnowledgeService:
             skills = deepcopy(lib.data["skills"])
             for skill in skills.values():
                 for ref in skill["sources"].values():
-                    ref["available"] = (
-                        ref["id"] in lib.chunks if "url" not in ref else None
-                    )
+                    if "url" in ref:
+                        ref["available"] = None
+                    else:
+                        chunk = lib.chunks.get(ref["id"])
+                        ref["available"] = bool(chunk)
+                        ref["share"] = bool(chunk and chunk["share"])
+                        if not chunk:
+                            ref.pop("text", None)
+                self._check_availability(lib, skill)
             return dict(
                 sources=list(lib.data["sources"]),
                 assets=deepcopy(lib.data["assets"]),
                 skills=skills,
             )
+
+    @staticmethod
+    def _check_availability(lib, skill):
+        reason = ""
+        try:
+            check_skill(lib, skill)
+        except (Invalid, KeyError, TypeError) as exc:
+            reason = str(exc) if isinstance(exc, Invalid) else "资料依据不可用"
+        for key, receipt in skill["verified"].items():
+            try:
+                check_trial(lib, key, receipt)
+                receipt["unavailableReason"] = reason
+            except (ValueError, KeyError, TypeError) as exc:
+                receipt["unavailableReason"] = str(exc) or "样件不可用"
+            receipt["available"] = not receipt["unavailableReason"]
+        skill["available"] = skill["enabled"] and any(
+            row["available"] for row in skill["verified"].values()
+        )
 
     def import_utf8(self, title, text, share):
         """Import a bounded text value. The display name is never a file path."""
@@ -57,7 +81,16 @@ class KnowledgeService:
                 and file.stat().st_size <= 4_000_000,
                 "请选择不超过 4 MB 的文本",
             )
-            self.import_utf8(file.name, file.read_text(encoding="utf-8-sig"), share)
+            try:
+                text = file.read_text(encoding="utf-8-sig")
+            except UnicodeDecodeError as exc:
+                raise Invalid("请选择 UTF-8 编码的文本文件") from exc
+            confirm = getattr(self.projects.picker, "confirm_source", None)
+            if confirm:
+                share = confirm(file.name, text, share)
+                if share is None:
+                    return
+            self.import_utf8(file.name, text, share)
 
     def remove(self, title):
         return self.projects.catalog().source(title)
@@ -71,6 +104,14 @@ class KnowledgeService:
         with lib.lock:
             require(id in lib.data["skills"], "找不到技能")
             item = deepcopy(lib.data["skills"][id])
+            if not item["enabled"]:
+                check_skill(lib, item)
+                status = deepcopy(item)
+                self._check_availability(lib, status)
+                require(
+                    any(t["available"] for t in status["verified"].values()),
+                    "没有可核实的试样，请先恢复样件和依据",
+                )
             item["enabled"] = not item["enabled"]
             return lib.record("skills", item)
 

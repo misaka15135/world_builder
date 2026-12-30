@@ -59,6 +59,8 @@ def exercise(page, app, url):
             page.wait_for_selector("#undoEdit", state="hidden")
             assert app._project.candidate.id == old
         page.click("#reject")
+        assert app._project.candidate
+        page.click("#confirmReject")
         page.wait_for_selector("#compose", timeout=15000)
         assert not app._project.candidate
         assert not errors, errors

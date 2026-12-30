@@ -13,8 +13,20 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from .common import AXES, UNITS, atomic, canonical, decode, digest, inside, require, uid
-from .geometry import PALETTE, Asset, validate_mesh
+from .common import (
+    AXES,
+    UNITS,
+    Invalid,
+    atomic,
+    canonical,
+    decode,
+    digest,
+    inside,
+    require,
+    uid,
+    vector,
+)
+from .geometry import PALETTE, Asset, check_input, measurements, validate_mesh
 from .model import safe_text
 
 
@@ -26,6 +38,12 @@ FEATURES = {
     "黄铜": r"黄铜|\bbrass\b",
     "环形": r"环形|环灯|圆环|轮形|\b(?:circular|wheel|hoop|ring|annular)\b",
     "吊灯": r"吊灯|吊挂|悬挂|环灯|\b(?:chandeliers?|hanging lamps?|pendant)\b",
+    "高度": r"高度|下垂|离地|距地|\b(?:height|drop)\b",
+    "直径": r"直径|\bdiameter\b",
+    "半径": r"半径|\bradius\b",
+    "宽度": r"宽度|净宽|\bwidth\b",
+    "长度": r"长度|\blength\b",
+    "间距": r"间距|\bspacing\b",
 }
 # Search an allowlisted public subject index. Only fixed article slugs leave the process.
 ARCHITECTURE = tuple(
@@ -41,11 +59,69 @@ BUILTIN = "书架由侧板、背板及数层搁板组成。常用材质有橡木
 
 def terms(query):
     hits = [k for k, v in FEATURES.items() if re.search(v, query, re.I)]
-    return hits or query.strip().split()
+    # Keep qualifiers, quantities and units even if the subject was recognized.
+    if not hits:
+        return query.strip().split()
+    rest = query
+    for k in hits:
+        rest = re.sub(FEATURES[k], " ", rest, flags=re.I)
+    words = re.split(r"[的，、。？：,?：;；\s]+", rest)
+    return list(dict.fromkeys(hits + [w for w in words if w]))
 
 
 def matches(text, k):
     return bool(re.search(FEATURES.get(k, re.escape(k)), text, re.I))
+
+
+def check_references(lib, references, web=None):
+    """Validate the current source, including send rights on each model request."""
+    with lib.lock:
+        for ref in references:
+            if ref.get("origin") == "builtin":
+                continue
+            if "url" in ref:
+                require(web is None or web.allowed(), "网页许可已撤回，请重新检索")
+                continue
+            chunk = lib.chunks.get(ref["id"])
+            require(
+                chunk
+                and chunk["text"] == ref["text"]
+                and chunk["version"] == ref["version"],
+                "资料依据失效，请恢复对应版本或重新核对依据",
+            )
+            if web is not None:
+                require(
+                    chunk["share"], "资料外发许可已撤回，已停止引用，请重新核对依据"
+                )
+
+
+def check_skill(lib, item):
+    refs = item["sources"]
+    require(
+        item["toolVersion"] == "1.0"
+        and item["rules"]["tool"] == "hanging_ring"
+        and set(refs) == {"黄铜", "环形", "吊灯"}
+        and item["rules"]["citations"] == {key: ref["id"] for key, ref in refs.items()}
+        and all(matches(ref["text"], key) for key, ref in refs.items()),
+        "技能依据或工具版本不符，请核对资料",
+    )
+    check_references(lib, refs.values())
+
+
+def check_trial(lib, key, receipt):
+    parameters = receipt["parameters"]
+    check_input("hanging_ring", parameters)
+    require(digest(canonical(parameters)) == key, "试样参数与回执不符")
+    try:
+        asset = lib.load_sample(receipt)
+    except (OSError, ValueError) as exc:
+        raise Invalid("试样证据缺失或损坏，请恢复对应样件") from exc
+    actual = measurements(asset.mesh, "hanging_ring", parameters)
+    require(
+        all(receipt["measurements"].get(k) == v for k, v in actual.items()),
+        "试样实测与回执不符，请重新核对样件",
+    )
+    return asset
 
 
 class WebSearch:
@@ -128,12 +204,14 @@ class WebSearch:
                 c.close()
         raise ValueError("重定向过多")
 
-    def search(self, missing):
+    def search(self, missing, topics=()):
         require(not self.started and self.allowed(), "本次检索未获授权或轮次已用完")
         self.started = True
         seen = set()
         for slug, tags in INDEX.items():
-            if not missing.intersection(tags) or not self.allowed() or self.pages >= 3:
+            if not missing.intersection(tags) and not set(topics).intersection(tags):
+                continue
+            if not self.allowed() or self.pages >= 3:
                 continue
             self.pages += 1
             try:
@@ -268,7 +346,8 @@ class Library:
                 raise
 
     def search(self, query, web=None, shared=False):
-        missing = set(terms(query))
+        features = terms(query)
+        missing = set(features)
         require(missing, "请输入特征")
         found = []
         seen = set()
@@ -280,14 +359,14 @@ class Library:
                 c = self.chunks[ref]
                 if body in seen or shared and not c["share"]:
                     continue
-                tags = [k for k in terms(query) if matches(body, k)]
+                tags = [k for k in features if matches(body, k)]
                 if not tags:
                     continue
                 seen.add(body)
                 found.append(dict(c, features=tags))
                 missing.difference_update(tags)
         if missing and web and web.allowed():
-            for c in web.search(missing):
+            for c in web.search(missing, features):
                 found.append(dict(c, id=digest(canonical(c))[:18], share=True))
         return dict(hits=found, missing=sorted(missing))
 
@@ -333,10 +412,16 @@ class Library:
                 )
                 palette = (
                     COLORS
-                    if asset.tool.startswith(("showcase.", "compose."))
+                    if asset.tool.startswith(("showcase.", "compose.", "game."))
                     else PALETTE
                 )
-                require(all(k in palette for k in item["slots"]), "未知材质")
+                if item.get("materials"):
+                    require(
+                        {m["id"] for m in item["materials"]} == set(item["slots"]),
+                        "命名资产材质不完整",
+                    )
+                else:
+                    require(all(k in palette for k in item["slots"]), "未知材质")
                 validate_mesh(asset.mesh, len(item["slots"]))
                 path = inside(self.root, asset.id + ".json")
                 if not path.exists():
@@ -351,8 +436,16 @@ class Library:
                 self.data[key] = previous
                 raise
 
-    def register(self, name, a, slots, kind):
+    def register(self, name, a, slots, kind, *, materials=None, textures=None):
         require(name.strip() and len(name) < 100, "请填写资产名称")
+        static = a.tool.startswith(("showcase.", "compose.", "game."))
+        if static:
+            require(
+                vector(a.parameters.get("size"), 3, 0.000001, 120)
+                and kind not in ("wall", "floor", "group", "hanging_lamp")
+                and not a.mesh.get("thin"),
+                "仅支持独立放置的实体，单轴不得超过 120 米",
+            )
         item = dict(
             id=uid(),
             name=safe_text(name.strip()),
@@ -362,15 +455,50 @@ class Library:
             parameters=a.parameters,
             slots=slots,
             kind=kind,
-            origin="原型局部原点"
-            if a.tool.startswith(("showcase.", "compose."))
-            else "挂点"
-            if kind == "hanging_lamp"
-            else "底面中心",
+            origin="挂点" if kind == "hanging_lamp" else "底面中心",
+            placement="ceiling" if kind == "hanging_lamp" else "base",
             scope="局部固定网格",
         )
-        self.record("assets", item, a)
+        with self.lock:
+            if materials:
+                item["materials"] = deepcopy(materials)
+            if textures:
+                item["textures"] = {}
+                for key, texture in textures.items():
+                    meta = texture.record()
+                    require(
+                        meta["id"] == key
+                        and meta["version"] == "SurfaceMap-1"
+                        and digest(texture.data) == key,
+                        "样件贴图损坏或格式不支持",
+                    )
+                    path = inside(self.root, "textures/" + key)
+                    if not path.exists():
+                        atomic(path, texture.data, replace=False)
+                    require(digest(path.read_bytes()) == key, "库贴图摘要不符")
+                    item["textures"][key] = deepcopy(meta)
+            self.record("assets", item, a)
         return item
+
+    def load_textures(self, item):
+        from .project import Texture
+
+        textures = {}
+        for ref, meta in item.get("textures", {}).items():
+            require(
+                re.fullmatch("[0-9a-f]{64}", ref)
+                and meta["id"] == ref
+                and meta["version"] == "SurfaceMap-1"
+                and meta["path"]
+                in ("assets/" + ref + ".png", "assets/" + ref + ".jpg"),
+                "库贴图引用无效",
+            )
+            data = inside(self.root, "textures/" + ref).read_bytes()
+            require(
+                digest(data) == ref and len(data) == meta["bytes"], "库贴图摘要不符"
+            )
+            textures[ref] = Texture(data, deepcopy(meta))
+        return textures
 
     def load_asset(self, item):
         k = item["assetRef"]

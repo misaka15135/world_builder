@@ -3,7 +3,47 @@
 from pathlib import Path
 
 
+def _confirm_source(name, text, share):
+    """Preview exactly the local text being imported, without a second file read."""
+    from tkinter import BooleanVar, Tk, ttk
+    from tkinter.scrolledtext import ScrolledText
+
+    window = Tk()
+    window.title("核对项目资料")
+    window.attributes("-topmost", True)
+    permission = BooleanVar(window, value=share)
+    decision = None
+
+    def accept():
+        nonlocal decision
+        decision = permission.get()
+        window.quit()
+
+    try:
+        window.protocol("WM_DELETE_WINDOW", window.quit)
+        ttk.Label(window, text=f"{name} · UTF-8 · {len(text)} 字符").pack(
+            anchor="w", padx=12, pady=8
+        )
+        preview = ScrolledText(window, wrap="word", width=84, height=24)
+        preview.insert("1.0", text)
+        preview.configure(state="disabled")
+        preview.pack(fill="both", expand=True, padx=12)
+        ttk.Checkbutton(
+            window, text="允许向模型引用此文件摘录", variable=permission
+        ).pack(anchor="w", padx=12, pady=8)
+        ttk.Button(window, text="导入或替换同名资料", command=accept).pack(
+            side="right", padx=12, pady=8
+        )
+        ttk.Button(window, text="取消", command=window.quit).pack(side="right")
+        window.mainloop()
+        return decision
+    finally:
+        window.destroy()
+
+
 class DesktopPicker:
+    confirm_source = staticmethod(_confirm_source)
+
     def __init__(self):
         self.window = None
 
@@ -27,6 +67,8 @@ class DesktopPicker:
 
 class BrowserPicker:
     """Show a local OS dialog when the independent browser has no native window."""
+
+    confirm_source = staticmethod(_confirm_source)
 
     @staticmethod
     def _pick(kind):

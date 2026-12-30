@@ -4,7 +4,7 @@ import shutil
 from pathlib import Path
 from typing import Protocol
 
-from ..common import inside, require
+from ..common import inside, require, uid
 from ..library import Library
 from ..project import Project
 
@@ -60,6 +60,7 @@ class ProjectSession:
         self.picker = picker
         self.library_factory = library_factory
         self.current: Project | None = None
+        self.open_id = None
         self.library: Library | None = None
 
     def project(self) -> Project:
@@ -67,7 +68,10 @@ class ProjectSession:
         return self.current
 
     def catalog(self) -> Library:
-        require(self.library, "项目库不可用")
+        require(
+            self.library,
+            "项目库不可用，创作、检索与登记已停用。正式场景仍可查看和导出，请修复资源库后重开。",
+        )
         return self.library
 
     def ensure_switchable(self):
@@ -81,9 +85,14 @@ class ProjectSession:
             library = (self.library_factory or Library)(project)
         except Exception as exc:
             library = None
-            warning = "项目库停用，正式文件仍可用。" + str(exc)
+            warning = (
+                "项目库停用，创作、检索与登记不可用。正式文件仍可查看和导出，请修复后重开。"
+                + str(exc)
+            )
         self.close()
         self.current, self.library = project, library
+        # Copies of the same WIR share their source identity, not their UI state.
+        self.open_id = uid()
         return warning
 
     def close(self):
@@ -110,8 +119,11 @@ class ProjectSession:
             folder = self.picker.folder()
             return self.open(inside(folder, name), True) if folder else None
         require(action == "open", "未知项目操作")
-        file = self.picker.document(source=False)
-        if file:
-            require(file.name == "scene.wir.json", "请选择 scene.wir.json")
-            return self.open(file.parent)
-        return None
+        folder = self.picker.folder()
+        if not folder:
+            return None
+        require(
+            (folder / "scene.wir.json").is_file(),
+            "项目未切换，请选择包含 scene.wir.json 的 WIR 项目文件夹",
+        )
+        return self.open(folder)

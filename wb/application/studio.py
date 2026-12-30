@@ -3,7 +3,6 @@
 from pathlib import Path
 
 from ..common import Invalid, require
-from ..geometry import BlenderBuilder
 from ..model import DEFAULT_HOST
 from .identity import Accounts, Sessions, Unauthorized
 from .projects import ProjectSession
@@ -89,8 +88,6 @@ class Member:
             home, owner=account.key, pin=studio.resources.pin, hosts=studio.hosts
         )
         settings.data["blender"] = str(studio.blender or "")
-        if studio.blender:
-            settings.builder = BlenderBuilder(str(studio.blender))
         warnings = []
         if studio.projects.warnings:
             warnings.append(

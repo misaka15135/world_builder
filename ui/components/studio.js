@@ -11,6 +11,11 @@ import {
 } from "../dom";
 import { editStatus } from "../studio-access";
 import { exampleList } from "./gallery";
+import {
+  capabilitySummary,
+  settingsDialog,
+  updateCapabilities,
+} from "./settings";
 
 export function loginDialog(ready) {
   modal(
@@ -150,7 +155,10 @@ export async function studioProjects(state, session, render) {
     "工作室项目",
     '<div class="row"><b>' +
       esc(studio.username) +
-      '</b><span class="spacer"></span><button id="listRefresh">刷新项目</button><button id="logout">退出登录</button></div>' +
+      '</b><span class="spacer"></span><button id="personalSettings">个人配置</button><button id="listRefresh">刷新项目</button><button id="logout">退出登录</button></div>' +
+      '<p class="muted">' +
+      esc(capabilitySummary(state || session)) +
+      "</p>" +
       (studio.warnings || [])
         .map((message) => '<p role="alert">' + esc(message) + "</p>")
         .join("") +
@@ -163,6 +171,17 @@ export async function studioProjects(state, session, render) {
       "</details>",
     !state,
   );
+  bind("personalSettings", () => {
+    if (state) return settingsDialog(state, render);
+    settingsDialog(
+      session,
+      async () => {
+        Object.assign(session, await api("session"));
+        updateCapabilities(session);
+      },
+      () => studioProjects(null, session, render),
+    );
+  });
   bind("logout", signOut);
   const list = $("studioList");
   let projects = [];

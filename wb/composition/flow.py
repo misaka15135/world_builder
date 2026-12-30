@@ -440,7 +440,8 @@ def shape_tree(run, task, owner, guide, context, specs):
                 reply = dict(parts=lines)
             if root:
                 try:
-                    return compile_group(reply, specs, run.check)
+                    with run.timing.measure("geometryMs"):
+                        return compile_group(reply, specs, run.check)
                 except Invalid as exc:
                     raw = reply.get(
                         "parts",
@@ -776,18 +777,25 @@ def site_choices(run, plan, specs, default, exc):
 
 
 def generate(flow, text, p):
-    from wb import assetlib_support
+    from wb import assetlib_support, floor_load
 
     p = {"problem": "", "fixedSite": False, **p}
     if p.get("riverService"):
         validate(p)
         p = passage.assign(flow.run, p, text, propose)
     specs = validate(p)
-    if any("building" in it["features"] for it in specs.values()):
-        require(
-            flow.builder is not None or flow.run.choose,
-            "请先在配置中检测 Blender，再创建高细节建筑",
-        )
+
+    def prerequisites(candidate, items):
+        if any(
+            "building" in it["features"] and "use" not in it for it in items.values()
+        ):
+            require(
+                flow.builder is not None,
+                "请先在配置中检测 Blender，再创建高细节建筑",
+            )
+        floor_load.check_plan(candidate, text, getattr(flow.run, "floor_load", None))
+
+    prerequisites(p, specs)
     p = assetlib_support.prepare(flow, text, p)
     specs = validate(p)
     initial_size = p["size"]
@@ -801,6 +809,15 @@ def generate(flow, text, p):
 
     def describe(candidate):
         info = skywalk.describe(candidate, choice, summary)
+        info["description"].update(
+            floor_load.check_plan(
+                candidate, text, getattr(flow.run, "floor_load", None)
+            )
+        )
+        if candidate.get("grounds"):
+            info["description"]["入口与步道"] = (
+                "确认规模后先计算各地块和入口位置，核对布局后才开始建造。"
+            )
         for j, link in enumerate(assetlib_support.active(flow, candidate), 1):
             it = link["subject"]
             info["description"][f"承托单件 {j} · {it['name']}"] = (
@@ -812,6 +829,7 @@ def generate(flow, text, p):
         nonlocal choice
         interior_design.check_ownership(flow.run.intent, draft)
         confirmed = validate(draft)
+        prerequisites(draft, confirmed)
         if passage.applies(text, flow.run.intent):
             passage.brief(draft, text)
         candidate = size_site(draft, confirmed)
@@ -985,6 +1003,16 @@ def generate(flow, text, p):
     )
     ref = digest(canonical([p, site, palette, design, positions]))
     run.log("layout", ref=ref, design=design, positions=positions)
+    if campus:
+        access = campus_site.access_plan(p, specs, positions, campus)
+        details = summary(p)
+        details["description"]["场地尺寸"] = "按本次布局建造"
+        details["description"].update(access.describe(specs, campus))
+        require(
+            flow.confirm(dict(details, campusLayout=True)) is True,
+            "园区布局未确认，未开始建造",
+        )
+        run.check()
     if street:
         # Object identities and construction results belong to the WIR only.
         design = deepcopy(design)
@@ -1012,8 +1040,12 @@ def generate(flow, text, p):
         "reading" if w.presentation == "room" else site.get("lighting", "day"),
     )
     if campus:
-        grounds_record = campus_site.add(w, p, site, palette, specs, positions, campus)
+        with run.timing.measure("geometryMs"):
+            grounds_record = campus_site.add(
+                w, p, site, palette, specs, positions, campus, approved=access
+            )
         run.log("campus_site", **grounds_record)
+        run.warnings.append("园区步道仅核对至规划立面轴线，穿过门洞及室内通行未核实。")
         if grounds_record["missing"]:
             run.warnings.append(
                 "以下入口未能接入园区步道 " + "、".join(grounds_record["missing"])
@@ -1454,7 +1486,8 @@ def generate(flow, text, p):
         run.deliver(
             root, token, {i: objs[i]["assetRef"] for i in token["write_scope"]}, uid()
         )
-    v = w.scene()
+    with run.timing.measure("geometryMs"):
+        v = w.scene()
     if p["environment"] == "indoor" and lounge.suite(specs):
         lounge.bind(v, specs, by_key)
     if site.get("surface") == "parquet":

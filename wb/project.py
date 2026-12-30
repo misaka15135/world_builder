@@ -49,7 +49,8 @@ def content_hash(d):
     return digest(canonical(body))
 
 
-def _damaged(scene, ref, key):
+def _damaged(doc, ref, key):
+    scene = doc["scene"]
     # Diagnostic only. Looking up every material of every object for every
     # healthy payload cost far more than reading the payloads on large maps.
     materials = {m["id"] for m in scene["materials"] if key in material_images(m)}
@@ -58,7 +59,10 @@ def _damaged(scene, ref, key):
         for obj in scene["objects"]
         if obj["assetRef"] == key or not materials.isdisjoint(obj["materialSlots"])
     ]
-    return Invalid(f"资源缺失或损坏 {ref}，涉及 {users}")
+    return Invalid(
+        f"正式修订 r{doc['revision']} 资源缺失或损坏 {ref}，涉及 {users}。"
+        "请从同一修订的备份恢复该资源，重新打开项目后再交付。"
+    )
 
 
 @dataclass
@@ -131,7 +135,10 @@ class ProjectFile:
             "格式、单位或坐标不兼容",
         )
         unknown = set(d["requiredFeatures"]) - set(FEATURES) - {EXTERNAL}
-        require(not unknown, f"未知必需能力 {unknown}，影响全场")
+        require(
+            not unknown,
+            f"WIR 版本不兼容，未知必需能力 {unknown}，影响全场。请使用支持这些能力的版本打开。",
+        )
         require(
             type(d["revision"]) is int and d["revision"] >= 0 and d["projectId"],
             "项目头损坏",
@@ -163,15 +170,15 @@ class ProjectFile:
             )
             p = inside(self.root, ref)
             if not p.is_file() or p.stat().st_size != m["bytes"]:
-                raise _damaged(d["scene"], ref, k)
+                raise _damaged(d, ref, k)
             data = p.read_bytes()
             if digest(data) != k:
-                raise _damaged(d["scene"], ref, k)
+                raise _damaged(d, ref, k)
             if verified and header_only:
                 continue
             if ref.endswith(".json"):
                 if m["version"] != "Mesh-1" or m["units"] != UNITS or m["axes"] != AXES:
-                    raise _damaged(d["scene"], ref, k)
+                    raise _damaged(d, ref, k)
                 if m["source"]["tool"] == "external.gltf":
                     from .assetlib_bridge import restore_asset
 
@@ -182,7 +189,7 @@ class ProjectFile:
                     )
                     assets[k] = Asset._reopen(k, data, known, **m["source"])
                 if assets[k].id != k:
-                    raise _damaged(d["scene"], ref, k)
+                    raise _damaged(d, ref, k)
             else:
                 assets[k] = Texture(data, m)
         if verified and header_only:
@@ -394,46 +401,46 @@ class Project:
                 self._remember(old)
             return cid
 
-    def undo_edit(self, cid):
+    def undo_edit(self, id):
         with self.guard:
             require(
                 not self.running
                 and self.candidate
-                and self.candidate.id == cid
+                and self.candidate.id == id
                 and self.previous
                 and self.previous.base == self.base,
                 "没有可撤回的候选修改",
             )
             self.candidate = self._history.pop()
 
-    def reject(self, cid):
+    def reject(self, id):
         with self.guard:
             require(
-                not self.running and self.candidate and self.candidate.id == cid,
+                not self.running and self.candidate and self.candidate.id == id,
                 "候选已失效",
             )
             self._discard()
 
-    def accept(self, cid, base):
+    def accept(self, id, base):
         with self.guard, self.file.lock:
             require(not self.running, "请等待当前任务结束")
             actual, old = self.file.read()
             if (
-                cid
-                and actual["commitId"] == cid
+                id
+                and actual["commitId"] == id
                 and actual["projectId"] == base["projectId"]
                 and actual["revision"] == base["revision"] + 1
             ):
                 self.doc, self.value = actual, old
-                if self.candidate and self.candidate.id == cid:
+                if self.candidate and self.candidate.id == id:
                     self._discard()
                 return self.base
             c = self.candidate
             require(
-                c and cid == c.id and c.base == base == self.base == identity(actual),
+                c and id == c.id and c.base == base == self.base == identity(actual),
                 "基准或候选已过期，请重开",
             )
-            d = proposal(base, c.value, cid)
+            d = proposal(base, c.value, id)
             require(
                 c.hash == d["contentHash"]
                 and c.value.diff(actual["scene"], c.target) == c.changes,

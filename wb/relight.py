@@ -83,6 +83,7 @@ def pierce(layers, windows):
 
 def upgrade(flow, text, data, obj, original):
     run = flow.run
+    require(flow.builder is not None, "请先检测 Blender，再补建外窗")
     recipe = deepcopy(obj["geometry"]["architecture"])
     meta = recipe["retained"]
     room = meta["infill"]

@@ -1,5 +1,6 @@
 """Generate and accept a separate 1 m gauge and asymmetric axis marker in WIR-C2."""
 
+import json
 import math
 import sys
 from pathlib import Path
@@ -8,7 +9,7 @@ from wb.creation import attach, empty_object
 from wb.export import GlbExporter
 from wb.geometry import Asset, basic, material
 from wb.project import Project
-from wb.scene import Scene, trs
+from wb.scene import Scene, trs, world
 
 
 def calibration(destination):
@@ -47,5 +48,38 @@ def calibration(destination):
     return GlbExporter().write(project, destination / "Gauge.glb")
 
 
+def unity_inputs(destination, source=None):
+    """Generate fresh GLB 2.0 and independent WIR-C2 node expectations in metres."""
+    root = Path(__file__).resolve().parents[1]
+    adapter = GlbExporter()
+    adapter.write(Project(root / "examples/lab"), destination / "Assets/Lab.glb")
+    if not source:
+        return
+    project = Project(Path(source))
+    report = adapter.write(project, destination / "Assets/Delivery.glb")
+    scene = project.doc["scene"]
+    matrices = world(scene)
+    nodes = []
+    for item in scene["objects"]:
+        x, y, z = matrices[item["id"]][:3, 3]
+        nodes.append(
+            dict(
+                id=item["id"],
+                parent=item["parentId"],
+                mesh=bool(item["assetRef"]),
+                position=[-x, z, -y],  # glTFast mirrors GLB X into Unity.
+            )
+        )
+    reference = dict(
+        format="WIR-C2", coordinates="Unity m", nodes=nodes, receipt=report
+    )
+    (destination / "delivery.json").write_text(
+        json.dumps(reference, ensure_ascii=False), "utf-8"
+    )
+
+
 if __name__ == "__main__":
-    print(calibration(Path(sys.argv[1])))
+    output = Path(sys.argv[1])
+    print(calibration(output))
+    if sys.argv[2:3] == ["--unity"]:
+        unity_inputs(output, *sys.argv[3:])

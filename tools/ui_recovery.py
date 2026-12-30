@@ -52,6 +52,9 @@ def exercise(page, app, url):
     assert "待确认" in page.inner_text("#changes")
     assert not errors, errors
     page.click("#reject")
+    assert app._project.candidate
+    page.click("#confirmReject")
+    page.wait_for_selector("#decision", state="hidden")
     assert not app._project.candidate
     print("stage, E alternative and F decision OK")
 

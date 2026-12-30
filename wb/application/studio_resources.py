@@ -168,9 +168,12 @@ class _WorkspaceLibrary:
         with self.lock:
             self._store.record(key, item, asset, active, sample)
 
-    def register(self, name, a, slots, kind):
+    def register(self, name, a, slots, kind, **appearance):
         with self.lock:
-            return self._store.register(name, a, slots, kind)
+            return self._store.register(name, a, slots, kind, **appearance)
+
+    def load_textures(self, item):
+        return self._store.load_textures(item)
 
     def load_asset(self, item):
         return self._store.load_asset(item)

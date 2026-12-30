@@ -29,11 +29,13 @@
   <div id="empty" hidden></div>
   <div id="scale" hidden></div>
   <div id="buffer" role="status" hidden></div>
+  <div id="staleView" role="alert" hidden><span id="staleMessage"></span><button id="retryRead">重新读取</button></div>
   <div id="bar">
       <div class="hint" id="navHelp">左键旋转　右键平移　滚轮缩放</div>
     <div id="busy" hidden>
       <div class="jobBody"><div class="row"><span class="working" aria-hidden="true"></span><b id="stageText" role="status"></b><time id="elapsed"></time></div>
       <div class="jobDetails"><span id="liveStatus" hidden></span><span id="progressDetail"></span></div></div>
+      <button id="revokeRunning">停止并关闭外发</button>
       <button id="stop">停止</button>
     </div>
     <div id="decision" hidden><div id="changes"></div><div class="decisionActions"><button id="undoEdit" hidden><i data-lucide="undo-2"></i>撤回上次修改</button><button id="evidence">差异与检查</button><button id="reject">放弃</button><button class="primary" id="accept">接受并保存</button><button class="primary" id="resumeCandidate" hidden>返回候选</button></div></div>

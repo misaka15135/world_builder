@@ -25,6 +25,9 @@ class ResourceManagement:
             "verifySkill": Operation(self.verify_skill),
             "toggle": Operation(self.knowledge.toggle),
             "draft": Operation(self.assets.draft, editor=False, refresh=True),
+            "discardDraft": Operation(
+                self.assets.reset, editor=False, interactive=True
+            ),
             "register": Operation(self.assets.register),
         }
         if self.shared:

@@ -2,12 +2,15 @@
 
 import argparse
 import json
+import os
+import platform
 import tempfile
 from copy import deepcopy
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from wb import VERSION
 from wb.app import ROOT, Workbench, serve
 from wb.creation import attach
 from wb.geometry import Asset, basic
@@ -84,7 +87,9 @@ for(let i=0;i<55;i++){
  gl.deleteSync(fence);
  if(i>=5)samples.push({id,propertiesMs:props,redrawMs:performance.now()-start});
 }
-return {samples,resolution:[canvas.width,canvas.height]};
+const debug=gl.getExtension("WEBGL_debug_renderer_info");
+const renderer=debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+return {samples,resolution:[canvas.width,canvas.height],renderer};
 })()
 """
 
@@ -141,11 +146,17 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as pw:
         page.goto(url)
         page.wait_for_selector("#viewport canvas", timeout=6000)
         result = page.evaluate(JS)
+        result.update(
+            version=VERSION,
+            project="perf / WIR-C2, ENU m, rad",
+            browser=browser.version,
+            cpu=os.getenv("PROCESSOR_IDENTIFIER") or platform.processor(),
+        )
         if options.fly:
             result["flight"] = page.evaluate(FLY)
         browser.close()
         assert len(result.get("samples", [])) == 50, result.get("error", "timeout")
-    snap = app.state(False)["snap"]
+        snap = app.state(False)["snap"]
     counts = {m["meshId"]: len(m["indices"]) // 3 for m in snap["meshes"]}
     result.update(
         meshes=len(counts),

@@ -1,0 +1,1229 @@
+{
+  "version": "StudioPair-1",
+  "app": "C2.121",
+  "units": {
+    "length": "m",
+    "angle": "rad"
+  },
+  "axes": {
+    "handedness": "right",
+    "x": "east",
+    "y": "north",
+    "z": "up"
+  },
+  "format": "WIR-C2",
+  "endpoint": "192.168.157.1",
+  "peer": "192.168.157.27",
+  "profile": "VMware Workstation VMnet1 host-only, temporary Linux guest with Ubuntu kernel and Python 3",
+  "externalModelCalls": 0,
+  "tls": "HTTPS, IP SAN and temporary trust store in both isolated clients",
+  "fingerprint": "617bd1b91e05586082b2109cf404f7a972fa88127bc4af6715cbf963edccd516",
+  "events": [
+    {
+      "state": "hello",
+      "phase": "original"
+    },
+    {
+      "state": "read",
+      "phase": "original"
+    },
+    {
+      "state": "isolated",
+      "phase": "original"
+    },
+    {
+      "state": "candidate",
+      "phase": "original"
+    },
+    {
+      "state": "accepted",
+      "phase": "original"
+    },
+    {
+      "state": "out",
+      "phase": "original"
+    },
+    {
+      "state": "back",
+      "phase": "restored"
+    },
+    {
+      "state": "ready",
+      "phase": "restored"
+    },
+    {
+      "state": "race",
+      "phase": "restored"
+    },
+    {
+      "state": "done",
+      "phase": "restored"
+    }
+  ],
+  "resources": {
+    "version": "VM-Resources-1",
+    "units": {
+      "length": "m",
+      "angle": "rad"
+    },
+    "axes": {
+      "handedness": "right",
+      "x": "east",
+      "y": "north",
+      "z": "up"
+    },
+    "source": "环灯试做说明.md",
+    "sourceSha256": "5cbc06fc5ca87158acfb3f44944b1b8db33ebf3ed8d7a304998908e3bf128aa3",
+    "skill": "brass_ring@1",
+    "trialId": "6be3bc5e39d647568b4679659e98b8ea",
+    "parameters": {
+      "ring_radius_m": 0.3,
+      "tube_radius_m": 0.04,
+      "drop_m": 1.8,
+      "rib_count": 6
+    },
+    "blender": "4.5.18 LTS",
+    "ring": {
+      "origin": "挂点",
+      "sizeM": [
+        0.68,
+        0.68,
+        1.8
+      ],
+      "parts": 12,
+      "triangles": 4676,
+      "meshId": "b48f50ee8caaef6d2c4a6a68345a7c77b6d2dcd93e6404c51c0c3c81552f92b8",
+      "slots": [
+        "brass",
+        "bronze"
+      ],
+      "previewSha256": "680d8db1468aa8a5222fcc883f2241ec82d4c7173e8c5f6b8beea7573f344c6f"
+    },
+    "namedAsset": "验收用橡木书桌",
+    "desk": {
+      "origin": "底面中心",
+      "sizeM": [
+        1.5,
+        0.78,
+        0.78
+      ],
+      "parts": 5,
+      "triangles": 60,
+      "meshId": "0a43200b4232ac0e7131e7182775a6a5bbc6b1da93da1283cf193ee75162c456",
+      "slots": [
+        "oak",
+        "ink"
+      ],
+      "previewSha256": "3e0a554bece4d66d1482818150f79055ef41308a668408778bb14b3ba8f6ee44"
+    },
+    "scope": "离线模型，实际 Blender 试样，命名资产取自修改前的 desk_01。"
+  },
+  "guestOS": {
+    "kernel": "7.0.0-14-generic",
+    "arch": "x86_64",
+    "python": "3.12.3",
+    "device": "eth0"
+  },
+  "revisions": [
+    {
+      "projectId": "deb2f29d51a1421c8f1ac976e37e84ad",
+      "revision": 2,
+      "contentHash": "4274aa77b86e9776b9b234171ef4512d5dff4080ee55ba2cae67dfef1e832e20",
+      "commitId": "ed939c4f9dec4fc7889163fcdd3e1f4d"
+    },
+    {
+      "projectId": "deb2f29d51a1421c8f1ac976e37e84ad",
+      "revision": 3,
+      "contentHash": "b9dfe106020f79d4ec1df54efe2fcd839d26481ee1e99b3f95b9ed889c5fc97f",
+      "commitId": "5c3483aefb02462d842dd75065c875fc"
+    },
+    {
+      "projectId": "deb2f29d51a1421c8f1ac976e37e84ad",
+      "revision": 4,
+      "contentHash": "099f90dfdffca3f02a0df5ce1511f5689854f459a67cef1a7a48fadc9b02a64d",
+      "commitId": "6e82926b1cac467d9eeb3811f486dff0"
+    }
+  ],
+  "files": {
+    "glb": {
+      "bytes": 402892,
+      "sha256": "4db948f16ffd1d775837d7420430e870c68e5d1a3ce5a26981460b696b97ee14",
+      "scope": "GLB 2.0，静态网格与 PBR，米，右手 Y 向上"
+    },
+    "obj": {
+      "bytes": 1177331,
+      "sha256": "9e6547115b187a5703ead7fcdb20aef46dbab08cbe16e593a20ab16314a32de6",
+      "scope": "OBJ-1，静态三角网格，米，右手 X 东 Y 北 Z 上。展开实例，不含材质、纹理、层级和行为。"
+    }
+  },
+  "wirBytes": 217543,
+  "reimport": true,
+  "staleWriteRejected": true,
+  "originalIsolated": true,
+  "peerChecksumsMatch": true,
+  "backupFiles": 29,
+  "contentsEqual": true,
+  "resourcesRestored": true,
+  "sourceRestored": true,
+  "leaseBarrier": {
+    "bothEnteredBeforeDispatch": true,
+    "arrivalGapMs": 1.854
+  },
+  "race": {
+    "host": 409,
+    "guest": 200
+  },
+  "passAll": true,
+  "restoredChecksumsMatch": true,
+  "logoutVerified": true,
+  "trialDate": "2026-12-30",
+  "scope": "C2.121 API v2。Windows 宿主运行工作室及甲客户端，乙为 VMnet1 中无持久磁盘的临时 VMware Linux 虚拟机。采用真实 HTTPS 和 Blender，模型回复使用离线替身。停机恢复在原宿主的独立目录。仅在同一轮内比较文件摘要。",
+  "observations": {
+    "peerConsole": [
+      "WB C2.121 · VMware · isolated HTTPS client 7.0.0-14-generic",
+      "TLS TLSv1.3",
+      "scene 2 {'desk_01': 'oak', 'desk_02': 'oak'} False",
+      "scene 2 {'desk_01': 'oak', 'desk_02': 'oak'} False",
+      "scene 3 {'desk_01': 'walnut', 'desk_02': 'oak'} False",
+      "scene 3 {'desk_01': 'walnut', 'desk_02': 'oak'} True",
+      "scene 4 {'desk_01': 'walnut', 'desk_02': 'teal'} True",
+      "scene 4 {'desk_01': 'walnut', 'desk_02': 'teal'} False",
+      "scene 4 {'desk_01': 'walnut', 'desk_02': 'teal'} True",
+      "PASS double client, delivery, cold restore TLSv1.3"
+    ],
+    "hostRequests": 83,
+    "peerRequests": 45,
+    "peerTraceMatchesServer": true,
+    "statusCounts": {
+      "200": 116,
+      "401": 6,
+      "409": 6
+    }
+  },
+  "requests": [
+    {
+      "no": 1,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 2,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 3,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/settings",
+      "status": 200
+    },
+    {
+      "no": 4,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 5,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/sources",
+      "status": 200
+    },
+    {
+      "no": 6,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 7,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/settings",
+      "status": 200
+    },
+    {
+      "no": 8,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/sources",
+      "status": 200
+    },
+    {
+      "no": 9,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/skills",
+      "status": 200
+    },
+    {
+      "no": 10,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 11,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 12,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 13,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 14,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 15,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 16,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 17,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 18,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 19,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 20,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 21,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 22,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 23,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/assets",
+      "status": 200
+    },
+    {
+      "no": 24,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/assets",
+      "status": 200
+    },
+    {
+      "no": 25,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/resources",
+      "status": 200
+    },
+    {
+      "no": 26,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/sources",
+      "status": 200
+    },
+    {
+      "no": 27,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/skills",
+      "status": 200
+    },
+    {
+      "no": 28,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/assets",
+      "status": 200
+    },
+    {
+      "no": 29,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 30,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 31,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/projects",
+      "status": 401
+    },
+    {
+      "no": 32,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 33,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 34,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/settings",
+      "status": 200
+    },
+    {
+      "no": 35,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 36,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 37,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/sources",
+      "status": 200
+    },
+    {
+      "no": 38,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 39,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 40,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 41,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 42,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 43,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 44,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 45,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 46,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 47,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 48,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 49,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 50,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 51,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 52,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 53,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 54,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 409
+    },
+    {
+      "no": 55,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 409
+    },
+    {
+      "no": 56,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 57,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 58,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 59,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 60,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 61,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 409
+    },
+    {
+      "no": 62,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 63,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 64,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 65,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 66,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 67,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/jobs",
+      "status": 200
+    },
+    {
+      "no": 68,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 69,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/scene",
+      "status": 409
+    },
+    {
+      "no": 70,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/scene",
+      "status": 409
+    },
+    {
+      "no": 71,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 72,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 73,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 74,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 75,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 76,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 77,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 78,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 79,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 80,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 81,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 82,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 83,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 84,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 85,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 86,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 87,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 88,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 89,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "DELETE",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 90,
+      "phase": "original",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/projects",
+      "status": 401
+    },
+    {
+      "no": 91,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "DELETE",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 92,
+      "phase": "original",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/session",
+      "status": 401
+    },
+    {
+      "no": 93,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 94,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 95,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 96,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 97,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 98,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/resources",
+      "status": 200
+    },
+    {
+      "no": 99,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/sources",
+      "status": 200
+    },
+    {
+      "no": 100,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/skills",
+      "status": 200
+    },
+    {
+      "no": 101,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/assets",
+      "status": 200
+    },
+    {
+      "no": 102,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/resources",
+      "status": 200
+    },
+    {
+      "no": 103,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 104,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 105,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 106,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 107,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 108,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/projects",
+      "status": 401
+    },
+    {
+      "no": 109,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 110,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 111,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 112,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 113,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/sources",
+      "status": 200
+    },
+    {
+      "no": 114,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 115,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 116,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 117,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/delivery",
+      "status": 200
+    },
+    {
+      "no": 118,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 119,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 409
+    },
+    {
+      "no": 120,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 121,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 122,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/scene",
+      "status": 200
+    },
+    {
+      "no": 123,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "POST",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 124,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "DELETE",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 125,
+      "phase": "restored",
+      "client": "192.168.157.27",
+      "method": "GET",
+      "path": "/api/v2/projects",
+      "status": 401
+    },
+    {
+      "no": 126,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/projects",
+      "status": 200
+    },
+    {
+      "no": 127,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "DELETE",
+      "path": "/api/v2/session",
+      "status": 200
+    },
+    {
+      "no": 128,
+      "phase": "restored",
+      "client": "192.168.157.1",
+      "method": "GET",
+      "path": "/api/v2/session",
+      "status": 401
+    }
+  ]
+}

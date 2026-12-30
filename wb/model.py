@@ -53,7 +53,10 @@ def review_arguments(data, receipt):
 
 def credential(ref=SERVICE, value=None):
     if value is not None:
-        require(re.fullmatch(r"[A-Za-z0-9_.-]{8,256}", value), "密钥格式错误")
+        require(
+            re.fullmatch(r"[A-Za-z0-9_.-]{8,256}", value),
+            "密钥格式错误，请重新填写所选域名对应的 API 密钥",
+        )
     try:
         import pywintypes
         import win32cred
@@ -75,7 +78,9 @@ def credential(ref=SERVICE, value=None):
     except pywintypes.error as exc:
         if exc.winerror == 1168 and value is None:
             raise Invalid("本机凭据未设置，请填写当前模型服务的 API 密钥") from None
-        raise Invalid(f"本机凭据读写失败，Windows 错误码 {exc.winerror}") from None
+        raise Invalid(
+            f"本机凭据读写失败，Windows 错误码 {exc.winerror}，请检查凭据管理器权限"
+        ) from None
     try:
         return blob.decode("utf-16-le")
     except (AttributeError, UnicodeDecodeError):
@@ -161,7 +166,10 @@ class ModelClient:
         )
         self.host = host
         self.vision = vision
-        require(re.fullmatch(r"[A-Za-z0-9_./-]{1,128}", model), "模型标识无效")
+        require(
+            re.fullmatch(r"[A-Za-z0-9_./-]{1,128}", model),
+            "模型标识无效，请填写服务提供的模型名称，最长 128 个字符",
+        )
         self.model = model
         self.ref = ref if host == DEFAULT_HOST else "WorldBuilder.C2.Compatible." + host
         if credential_owner is not None:
@@ -244,23 +252,30 @@ class ModelClient:
             response = conn.getresponse()
             receipt["http"] = response.status
             if response.status != 200:
-                raise Invalid(
-                    {
-                        401: "鉴权失败",
-                        402: "余额不足",
-                        403: "访问被拒",
-                        400: "模型或请求参数错误",
-                        429: "服务限流",
-                    }.get(response.status, "模型服务异常")
-                    + f" HTTP {response.status}"
+                reason, action_hint = {
+                    400: ("模型或请求参数错误", "核对模型名称与 JSON 输出支持"),
+                    401: ("鉴权失败", "核对服务域名并重新填写对应的 API 密钥"),
+                    402: ("余额不足", "检查服务账户余额或可用额度"),
+                    403: ("访问被拒", "检查账户对该模型的访问权限"),
+                    404: ("模型或请求参数错误", "核对服务域名、接口地址与模型名称"),
+                    429: ("服务限流", "降低请求频率，等待服务额度恢复后再试"),
+                }.get(
+                    response.status,
+                    ("模型服务异常", "检查服务状态，稍后再试"),
                 )
+                raise Invalid(f"{reason} HTTP {response.status}，请{action_hint}")
             answer = decode(response.read(2000000))
             receipt["usage"] = {
                 k: v for k, v in (answer.get("usage") or {}).items() if type(v) is int
             } or None
             choice = answer["choices"][0]
-            require(choice["finish_reason"] == "stop", "模型响应被截断")
+            require(
+                choice["finish_reason"] == "stop",
+                "模型响应被截断，请精简要求或使用支持更长输出的模型",
+            )
             raw = choice["message"]["content"]
+            if not isinstance(raw, str):
+                raise TypeError
             require(key not in raw, "拒绝敏感回复")
             data = decode(safe_text(raw))
             if checking:
@@ -281,11 +296,22 @@ class ModelClient:
             )
             return data["arguments"]
         except (socket.timeout, OSError, http.client.HTTPException):
-            raise Invalid("模型通信失败或超时") from None
-        except (KeyError, TypeError, json.JSONDecodeError):
+            raise Invalid("模型通信失败或超时，请检查网络与服务域名后再试") from None
+        except (
+            KeyError,
+            TypeError,
+            IndexError,
+            AttributeError,
+            json.JSONDecodeError,
+            UnicodeDecodeError,
+        ):
             if checking:
-                raise InvalidReviewReply("F 回复无法解析为 JSON 对象") from None
-            raise InvalidModelReply("模型回复格式错误") from None
+                raise InvalidReviewReply(
+                    "F 回复无法解析为 JSON 对象，请检查模型的 JSON 输出支持"
+                ) from None
+            raise InvalidModelReply(
+                "模型回复格式错误，请检查模型的 JSON 输出支持"
+            ) from None
         finally:
             receipt["seconds"] = round(monotonic() - start, 3)
             conn.close()
@@ -300,7 +326,10 @@ class ModelClient:
             {"task": "测量合成立方体边长"},
             records[0],
         )
-        require(first == {"object_id": "gauge"}, "结构化动作错误")
+        require(
+            first == {"object_id": "gauge"},
+            "结构化动作错误，请选用支持 JSON 指令的模型",
+        )
         from .geometry import basic
 
         size = secrets.randbelow(9000) + 1000
@@ -314,6 +343,6 @@ class ModelClient:
             value,
             records[1],
         )
-        require(output == value, "通信成功，测量回执未通过")
+        require(output == value, "通信成功，测量回执未通过，请检查模型的工具回执能力")
         self.ready = True
         return dict(model=self.model, records=records, measurement=value)

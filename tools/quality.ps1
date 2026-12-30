@@ -26,7 +26,8 @@ Invoke-PythonModule "tools.edition.check" @("--check")
 Invoke-Checked "npm.cmd" @("run","lint")
 Invoke-Checked "npm.cmd" @("test")
 Invoke-Checked "npm.cmd" @("run","build")
-$Options = @("-q", "--tb=short", "--basetemp=$Run/tmp", "--junitxml=$Run/results.xml")
+$Scratch = Join-Path $env:TEMP ("wb-tests-" + [guid]::NewGuid())
+$Options = @("-q", "--tb=short", "--basetemp=$Scratch", "--junitxml=$Run/results.xml")
 if ($Quick) {
     $Options += @("tests/unit","tests/system","tests/acceptance")
 } elseif ($Workers -gt 1) {
@@ -36,6 +37,11 @@ Invoke-PythonModule pytest $Options
 if ($UI) {
     foreach ($Suite in @("ui_check","ui_recovery","ui_refinement","ui_milestone","ui_parametric","ui_urban","ui_studio","window_check")) {
         Invoke-PythonModule "tools.$Suite"
+    }
+    if ($Blender) {
+        Invoke-PythonModule "tools.ui_account_check" @("--blender")
+    } else {
+        Invoke-PythonModule "tools.ui_account_check"
     }
     Invoke-PythonModule "tools.workbench_bench" @("--fly")
 }

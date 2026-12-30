@@ -105,7 +105,11 @@ class ProjectManagement:
     def _load(self, entry):
         warning = self.session.open(entry.path)
         self._reset()
-        return "共享资源暂不可用" if warning else ""
+        return (
+            "共享资源暂不可用，创作、检索与登记已停用。正式场景仍可查看和导出，请联系管理员。"
+            if warning
+            else ""
+        )
 
     def select(self, id, write):
         self.session.ensure_switchable()

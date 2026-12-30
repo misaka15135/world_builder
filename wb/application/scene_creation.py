@@ -42,6 +42,9 @@ class SceneCreation:
                 previous,
                 set(known.split(",")) if known else frozenset(),
             )
+            if self.project.context is None:
+                info["openId"] = session.open_id
+            info["resourcesAvailable"] = session.library is not None
             return self._present(info)
 
     def start(self, **args):

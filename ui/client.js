@@ -66,7 +66,7 @@ export class WorkbenchClient {
     );
   }
 
-  download(path = routes.download[1], origin = location.origin) {
+  download(path = routes.download[1], origin = location.origin, received) {
     const url = new URL(path, origin + "/");
     if (
       !path ||
@@ -86,10 +86,11 @@ export class WorkbenchClient {
         cache: "no-store",
       },
       "download",
+      received,
     );
   }
 
-  async send(url, options, operation) {
+  async send(url, options, operation, received) {
     if (this.token) options.headers.Authorization = "Bearer " + this.token;
     // Only the ticket survives a reload. Each tab must first read its session.
     const guarded = this.studio && this.token && !accountOnly.has(operation);
@@ -111,6 +112,8 @@ export class WorkbenchClient {
           : await response.json();
     } catch {
       if (stale()) throw changed();
+      if (this.studio && this === client && !response)
+        connectionChanged?.(false);
       throw new RequestError(
         "无法读取工作台的响应",
         response?.ok ? 0 : response?.status || 0,
@@ -127,12 +130,17 @@ export class WorkbenchClient {
         throw new RequestError("工作区标识无效，请刷新页面", 409);
       this.context = next;
     }
+    if (operation === "download") received?.(response.headers);
     return operation === "download" ? result : result.data;
   }
 }
 
 let client;
 let heartbeat;
+let connectionChanged;
+export function watchConnection(callback) {
+  connectionChanged = callback;
+}
 export let studioHosts = [];
 
 function clearSession() {
@@ -148,8 +156,15 @@ function studioClient(token) {
   });
   if (token) {
     clearInterval(heartbeat);
+    const current = client;
     heartbeat = setInterval(() => {
-      client.request("session", { info: true }).catch(() => {});
+      const signal = (ok) => {
+        if (current === client) connectionChanged?.(ok);
+      };
+      current.request("session", { info: true }).then(
+        () => signal(true),
+        () => signal(false),
+      );
     }, 60000);
   }
 }
@@ -188,7 +203,13 @@ export async function signOut() {
 }
 
 export async function saveDownload(path, filename) {
-  const blob = await client.download(path);
+  let source;
+  const blob = await client.download(path, location.origin, (headers) => {
+    const revision = headers.get("X-WB-Revision");
+    const contentHash = headers.get("X-WB-Content-Hash");
+    if (revision !== null && contentHash)
+      source = { revision: Number(revision), contentHash };
+  });
   const link = document.createElement("a");
   link.download = filename;
   link.href = URL.createObjectURL(blob);
@@ -196,6 +217,7 @@ export async function saveDownload(path, filename) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  return { source, bytes: blob.size };
 }
 
 export function api(operation, params) {

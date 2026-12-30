@@ -2,6 +2,7 @@
 
 import struct
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 
@@ -423,7 +424,9 @@ def signature(path):
 
 
 def write_verified(project, path, expected, suffix, scope, encode, readback):
+    started = perf_counter()
     doc, value = project.formal()
+    loaded = perf_counter()
     p = Path(path)
     require(not p.is_symlink() and p.suffix.lower() == suffix, f"请选择 {suffix} 文件")
     p = p.resolve()
@@ -433,22 +436,33 @@ def write_verified(project, path, expected, suffix, scope, encode, readback):
         and p.parent.is_dir(),
         "目标路径冲突",
     )
-    require(signature(p) == expected, "目标存在或已变化，请确认覆盖")
+    require(signature(p) == expected, "目标存在或已变化，未覆盖文件，请重新导出并确认")
     report = dict(
         source=identity(doc),
         path=str(p),
         differences=[],
         scope=scope,
+        sourceReadMs=round((loaded - started) * 1000, 2),
+        objects=len(doc["scene"]["objects"]),
     )
 
     def check(temp):
         report.update(readback(temp, doc, value))
         require(
             signature(p) == expected and identity(project.formal()[0]) == identity(doc),
-            "源或输出目标已变化",
+            "源或输出目标已变化，请重新核对正式修订后再导出",
         )
 
-    atomic(p, encode(doc, value), check, replace=expected is not None)
+    converting = perf_counter()
+    payload = encode(doc, value)
+    converted = perf_counter()
+    atomic(p, payload, check, replace=expected is not None)
+    report.update(
+        bytes=len(payload),
+        conversionMs=round((converted - converting) * 1000, 2),
+        writeAndVerifyMs=round((perf_counter() - converted) * 1000, 2),
+        deliveryMs=round((perf_counter() - started) * 1000, 2),
+    )
     return report
 
 

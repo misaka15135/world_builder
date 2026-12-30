@@ -3,6 +3,8 @@ import { dimensions } from "../instance-metrics";
 import {
   interiorOffer,
   interiorFloors,
+  buildingSeats,
+  seatLabel,
   interiorPrompt,
   windowAudit,
 } from "../interior";
@@ -53,12 +55,10 @@ function windowReport(object, active, allow) {
 
 function floorList(floors, active, court) {
   const rows = floors
-    .map(({ level, label, count, area, seats }) => {
+    .map((floor) => {
+      const { level, label, count, area } = floor;
       const usage = label + (count ? " · " + count + " 区" : "");
-      const line = [
-        area > 0 ? Math.round(area) + " m²" : "",
-        seats !== undefined ? seats + " 席" : "",
-      ]
+      const line = [area > 0 ? Math.round(area) + " m²" : "", seatLabel(floor)]
         .filter(Boolean)
         .join(" · ");
       return (
@@ -124,10 +124,7 @@ export function interiorPanel(
   if (!offer) return "";
   const structure = o.geometry.architecture;
   const floors = interiorFloors(o, metrics?.scale);
-  const totalSeats =
-    floors.length && floors.every((r) => r.seats !== undefined)
-      ? " · " + floors.reduce((n, r) => n + r.seats, 0) + " 席"
-      : "";
+  const totalSeats = " · " + seatLabel(buildingSeats(floors));
   const core =
     offer.coreM ||
     (metrics &&
@@ -167,8 +164,11 @@ export function interiorPanel(
       (offer.entrance ? "外墙入口已贯通。" : "通过分层剖视查看室内。") +
       (structure.infill ? "灰蓝色为外墙剖面。" : "") +
       (floors.some((r) => r.area > 0) ? "面积为分区合计。" : "") +
-      (floors.some((r) => r.seats !== undefined)
-        ? "席位按实建家具统计。"
+      (floors.some((r) => r.estimatedSeats > 0)
+        ? "长凳按每 0.60 m 有效长度估算一席，与独立座位分列。"
+        : "") +
+      (floors.some((r) => r.independentSeats === undefined)
+        ? "缺少完整席位依据的楼层及全楼总数标为未核实。"
         : "") +
       "</small>";
   } else if (offer.available && allow) {
@@ -242,10 +242,7 @@ export function previewInterior(o, snap, allow, choose, enter) {
     select.add(new Option("完整建筑", "all"));
     for (const floor of interiorFloors(o)) {
       const line =
-        floor.level +
-        "F · " +
-        floor.label +
-        (floor.seats !== undefined ? " · " + floor.seats + " 席" : "");
+        floor.level + "F · " + floor.label + " · " + seatLabel(floor);
       select.add(new Option(line, floor.level));
     }
     if (o.geometry.architecture.landmarkMassing?.courtM) {

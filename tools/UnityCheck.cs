@@ -2,6 +2,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using System.Linq;
+using System.IO;
 using System;
 using System.Collections.Generic;
 
@@ -21,6 +22,14 @@ public static class UnityCheck {
         reference.name = "GaugeCheck";
         VerifyGauge(reference);
         Verify(obj);
+        if (File.Exists("delivery.json")) {
+            var extra = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Delivery.glb");
+            if (!extra) throw new Exception("Delivery GLB not imported");
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(extra);
+            var container = new GameObject("DeliveryCheck");
+            instance.transform.SetParent(container.transform, false);
+            VerifyDelivery(container);
+        }
         if(!EditorSceneManager.SaveScene(scene,ScenePath)) throw new Exception("Save failed");
     }
 
@@ -29,6 +38,48 @@ public static class UnityCheck {
         var roots = scene.GetRootGameObjects();
         VerifyGauge(roots.Single(x => x.name == "GaugeCheck"));
         Verify(roots.Single(x => x.name == "LabCheck"));
+        if (File.Exists("delivery.json"))
+            VerifyDelivery(roots.Single(x => x.name == "DeliveryCheck"));
+    }
+
+    [Serializable] class ExpectedNode {
+        public string id, parent;
+        public bool mesh;
+        public float[] position;
+    }
+    [Serializable] class Delivery {
+        public ExpectedNode[] nodes;
+    }
+
+    static void VerifyDelivery(GameObject root) {
+        var expected = JsonUtility.FromJson<Delivery>(File.ReadAllText("delivery.json"));
+        var top = root.transform.GetChild(0);
+        var all = top.GetComponentsInChildren<Transform>(true).ToLookup(t => t.name);
+        var sourceRoot = expected.nodes.Single(n => string.IsNullOrEmpty(n.parent));
+        // In single-root mode glTFast uses the asset filename for the top object.
+        var importedRoot = all[sourceRoot.id].SingleOrDefault() ?? top;
+        if (all.Count < expected.nodes.Length)
+            throw new Exception($"Only {all.Count} distinct transforms, expected {expected.nodes.Length}");
+        float maximum = 0;
+        int meshes = 0;
+        foreach (var node in expected.nodes) {
+            var t = node == sourceRoot ? importedRoot : all[node.id].SingleOrDefault();
+            var parent = node.parent == sourceRoot.id ? importedRoot : all[node.parent].SingleOrDefault();
+            if (!t || (node != sourceRoot && (!parent || t.parent != parent)))
+                throw new Exception("Missing node or changed parent: " + node.id);
+            var p = node.position;
+            var error = Vector3.Distance(t.position, new Vector3(p[0], p[1], p[2]));
+            if (!float.IsFinite(error) || error > .01f)
+                throw new Exception("Position mismatch: " + node.id + " " + error);
+            maximum = Mathf.Max(maximum, error);
+            if (!node.mesh) continue;
+            var r = t.GetComponent<Renderer>();
+            if (!r || r.sharedMaterials.Length == 0 ||
+                r.sharedMaterials.Any(m => !m || !m.shader || m.shader.name.Contains("Error")))
+                throw new Exception("Missing renderer or material: " + node.id);
+            meshes++;
+        }
+        Debug.Log($"WB_DELIVERY nodes={expected.nodes.Length} meshes={meshes} maxPositionErrorM={maximum} root={sourceRoot.id}->{importedRoot.name}");
     }
 
     static void VerifyGauge(GameObject root) {

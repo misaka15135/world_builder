@@ -1,4 +1,5 @@
 import { $, esc, modal, pairs } from "../dom";
+import { viewTiming } from "../job-timing";
 
 // Summarize the report before building any potentially very large JSON view.
 export function showActivity(status) {
@@ -9,6 +10,9 @@ export function showActivity(status) {
       status.running ? esc(status.stage) : "本次打开项目后还没有任务。",
     );
   const calls = report.calls || [];
+  const timing = report.timing;
+  const local = viewTiming(report.run_id);
+  const seconds = (ms) => (ms / 1000).toFixed(3) + " s";
   const roles = new Map();
   let total = 0,
     missing = 0,
@@ -59,12 +63,39 @@ export function showActivity(status) {
       pairs({
         模型: report.model || "未记录",
         请求: calls.length + " 次",
+        ...(local?.previews
+          ? {
+              本页阶段预览:
+                local.previews + " 次 · " + local.previewMs.toFixed(1) + " ms",
+            }
+          : {}),
+        ...(local?.resultMs !== undefined
+          ? {
+              本页结果绘制: local.resultMs.toFixed(1) + " ms",
+            }
+          : {}),
         图片输入: images + " 次",
+        ...(timing?.version === "Timing-1"
+          ? {
+              总用时: seconds(timing.elapsedMs),
+              人工等待: seconds(timing.humanWaitMs),
+              扣除等待后: seconds(timing.activeMs),
+              模型请求: seconds(timing.modelMs),
+              几何制作: seconds(timing.geometryMs),
+              资源读取: seconds(timing.resourceMs),
+            }
+          : {}),
         已知用量:
           total.toLocaleString() +
           " tokens" +
           (missing ? "，另有 " + missing + " 次未知" : ""),
       }) +
+      (timing
+        ? "<small>模型、建模工具和资源调用分别累计，并发时可能重叠，不能相加推算总用时。</small>"
+        : "") +
+      (local
+        ? "<small>本页计时从收到场景数据后开始，覆盖本次观察到的界面和预览加载，不含网络等待。</small>"
+        : "") +
       warnings.map((w) => "<p>" + esc(w) + "</p>").join("") +
       (rolesHtml
         ? '<table class="roleTable"><thead><tr><th>代理</th><th>请求次数</th><th>累计请求时间 (s)</th></tr></thead><tbody>' +

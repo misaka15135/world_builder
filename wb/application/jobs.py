@@ -3,7 +3,6 @@
 import threading
 from copy import deepcopy
 from pathlib import Path
-from time import monotonic
 
 from ..common import atomic, canonical, inside, require, uid
 from ..creation import CreationFlow
@@ -20,9 +19,9 @@ class JobController:
         self.plan = None
         self.answer = None
         self.gate = threading.Event()
+        self.waiting_timer = None
         self.completed = {}
         self.thread = None
-        self.started = 0
         self.request = None
         self.dimensions = None
 
@@ -65,7 +64,8 @@ class JobController:
                 return dict(
                     self.completed,
                     report={
-                        k: report.get(k) for k in ("run_id", "outcome", "cancelled")
+                        k: report.get(k)
+                        for k in ("run_id", "outcome", "cancelled", "timing")
                     },
                 )
             return self.completed
@@ -81,13 +81,16 @@ class JobController:
             ),
             None,
         )
+        timing = run.timing.snapshot()
         return dict(
             running=True,
             requestId=(self.request or {}).get("requestId"),
             stage=run.stage,
             id=run.id,
             count=len(calls),
-            elapsedMs=int(1000 * (monotonic() - self.started)),
+            elapsedMs=timing["elapsedMs"],
+            humanWaitMs=timing["humanWaitMs"],
+            activeMs=timing["activeMs"],
             stopping=not run.active(),
             inFlight=pending,
             lastCorrection=latest[:180] if latest else None,
@@ -106,11 +109,18 @@ class JobController:
             self.plan = dict(plan, choiceId=uid())
             if getattr(run, "resolved", None) and plan.get("target"):
                 self.plan["resolved"] = run.resolved
+            run.timing.wait()
+            self.waiting_timer = run.timing
         # The request thread must be able to acquire the lock to answer or cancel.
         while not self.gate.wait(0.2):
             run.check()
         run.check()
         return self.answer
+
+    def _end_wait(self):
+        if self.waiting_timer is not None:
+            self.waiting_timer.resume()
+            self.waiting_timer = None
 
     def confirm(self, id, choiceId=None, revision=None, choice=None):
         plan = self.plan
@@ -145,6 +155,7 @@ class JobController:
                     ],
                 )
         self.answer = answer
+        self._end_wait()
         self.plan = None
         self.gate.set()
 
@@ -157,8 +168,9 @@ class JobController:
             settings.builder,
             self.wait_for_choice,
             library.data["web"],
-            asset_library=settings.pin.refresh(),
         )
+        with flow.run.timing.measure("resourceMs"):
+            flow.asset_library = settings.pin.refresh()
         if settings.pin.status["state"] == "unavailable":
             flow.run.warnings.append(
                 "共享库不可用或索引已变化，未接入。请在本机配置中重新选择。"
@@ -184,7 +196,6 @@ class JobController:
         self.flow = flow
         self.request = dict(args)
         self.dimensions = None
-        self.started = monotonic()
         self.completed = {}
         self.plan = None
         self.thread = threading.Thread(
@@ -202,6 +213,7 @@ class JobController:
         if id is not None:
             require(self.flow and self.flow.run.id == id, "任务已过期")
         if self.flow:
+            self._end_wait()
             self.flow.cancel()
             self.plan = None
             self.gate.set()
@@ -223,6 +235,7 @@ class JobController:
         except Exception as exc:
             status["error"] = str(exc) or "任务失败"
         try:
+            flow.run.timing.resume()
             status["report"] = flow.run.report()
             path = inside(flow.project.file.root, "tasks/" + flow.run.id + ".json")
             atomic(path, canonical(status["report"]))
@@ -231,5 +244,6 @@ class JobController:
         finally:
             with self.lock:
                 self.completed = status
+                self.waiting_timer = None
                 self.request = None
                 self.plan = self.flow = None

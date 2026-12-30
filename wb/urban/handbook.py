@@ -214,6 +214,7 @@ class Handbook:
             result = validate(cached["guide"], sources)
             flow.run.log("reuse_architecture_guide", key=key)
         else:
+            flow.run.bind_references(flow.lib, flow.web, sources.values())
             result = propose(
                 flow.run,
                 "C",

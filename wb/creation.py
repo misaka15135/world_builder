@@ -17,6 +17,7 @@ from .geometry import DEFAULT_RING, PALETTE, Asset, basic, check_input, material
 from .library import WebSearch
 from .model import safe_text
 from .parametric import flow as detailed
+from .parametric.kit import surface
 from .parametric.plan import GUIDE, VERSION
 from .scene import Conflict, Scene, SceneCheck, empty_object, table, trs
 from .study import SKILL, SkillStudy, review
@@ -149,6 +150,25 @@ def templates(plan):
     return result
 
 
+class TimedBuilder:
+    """Record actual tool invocations separately from planning and user approval."""
+
+    def __init__(self, builder, timing):
+        self.builder = builder
+        self.timing = timing
+
+    def __getattr__(self, name):
+        return getattr(self.builder, name)
+
+    def build(self, *args, **kwargs):
+        with self.timing.measure("geometryMs"):
+            return self.builder.build(*args, **kwargs)
+
+    def architecture(self, *args, **kwargs):
+        with self.timing.measure("geometryMs"):
+            return self.builder.architecture(*args, **kwargs)
+
+
 class CreationFlow:
     def __init__(
         self,
@@ -165,14 +185,17 @@ class CreationFlow:
         self.asset_library = asset_library
         self.lib = lib
         self.run = Scheduler(model, project.base)
-        self.builder = builder
+        self.builder = (
+            TimedBuilder(builder, self.run.timing) if builder is not None else None
+        )
         self.web = WebSearch(lambda: web and lib.data["web"] and self.run.active())
         self.study = SkillStudy(self)
         self.confirm = confirm
         self.catalog = {
             k: v
             for k, v in lib.data["assets"].items()
-            if not v["tool"].startswith(("showcase.", "compose.", "game."))
+            if v.get("placement") == "base"
+            or not v["tool"].startswith(("showcase.", "compose.", "game."))
         }
         self.assets = dict(project.value.assets) if project.value else {}
         self.cache_lock = threading.RLock()
@@ -279,15 +302,23 @@ class CreationFlow:
                 from .game_map import eligible
 
                 if not eligible(text):
+                    if not self.builder and re.search(
+                        r"(?<!不)(?:使用|采用|借助|用)\s*Blender|(?:精细|高细节)建筑|真实(?:门窗|窗)洞口",
+                        text,
+                        re.I,
+                    ):
+                        raise Invalid("请先在配置中检测 Blender，再创建精细建筑或实物")
                     discover(self, text)
                 value, hard = self.generate(text)
             if value.data["settings"].get("generator") == composition.VERSION:
                 from .composition import surfaces
 
                 prior = self.source.data if self.source else pr.doc["scene"]
-                surfaces.bind(value, prior if target else None)
+                with run.timing.measure("resourceMs"):
+                    surfaces.bind(value, prior if target else None)
             try:
-                evidence = SceneCheck().run(value)
+                with run.timing.measure("geometryMs"):
+                    evidence = SceneCheck().run(value)
             except Conflict as e:
                 if (
                     not target
@@ -296,7 +327,8 @@ class CreationFlow:
                     value, evidence = composition.rearrange(run, value, e, text)
                 else:
                     value = self.repair(value, e, target, hard)
-                    evidence = SceneCheck().run(value)
+                    with run.timing.measure("geometryMs"):
+                        evidence = SceneCheck().run(value)
             external = None
             if not target and value.data["settings"].get("generator") != "GameMap-1":
                 from .external_scene import integrate
@@ -570,6 +602,30 @@ class CreationFlow:
             with pr.guard:
                 pr.running = None
 
+    def named_asset(self, item):
+        with self.cache_lock, self.run.timing.measure("resourceMs"):
+            asset = self.lib.load_asset(item)
+            if item.get("materials"):
+                self.assets.update(self.lib.load_textures(item))
+            self.assets[asset.id] = asset
+        self.run.log("named", asset=asset.id)
+        return asset
+
+    def _require_ring(self, parameters):
+        require(
+            self.builder is not None
+            or any(
+                a.tool == "hanging_ring" and a.parameters == parameters
+                for a in self.assets.values()
+                if isinstance(a, Asset)
+            )
+            or any(
+                item["tool"] == "hanging_ring" and item["parameters"] == parameters
+                for item in self.catalog.values()
+            ),
+            "新规格环灯需要 Blender，请先检测或选择已有灯具",
+        )
+
     def resolve(self, tool, p, slots):
         with self.cache_lock:
             for a in self.assets.values():
@@ -580,15 +636,12 @@ class CreationFlow:
                 ):
                     self.run.log("reuse", asset=a.id)
                     trial = None
-                    if tool == "hanging_ring" and self.project.value:
-                        trial = next(
-                            (
-                                r["verificationRef"]
-                                for r in self.project.value.data["recipes"]
-                                if r["resultAssetRef"] == a.id
-                            ),
-                            None,
-                        )
+                    if tool == "hanging_ring":
+                        # An independent WIR mesh is reusable without the library.
+                        # A historical recipe alone is not current skill evidence.
+                        receipt = self.study.cached(p)
+                        if receipt:
+                            trial = receipt["id"]
                     return a, trial
             for item in self.catalog.values():
                 if (item["tool"], item["parameters"], item["version"]) == (
@@ -596,18 +649,17 @@ class CreationFlow:
                     p,
                     "1.0",
                 ):
-                    a = self.lib.load_asset(item)
-                    self.assets[a.id] = a
-                    self.run.log("named", asset=a.id)
-                    return a, None
+                    return self.named_asset(item), None
             start = monotonic()
             trial = None
             if tool == "hanging_ring":
+                require(self.builder is not None, "请先检测 Blender，以试做环灯")
                 trial = self.study.ensure(p)
                 a, info = self.builder.build(tool, p, self.run.active)
                 self.run.log("blender", measurements=info, parameters=p)
             else:
-                a = Asset(basic(tool, p), tool, p)
+                with self.run.timing.measure("geometryMs"):
+                    a = Asset(basic(tool, p), tool, p)
             self.run.check()
             self.assets[a.id] = a
             self.run.log(
@@ -647,6 +699,13 @@ class CreationFlow:
                 from .composition.habitat import generate
 
                 return generate(self, text)
+            if route == "compose" and (
+                run.intent.get("grounds")
+                or (run.intent.get("interior") and run.intent.get("scope") == "object")
+            ):
+                require(
+                    self.builder is not None, "请先在配置中检测 Blender，再规划建筑"
+                )
         from . import landmark
 
         run.landmark_program = landmark.advise(run, composition.propose, text)
@@ -665,6 +724,7 @@ class CreationFlow:
             if route == "compose"
             else None
         )
+        run.floor_load = estimate or getattr(run, "fixed_floor_load", None)
 
         river = route == "compose" and passage.applies(text, run.intent)
         campus = (
@@ -753,14 +813,7 @@ class CreationFlow:
                     validate({"problem": "", **r})
                     if public:
                         public_space.assigned(r, text)
-                    if (
-                        estimate
-                        and estimate.get("roomsByLevel")
-                        and not r.get("fixedSite")
-                        and len(r["items"]) == 1
-                        and "building" in r["items"][0]["features"]
-                    ):
-                        floor_load.check_plate(estimate, r["items"][0]["size"])
+                    floor_load.check_plan(r, text, run.floor_load)
                     if street_count:
                         built = sum(
                             o["count"]
@@ -937,6 +990,9 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
             p["lampAsset"] = key
         from .review import review
 
+        if p["lampCount"]:
+            self._require_ring(p["ring"])
+
         def check(draft):
             asset = draft.pop("lampAsset", None)
             validate_plan(draft, self.catalog)
@@ -946,6 +1002,8 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
                     "命名灯具规格冲突",
                 )
                 draft["lampAsset"] = asset
+            if draft["lampCount"]:
+                self._require_ring(draft["ring"])
             return draft
 
         p, text = review(self, text, p, dict, check)
@@ -1110,16 +1168,13 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
                     slots = [s["color"], *SLOTS.get(tool, [])]
                     if lamp and "lampAsset" in p:
                         item = self.catalog[p["lampAsset"]]
-                        a = self.lib.load_asset(item)
-                        self.assets[a.id] = a
+                        a = self.named_asset(item)
                         slots = item["slots"]
                         kind = item["kind"]
                         trial = None
-                        run.log("named", asset=a.id)
                     elif tool in self.catalog:
                         item = self.catalog[tool]
-                        a = self.lib.load_asset(item)
-                        self.assets[a.id] = a
+                        a = self.named_asset(item)
                         slots = item["slots"]
                         trial = None
                         kind = item["kind"]
@@ -1130,10 +1185,6 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
                         i, s["name"], kind, "lights" if lamp else "furniture", [0, 0, 0]
                     )
                     o["transform"] = trs([*pos[i][:2], h if lamp else 0], pos[i][2])
-                    if lamp and not trial:
-                        for r in recipes.values():
-                            if r["resultAssetRef"] == a.id:
-                                trial = r["verificationRef"]
                     attach(o, a, slots, recipes, trial)
                     own.append(o)
             actual = {o["id"]: o["assetRef"] for o in own}
@@ -1151,6 +1202,34 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
         )
         generated = build(task)
         objects.extend(generated)
+        materials = {}
+        for obj in objects:
+            item = self.catalog.get(specs.get(obj["id"], {}).get("tool"))
+            rich = (
+                item
+                and item.get("placement") == "base"
+                and item["tool"].startswith(("showcase.", "compose.", "game."))
+            )
+            saved = {m["id"]: m for m in (item or {}).get("materials", [])}
+            slots = []
+            for key in obj["materialSlots"]:
+                if rich:
+                    # The basic and composed palettes have different linear PBR
+                    # values even when a colour has the same display name.
+                    target = "stock_" + key if key in PALETTE else key
+                    definition = saved.get(key) or surface(key)
+                    if target in materials and materials[target] != dict(
+                        definition, id=target
+                    ):
+                        target = "stock_" + digest(canonical(definition))[:16]
+                    materials[target] = dict(definition, id=target)
+                else:
+                    target = key
+                    materials[target] = (
+                        material(key) if key in PALETTE else surface(key)
+                    )
+                slots.append(target)
+            obj["materialSlots"] = slots
         counts = Counter(o["kind"] for o in generated)
         require(counts["hanging_lamp"] == p["lampCount"], "灯具数量不符")
         data = dict(
@@ -1169,10 +1248,7 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
             constraints=constraints,
             styles=[dict(id="interior", parentId=None, colors=colors)],
             recipes=list(recipes.values()),
-            materials=[
-                material(k)
-                for k in sorted({k for o in objects for k in o["materialSlots"]})
-            ],
+            materials=[materials[k] for k in sorted(materials)],
         )
         return Scene(data, self.assets), p["fixedDrop"]
 
@@ -1289,6 +1365,8 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
         require(not lamp or plan["position"] == base["position"], "挂点只读")
         require(lamp or plan["position"][2] == base["position"][2], "不允许脱离支撑面")
         check_input(a.tool, plan["parameters"])
+        if lamp and plan["parameters"] != a.parameters:
+            self._require_ring(plan["parameters"])
         require(
             any(plan[k] != base[k] for k in ("position", "color", "parameters")),
             "无实际变化",
@@ -1317,15 +1395,6 @@ size 是宽深高，aisle 是南门居中通道宽深净高，不要求则取 [0
         o["transform"]["translationM"] = plan["position"]
         if plan["parameters"] != a.parameters or slots != o["materialSlots"]:
             new, trial = self.resolve(a.tool, plan["parameters"], slots)
-            if lamp and trial is None:
-                trial = next(
-                    (
-                        r["verificationRef"]
-                        for r in data["recipes"]
-                        if r["resultAssetRef"] == new.id
-                    ),
-                    None,
-                )
             recipes = table(data["recipes"])
             attach(o, new, slots, recipes, trial)
             data["recipes"] = list(recipes.values())

@@ -2341,8 +2341,7 @@ def audit(c):
                             for i in c.index.members(r["id"])
                         ),
                         areaM2=round((d - a) * (e - b), 2),
-                        seats=sum(by_kit.values()),
-                        seatsByKit=dict(by_kit),
+                        **seating.summary(by_kit),
                         placed=dict(Counter(sorted(groups))),
                         missing=dict(missing),
                         **(
@@ -2371,8 +2370,7 @@ def audit(c):
         rows[level] = dict(
             use=rooms[0].get("purpose", ""),
             groups=dict(counts),
-            seats=sum(seats.values()),
-            seatsByKit=dict(seats),
+            **seating.summary(seats),
             unique=key not in seen,
         )
         if spaces:

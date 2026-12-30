@@ -3,11 +3,13 @@
 import secrets
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from time import monotonic
 
 from . import VERSION
 from .common import canonical, digest, require, uid
-from .library import now
+from .library import check_references, now
 from .model import NETWORK_ERRORS
 
 
@@ -38,6 +40,54 @@ class Task:
         )
 
 
+class JobTiming:
+    """Timing-1. Monotonic milliseconds. Parallel work can overlap, waits cannot."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._start = monotonic()
+        self._waiting = None
+        self._wait = 0.0
+        self._totals = dict(modelMs=0.0, geometryMs=0.0, resourceMs=0.0)
+
+    @contextmanager
+    def measure(self, key):
+        start = monotonic()
+        try:
+            yield
+        finally:
+            elapsed = monotonic() - start
+            with self._lock:
+                self._totals[key] += elapsed
+
+    def wait(self):
+        with self._lock:
+            require(self._waiting is None, "已有待确认问题")
+            self._waiting = monotonic()
+
+    def resume(self):
+        with self._lock:
+            if self._waiting is not None:
+                self._wait += monotonic() - self._waiting
+                self._waiting = None
+
+    def snapshot(self):
+        with self._lock:
+            end = monotonic()
+            wait = self._wait
+            if self._waiting is not None:
+                wait += end - self._waiting
+            elapsed = round(1000 * (end - self._start))
+            waiting = round(1000 * wait)
+            return dict(
+                version="Timing-1",
+                elapsedMs=elapsed,
+                humanWaitMs=waiting,
+                activeMs=elapsed - waiting,
+                **{k: round(1000 * v, 3) for k, v in self._totals.items()},
+            )
+
+
 class Scheduler:
     def __init__(self, model, base):
         self.id = uid()
@@ -50,6 +100,7 @@ class Scheduler:
         self.lock = threading.RLock()
         self.stopped = threading.Event()
         self.calls = []
+        self._references = {}
         self.events = []
         self.tasks = {}
         self.replays = {}
@@ -57,6 +108,7 @@ class Scheduler:
         self.used = set()
         self.stage = "准备"
         self.started = now()
+        self.timing = JobTiming()
         self.sequence = 0
         self.frame = None
         self.choose = None
@@ -217,6 +269,21 @@ class Scheduler:
                 "propose", message=message, task=t.id, parent=t.parent, changes=changes
             )
 
+    def bind_references(self, lib, web, references):
+        """Keep source handles local. Only the selected excerpts enter the request."""
+        with self.lock:
+            for ref in references:
+                self._references[ref["id"]] = (lib, web, ref)
+
+    def _check_references(self, context):
+        excerpts = dict(context.get("excerpts", {}))
+        excerpts.update((row["id"], row["text"]) for row in context.get("evidence", ()))
+        for key, text in excerpts.items():
+            require(key in self._references, "缺少可核实的资料来源")
+            lib, web, ref = self._references[key]
+            require(text == ref["text"], "引用的资料片段已经改变")
+            check_references(lib, [ref], web)
+
     def ask(self, role, action, guide, context, task=None, retry=True, *, images=None):
         allowed = {
             "A": {"propose"},
@@ -278,6 +345,9 @@ class Scheduler:
         with self.lock:
             self.check()
             require(self.model.ready, "模型未检测")
+            # This runs on every attempt, including transport and schema retries.
+            if action == "draft_skill":
+                self._check_references(ctx)
             rec = dict(
                 action_id=uid(),
                 task=task.id if task else role,
@@ -307,9 +377,15 @@ class Scheduler:
         try:
             if images:
                 rec["imageHashes"] = ctx["imageHashes"]
-            result = self.model.request(
-                role, action, guide, ctx, rec, **({"images": images} if images else {})
-            )
+            with self.timing.measure("modelMs"):
+                result = self.model.request(
+                    role,
+                    action,
+                    guide,
+                    ctx,
+                    rec,
+                    **({"images": images} if images else {}),
+                )
             self.check()
             rec["response"] = result
             return result
@@ -352,6 +428,7 @@ class Scheduler:
             provider=getattr(self.model, "host", None),
             base=self.base,
             started=self.started,
+            timing=self.timing.snapshot(),
             calls=self.calls,
             events=self.events,
             cancelled=not self.active(),

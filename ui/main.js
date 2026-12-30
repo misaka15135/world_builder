@@ -1,9 +1,10 @@
 import { PreviewAdapter, PreviewPort } from "./preview";
 import { readScene } from "./preview-buffers";
-import { api, connect } from "./client";
+import { api, connect, watchConnection } from "./client";
 import {
   $,
   bind,
+  buttons,
   refreshIcons,
   notice,
   value,
@@ -28,7 +29,11 @@ import {
   studioProjects,
 } from "./components/studio";
 import { knowledgeDialog, assetsDialog } from "./components/library";
-import { settingsDialog } from "./components/settings";
+import {
+  settingsDialog,
+  updateCapabilities,
+  revokeCreation,
+} from "./components/settings";
 import { promptDialog } from "./components/gallery";
 import { showActivity } from "./components/activity";
 import { closeDrawer, installLayout, showTrail } from "./components/layout";
@@ -71,7 +76,26 @@ bind("config", config);
 bind("connection", config);
 bind("assets", () => assetsDialog(state, selected, current));
 bind("knowledge", knowledge);
-bind("export", () => exportDialog(state));
+bind("export", () => exportDialog(state, render));
+let lastRead;
+function connectionChanged(online) {
+  if (!state?.studio) return;
+  if (online) {
+    if (!$("staleView").hidden && !$("modal").open)
+      refreshScene().catch((e) => notice(e.message));
+    return;
+  }
+  $("staleMessage").textContent =
+    "连接中断，当前画面可能已过期 · 上次读取 " + lastRead;
+  $("staleView").hidden = false;
+}
+function refreshScene() {
+  return switchView(state.view !== "formal", state.view === "previous");
+}
+watchConnection(connectionChanged);
+window.addEventListener("offline", () => connectionChanged(false));
+window.addEventListener("online", () => connectionChanged(true));
+bind("retryRead", refreshScene);
 function reveal(id) {
   let node = byId.get(id);
   while (node?.parentId) {
@@ -380,7 +404,12 @@ function diagnostic(message) {
   $("empty").hidden = false;
   $("empty").textContent = message;
 }
-async function render(candidate = true, previous = false, preferred = null) {
+async function render(
+  candidate = true,
+  previous = false,
+  preferred = null,
+  onPaint = null,
+) {
   const revision = ++epoch;
   const timer = setTimeout(() => {
     if (revision !== epoch || pending || applying) return;
@@ -388,17 +417,22 @@ async function render(candidate = true, previous = false, preferred = null) {
     $("buffer").hidden = false;
   }, 180);
   try {
-    await drawState(revision, candidate, previous, preferred);
+    await drawState(revision, candidate, previous, preferred, onPaint);
   } finally {
     clearTimeout(timer);
     if (revision === epoch && !applying) $("buffer").hidden = true;
   }
 }
 
-async function drawState(revision, candidate, previous, preferred) {
+async function drawState(revision, candidate, previous, preferred, onPaint) {
   const s = await readScene(api, { candidate, previous }, state?.snap);
   if (revision !== epoch) return;
+  // Start only after response decoding and buffer reuse have finished.
+  const drawStart = performance.now();
+  lastRead = new Date().toLocaleTimeString();
+  $("staleView").hidden = true;
   const changed =
+    s.openId !== state?.openId ||
     s.base.projectId !== state?.base.projectId ||
     s.studio?.projectId !== state?.studio?.projectId;
   if (changed) {
@@ -431,22 +465,14 @@ async function drawState(revision, candidate, previous, preferred) {
   $("total").title =
     `${s.objects.length} 个对象，${byId.size - s.objects.length} 个构件`;
   $("version").textContent = "正式版本 " + s.base.revision;
-  $("export").disabled = !s.base.revision;
+  $("export").disabled = !s.studio && !s.base.revision;
   $("formal").textContent = "正式 · " + s.base.revision;
   $("previous").hidden = !s.candidate?.canUndo;
   for (const k of ["formal", "previous", "candidate"]) {
     $(k).classList.toggle("active", s.view === k);
     $(k).setAttribute("aria-pressed", String(s.view === k));
   }
-  const status = (b) => `<i class="dot ${b ? "on" : ""}"></i>`;
-  $("connection").innerHTML =
-    status(s.ready && s.cfg.send) +
-    (s.cfg.host === "api.deepseek.com" ? "DeepSeek " : "兼容模型 ") +
-    (s.ready && s.cfg.send ? "已连接" : "待配置");
-  $("build").innerHTML =
-    status(s.blenderReady) +
-    "Blender " +
-    (s.blenderReady ? "已验证" : "待检测");
+  updateCapabilities(s);
   $("undoEdit").hidden = !s.candidate?.canUndo;
   $("undoEdit").title = "可连续撤回 " + (s.candidate?.undoDepth || 0) + " 次";
   const interior = newInterior(s);
@@ -511,6 +537,7 @@ async function drawState(revision, candidate, previous, preferred) {
               ? "输入场景描述，创建第一个候选"
               : "此项目还没有已保存的场景"),
     );
+    onPaint?.(performance.now() - drawStart);
     return;
   }
   try {
@@ -558,6 +585,7 @@ async function drawState(revision, candidate, previous, preferred) {
   } catch (e) {
     diagnostic(e.message);
   }
+  if (revision === epoch) onPaint?.(performance.now() - drawStart);
 }
 function refreshViewTools() {
   const port = adapter?.port;
@@ -697,7 +725,31 @@ function changeLines(summary) {
       : "")
   );
 }
-for (const k of ["accept", "reject"]) bind(k, () => decide(k));
+bind("accept", () => decide("accept"));
+bind("reject", () => {
+  const candidate = state.candidate;
+  if (!candidate || state.view !== "candidate") return;
+  modal(
+    "放弃整个候选？",
+    "<p>本轮所有未保存的修改都会丢失，无法恢复。正式版本 " +
+      esc(state.base.revision) +
+      " 保持不变。</p>" +
+      (candidate.canUndo
+        ? "<p>可撤回的 " +
+          esc(candidate.undoDepth) +
+          " 步历史也将清除。只想取消最近一步，请返回并选择“撤回上次修改”。</p>"
+        : "") +
+      buttons({ keepCandidate: "保留候选", confirmReject: "确认放弃全部修改" }),
+  );
+  bind("keepCandidate", close);
+  bind("confirmReject", async () => {
+    close();
+    if (state.candidate?.id !== candidate.id)
+      throw Error("候选已变更，请重新核对");
+    await decide("reject");
+  });
+  $("keepCandidate").focus();
+});
 async function decide(k) {
   if (
     !canWrite(state) ||
@@ -788,8 +840,18 @@ function syncControls() {
     "evidence",
   ])
     $(id).disabled = locked;
-  $("export").disabled ||= !state.base.revision;
+  $("export").disabled ||= !state.studio && !state.base.revision;
+  $("retryRead").disabled = locked;
   $("submit").disabled ||= readonly;
+  const missingResources = state.resourcesAvailable === false;
+  for (const id of ["submit", "knowledge", "assets"]) {
+    const button = $(id);
+    button.dataset.originalTitle ??= button.title;
+    button.disabled ||= missingResources;
+    button.title = missingResources
+      ? "资源库不可用，创作、检索与登记已停用。正式稿仍可查看和导出。"
+      : button.dataset.originalTitle;
+  }
   $("candidate").disabled ||= !state.candidate;
   $("resumeCandidate").hidden = !comparing;
   $("decision").classList.toggle("comparing", comparing);
@@ -892,6 +954,9 @@ $("text").onkeydown = (e) => {
     $("submit").click();
   }
 };
+bind("revokeRunning", async () => {
+  if (pending) await revokeCreation();
+});
 bind("stop", async () => {
   if (!activeId || !pending) return;
   $("stageText").textContent = "正在停止，保留修改前的场景…";

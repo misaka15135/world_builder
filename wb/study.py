@@ -3,7 +3,7 @@ from time import monotonic
 
 from .common import canonical, digest, fields, require, uid
 from .geometry import RANGES, check_input
-from .library import now
+from .library import check_references, check_skill, check_trial, now
 from .model import InvalidReviewReply
 
 SKILL = "brass_ring@1"
@@ -131,22 +131,35 @@ class SkillStudy:
         self.lib = flow.lib
         self.task = None
 
+    def cached(self, p):
+        """A stored success is usable only with live evidence and a readable sample."""
+        with self.run.timing.measure("resourceMs"), self.lib.lock:
+            entry = self.lib.data["skills"].get(SKILL)
+            if not entry:
+                return None
+            require(entry["enabled"], "黄铜环灯技能已停用")
+            check_skill(self.lib, entry)
+            key = digest(canonical(p))
+            receipt = entry["verified"].get(key)
+            if receipt:
+                check_trial(self.lib, key, receipt)
+            return deepcopy(receipt)
+
     def ensure(self, p):
         check_input("hanging_ring", p)
         run = self.run
         key = digest(canonical(p))
-        entry = deepcopy(self.lib.data["skills"].get(SKILL))
-        if entry:
-            require(
-                entry["enabled"] and entry["toolVersion"] == "1.0",
-                "黄铜环灯技能已停用或不兼容",
-            )
-            if key in entry["verified"]:
-                run.log("skill_hit", ref=SKILL, parameters=p)
-                return entry["verified"][key]["id"]
-        else:
+        with self.lib.lock:
+            receipt = self.cached(p)
+            entry = deepcopy(self.lib.data["skills"].get(SKILL))
+        if receipt:
+            run.log("skill_hit", ref=SKILL, parameters=p)
+            return receipt["id"]
+        require(self.flow.builder, "需要通过 Blender 检测才能试做")
+        if not entry:
             run.once("新技能")
-            found = self.lib.search("黄铜环形吊灯", self.flow.web, shared=True)
+            with run.timing.measure("resourceMs"):
+                found = self.lib.search("黄铜环形吊灯", self.flow.web, shared=True)
             require(
                 not found["missing"],
                 "缺少可发送的依据 "
@@ -158,6 +171,7 @@ class SkillStudy:
                 for feature in hit["features"]:
                     refs.setdefault(feature, hit)
             excerpts = {h["id"]: h["text"] for h in refs.values()}
+            run.bind_references(self.lib, self.flow.web, refs.values())
             rules = run.ask(
                 "C",
                 "draft_skill",
@@ -165,6 +179,7 @@ class SkillStudy:
                 dict(excerpts=excerpts, features={k: h["id"] for k, h in refs.items()}),
             )
             fields(rules, "tool citations")
+            check_references(self.lib, refs.values(), self.flow.web)
             require(
                 rules["tool"] == "hanging_ring"
                 and rules["citations"] == {k: h["id"] for k, h in refs.items()},
@@ -182,7 +197,6 @@ class SkillStudy:
                 design="黄铜圆管环，三索，径向肋数为构造参数",
                 verified={},
             )
-        require(self.flow.builder, "需要通过 Blender 检测才能试做")
         if not self.task:
             self.task = run.delegate(None, "隔离试做", {"sample"}, "trial")
         last = None
@@ -234,7 +248,8 @@ class SkillStudy:
                     run.once("试样修正")
                     continue
                 entry["verified"][key] = trial
-                with run.lock:
+                with run.lock, self.lib.lock:
                     run.check()
+                    check_skill(self.lib, entry)
                     self.lib.record("skills", entry, active=run.active, sample=sample)
                 return action

@@ -26,7 +26,13 @@ import {
   previewInterior,
   markFloor,
 } from "./interior";
-import { interiorOffer, measuredSeats, roomSeats } from "../interior";
+import {
+  interiorOffer,
+  capacityNotes,
+  seatBreakdown,
+  seatLabel,
+  roomEvidence,
+} from "../interior";
 
 function finishList(s, o) {
   const ids = s.snap
@@ -62,7 +68,7 @@ function roomButtons(level, items, structure) {
   return items
     .map((r) => {
       const label = level + "F · " + r.name;
-      const seats = roomSeats(structure, r);
+      const seats = seatBreakdown(roomEvidence(structure, r));
       return (
         '<button data-room="' +
         esc(r.id) +
@@ -72,7 +78,8 @@ function roomButtons(level, items, structure) {
         esc(label) +
         '">' +
         esc(label) +
-        (seats !== undefined ? " · " + seats + " 席" : "") +
+        " · " +
+        seatLabel(seats) +
         "</button>"
       );
     })
@@ -90,11 +97,14 @@ function component(
   const root = byId.get(o.owner);
   const floor = /^level(\d+)(?:\/|$)/.exec(o.component)?.[1];
   const structure = root.geometry.architecture;
-  const seats = o.room
-    ? roomSeats(structure, o.room)
-    : floor && o.component === "level" + floor
-      ? measuredSeats(structure?.evidence?.interiorLevels?.[o.component])
-      : undefined;
+  const showSeats =
+    o.room ||
+    (floor && o.component === "level" + floor && structure?.plan.rooms.length);
+  const seats = seatBreakdown(
+    o.room
+      ? roomEvidence(structure, o.room)
+      : structure?.evidence?.interiorLevels?.[o.component],
+  );
   const allow =
     canWrite(s) && editable(o) && (!s.candidate || s.view === "candidate");
   p.innerHTML = section(
@@ -126,8 +136,8 @@ function component(
         选择范围: o.leaf
           ? "单个部件"
           : (branches.get(id)?.length || 0) + " 个直接子项",
-        ...(seats !== undefined
-          ? { [o.room ? "本区座位" : "本层座位"]: seats + " 席" }
+        ...(showSeats
+          ? { [o.room ? "本区座位" : "本层座位"]: seatLabel(seats) }
           : {}),
         ...(o.room
           ? roomMetrics(
@@ -354,24 +364,7 @@ function object(p, s, o, { setMode, preview }) {
       ),
     );
     const checks = structure.evidence?.relationChecks || [];
-    for (const r of structure.evidence?.capacityChecks || []) {
-      requests.push(
-        esc(
-          (r.passed ? "容量已核对" : "容量不足") +
-            " · " +
-            r.quote +
-            " · " +
-            r.level +
-            "F " +
-            r.room +
-            " · " +
-            r.actual +
-            "/" +
-            r.amount +
-            (r.unit === "people" ? " 人" : " 组"),
-        ),
-      );
-    }
+    requests.push(...capacityNotes(structure).map(esc));
     for (const r of checks) {
       if (r.quote)
         requests.push(
@@ -399,7 +392,7 @@ function object(p, s, o, { setMode, preview }) {
           (a, b) => a + b,
           0,
         );
-        const seats = measuredSeats(room);
+        const seats = seatBreakdown(room);
         return esc(
           level.slice(5) +
             "F · " +
@@ -407,7 +400,8 @@ function object(p, s, o, { setMode, preview }) {
             " · " +
             room.areaM2 +
             " m² · " +
-            (seats !== undefined ? seats + " 席 · " : "") +
+            seatLabel(seats) +
+            " · " +
             count +
             " 组 · " +
             placedKits(room.placed || {}) +

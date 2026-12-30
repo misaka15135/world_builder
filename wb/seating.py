@@ -30,6 +30,19 @@ NAMES = dict(
 )
 PLACES = dict(studyRow=2, studyBank=4, readingRow=4, diningRow=6)
 SHARED = ("readingRow", "diningRow")
+BENCHES = frozenset(("waitingBench", "steamBench", "pew", "changingBench", "bench"))
+
+
+def summary(by_kit):
+    """Seats in one measured space. Keep the legacy total for older readers."""
+    total = sum(by_kit.values())
+    estimated = sum(n for kind, n in by_kit.items() if kind in BENCHES)
+    return dict(
+        seats=total,
+        independentSeats=total - estimated,
+        estimatedSeats=estimated,
+        seatsByKit=dict(by_kit),
+    )
 
 
 def _chair(block, x, y, side, finish):

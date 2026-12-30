@@ -1272,6 +1272,30 @@ summary {
   height: 240px;
   background: #ecf1f2;
 }
+#staleView {
+  position: absolute;
+  z-index: 8;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 95%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border: 1px solid #d6aa5d;
+  border-radius: 8px;
+  background: #fff4d9;
+  color: #764109;
+}
+#retryRead {
+  flex: none;
+}
+#deliveryReceipt {
+  overflow-wrap: anywhere;
+}
 #notice {
   position: fixed;
   left: 50%;

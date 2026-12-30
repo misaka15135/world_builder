@@ -97,12 +97,104 @@ export function measuredSeats(record) {
   return Number.isSafeInteger(n) && n >= 0 ? n : undefined;
 }
 
-export function roomSeats(structure, room) {
+// Legacy Seating-1 records only carried the combined count and a breakdown
+// by kit. A group count alone cannot prove either kind of seat.
+const benches = new Set([
+  "waitingBench",
+  "steamBench",
+  "pew",
+  "changingBench",
+  "bench",
+]);
+
+export function seatBreakdown(record) {
+  const total = measuredSeats(record);
+  const kits = record?.seatsByKit;
+  if (
+    total === undefined ||
+    !kits ||
+    typeof kits !== "object" ||
+    Array.isArray(kits)
+  )
+    return;
+  let independentSeats = 0,
+    estimatedSeats = 0;
+  for (const [key, count] of Object.entries(kits)) {
+    if (!Number.isSafeInteger(count) || count < 0) return;
+    if (benches.has(key)) estimatedSeats += count;
+    else independentSeats += count;
+  }
+  if (
+    total !== independentSeats + estimatedSeats ||
+    (record.independentSeats !== undefined &&
+      record.independentSeats !== independentSeats) ||
+    (record.estimatedSeats !== undefined &&
+      record.estimatedSeats !== estimatedSeats)
+  )
+    return;
+  return { independentSeats, estimatedSeats };
+}
+
+export function seatLabel(row) {
+  if (
+    !row ||
+    row.independentSeats === undefined ||
+    row.estimatedSeats === undefined
+  )
+    return "座位未核实";
+  return `独立 ${row.independentSeats} 席 · 估算 ${row.estimatedSeats} 席`;
+}
+
+export function capacityNotes(structure) {
+  const checks = structure?.evidence?.capacityChecks || [];
+  const notes = checks.map((r) => {
+    const estimated = r.unit === "people" && benches.has(r.kit);
+    const status = !r.location
+      ? "容量未核实"
+      : r.passed
+        ? "容量已核对"
+        : "容量不足";
+    const result = r.location
+      ? ` · ${estimated ? "长凳估算 " : ""}${r.actual}/${r.amount} ${r.unit === "people" ? "人" : "组"}`
+      : "";
+    return `${status} · ${r.quote} · ${r.level}F ${r.room}${result}`;
+  });
+  for (const need of structure?.interiorStudy?.capacity || []) {
+    if (
+      !checks.some(
+        (r) =>
+          r.level === need.level &&
+          r.room === need.room &&
+          r.quote === need.quote &&
+          r.kit === need.kit,
+      )
+    ) {
+      notes.push(`容量未核实 · ${need.quote} · ${need.level}F ${need.room}`);
+    }
+  }
+  return notes;
+}
+
+export function buildingSeats(floors) {
+  if (
+    !floors.length ||
+    floors.some(
+      (f) => f.independentSeats === undefined || f.estimatedSeats === undefined,
+    )
+  )
+    return;
+  return {
+    independentSeats: floors.reduce((n, f) => n + f.independentSeats, 0),
+    estimatedSeats: floors.reduce((n, f) => n + f.estimatedSeats, 0),
+  };
+}
+
+export function roomEvidence(structure, room) {
   if (!room?.id) return;
   const level = room.id.split("/")[0];
   const spaces = structure?.evidence?.interiorLevels?.[level]?.spaces || [];
   const match = spaces.find((r) => r.roomId === room.id);
-  if (match) return measuredSeats(match);
+  if (match) return match;
   // Only use a legacy name match when unambiguous in both collections.
   const rooms = structure?.subdivision?.[level] || [];
   const named = spaces.filter((r) => r.room === room.name);
@@ -111,7 +203,11 @@ export function roomSeats(structure, room) {
     !named[0].roomId &&
     rooms.filter((r) => r.name === room.name).length === 1
   )
-    return measuredSeats(named[0]);
+    return named[0];
+}
+
+export function roomSeats(structure, room) {
+  return measuredSeats(roomEvidence(structure, room));
 }
 
 export function interiorFloors(object, scale = [1, 1, 1]) {
@@ -135,6 +231,7 @@ export function interiorFloors(object, scale = [1, 1, 1]) {
       label,
       count,
       ...(seats !== undefined ? { seats } : {}),
+      ...seatBreakdown(record),
       area:
         spaces.reduce((sum, r) => sum + (r.areaM2 || 0), 0) *
         scale[0] *

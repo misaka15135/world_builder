@@ -7,6 +7,7 @@ Footprints and building identities belong to the approved composition.
 import math
 import random
 from collections import Counter
+from dataclasses import dataclass
 
 import shapely as sh
 
@@ -369,35 +370,66 @@ class _Furnishing:
                 )
 
 
-def add(w, p, site, palette, specs, positions, brief):
-    """Compile a flat public precinct before the delegated building tasks."""
+@dataclass
+class AccessPlan:
+    """CampusSite-1, ENU metres. Static access to frontage axes only."""
+
+    area: sh.Polygon
+    occupied: sh.Geometry
+    footprints: list
+    fronts: list
+    gate: tuple
+    entry: sh.Polygon | None
+    paths: list
+    landings: list
+    records: list
+    missing: list
+
+    def describe(self, specs, brief):
+        gate = (
+            "开放门廊"
+            if self.entry is not None
+            else "开放缺口"
+            if brief["boundary"]
+            else "步行起点"
+        )
+        labels = {
+            "定位基准": "西南角为原点，X 向东，Y 向北，单位 m",
+            "南侧入口": f"{gate} · X {self.gate[0]:.2f}，Y {self.gate[1]:.2f}",
+        }
+        routes = {r["id"]: r for r in self.records}
+        for j, front in enumerate(self.fronts, 1):
+            x, y = front.door
+            route = routes.get(front.ident)
+            approach = (
+                f"步道长 {route['lengthM']:.1f} m，宽 {route['widthM']:.1f} m"
+                if route
+                else "未接通步道"
+                if brief["network"]
+                else "不设步道"
+            )
+            label = "主楼" if front.main else "场地" if front.field else "建筑"
+            labels[f"{label} {j} · {specs[front.key]['name']}"] = (
+                f"正面轴线 X {x:.2f}，Y {y:.2f} · {approach}"
+            )
+        labels["核对范围"] = "步道只核对至外立面轴线，穿门和室内通行未核实。"
+        return labels
+
+
+def access_plan(p, specs, positions, brief):
+    """Solve access once. The confirmation and the builder share this layout."""
     width, depth, _ = p["size"]
     area = sh.box(0, 0, width, depth)
-    rng = random.Random(brief.get("seed", 47))
     footprints, fronts = campus_paths.footprints(specs, positions, brief)
     occupied = sh.union_all(footprints)
     gate = campus_paths.entrance(width, depth, occupied, fronts, brief)
-    w.group("site", "公共园地、步行联系与院界")
-    green = brief.get("green", True)
-    furniture = brief.get("furniture", True)
     if aisle := bounds(p):
-        w.constraints.append(
-            dict(
-                id="aisle",
-                type="keep_clear",
-                frame="world",
-                minM=aisle[:3],
-                maxM=aisle[3:],
-                required=True,
-                requirementId="route",
-            )
-        )
         occupied = occupied.union(sh.box(aisle[0], aisle[1], aisle[3], aisle[4]))
     entry = sh.box(gate[0] - 6.88, 0.12, gate[0] + 6.88, 4.53)
     blockers = list(footprints)
     if (
         brief.get("boundary", True)
-        and w.size[2] > 4.75
+        and p["size"][2] > 4.75
         and area.covers(entry)
         and not occupied.intersects(entry)
     ):
@@ -413,6 +445,43 @@ def add(w, p, site, palette, specs, positions, brief):
         if brief.get("network", True)
         else ([], [], [], [])
     )
+    return AccessPlan(
+        area,
+        occupied,
+        footprints,
+        fronts,
+        gate,
+        entry,
+        paths,
+        landings,
+        records,
+        missing,
+    )
+
+
+def add(w, p, site, palette, specs, positions, brief, *, approved=None):
+    """Compile a flat public precinct before the delegated building tasks."""
+    layout = approved or access_plan(p, specs, positions, brief)
+    area, occupied, footprints = layout.area, layout.occupied, layout.footprints
+    fronts, gate, entry = layout.fronts, layout.gate, layout.entry
+    paths, landings = layout.paths, list(layout.landings)
+    records, missing = layout.records, layout.missing
+    rng = random.Random(brief.get("seed", 47))
+    w.group("site", "公共园地、步行联系与院界")
+    green = brief.get("green", True)
+    furniture = brief.get("furniture", True)
+    if aisle := bounds(p):
+        w.constraints.append(
+            dict(
+                id="aisle",
+                type="keep_clear",
+                frame="world",
+                minM=aisle[:3],
+                maxM=aisle[3:],
+                required=True,
+                requirementId="route",
+            )
+        )
     paved = _paving(area, sh.union_all(footprints), gate, paths, landings)
     walks = paved.buffer(0.24, quad_segs=3)
     avoid = occupied.buffer(0.42, quad_segs=2)

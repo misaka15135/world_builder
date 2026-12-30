@@ -6,7 +6,7 @@ World Builder 是面向 Windows 的多代理三维场景工作台。用户用自
 
 **历史基线**　[工程档案](spec/process/index.html) · [四册规约与工作产品](spec/process/README.md) · [旧版接口快照](spec/studio/legacy/desktop.json) · [验证报告](spec/process/verification.md) · [验收手册](spec/process/acceptance.md) · [交付与维护](spec/process/delivery.md)
 
-本机前端和后端通过 HTTP v1 交互。桌面窗口和独立浏览器连接到同一套应用服务。正式提交由项目领域对象控制，三维画面只消费预览快照。
+当前工作台通过 [HTTP v2](spec/openapi.json) 与后端交互，旧版接口保留兼容支持。桌面窗口和独立浏览器连接到同一套应用服务。正式提交由项目领域对象控制，三维画面只消费预览快照。
 
 [C2.119 楼翼、外窗与实建座位](spec/process/volumes-c2-119.md) · [C2.118 园区与短提示实测](spec/process/grounds-c2-118.md) · [C2.117 城镇与建筑群实测](spec/process/map-program-c2-117.md) · [C2.116 室内、窗景与实测](spec/process/daylight-c2-116.md) · [C2.115 选楼建室内与实测](spec/process/interiors-c2-115.md) · [C2.114 游戏地图与实测](spec/process/game-map-c2-114.md) · [C2.113 中庭与退台](spec/process/landmark-c2-113.md) · [配套设施库](spec/fixture-stock.md) · [C2.112 大型地标与街区](spec/process/landmark-c2-112.md) · [C2.111 建筑尺度与功能空间](spec/process/venue-c2-111.md) · [C2.110 里程碑说明](spec/process/milestone-c2-110.md) · [离线示例与快捷键](spec/process/index.html#milestone-c2-110)
 

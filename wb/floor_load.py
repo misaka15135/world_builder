@@ -1,6 +1,7 @@
 """FloorLoad-3. Estimate room rows and furniture before confirming a shell. ENU m."""
 
 import math
+import re
 from collections import Counter
 
 from .common import fields, require
@@ -10,7 +11,7 @@ GUIDE = """在确认建筑外廓前，分别核对每层分室数量与底层前
 
 
 ROOM_GUIDE = """ roomLoad 独立于 front、rear。按楼层统计用户逐字指定的具名房间数，先核对 partition 中全部房间。每项 {"level":1,"count":3,"quote":"该层分室要求连续原文"}。
-同一房名指多间时按实际间数计。楼梯、走廊、家具、开放活动区、推测房间不计。每个有具名房间的楼层都要报，即使没有家具或前后区。只有未明确具名房间或有固定尺寸时才可为空。
+同一房名指多间时按实际间数计。楼梯、走廊、家具、开放活动区、推测房间不计。每个有具名房间的楼层都要报，即使没有家具或前后区。固定尺寸仍须填写 roomLoad，用于检查冲突，不得擅自扩大固定尺寸。只有未明确具名房间时才可为空。
 用户仅指定层数不属于固定尺寸。外窗、门和遮阳构造不占室内家具位置。"""
 
 
@@ -56,17 +57,15 @@ def reserve_rooms(budget, demand):
     return hint
 
 
-def check_plate(estimate, size):
-    """Reject only demonstrably impossible room counts on an unconstrained plate."""
+def check_plate(estimate, size, *, levels=1):
+    """Check the actual floor plate, including a fixed building or site."""
     from .interiors import space
     from .venue_layout import budget
 
     demand = estimate["roomsByLevel"]
-    levels = max(int(k) for k in demand)
+    levels = max(levels, max(int(k) for k in demand))
     a, b, d, e = space(size, "east", levels)
     for level, n in demand.items():
-        if n > (10 if int(level) == 1 else 12):
-            continue
         limits = budget(
             (a, b, d, e), int(level), {"technology": "modern"}, 2.8 if n <= 4 else 3.4
         )
@@ -74,6 +73,90 @@ def check_plate(estimate, size):
             n <= limits["maxRooms"],
             f"第{level}层扣除交通后净宽{d - a:.2f}米、净深{e - b:.2f}米，无法分出{n}间。核对 floorLoad，单栋建议宽{estimate['widthM']}米、进深{estimate['depthM']}米。保留用户明确的尺寸与房间数。",
         )
+
+
+_NUMBER = r"[0-9一二两三四五六七八九十百零]+"
+_PEOPLE = re.compile(
+    rf"({_NUMBER})\s*(?:个?座位|人(?!民|工|行|物|口|次|造)|席|个?工位|seats?\b|people\b)",
+    re.I,
+)
+
+
+def check_plan(plan, text, estimate=None):
+    """Check explicit envelope limits before approval. Do not assign a site-wide
+    requirement to a particular building unless there is exactly one.
+    """
+    from . import architecture, interiors, occupancy
+
+    buildings = [
+        item
+        for item in plan["items"]
+        if "building" in item["features"] and "use" not in item
+    ]
+    single = len(buildings) == 1 and buildings[0]["count"] == 1
+    checks = {}
+    for item in buildings:
+        name, size = item["name"], item["size"]
+        detail = item["detail"]
+        request = text if single else detail
+        rows = (estimate or {}).get("roomsByLevel", {}) if single else {}
+        requested = [
+            occupancy.count(n)
+            for n in re.findall(
+                rf"({_NUMBER})\s*(?:层(?!高)|楼(?!梯)|storeys?\b|floors?\b)",
+                request + "。" + detail,
+                re.I,
+            )
+        ]
+        floors = max(1, *requested, *map(int, rows)) if requested or rows else 1
+        maximum = max(architecture.capacity(size)["maxLevels"].values())
+        require(
+            floors <= maximum,
+            f"{name}共需{floors}层，外廓高{size[2]}米，扣除屋顶后按每层至少2.8米最多建{maximum}层。请修正高度或层数。",
+        )
+        if rows:
+            check_plate(estimate, size, levels=floors)
+        loads = []
+        for match in _PEOPLE.finditer(request):
+            raw = match[1]
+            amount = (
+                int(raw) if raw.isdecimal() and len(raw) <= 8 else occupancy.count(raw)
+            )
+            if not amount:
+                continue
+            # A count tied to a room or level must fit simultaneously on that
+            # level. A whole-building total is allowed to span the floors.
+            before = request[: match.start()].rsplit("。", 1)[-1]
+            on_floor = re.search(
+                rf"(?:每层|每间|单层|单间|同层|第{_NUMBER}\s*(?:楼|层)|教室|影厅|报告厅|会议室)[^。；]*$",
+                before,
+            )
+            if re.search(r"(?:合计|总计|全楼|整栋|共计)[^，。；]*$", before):
+                on_floor = None
+            loads.append((amount, 1 if on_floor else floors, match.group()))
+        if not loads:
+            continue
+        a, b, d, e = interiors.space(size, "east", floors)
+        area = max(0, d - a) * max(0, e - b)
+        # This is an optimistic upper bound from supported kit footprints.
+        # It is not evidence of actual capacity, which requires built seats.
+        for amount, usable, quote in loads:
+            unit = min(
+                math.prod(SIZES[k]) / (1 if "工位" in quote else places)
+                for k, places in occupancy.PLACES.items()
+                if k in SIZES
+            )
+            require(
+                area * usable + 1e-6 >= unit * amount,
+                f"{name}的{quote}与可用面积冲突。{usable}层扣除交通后共{area * usable:.2f}平方米，"
+                f"按可用家具最小占地仍需{unit * amount:.2f}平方米。请核对外廓、层数与容量。",
+            )
+        checks[name + " · 容量预检"] = (
+            f"按{floors}层核对，每层可用面积上限{area:.2f} m²。"
+            + "、".join(quote for _, _, quote in loads)
+            + "尚待实建核实。"
+        )
+    return checks
 
 
 def load(row, text):
@@ -179,6 +262,7 @@ def advise(run, propose, text):
         return None
     door = []
     demand = {}
+    fixed = {}
 
     def checked(r):
         require(
@@ -186,8 +270,7 @@ def advise(run, propose, text):
             "缺少 roomLoad，请逐层核对同层房间总数。无具名房间时交空数组",
         )
         data = load(r, text)
-        if not r["fixed"]:
-            demand.update(room_demand(r["roomLoad"], text))
+        (fixed if r["fixed"] else demand).update(room_demand(r["roomLoad"], text))
         if data:
             door[:] = [dict(item) for item in r["front"] if item.get("door")]
         return data
@@ -202,6 +285,7 @@ def advise(run, propose, text):
         alternative=lambda _: None,
     )
     budget = reserve_rooms(estimate(rows), demand)
+    run.fixed_floor_load = reserve_rooms(None, fixed)
     run.entry_reservation = (text, door if budget else [])
     if budget:
         run.log("floor_load", **budget)

@@ -2838,6 +2838,14 @@ def edit(flow, text, data, obj, *, only_level=None):
     infill = prior.get("infill", False)
     target = obj["id"]
     current = prior["plan"]
+    # A pure rigid transform reuses the original mesh. Every other branch
+    # needs a verified builder before asking A to propose a reconstruction.
+    if only_level is not None or not re.search(
+        r"移到|移动|平移|挪|转向|旋转|朝向|转动|向[东西南北左右前后].{0,4}移|move|rotate|turn|translate",
+        text,
+        re.I,
+    ):
+        require(flow.builder is not None, "请先检测 Blender，再提交建筑修改")
     combined = combined_edit(text)
     from math import atan2, radians
 
