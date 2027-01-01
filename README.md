@@ -1,6 +1,6 @@
 # World Builder
 
-**[C2.121](wb/__init__.py)** · World Builder 是一款多智能体三维场景工作台。用自然语言描述场景，确认布局后即可查看生成的建筑、楼层和构件。你可以选中对象继续修改，再从同一份 WIR 源工程导出 GLB 或 OBJ。
+**[C2.122](wb/__init__.py)** · World Builder 是一款多智能体三维场景工作台。用自然语言描述场景，确认布局后即可查看生成的建筑、楼层和构件。你可以选中对象继续修改，再从同一份 WIR 源工程导出 GLB、OBJ、Unity 语义装配包或 Minecraft Java `.schem`。
 
 [快速启动](#快速启动) · [使用指南](#使用指南) · [工作室部署](#工作室部署) · [工程与导出](#工程与导出) · [验收与限制](#验收与限制) · [开发与测试](#开发与测试) · [四册规约](spec/edition/README.md)
 
@@ -91,6 +91,8 @@ $Root = Join-Path $env:LOCALAPPDATA 'WorldBuilderStudio-Trial'
 | --- | --- | --- |
 | WIR-C2 | 米、弧度，X 东、Y 北、Z 上 | 场景层级、构件信息和引用资产，用于重开、修改和再次导出 |
 | GLB 2.0 | 米，Y 上、−Z 北 | 静态网格、层级、PBR 材质和受支持的贴图，适合用 Unity glTFast 或 Blender 导入 |
+| Unity 语义装配包 (`.zip`) | 米，Y 上、−Z 北 | 包含 `scene.glb`、`scene.semantics.json`（房间/碰撞/导航/地标/冲突占位与稳定 `objectId`）及 `Editor/WorldBuilderAutoSetup.cs`（一键挂碰撞与按 `objectId` 非破坏性增量同步） |
+| Minecraft Sponge v3 (`.schem`) | 默认 1 m = 1 方块，Y 上、+Z 南 | 标准 Gzipped NBT 建筑文件，含方块调色板映射、体素化净空检测与按 `objectId` 反查的损失报告 |
 | OBJ-1 | 米，X 东、Y 北、Z 上 | 顶点已变换到世界坐标，只含三角几何，无材质、图片和层级 |
 
 - **个人版**　在“导出”中选择 GLB 或 OBJ，点击“选择输出目录”。交接源工程时复制整个项目目录，保留 `scene.wir.json`、`assets/` 和按需生成的 `library/`、`tasks/`。交接前检查资料和任务记录的共享范围。
@@ -99,8 +101,10 @@ $Root = Join-Path $env:LOCALAPPDATA 'WorldBuilderStudio-Trial'
 
 ## 验收与限制
 
-| C2.121 实测 | 结果与边界 |
+| C2.121 / C2.122 实测 | 结果与边界 |
 | --- | --- |
+| [C2.122 容错状态机故障注入 PoC](spec/reviews/C2.122-resilience-poc.json) | 4 组典型级联故障（占地溢出、水陆错位、振荡死循环、不可解局部冲突）对比显示：场景可用率由 0% 提升至 100%，无效模型调用由 40 次降至 3 次（−92.5%），对象保留率达 92.86%，且降级白模占位通过 `Manifold3D SceneCheck` 校验。 |
+| [C2.122 双下游导出验证 PoC](spec/reviews/C2.122-downstream-poc.json) | 4 个内置 WIR 场景（研究室、景观、建筑、星港）全部通过 GLB / OBJ / Unity 语义包 / Minecraft `.schem` 读回校验，并精准反查出方块化后侵入通道的 `objectId` 与方块坐标。本机未安装 Minecraft/Unity 客户端，引擎实机导入以结构与脚本校验为界。 |
 | [场景生成与 Unity 导入](spec/reviews/C2.121-修正与回归复核.md) | 学校和咖啡馆的 WIR 迁入后，重新导出的 GLB 与原文件逐字节一致。页首学校在 Unity 中导入、保存和重开后，145 个节点及 134 个网格实例的检查通过。入口步道已核对，穿门和室内通行仍需人工确认。 |
 | [工作室迁移与局部修改](spec/reviews/C2.121-工作室迁移与浏览器实录.md) | Windows 主机与 VMware 浏览器客户端完成了停机恢复、继续编辑和重启读回。验收使用同一台物理主机上的虚拟网络，跨物理服务器部署仍需现场验证。另一次校园修改中，屋顶改色也影响了入口雨篷，智能体 F 在复核时驳回了该次修改。 |
 
@@ -135,7 +139,8 @@ npm.cmd run build
 
 ### 代码与文档
 
-- **实现**　[工作台](ui/) · [工作室入口](wb/studio_server.py) · [HTTP 接口](wb/http/) · [四个应用服务](wb/application/) · [任务调度](wb/tasks.py) · [WIR 项目](wb/project.py) · [GLB 导出](wb/export.py) · [OBJ 导出](wb/obj.py)
+- **实现**　[工作台](ui/) · [工作室入口](wb/studio_server.py) · [HTTP 接口](wb/http/) · [四个应用服务](wb/application/) · [任务调度](wb/tasks.py) · [容错状态机](wb/resilience.py) · [WIR 项目](wb/project.py) · [GLB 导出](wb/export.py) · [Unity 语义包](wb/unity_bundle.py) · [Minecraft 导出](wb/minecraft.py) · [OBJ 导出](wb/obj.py)
+- **期末交付**　[Assignment 3 最终提交包（Team 20）](docs/assignment3/Assignment3_Team20_Final_Submission.md) · [容错 PoC 脚本](tools/resilience_poc.py) · [双下游 PoC 脚本](tools/downstream_poc.py)
 - **现行规约**　[需求规约](spec/edition/req.md) · [需求分析规约](spec/edition/analysis.md) · [概要设计规约](spec/edition/arch.md) · [详细设计规约](spec/edition/detail.md) · [迭代与验收追踪](spec/edition/plan.md)
 - **维护**　[项目约定](AGENTS.md) · [自动化测试](tests/) · [维护手册](spec/process/maintenance.md) · [历史版本与复测提示](HISTORY.md)
 

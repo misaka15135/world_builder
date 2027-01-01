@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "World Builder · HTTP v2",
-    "version": "C2.121"
+    "version": "C2.122"
   },
   "paths": {
     "/api/v2/session": {
@@ -1521,7 +1521,9 @@
             "type": "string",
             "enum": [
               "glb",
-              "obj"
+              "obj",
+              "unity_bundle",
+              "minecraft"
             ],
             "title": "Format",
             "default": "glb"

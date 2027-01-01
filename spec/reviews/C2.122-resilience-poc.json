@@ -1,0 +1,640 @@
+{
+  "benchmark": "C2.122-Resilience-FaultInjection-PoC",
+  "caseCount": 4,
+  "aggregate": {
+    "baselineUsableRate": 0.0,
+    "c2_122UsableRate": 1.0,
+    "baselineWastedLlmCalls": 40,
+    "c2_122WastedLlmCalls": 3,
+    "wastedCallReductionPct": 92.5,
+    "baselineObjectPreservationRate": 0.0,
+    "c2_122ObjectPreservationRate": 0.9286
+  },
+  "cases": [
+    {
+      "id": "C1_plot_overflow",
+      "title": "地块容量溢出前置拦截（对标古罗马引水渠/城门失败案例）",
+      "baseline": {
+        "cascadePrevented": false,
+        "sceneUsable": false,
+        "preservedObjects": 0,
+        "totalObjects": 3,
+        "wastedLlmCalls": 7,
+        "outcome": "failed_in_E_build_cascade"
+      },
+      "c2_122": {
+        "cascadePrevented": true,
+        "sceneUsable": true,
+        "preservedObjects": 3,
+        "totalObjects": 3,
+        "wastedLlmCalls": 0,
+        "interceptedStage": "D_LAYOUT",
+        "escalationLevel": "L1_RETRY",
+        "outcome": "recovered_at_D_layout_gate",
+        "resilience": {
+          "version": "Resilience-1",
+          "gatesTotal": 2,
+          "gatesBlocked": 1,
+          "escalations": {
+            "L1_RETRY": 1,
+            "L2_BACKTRACK": 0,
+            "L3_DEGRADE_PLACEHOLDER": 0
+          },
+          "placeholders": [],
+          "snapshots": [
+            {
+              "snapshotId": "snap_9b624425ae",
+              "stage": "D_LAYOUT",
+              "lockedIds": [
+                "hall_01",
+                "plaza_01"
+              ],
+              "digest": "c01fdbcbba7459bb0de481f170d4e50e792e6810d818eceb2ad71486c86f8c88",
+              "at": "2026-12-30T16:18:53.035265+00:00"
+            },
+            {
+              "snapshotId": "snap_42c28f6452",
+              "stage": "D_LAYOUT",
+              "lockedIds": [
+                "aqueduct_01",
+                "hall_01",
+                "plaza_01"
+              ],
+              "digest": "23ab652b825310eae8ef0d00cfb01344fc917d402983a9030d8996fdfe5558fb",
+              "at": "2026-12-30T16:18:53.036264+00:00"
+            }
+          ],
+          "savedLlmCallsEstimate": 5,
+          "gateHistory": [
+            {
+              "stage": "D_LAYOUT",
+              "passed": false,
+              "checks": [
+                "site_bounds",
+                "plot_capacity",
+                "water_land_separation",
+                "corridor_clearance",
+                "footprint_non_overlap"
+              ],
+              "counterexamples": [
+                {
+                  "code": "PLOT_OVERFLOW",
+                  "stage": "D_LAYOUT",
+                  "ownerStage": "D_LAYOUT",
+                  "objectIds": [
+                    "aqueduct_01"
+                  ],
+                  "summary": "对象 aqueduct_01 占地 42.0×8.0m 超出分配地块 25.0×12.0m",
+                  "measured": {
+                    "widthM": 42.0,
+                    "depthM": 8.0
+                  },
+                  "limit": {
+                    "plotWidthM": 25.0,
+                    "plotDepthM": 12.0
+                  },
+                  "suggestedActions": [
+                    "扩大该地块边界",
+                    "缩小对象占地",
+                    "降级为白模占位待人工调整"
+                  ]
+                }
+              ],
+              "durationMs": 0.033
+            },
+            {
+              "stage": "D_LAYOUT",
+              "passed": true,
+              "checks": [
+                "site_bounds",
+                "plot_capacity",
+                "water_land_separation",
+                "corridor_clearance",
+                "footprint_non_overlap"
+              ],
+              "counterexamples": [],
+              "durationMs": 0.007
+            }
+          ],
+          "decisionHistory": [
+            {
+              "level": "L1_RETRY",
+              "fromStage": "D_LAYOUT",
+              "targetStage": "D_LAYOUT",
+              "lockedIds": [
+                "hall_01",
+                "plaza_01"
+              ],
+              "reason": "第 1/2 次同层受限自愈 (PLOT_OVERFLOW)",
+              "counterexample": {
+                "code": "PLOT_OVERFLOW",
+                "stage": "D_LAYOUT",
+                "ownerStage": "D_LAYOUT",
+                "objectIds": [
+                  "aqueduct_01"
+                ],
+                "summary": "对象 aqueduct_01 占地 42.0×8.0m 超出分配地块 25.0×12.0m",
+                "measured": {
+                  "widthM": 42.0,
+                  "depthM": 8.0
+                },
+                "limit": {
+                  "plotWidthM": 25.0,
+                  "plotDepthM": 12.0
+                },
+                "suggestedActions": [
+                  "扩大该地块边界",
+                  "缩小对象占地",
+                  "降级为白模占位待人工调整"
+                ]
+              },
+              "placeholder": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "C2_water_land_conflict",
+      "title": "水陆错位跨层归因回退（对标漂浮城市四轮未移出陆地案例）",
+      "baseline": {
+        "cascadePrevented": false,
+        "sceneUsable": false,
+        "preservedObjects": 0,
+        "totalObjects": 3,
+        "wastedLlmCalls": 12,
+        "outcome": "rejected_after_4_visual_rounds"
+      },
+      "c2_122": {
+        "cascadePrevented": true,
+        "sceneUsable": true,
+        "preservedObjects": 3,
+        "totalObjects": 3,
+        "wastedLlmCalls": 1,
+        "interceptedStage": "D_LAYOUT",
+        "escalationLevel": "L2_BACKTRACK",
+        "backtrackedTo": "B_SITE",
+        "lockedPreserved": [
+          "market_01",
+          "pier_01"
+        ],
+        "outcome": "backtracked_to_B_site_and_recovered",
+        "resilience": {
+          "version": "Resilience-1",
+          "gatesTotal": 2,
+          "gatesBlocked": 1,
+          "escalations": {
+            "L1_RETRY": 0,
+            "L2_BACKTRACK": 1,
+            "L3_DEGRADE_PLACEHOLDER": 0
+          },
+          "placeholders": [],
+          "snapshots": [
+            {
+              "snapshotId": "snap_011a02e150",
+              "stage": "B_SITE",
+              "lockedIds": [
+                "market_01",
+                "pier_01"
+              ],
+              "digest": "7675699489adf6ad64a612ad024b74b77b687cdc1e3d84e4bad806eae37f048a",
+              "at": "2026-12-30T16:18:53.036264+00:00"
+            }
+          ],
+          "savedLlmCallsEstimate": 10,
+          "gateHistory": [
+            {
+              "stage": "D_LAYOUT",
+              "passed": false,
+              "checks": [
+                "site_bounds",
+                "plot_capacity",
+                "water_land_separation",
+                "corridor_clearance",
+                "footprint_non_overlap"
+              ],
+              "counterexamples": [
+                {
+                  "code": "WATER_LAND_CONFLICT",
+                  "stage": "D_LAYOUT",
+                  "ownerStage": "B_SITE",
+                  "objectIds": [
+                    "townhall_01"
+                  ],
+                  "summary": "陆地对象 townhall_01 落入水域/禁建区 (0.0, 0.0, 50.0, 100.0)",
+                  "measured": {
+                    "rect": [
+                      35.0,
+                      40.0,
+                      53.0,
+                      54.0
+                    ]
+                  },
+                  "limit": {
+                    "waterZone": [
+                      0.0,
+                      0.0,
+                      50.0,
+                      100.0
+                    ]
+                  },
+                  "suggestedActions": [
+                    "退回 B_SITE 调整岸线或平台落点",
+                    "将对象迁至有效陆地地块",
+                    "改为浮台/水上构筑物"
+                  ]
+                }
+              ],
+              "durationMs": 0.017
+            },
+            {
+              "stage": "D_LAYOUT",
+              "passed": true,
+              "checks": [
+                "site_bounds",
+                "plot_capacity",
+                "water_land_separation",
+                "corridor_clearance",
+                "footprint_non_overlap"
+              ],
+              "counterexamples": [],
+              "durationMs": 0.005
+            }
+          ],
+          "decisionHistory": [
+            {
+              "level": "L2_BACKTRACK",
+              "fromStage": "D_LAYOUT",
+              "targetStage": "B_SITE",
+              "lockedIds": [
+                "market_01",
+                "pier_01"
+              ],
+              "reason": "按根因 WATER_LAND_CONFLICT 回退至 B_SITE（第 1/2 次），锁定已通过的 2 个对象",
+              "counterexample": {
+                "code": "WATER_LAND_CONFLICT",
+                "stage": "D_LAYOUT",
+                "ownerStage": "B_SITE",
+                "objectIds": [
+                  "townhall_01"
+                ],
+                "summary": "陆地对象 townhall_01 落入水域/禁建区 (0.0, 0.0, 50.0, 100.0)",
+                "measured": {
+                  "rect": [
+                    35.0,
+                    40.0,
+                    53.0,
+                    54.0
+                  ]
+                },
+                "limit": {
+                  "waterZone": [
+                    0.0,
+                    0.0,
+                    50.0,
+                    100.0
+                  ]
+                },
+                "suggestedActions": [
+                  "退回 B_SITE 调整岸线或平台落点",
+                  "将对象迁至有效陆地地块",
+                  "改为浮台/水上构筑物"
+                ]
+              },
+              "placeholder": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "C3_oscillation_loop",
+      "title": "振荡死循环熔断与局部保留（对标 C2.118 实验楼 t12 反复回退案例）",
+      "baseline": {
+        "cascadePrevented": false,
+        "sceneUsable": false,
+        "preservedObjects": 0,
+        "totalObjects": 5,
+        "wastedLlmCalls": 15,
+        "outcome": "oscillation_exhausted_incomplete_checks"
+      },
+      "c2_122": {
+        "cascadePrevented": true,
+        "sceneUsable": true,
+        "preservedObjects": 4,
+        "totalObjects": 5,
+        "placeholderObjects": 1,
+        "wastedLlmCalls": 1,
+        "escalationSequence": [
+          "L2_BACKTRACK",
+          "L3_DEGRADE_PLACEHOLDER"
+        ],
+        "outcome": "circuit_broken_with_placeholder_and_80pct_preserved",
+        "resilience": {
+          "version": "Resilience-1",
+          "gatesTotal": 0,
+          "gatesBlocked": 0,
+          "escalations": {
+            "L1_RETRY": 0,
+            "L2_BACKTRACK": 1,
+            "L3_DEGRADE_PLACEHOLDER": 1
+          },
+          "placeholders": [
+            {
+              "version": "Placeholder-1",
+              "objectId": "lab_wing_t12",
+              "code": "OUTSIDE_ENVELOPE",
+              "stage": "E_BUILD",
+              "ownerStage": "D_LAYOUT",
+              "summary": "实验楼 t12 屋檐与楼梯核反复超出分配包络 1.4m",
+              "bounds": {
+                "x": 2.0,
+                "y": 2.0,
+                "z": 0.0,
+                "w": 1.6,
+                "d": 1.2,
+                "h": 2.2
+              },
+              "suggestedActions": [
+                "退回 D_LAYOUT 扩宽地块 1.5m",
+                "接受白模占位后手动微调"
+              ]
+            }
+          ],
+          "snapshots": [],
+          "savedLlmCallsEstimate": 3,
+          "gateHistory": [],
+          "decisionHistory": [
+            {
+              "level": "L2_BACKTRACK",
+              "fromStage": "E_BUILD",
+              "targetStage": "D_LAYOUT",
+              "lockedIds": [
+                "dorm_01",
+                "dorm_02",
+                "gate_01",
+                "library_01"
+              ],
+              "reason": "按根因 OUTSIDE_ENVELOPE 回退至 D_LAYOUT（第 1/1 次），锁定已通过的 4 个对象",
+              "counterexample": {
+                "code": "OUTSIDE_ENVELOPE",
+                "stage": "E_BUILD",
+                "ownerStage": "D_LAYOUT",
+                "objectIds": [
+                  "lab_wing_t12"
+                ],
+                "summary": "实验楼 t12 屋檐与楼梯核反复超出分配包络 1.4m",
+                "measured": {
+                  "builtSizeM": [
+                    21.4,
+                    14.0,
+                    12.0
+                  ]
+                },
+                "limit": {
+                  "envelopeSizeM": [
+                    20.0,
+                    14.0,
+                    12.0
+                  ]
+                },
+                "suggestedActions": [
+                  "退回 D_LAYOUT 扩宽地块 1.5m",
+                  "接受白模占位后手动微调"
+                ]
+              },
+              "placeholder": null
+            },
+            {
+              "level": "L3_DEGRADE_PLACEHOLDER",
+              "fromStage": "E_BUILD",
+              "targetStage": "F_REVIEW",
+              "lockedIds": [
+                "dorm_01",
+                "dorm_02",
+                "gate_01",
+                "library_01"
+              ],
+              "reason": "触发熔断（重复振荡）：将 lab_wing_t12 降级为白模冲突占位，保留其余 4 个已通过对象",
+              "counterexample": {
+                "code": "OUTSIDE_ENVELOPE",
+                "stage": "E_BUILD",
+                "ownerStage": "D_LAYOUT",
+                "objectIds": [
+                  "lab_wing_t12"
+                ],
+                "summary": "实验楼 t12 屋檐与楼梯核反复超出分配包络 1.4m",
+                "measured": {
+                  "builtSizeM": [
+                    21.4,
+                    14.0,
+                    12.0
+                  ]
+                },
+                "limit": {
+                  "envelopeSizeM": [
+                    20.0,
+                    14.0,
+                    12.0
+                  ]
+                },
+                "suggestedActions": [
+                  "退回 D_LAYOUT 扩宽地块 1.5m",
+                  "接受白模占位后手动微调"
+                ]
+              },
+              "placeholder": {
+                "version": "Placeholder-1",
+                "objectId": "lab_wing_t12",
+                "code": "OUTSIDE_ENVELOPE",
+                "stage": "E_BUILD",
+                "ownerStage": "D_LAYOUT",
+                "summary": "实验楼 t12 屋檐与楼梯核反复超出分配包络 1.4m",
+                "bounds": {
+                  "x": 2.0,
+                  "y": 2.0,
+                  "z": 0.0,
+                  "w": 1.6,
+                  "d": 1.2,
+                  "h": 2.2
+                },
+                "suggestedActions": [
+                  "退回 D_LAYOUT 扩宽地块 1.5m",
+                  "接受白模占位后手动微调"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "C4_partial_degradation_wir",
+      "title": "不可解局部冲突降级为合法 WIR-C2 白模占位（实测通过 SceneCheck）",
+      "baseline": {
+        "cascadePrevented": false,
+        "sceneUsable": false,
+        "preservedObjects": 0,
+        "totalObjects": 17,
+        "wastedLlmCalls": 6,
+        "outcome": "whole_scene_aborted_on_single_fixture_conflict"
+      },
+      "c2_122": {
+        "cascadePrevented": true,
+        "sceneUsable": true,
+        "preservedObjects": 16,
+        "totalObjects": 17,
+        "placeholderObjects": 1,
+        "placeholderObjectId": "placeholder_chandelier_custom_04",
+        "wirSceneCheckPassed": true,
+        "wirEvidenceCount": 6,
+        "wastedLlmCalls": 1,
+        "outcome": "degraded_scene_valid_and_exportable",
+        "resilience": {
+          "version": "Resilience-1",
+          "gatesTotal": 0,
+          "gatesBlocked": 0,
+          "escalations": {
+            "L1_RETRY": 1,
+            "L2_BACKTRACK": 0,
+            "L3_DEGRADE_PLACEHOLDER": 1
+          },
+          "placeholders": [
+            {
+              "version": "Placeholder-1",
+              "objectId": "chandelier_custom_04",
+              "code": "CLEARANCE_VIOLATION",
+              "stage": "E_BUILD",
+              "ownerStage": "E_BUILD",
+              "summary": "自定义吊灯最小下垂高度仍侵入南门 2.5m 净空通道",
+              "bounds": {
+                "x": 0.4,
+                "y": 4.4,
+                "z": 0.0,
+                "w": 0.8,
+                "d": 0.8,
+                "h": 1.2
+              },
+              "suggestedActions": [
+                "更换吸顶灯模型",
+                "在工作台中删除或平移占位体"
+              ]
+            }
+          ],
+          "snapshots": [],
+          "savedLlmCallsEstimate": 3,
+          "gateHistory": [],
+          "decisionHistory": [
+            {
+              "level": "L1_RETRY",
+              "fromStage": "E_BUILD",
+              "targetStage": "E_BUILD",
+              "lockedIds": [
+                "ceiling",
+                "chair_01",
+                "chair_02",
+                "desk_01",
+                "desk_02",
+                "floor",
+                "furniture",
+                "lab",
+                "lamp_01",
+                "lamp_02",
+                "lamp_03",
+                "lights",
+                "north",
+                "shelf_01",
+                "shelf_02",
+                "west"
+              ],
+              "reason": "第 1/1 次同层受限自愈 (CLEARANCE_VIOLATION)",
+              "counterexample": {
+                "code": "CLEARANCE_VIOLATION",
+                "stage": "E_BUILD",
+                "ownerStage": "E_BUILD",
+                "objectIds": [
+                  "chandelier_custom_04"
+                ],
+                "summary": "自定义吊灯最小下垂高度仍侵入南门 2.5m 净空通道",
+                "measured": {
+                  "minZ": 2.2
+                },
+                "limit": {
+                  "clearanceMaxZ": 2.5
+                },
+                "suggestedActions": [
+                  "更换吸顶灯模型",
+                  "在工作台中删除或平移占位体"
+                ]
+              },
+              "placeholder": null
+            },
+            {
+              "level": "L3_DEGRADE_PLACEHOLDER",
+              "fromStage": "E_BUILD",
+              "targetStage": "F_REVIEW",
+              "lockedIds": [
+                "ceiling",
+                "chair_01",
+                "chair_02",
+                "desk_01",
+                "desk_02",
+                "floor",
+                "furniture",
+                "lab",
+                "lamp_01",
+                "lamp_02",
+                "lamp_03",
+                "lights",
+                "north",
+                "shelf_01",
+                "shelf_02",
+                "west"
+              ],
+              "reason": "触发熔断（重复振荡）：将 chandelier_custom_04 降级为白模冲突占位，保留其余 16 个已通过对象",
+              "counterexample": {
+                "code": "CLEARANCE_VIOLATION",
+                "stage": "E_BUILD",
+                "ownerStage": "E_BUILD",
+                "objectIds": [
+                  "chandelier_custom_04"
+                ],
+                "summary": "自定义吊灯最小下垂高度仍侵入南门 2.5m 净空通道",
+                "measured": {
+                  "minZ": 2.2
+                },
+                "limit": {
+                  "clearanceMaxZ": 2.5
+                },
+                "suggestedActions": [
+                  "更换吸顶灯模型",
+                  "在工作台中删除或平移占位体"
+                ]
+              },
+              "placeholder": {
+                "version": "Placeholder-1",
+                "objectId": "chandelier_custom_04",
+                "code": "CLEARANCE_VIOLATION",
+                "stage": "E_BUILD",
+                "ownerStage": "E_BUILD",
+                "summary": "自定义吊灯最小下垂高度仍侵入南门 2.5m 净空通道",
+                "bounds": {
+                  "x": 0.4,
+                  "y": 4.4,
+                  "z": 0.0,
+                  "w": 0.8,
+                  "d": 0.8,
+                  "h": 1.2
+                },
+                "suggestedActions": [
+                  "更换吸顶灯模型",
+                  "在工作台中删除或平移占位体"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

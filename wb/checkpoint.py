@@ -14,6 +14,7 @@ class Checkpoint:
         self.lock = Lock()
         self.old = {}
         self.rows = {}
+        self.stage_snapshots = {}
         self.unsaved = False
         identity = [VERSION, run.base, getattr(run.model, "host", None), run.model.model, text]
         self.key = digest(canonical(identity))
@@ -113,6 +114,20 @@ class Checkpoint:
                     self.unsaved = False
         if event:
             self.run.log(event[0], **event[1])
+
+    def save_stage_snapshot(self, stage, payload, locked_ids=None):
+        with self.lock:
+            snap = self.run.resilience.save_snapshot(stage, payload, locked_ids)
+            self.stage_snapshots[stage] = snap.meta()
+            self.run.log("stage_snapshot", **snap.meta())
+            return snap
+
+    def rollback_stage(self, stage):
+        with self.lock:
+            restored = self.run.resilience.rollback_to(stage)
+            if restored is not None:
+                self.run.log("stage_rollback", stage=stage)
+            return restored
 
     def clear(self):
         try:

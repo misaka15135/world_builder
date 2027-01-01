@@ -29,7 +29,7 @@ C2.121 工作室使用 HTTP v2。浏览器通过同一个服务地址完成登�
 |---|---|---|---|
 | GET /api/v2/projects | projects | 无正文 | 每项含 `id`、`name`、`revision` 和 `writer`，供成员选择查看或编辑 |
 | POST /api/v2/projects | project | JSON 支持 `new`、`example`、`open`、`lease`。上传 WIR 时使用 `application/zip` | 新建或切换后返回提示文本，导入成功返回空对象。按新工作区标识读取工程 |
-| POST /api/v2/delivery | export | `format` 为 `glb` 或 `obj`，默认前者 | 返回正式基准、交付范围、读回校验结果、文件摘要、文件名与相对下载地址 |
+| POST /api/v2/delivery | export | `format` 为 `glb`、`obj`、`unity_bundle` 或 `minecraft`，默认 `glb` | 返回正式基准、交付范围、读回校验结果、文件摘要、文件名与相对下载地址 |
 | GET /api/v2/delivery | download | 不带参数取正式 WIR，带 `key` 领取本人的已核验文件 | 源包使用 `application/zip`，派生文件使用 `application/octet-stream` |
 
 新建时提供 `name`，从示例开始时提供登记的 `id`。打开共享项目必须同时提供 `id` 和布尔值 `write`。下面的请求要求查看一份已有人编辑的工程。示例中的标识均为示意值，实际请求从项目列表或当前状态取值。

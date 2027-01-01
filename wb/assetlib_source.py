@@ -13,6 +13,21 @@ LIMIT = 384 * MIB
 MAX_RECORD = 256 * 1024
 
 
+def _is_reserved(part):
+    fn = getattr(ntpath, "isreserved", None)
+    if fn is not None:
+        return fn(part)
+    stem = part.split(".", 1)[0].upper()
+    return stem in {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+
+
 def relative(name):
     require(isinstance(name, str) and 0 < len(name) <= 200, "来源相对路径错误")
     for part in name.split("/"):
@@ -20,7 +35,7 @@ def relative(name):
             re.fullmatch(r"[a-zA-Z0-9_+.-]{1,120}", part)
             and not part.startswith(".")
             and not part.endswith(".")
-            and not ntpath.isreserved(part),
+            and not _is_reserved(part),
             "拒绝外部、特殊或越界引用",
         )
     return name

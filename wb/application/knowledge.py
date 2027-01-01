@@ -53,13 +53,26 @@ class KnowledgeService:
 
     def import_utf8(self, title, text, share):
         """Import a bounded text value. The display name is never a file path."""
+        is_reserved = getattr(
+            ntpath,
+            "isreserved",
+            lambda p: ntpath.splitext(p)[0].upper()
+            in {
+                "CON",
+                "PRN",
+                "AUX",
+                "NUL",
+                *(f"COM{i}" for i in range(1, 10)),
+                *(f"LPT{i}" for i in range(1, 10)),
+            },
+        )
         require(
             isinstance(title, str)
             and 1 <= len(title) <= 255
             and title == title.strip()
             and title.isprintable()
             and ntpath.basename(title) == title
-            and not ntpath.isreserved(title)
+            and not is_reserved(title)
             and ntpath.splitext(title)[1].lower() in (".txt", ".md"),
             "请提供不含路径的 .txt 或 .md 文件名",
         )

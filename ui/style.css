@@ -12,8 +12,9 @@
 }
 :root {
   font:
-    14px "Noto Sans SC",
+    14px "Microsoft YaHei UI",
     "Microsoft YaHei",
+    "Noto Sans SC",
     sans-serif;
   color: #243440;
   --line: #e0e6e9;
@@ -1235,6 +1236,8 @@ dialog h4 {
   border-radius: 8px;
   font:
     13px/1.65 Consolas,
+    "Microsoft YaHei UI",
+    "Microsoft YaHei",
     "Noto Sans SC",
     sans-serif;
   white-space: pre-wrap;

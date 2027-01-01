@@ -121,7 +121,7 @@ class Draft(Payload):
 
 
 class Export(Payload):
-    format: Literal["glb", "obj"] = "glb"
+    format: Literal["glb", "obj", "unity_bundle", "minecraft"] = "glb"
     overwrite: bool = False
 
 

@@ -1,0 +1,275 @@
+{
+  "benchmark": "C2.122-Dual-Downstream-Export-PoC",
+  "examplesTested": 4,
+  "allFormatsVerified": true,
+  "results": [
+    {
+      "example": "lab",
+      "sourceRevision": 2,
+      "sourceHash": "4274aa77b86e9776b9b234171ef4512d5dff4080ee55ba2cae67dfef1e832e20",
+      "objectCount": 16,
+      "glb": {
+        "bytes": 402356,
+        "verified": true,
+        "deliveryMs": 80.54
+      },
+      "obj": {
+        "bytes": 1177331,
+        "triangles": 16872,
+        "verified": true,
+        "deliveryMs": 209.56
+      },
+      "unityBundle": {
+        "bytes": 120033,
+        "glbBytes": 402356,
+        "nodes": 16,
+        "semanticsSummary": {
+          "objectCount": 16,
+          "meshObjectCount": 12,
+          "roomCount": 2,
+          "landmarkCount": 0,
+          "placeholderCount": 0
+        },
+        "spawnPoints": 1,
+        "corridors": 1,
+        "incrementalSyncKey": "objectId",
+        "verified": true,
+        "deliveryMs": 108.95
+      },
+      "minecraft": {
+        "bytes": 439,
+        "dimensionsBlocks": [
+          9,
+          6,
+          7
+        ],
+        "effectiveScaleBlocksPerM": 1.0,
+        "paletteSize": 5,
+        "nonAirVoxels": 160,
+        "mappedObjects": 12,
+        "lossEntries": 12,
+        "clearancesChecked": 1,
+        "clearanceViolations": 1,
+        "verified": true,
+        "deliveryMs": 71.32
+      }
+    },
+    {
+      "example": "landscape",
+      "sourceRevision": 2,
+      "sourceHash": "d8e988b6eec7d1fb4bfb0281e0636181ce70924f5c7e210ace46afea1b4be6d4",
+      "objectCount": 15,
+      "glb": {
+        "bytes": 6662568,
+        "verified": true,
+        "deliveryMs": 602.21
+      },
+      "obj": {
+        "bytes": 21291539,
+        "triangles": 158556,
+        "verified": true,
+        "deliveryMs": 3361.23
+      },
+      "unityBundle": {
+        "bytes": 757944,
+        "glbBytes": 6662568,
+        "nodes": 15,
+        "semanticsSummary": {
+          "objectCount": 15,
+          "meshObjectCount": 11,
+          "roomCount": 1,
+          "landmarkCount": 0,
+          "placeholderCount": 0
+        },
+        "spawnPoints": 1,
+        "corridors": 0,
+        "incrementalSyncKey": "objectId",
+        "verified": true,
+        "deliveryMs": 911.8
+      },
+      "minecraft": {
+        "bytes": 3644,
+        "dimensionsBlocks": [
+          160,
+          12,
+          120
+        ],
+        "effectiveScaleBlocksPerM": 1.0,
+        "paletteSize": 6,
+        "nonAirVoxels": 14244,
+        "mappedObjects": 11,
+        "lossEntries": 0,
+        "clearancesChecked": 0,
+        "clearanceViolations": 0,
+        "verified": true,
+        "deliveryMs": 985.16
+      }
+    },
+    {
+      "example": "architecture",
+      "sourceRevision": 2,
+      "sourceHash": "65bbc2167a30f68a39744681b31eacda2d958b04a547bd1cc9aa70880a9dea4e",
+      "objectCount": 13,
+      "glb": {
+        "bytes": 12403148,
+        "verified": true,
+        "deliveryMs": 1278.81
+      },
+      "obj": {
+        "bytes": 45867354,
+        "triangles": 324820,
+        "verified": true,
+        "deliveryMs": 5603.82
+      },
+      "unityBundle": {
+        "bytes": 1350577,
+        "glbBytes": 12403148,
+        "nodes": 13,
+        "semanticsSummary": {
+          "objectCount": 13,
+          "meshObjectCount": 8,
+          "roomCount": 1,
+          "landmarkCount": 0,
+          "placeholderCount": 0
+        },
+        "spawnPoints": 1,
+        "corridors": 1,
+        "incrementalSyncKey": "objectId",
+        "verified": true,
+        "deliveryMs": 1879.42
+      },
+      "minecraft": {
+        "bytes": 1688,
+        "dimensionsBlocks": [
+          76,
+          17,
+          66
+        ],
+        "effectiveScaleBlocksPerM": 1.0,
+        "paletteSize": 4,
+        "nonAirVoxels": 12021,
+        "mappedObjects": 8,
+        "lossEntries": 1,
+        "clearancesChecked": 1,
+        "clearanceViolations": 0,
+        "verified": true,
+        "deliveryMs": 1608.44
+      }
+    },
+    {
+      "example": "parametric_aster",
+      "sourceRevision": 1,
+      "sourceHash": "755d4222cab7f066a8967ab5c38f4e1c60283bb18638730b6ac2124420563b4d",
+      "objectCount": 206,
+      "glb": {
+        "bytes": 2718884,
+        "verified": true,
+        "deliveryMs": 638.2
+      },
+      "obj": {
+        "bytes": 59978178,
+        "triangles": 544972,
+        "verified": true,
+        "deliveryMs": 6953.27
+      },
+      "unityBundle": {
+        "bytes": 494842,
+        "glbBytes": 2718884,
+        "nodes": 206,
+        "semanticsSummary": {
+          "objectCount": 206,
+          "meshObjectCount": 199,
+          "roomCount": 70,
+          "landmarkCount": 0,
+          "placeholderCount": 0
+        },
+        "spawnPoints": 1,
+        "corridors": 1,
+        "incrementalSyncKey": "objectId",
+        "verified": true,
+        "deliveryMs": 797.82
+      },
+      "minecraft": {
+        "bytes": 726,
+        "dimensionsBlocks": [
+          14,
+          10,
+          20
+        ],
+        "effectiveScaleBlocksPerM": 1.0,
+        "paletteSize": 9,
+        "nonAirVoxels": 1509,
+        "mappedObjects": 199,
+        "lossEntries": 185,
+        "clearancesChecked": 1,
+        "clearanceViolations": 19,
+        "verified": true,
+        "deliveryMs": 793.17
+      }
+    }
+  ],
+  "clearanceCounterexample": {
+    "injectedObjectId": "lamp_low_counterexample",
+    "detectedViolations": [
+      {
+        "clearanceId": "south_door_aisle",
+        "objectId": "chair_02",
+        "name": "椅子",
+        "intrudingVoxels": 2,
+        "sampleBlockCoords": [
+          [
+            5,
+            1,
+            3
+          ],
+          [
+            5,
+            1,
+            4
+          ]
+        ],
+        "detail": "方块化后对象 chair_02 (椅子) 侵入净空通道 south_door_aisle 共 2 格"
+      },
+      {
+        "clearanceId": "south_door_aisle",
+        "objectId": "lamp_low_counterexample",
+        "name": "过低吊灯反例",
+        "intrudingVoxels": 8,
+        "sampleBlockCoords": [
+          [
+            3,
+            1,
+            3
+          ],
+          [
+            4,
+            1,
+            3
+          ],
+          [
+            3,
+            1,
+            4
+          ],
+          [
+            4,
+            1,
+            4
+          ],
+          [
+            3,
+            2,
+            3
+          ],
+          [
+            4,
+            2,
+            3
+          ]
+        ],
+        "detail": "方块化后对象 lamp_low_counterexample (过低吊灯反例) 侵入净空通道 south_door_aisle 共 8 格"
+      }
+    ],
+    "pinpointedCorrectly": true
+  }
+}

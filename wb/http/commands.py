@@ -85,7 +85,7 @@ LocalProject = Annotated[NewProject | Example | OpenLocal, Body(discriminator="a
 
 
 class Delivery(Payload):
-    format: Literal["glb", "obj"] = "glb"
+    format: Literal["glb", "obj", "unity_bundle", "minecraft"] = "glb"
 
 
 # Author a scene, then decide a specific candidate against its formal base.
